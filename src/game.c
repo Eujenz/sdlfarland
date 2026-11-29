@@ -101,7 +101,7 @@ static void say_op(Game *g, const char *text)
     st.effect = TEXT_SHADOW;
     st.effect_color = COL_SHADOW;
     if (g->cur_face != 0 && g->line == 0) {
-        const char *name = exe_speaker_name(g->cur_face);
+        const char *name = g->game == 2 ? fs2_speaker_name(g, g->cur_face) : exe_speaker_name(g->cur_face);
         if (!name && g->have_field) {
             (void)0; /* ids >= 30: unit names (needs RACE names; later) */
         }
@@ -624,6 +624,12 @@ static void run(Game *g, Uint32 now)
                 SDL_FillRect(g->ui, NULL, 0);
                 g->cur_face = 0;
                 return;
+            }
+            if (g->chain && g->game == 2 && !g->reset_flag && g->event_no != 99) {
+                /* FS2 location scenes end with a bare END: back to the town hub
+                 * of the current episode (docs/fs2.md) */
+                if (game_run_event(g, g->event_no, "town") == 0 || game_run_event(g, 0, "town") == 0)
+                    return;
             }
             if (g->chain && g->reset_flag) {
                 int next = g->event_no + 1;

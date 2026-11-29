@@ -1,45 +1,765 @@
-/* PLACEHOLDER - FS2 runtime (see fs2.h). To be implemented. */
+/* Farland Saga 2 runtime: SYS sub-command table, FS2-only opcodes and the
+ * town-map hub. Everything here was recovered from FS2 FS.EXE; see docs/fs2.md
+ * (SYS dispatcher 0x41325f, op table 0x4130a4, town mode 0x43cfdd..0x43d900). */
 #include "fs2.h"
 
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "audio.h"
+#include "exe.h"
 #include "game.h"
+#include "rules.h"
+#include "text.h"
+#include "ui.h"
+#include "ui_strings.h"
+#include "video.h"
 
-void fs2_sys(struct Game *g, const Inst *in, Uint32 now)
+/* ------------------------------------------------------------------------ */
+/* SYS argument shapes (FS2 exe table 0x414d66, validated against all 20 event files) */
+/* ------------------------------------------------------------------------ */
+
+static const char *const SYS_SHAPE[58] = {
+    [1] = "", [2] = "UI", [3] = "UI", [4] = "II", [5] = "U", [6] = "I", [7] = "I", [8] = "S", [9] = "II",
+    [10] = "I", [11] = "U", [12] = "", [13] = "UI", [14] = "UI", [15] = "UI", [16] = "U", [17] = "U",
+    [18] = "I", [19] = "", [20] = "", [21] = "", [22] = "I", [23] = "I", [24] = "I", [25] = "I",
+    [26] = "US", [27] = "", [28] = "I", [29] = "II", [30] = "I", [31] = "U", [32] = "", [33] = "UI",
+    [34] = "I", [35] = "", [36] = "U", [37] = "UI", [38] = "I", [39] = "", [40] = "", [41] = "", [42] = "",
+    [43] = "U", [44] = "I", [45] = "I", [46] = "U", [47] = "U", [48] = "U", [49] = "I", [50] = "",
+    [51] = "I", [52] = "I", [53] = "", [54] = "", [55] = "", [56] = "", [57] = "",
+};
+
+const char *fs2_sys_shape(int sub)
+{
+    return sub >= 1 && sub <= 57 ? SYS_SHAPE[sub] : NULL;
+}
+
+/* ------------------------------------------------------------------------ */
+/* State                                                                    */
+/* ------------------------------------------------------------------------ */
+
+#define NHOT 15
+
+typedef struct {
+    SDL_Rect hit;   /* click / hover area */
+    SDL_Rect label; /* name balloon: source rect in Town03 == destination on screen */
+    char event_label[24];
+    char name[48]; /* Big5 */
+} Hot;
+
+enum { M_NONE, M_TOWN, M_MSG, M_CONFIRM, M_TITLE };
+
+static struct {
+    int mode;
+    Uint32 t0;
+    int phase;                 /* 1 day, 2 night, 3 dark (SYS 10) */
+    int lamp;                  /* SYS 34: night lamp overlay Town14 */
+    int enabled[16];           /* SYS 4 n v */
+    int hover;                 /* first hovered enabled location or -1 */
+    int show_all;              /* click on empty ground toggles all name balloons */
+    int clicks[16];            /* autoplay round-robin */
+    int nhot;
+    Hot hot[NHOT];
+    SDL_Surface *img[5];       /* Town(off+0..4) */
+    int anim_a, anim_b;        /* 0x471674 / 0x471678 */
+    Uint32 anim_t;
+    char speaker[48];          /* op 3D */
+    char title[64];            /* op 3B */
+    char msg[256];             /* modal text (Big5 bytes) */
+    int confirm_result;
+    SDL_Cursor *hand;
+    int hot_loaded;
+} S = {.phase = 1, .hover = -1};
+
+/* Hotspot rectangles, recovered from the exe table 0x45fda0 (stride 0x28): left, top, right, bottom of
+ * the click area, then the same for the name balloon. Used when the exe cannot be read. */
+static const int HOT_FALLBACK[NHOT][8] = {
+    {572, 0, 639, 70, 532, 40, 606, 74},   {434, 186, 480, 212, 468, 168, 514, 204},
+    {284, 208, 310, 238, 296, 178, 354, 214}, {148, 240, 170, 260, 156, 218, 218, 254},
+    {284, 434, 308, 462, 298, 410, 358, 444}, {402, 90, 420, 112, 410, 66, 456, 102},
+    {446, 0, 534, 68, 488, 0, 532, 34},    {512, 350, 578, 378, 542, 328, 582, 362},
+    {22, 322, 122, 366, 66, 304, 212, 340}, {120, 26, 232, 96, 168, 24, 262, 58},
+    {16, 252, 34, 270, 26, 226, 86, 260},  {398, 288, 440, 324, 420, 280, 466, 314},
+    {558, 288, 578, 310, 570, 262, 616, 296}, {364, 138, 452, 192, 406, 130, 448, 164},
+    {228, 190, 260, 222, 248, 166, 294, 202},
+};
+static const char *const HOT_LABEL[NHOT] = {"outfield", "inn",   "guild",  "weapon",     "store",
+                                            "church",   "cemetery", "harbor", "cafe",   "macdogal",
+                                            "smith",    "depot", "lighthouse", "farm", "backdoor"};
+
+static uint32_t rd32(const uint8_t *p)
+{
+    return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
+}
+
+static void load_hot(void)
+{
+    if (S.hot_loaded)
+        return;
+    S.hot_loaded = 1;
+    S.nhot = NHOT;
+    exe_load();
+    size_t avail = 0;
+    const uint8_t *tab = exe_va(0x45fda0, &avail);
+    for (int i = 0; i < NHOT; i++) {
+        Hot *h = &S.hot[i];
+        int r[8];
+        const uint8_t *rec = tab && avail >= (size_t)(i + 1) * 0x28 ? tab + i * 0x28 : NULL;
+        for (int k = 0; k < 8; k++)
+            r[k] = rec ? (int)rd32(rec + 4 * k) : HOT_FALLBACK[i][k];
+        h->hit = (SDL_Rect){r[0], r[1], r[2] - r[0], r[3] - r[1]};
+        h->label = (SDL_Rect){r[4], r[5], r[6] - r[4], r[7] - r[5]};
+        snprintf(h->event_label, sizeof(h->event_label), "%s", HOT_LABEL[i]);
+        h->name[0] = 0;
+        if (rec) {
+            size_t n;
+            const uint8_t *s = exe_va(rd32(rec + 0x24), &n);
+            if (s && memchr(s, 0, n < 48 ? n : 48))
+                snprintf(h->name, sizeof(h->name), "%s", (const char *)s);
+        }
+    }
+}
+
+/* ------------------------------------------------------------------------ */
+/* Small helpers                                                            */
+/* ------------------------------------------------------------------------ */
+
+static Unit *unit_of(Game *g, int id)
+{
+    return g->have_field ? field_unit(&g->field, id) : NULL;
+}
+
+static void play_sfx(const char *name)
+{
+    char path[64];
+    snprintf(path, sizeof(path), "WAVE/%s.WAV", name);
+    audio_play_sfx(path);
+}
+
+static void set_fade(Game *g, int to, int speed, Uint32 now)
+{
+    g->fade_from = g->brightness;
+    g->fade_to = to;
+    g->fade_start = now;
+    g->fade_ms = (Uint32)(speed > 0 ? 128 * speed : 0);
+    if (!g->fade_ms)
+        g->brightness = to;
+}
+
+static void set_cursor(int hand)
+{
+    if (hand) {
+        if (!S.hand)
+            S.hand = SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_HAND);
+        if (S.hand)
+            SDL_SetCursor(S.hand);
+    } else {
+        SDL_SetCursor(SDL_GetDefaultCursor());
+    }
+}
+
+/* Start a modal screen: the script is paused until it closes. */
+static void modal(Game *g, int mode, Uint32 now)
+{
+    S.mode = mode;
+    S.t0 = now;
+    g->wait = WAIT_UI;
+}
+
+static void modal_close(Game *g)
+{
+    S.mode = M_NONE;
+    if (g->wait == WAIT_UI)
+        g->wait = WAIT_NONE;
+}
+
+static void show_message(Game *g, Uint32 now, const char *fmt_bytes, int arg)
+{
+    snprintf(S.msg, sizeof(S.msg), fmt_bytes, arg);
+    modal(g, M_MSG, now);
+}
+
+/* Big5 format string stored in the exe (SYS 9 / 37 / 44 messages). Only accepted when its conversions are exactly
+ * `spec` (e.g. "d", "ss"); otherwise the built-in fallback is used. */
+static const char *exe_fmt(uint32_t va, const char *spec, const char *fallback)
+{
+    exe_load();
+    size_t n = 0;
+    const uint8_t *s = exe_va(va, &n);
+    if (!s || n < 3 || !memchr(s, 0, n < 64 ? n : 64))
+        return fallback;
+    const char *f = (const char *)s;
+    size_t k = 0;
+    for (const char *p = f; *p; p++) {
+        if (*p != '%')
+            continue;
+        if (!spec[k] || p[1] != spec[k])
+            return fallback;
+        k++;
+        p++;
+    }
+    return spec[k] ? fallback : f;
+}
+
+static void face_toward(Unit *a, Unit *b, Uint32 now)
+{
+    int dx = a->x - b->x, dy = a->y - b->y;
+    int fc = abs(dx) > abs(dy) ? (dx < 0 ? 2 : 1) : (dy >= 0 ? 0 : 3);
+    unit_set_facing(b, fc, now);
+}
+
+/* ------------------------------------------------------------------------ */
+/* SYS                                                                      */
+/* ------------------------------------------------------------------------ */
+
+static void sys_give_item(Game *g, const Inst *in, Uint32 now)
+{
+    Unit *u = unit_of(g, in->args[0]);
+    int item = in->args[1];
+    if (!u)
+        return;
+    int ok = 0;
+    if (item > 0 && item < item_count()) {
+        if (item_w(item, 0x2E) < 3) { /* equipment goes into the unit's pack */
+            for (int k = 0; k < 4 && !ok; k++)
+                if (u->pack[k] == 0) {
+                    u->pack[k] = (int16_t)item;
+                    ok = 1;
+                }
+        } else {
+            game_inventory_add(g, item, 1);
+            ok = 1;
+        }
+    }
+    g->flag_eq = ok;
+    const char *iname = item_name(item);
+    if (ok) {
+        play_sfx("find");
+        snprintf(S.msg, sizeof(S.msg), exe_fmt(0x45e59c, "ss", "%s\xc0\xf2\xb1o%s"), u->name[0] ? u->name : race_name(u->race), iname);
+    } else {
+        snprintf(S.msg, sizeof(S.msg), exe_fmt(0x45e5a8, "s", "%s"), iname);
+    }
+    modal(g, M_MSG, now);
+}
+
+void fs2_sys(Game *g, const Inst *in, Uint32 now)
+{
+    const int32_t *a = in->args;
+    Field *f = &g->field;
+    switch (in->sub) {
+    case 1: /* free every script-spawned sprite (precedes CLEAR_SCENE nearly everywhere) */
+        for (int k = 0; g->have_field && k < f->stage.nunits; k++)
+            if (f->stage.units[k].used && !f->stage.units[k].is_char)
+                f->stage.units[k].used = 0;
+        break;
+    case 3: { /* U I: unit flag (+0x5c/+0x60), redraw */
+        Unit *u = unit_of(g, a[0]);
+        if (u)
+            unit_refresh(u, now);
+        break;
+    }
+    case 4: /* town location a[0] enabled := a[1] (array 0x45fd40) */
+        if (a[0] >= 0 && a[0] < 16)
+            S.enabled[a[0]] = a[1] != 0;
+        break;
+    case 5: { /* U: solo scene - hide the other party members (slots 0..9) */
+        Unit *t = unit_of(g, a[0]);
+        if (!t || !g->have_field)
+            break;
+        for (int k = 0; k < PARTY_SLOTS && k < f->stage.nunits; k++) {
+            Unit *u = &f->stage.units[k];
+            if (u->used && u != t)
+                u->hidden = 1;
+        }
+        t->hidden = 0;
+        unit_refresh(t, now);
+        break;
+    }
+    case 6: /* I: current episode := Flag[I] (the port reads Flag[0] when the town needs it) */
+        break;
+    case 7: /* I: dim the main palette to 60% at speed I (scene darkening) */
+        set_fade(g, 154, a[0], now);
+        break;
+    case 8: { /* S: yes/no box, optional '+' prefix; EQ flag := answered yes */
+        const char *t = in->strs[0];
+        if (t[0] == '+')
+            t++;
+        snprintf(S.msg, sizeof(S.msg), "%s", t);
+        modal(g, M_CONFIRM, now);
+        break;
+    }
+    case 9: { /* I gold, I exp: reward + exp for the whole party (dialog 162) */
+        g->gold += a[0];
+        play_sfx("find");
+        for (int k = 0; k < PARTY_SLOTS && g->have_field; k++) {
+            Unit *u = &f->stage.units[k];
+            if (u->used && a[1] > 0)
+                unit_gain_exp(u, a[1]);
+        }
+        show_message(g, now, exe_fmt(0x45e52c, "d", UI_GOLD_FMT), a[0]);
+        break;
+    }
+    case 10: /* I: time of day 1 day / 2 night / 3 dark; 0 = leave as is (0x43cec0) */
+        if (a[0]) {
+            S.phase = a[0] == 3 ? 3 : a[0] == 2 ? 2 : 1;
+        }
+        S.anim_a = S.anim_b = 0;
+        break;
+    case 15: { /* U I: show / hide the unit's sprites */
+        Unit *u = unit_of(g, a[0]);
+        if (u)
+            u->hidden = a[1] == 0;
+        break;
+    }
+    case 16: { /* U: the party turns to face unit U */
+        Unit *t = unit_of(g, a[0]);
+        for (int k = 0; t && k < PARTY_SLOTS && k < f->stage.nunits; k++) {
+            Unit *u = &f->stage.units[k];
+            if (u->used && u != t)
+                face_toward(t, u, now);
+        }
+        break;
+    }
+    case 20: /* back to the title (game over): the port restarts from the title elsewhere */
+        break;
+    case 34: /* I: night lamp overlay on the town map */
+        S.lamp = a[0] != 0;
+        break;
+    case 37: /* U I: give item I to unit U (find sound + message) */
+        sys_give_item(g, in, now);
+        break;
+    case 38: /* I: fade the main palette to black at speed I */
+        set_fade(g, 0, a[0], now);
+        break;
+    case 44: /* I: gold reward with message */
+        g->gold += a[0];
+        play_sfx("myturn");
+        show_message(g, now, exe_fmt(0x45e5c0, "d", UI_GOLD_FMT), a[0]);
+        break;
+    case 52: /* I: Flag[I] := time of day (1 day, 2 night, 3 dark) */
+        if (a[0] >= 0 && a[0] < 26)
+            g->vars[a[0]] = (int16_t)S.phase;
+        break;
+    default:
+        /* 2 11 13 14 17 18 19 21 22-33 35 36 39-43 45-51 53-57: sprite/palette effects, screen flashes,
+         * sounds and registry flags; no state the script flow depends on (docs/fs2.md). */
+        break;
+    }
+}
+
+/* ------------------------------------------------------------------------ */
+/* Opcodes                                                                  */
+/* ------------------------------------------------------------------------ */
+
+static void enter_town(Game *g, Uint32 now)
+{
+    load_hot();
+    S.mode = M_TOWN;
+    S.t0 = now;
+    S.hover = -1;
+    if (SDL_getenv("FS2_SHOW_NAMES")) /* test aid: all name balloons from the start */
+        S.show_all = 1;
+    S.anim_t = now;
+    g->wait = WAIT_UI;
+    g->brightness = g->fade_to = g->fade_from = 256;
+    SDL_FillRect(g->ui, NULL, 0);
+    g->cur_face = 0;
+    SDL_FreeSurface(g->picture);
+    g->picture = NULL;
+    /* load Town(off+0..4): off 0 day, 10 night, 20 dark (0x43cfdd) */
+    int off = S.phase == 3 ? 20 : S.phase == 2 ? 10 : 0;
+    int n = (S.phase == 2 && S.lamp) ? 5 : 4;
+    for (int i = 0; i < 5; i++) {
+        SDL_FreeSurface(S.img[i]);
+        S.img[i] = NULL;
+        if (i >= n)
+            continue;
+        char path[48];
+        snprintf(path, sizeof(path), "BMP/Town%02d.BMP", off + i);
+        SDL_Surface *raw = video_load_bmp(path);
+        if (!raw)
+            continue;
+        int key = -1;
+        if (i > 0 && raw->format->BitsPerPixel == 8 && raw->h > 8)
+            key = ((const Uint8 *)raw->pixels)[8 * raw->pitch]; /* colour key = pixel (0,8), 0x409714 */
+        S.img[i] = video_to_argb(raw, key);
+        SDL_FreeSurface(raw);
+        if (S.img[i])
+            SDL_SetSurfaceBlendMode(S.img[i], i == 0 ? SDL_BLENDMODE_NONE : SDL_BLENDMODE_BLEND);
+    }
+}
+
+static void leave_town(Game *g)
+{
+    for (int i = 0; i < 5; i++) {
+        SDL_FreeSurface(S.img[i]);
+        S.img[i] = NULL;
+    }
+    S.mode = M_NONE;
+    set_cursor(0);
+    if (g->wait == WAIT_UI)
+        g->wait = WAIT_NONE;
+}
+
+static void town_trigger(Game *g, int idx)
+{
+    char label[24];
+    snprintf(label, sizeof(label), "%s", S.hot[idx].event_label);
+    int stage = g->vars[0]; /* Flag[0] is the episode number (SYS 6 0 copies it to 0x46f184) */
+    S.clicks[idx]++;
+    leave_town(g);
+    /* 0x43d85f: run the label in the current episode's event, else in event 0 */
+    if (game_run_event(g, stage, label) != 0 && game_run_event(g, 0, label) != 0) {
+        /* neither defines it: stay in the town */
+        enter_town(g, SDL_GetTicks());
+    }
+}
+
+/* Test-only: --autoplay picks a location itself. Preference: an enabled location whose label the episode's
+ * own event defines (story scripts), least-clicked first, lowest index (outfield) on ties; otherwise any
+ * enabled location the generic hub (event 0) defines. */
+static int autoplay_pick(Game *g)
+{
+    int best = -1, best_score = 1 << 30;
+    int stage = g->vars[0];
+    for (int tier = 0; tier < 2 && best < 0; tier++) {
+        Script *sc = script_load(tier == 0 ? stage : 0, 2);
+        if (!sc)
+            continue;
+        for (int i = 0; i < S.nhot; i++) {
+            if (!S.enabled[i] || script_find_label(sc, S.hot[i].event_label) < 0)
+                continue;
+            int score = S.clicks[i] * 16 + i;
+            if (score < best_score) {
+                best_score = score;
+                best = i;
+            }
+        }
+        script_free(sc);
+    }
+    return best;
+}
+
+int fs2_op(Game *g, const Inst *in, Uint32 now)
+{
+    const int32_t *a = in->args;
+    switch (in->op) {
+    case OP_36: /* town map mode */
+        enter_town(g, now);
+        return 1;
+    case OP_FS2_37:
+    case OP_FS2_3A: {
+        /* 37: Flag[a0] |= 1<<a1 ; 3A: EQ := Flag[a0] bit a1 set (38/39 clear/toggle exist in the exe, unused) */
+        int idx = a[0], bit = a[1];
+        if (idx < 0 || idx >= 26 || bit < 0 || bit > 15)
+            return 1;
+        if (in->op == OP_FS2_37)
+            g->vars[idx] = (int16_t)(g->vars[idx] | (1 << bit));
+        else
+            g->flag_eq = (g->vars[idx] >> bit) & 1;
+        return 1;
+    }
+    case OP_FS2_TITLE: /* S title, I show: remember "Episode:%s"; show 第N話「title」 when I != 0 */
+        snprintf(S.title, sizeof(S.title), "%s", in->strs[0]);
+        if (a[1]) {
+            modal(g, M_TITLE, now);
+        }
+        return 1;
+    case OP_FS2_3C: { /* I event, S label: run that event's label */
+        char label[48];
+        snprintf(label, sizeof(label), "%s", in->strs[0]);
+        game_run_event(g, a[0], label);
+        return 1;
+    }
+    case OP_FS2_SPEAKER:
+        snprintf(S.speaker, sizeof(S.speaker), "%s", in->strs[0]);
+        return 1;
+    case OP_FS2_OBJECTIVE: /* S: victory condition, centred message that waits for a click */
+        snprintf(S.msg, sizeof(S.msg), "%s", in->strs[0]);
+        modal(g, M_MSG, now);
+        return 1;
+    case OP_FS2_3F: { /* U: wait until the unit is idle, then refresh it */
+        Unit *u = unit_of(g, a[0]);
+        if (!u)
+            return 1;
+        if (unit_busy(u)) {
+            g->wait = WAIT_UNIT;
+            g->wait_unit = a[0];
+            g->pc--;
+        } else {
+            unit_refresh(u, now);
+        }
+        return 1;
+    }
+    default:
+        return 0;
+    }
+}
+
+const char *fs2_speaker_name(struct Game *g, int face_id)
+{
+    if (face_id == 14)
+        return S.speaker[0] ? S.speaker : NULL;
+    if (face_id >= 30) { /* unit portrait: the unit's name (0x43e957) */
+        Unit *u = g && g->have_field ? field_unit(&g->field, face_id) : NULL;
+        if (!u)
+            return NULL;
+        return u->name[0] ? u->name : race_name(u->race);
+    }
+    if (face_id < 1)
+        return NULL;
+    exe_load();
+    return exe_string_table(0x45fb0c, face_id);
+}
+
+/* ------------------------------------------------------------------------ */
+/* Modal input / update / draw                                              */
+/* ------------------------------------------------------------------------ */
+
+int fs2_town_active(const Game *g)
 {
     (void)g;
-    (void)in;
+    return S.mode != M_NONE;
+}
+
+static int hit_hover(int x, int y)
+{
+    int first = -1;
+    for (int i = 0; i < S.nhot; i++) {
+        const SDL_Rect *r = &S.hot[i].hit;
+        if (S.enabled[i] && x >= r->x && x < r->x + r->w && y >= r->y && y < r->y + r->h) {
+            first = i;
+            break;
+        }
+    }
+    return first;
+}
+
+#define BTN_W 64
+#define BTN_H 24
+
+static SDL_Rect confirm_box(void)
+{
+    return (SDL_Rect){170, 190, 300, 100};
+}
+
+static SDL_Rect confirm_btn(int yes)
+{
+    SDL_Rect b = confirm_box();
+    return (SDL_Rect){b.x + (yes ? 60 : 176), b.y + b.h - BTN_H - 12, BTN_W, BTN_H};
+}
+
+int fs2_town_event(Game *g, const SDL_Event *e)
+{
+    if (S.mode == M_NONE || e->type == SDL_QUIT)
+        return 0;
+    if (e->type == SDL_KEYDOWN && e->key.keysym.sym == SDLK_F12)
+        return 0;
+    Uint32 now = SDL_GetTicks();
+    switch (S.mode) {
+    case M_TOWN:
+        if (e->type == SDL_MOUSEMOTION) {
+            S.hover = hit_hover(e->motion.x, e->motion.y);
+            set_cursor(S.hover >= 0);
+            return 1;
+        }
+        if (e->type == SDL_MOUSEBUTTONDOWN) {
+            if (e->button.button == SDL_BUTTON_LEFT) {
+                int h = hit_hover(e->button.x, e->button.y);
+                if (h >= 0)
+                    town_trigger(g, h);
+                else
+                    S.show_all = !S.show_all; /* click on empty ground: all names (WM 0x9c63) */
+            }
+            return 1;
+        }
+        if (e->type == SDL_KEYDOWN) {
+            SDL_Keycode k = e->key.keysym.sym;
+            if (k == SDLK_F2)
+                game_open_ui(g, UIK_ROSTER, NULL, 0);
+            else if (k == SDLK_F5)
+                game_open_ui(g, UIK_SAVE, NULL, 0);
+            else if (k == SDLK_F1)
+                game_open_ui(g, UIK_LOAD, NULL, 0);
+            return 1;
+        }
+        return 0;
+    case M_MSG:
+    case M_TITLE:
+        if (e->type == SDL_MOUSEBUTTONDOWN || e->type == SDL_KEYDOWN) {
+            modal_close(g);
+            return 1;
+        }
+        return 1;
+    case M_CONFIRM:
+        if (e->type == SDL_KEYDOWN) {
+            SDL_Keycode k = e->key.keysym.sym;
+            if (k == SDLK_y || k == SDLK_RETURN) {
+                g->flag_eq = 1;
+                modal_close(g);
+            } else if (k == SDLK_n || k == SDLK_ESCAPE) {
+                g->flag_eq = 0;
+                modal_close(g);
+            }
+        } else if (e->type == SDL_MOUSEBUTTONDOWN && e->button.button == SDL_BUTTON_LEFT) {
+            SDL_Point p = {e->button.x, e->button.y};
+            SDL_Rect y = confirm_btn(1), n = confirm_btn(0);
+            if (SDL_PointInRect(&p, &y)) {
+                g->flag_eq = 1;
+                modal_close(g);
+            } else if (SDL_PointInRect(&p, &n)) {
+                g->flag_eq = 0;
+                modal_close(g);
+            }
+        }
+        (void)now;
+        return 1;
+    default:
+        return 0;
+    }
+}
+
+void fs2_town_update(Game *g, Uint32 now)
+{
+    switch (S.mode) {
+    case M_TOWN: {
+        /* animation clock: one step per 50 ms (0x43d9ef) */
+        while ((Sint32)(now - S.anim_t) >= 50) {
+            S.anim_t += 50;
+            S.anim_b = (S.anim_b + 1) % 30;
+            S.anim_a = (S.anim_a + 1) % 15;
+            if (S.anim_b == 2 || S.anim_b == 4)
+                S.anim_b++;
+        }
+        if (g->autoplay && now - S.t0 > 900) {
+            int pick = autoplay_pick(g);
+            if (pick >= 0) {
+                fprintf(stderr, "[fs2] autoplay (test-only): town location %d '%s'\n", pick, S.hot[pick].event_label);
+                town_trigger(g, pick);
+            } else {
+                S.t0 = now; /* nothing enabled yet */
+            }
+        }
+        break;
+    }
+    case M_MSG:
+        if (g->fast || (g->autoplay && now - S.t0 > 1200))
+            modal_close(g);
+        break;
+    case M_TITLE:
+        if (g->fast || now - S.t0 > (g->autoplay ? 1500u : 2500u))
+            modal_close(g);
+        break;
+    case M_CONFIRM:
+        if (g->fast || (g->autoplay && now - S.t0 > 600)) {
+            g->flag_eq = 1; /* test-only: answer yes */
+            modal_close(g);
+        }
+        break;
+    default:
+        break;
+    }
+}
+
+static void draw_box(SDL_Surface *dst, SDL_Rect r)
+{
+    SDL_FillRect(dst, &r, 0xFFE8E8F0u);
+    SDL_Rect in = {r.x + 2, r.y + 2, r.w - 4, r.h - 4};
+    SDL_FillRect(dst, &in, 0xFF182050u);
+    SDL_Rect in2 = {r.x + 4, r.y + 4, r.w - 8, r.h - 8};
+    SDL_FillRect(dst, &in2, 0xFF202C78u);
+}
+
+static void draw_text_centered(SDL_Surface *dst, int cx, int y, const char *s, int size, uint32_t col)
+{
+    TextStyle st = text_style_default();
+    st.size = size;
+    st.color = col;
+    st.effect = TEXT_SHADOW;
+    st.effect_color = 0x101010u;
+    int w = text_measure((const uint8_t *)s, (int)strlen(s), &st, NULL);
+    if (w > 620) {
+        st.size = size * 620 / w;
+        w = text_measure((const uint8_t *)s, (int)strlen(s), &st, NULL);
+    }
+    text_draw(dst, cx - w / 2, y, (const uint8_t *)s, (int)strlen(s), &st);
+}
+
+static void draw_town(SDL_Surface *dst)
+{
+    if (S.img[0])
+        SDL_BlitSurface(S.img[0], NULL, dst, NULL);
+    int fr = S.anim_a / 3; /* 0..4 */
+    if (S.img[1]) { /* water, 112x64 frames, 2 columns, at (528,0) */
+        SDL_Rect src = {(fr / 3) * 112, (fr % 3) * 64, 112, 64};
+        SDL_Rect d = {528, 0, 0, 0};
+        SDL_BlitSurface(S.img[1], &src, dst, &d);
+    }
+    if (S.img[2]) { /* ship, 288x160 frames, at (352,320) */
+        SDL_Rect src = {(fr / 3) * 288, (fr % 3) * 160, 288, 160};
+        SDL_Rect d = {352, 320, 0, 0};
+        SDL_BlitSurface(S.img[2], &src, dst, &d);
+    }
+    if (S.img[4]) { /* night lamps, 128x128 frames, 3 columns, at (496,160) */
+        int c = S.anim_b;
+        int lf = c < 11 ? 5 - abs(c - 5) : 0;
+        SDL_Rect src = {(lf % 3) * 128, (lf / 3) * 128, 128, 128};
+        SDL_Rect d = {496, 160, 0, 0};
+        SDL_BlitSurface(S.img[4], &src, dst, &d);
+    }
+    if (S.img[3]) { /* name balloons of the hovered (or all) enabled locations */
+        for (int i = 0; i < S.nhot; i++) {
+            if (!S.enabled[i] || !(S.show_all || i == S.hover))
+                continue;
+            SDL_Rect src = S.hot[i].label;
+            SDL_Rect d = {src.x, src.y, 0, 0};
+            SDL_BlitSurface(S.img[3], &src, dst, &d);
+        }
+    }
+}
+
+void fs2_town_draw(Game *g, SDL_Surface *dst, Uint32 now)
+{
     (void)now;
-}
-
-int fs2_op(struct Game *g, const Inst *in, Uint32 now)
-{
     (void)g;
-    (void)in;
-    (void)now;
-    return 0;
-}
-
-int fs2_town_active(const struct Game *g)
-{
-    (void)g;
-    return 0;
-}
-
-int fs2_town_event(struct Game *g, const SDL_Event *e)
-{
-    (void)g;
-    (void)e;
-    return 0;
-}
-
-void fs2_town_update(struct Game *g, Uint32 now)
-{
-    (void)g;
-    (void)now;
-}
-
-void fs2_town_draw(struct Game *g, SDL_Surface *dst, Uint32 now)
-{
-    (void)g;
-    (void)dst;
-    (void)now;
+    switch (S.mode) {
+    case M_TOWN:
+        draw_town(dst);
+        break;
+    case M_MSG: {
+        TextStyle st = text_style_default();
+        st.size = 16;
+        int w = text_measure((const uint8_t *)S.msg, (int)strlen(S.msg), &st, NULL);
+        if (w > 560)
+            w = 560;
+        SDL_Rect r = {(SCREEN_W - (w + 48)) / 2, 200, w + 48, 56};
+        draw_box(dst, r);
+        draw_text_centered(dst, SCREEN_W / 2, r.y + 18, S.msg, 16, 0xFCFCFC);
+        break;
+    }
+    case M_TITLE: {
+        char l1[64], l2[96];
+        snprintf(l1, sizeof(l1), "\xb2\xc4%d\xb8\xdc%s", g->vars[0], g->vars[0] == 17 ? "(Judgement Day)" : "");
+        snprintf(l2, sizeof(l2), "\xa1u%s\xa1v", S.title);
+        draw_text_centered(dst, SCREEN_W / 2, 170, l1, 40, 0xFCFCFC);
+        draw_text_centered(dst, SCREEN_W / 2, 230, l2, 48, 0xFCDC98);
+        break;
+    }
+    case M_CONFIRM: {
+        SDL_Rect b = confirm_box();
+        draw_box(dst, b);
+        draw_text_centered(dst, b.x + b.w / 2, b.y + 22, S.msg, 16, 0xFCFCFC);
+        for (int yes = 1; yes >= 0; yes--) {
+            SDL_Rect r = confirm_btn(yes);
+            SDL_FillRect(dst, &r, 0xFFE8E8F0u);
+            SDL_Rect in = {r.x + 1, r.y + 1, r.w - 2, r.h - 2};
+            SDL_FillRect(dst, &in, 0xFF4A5090u);
+            draw_text_centered(dst, r.x + r.w / 2, r.y + 4, yes ? UI_YES : UI_NO, 16, 0xFCFCFC);
+        }
+        break;
+    }
+    default:
+        break;
+    }
 }

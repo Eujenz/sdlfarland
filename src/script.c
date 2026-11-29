@@ -6,6 +6,7 @@
 #include <string.h>
 
 #include "res.h"
+#include "fs2.h"
 
 /* Argument grammar for FS1 (from FS.EXE, tools/re/evdis.py): I int, S string,
  * L string only if first int != 0. Index = opcode. */
@@ -139,9 +140,11 @@ static int decode_one(Rd *r, Inst *in, int game)
         return 0;
     if (op == OP_SYS) {
         in->sub = (int16_t)rnum(r);
-        if (game == 1 && in->sub >= 1 && in->sub < 56 && SUB1[in->sub]) {
-            for (const char *k = SUB1[in->sub]; *k; k++)
-                if (*k == 'I')
+        const char *shape = game == 1 ? (in->sub >= 1 && in->sub < 56 ? SUB1[in->sub] : NULL)
+                                      : fs2_sys_shape(in->sub);
+        if (shape) {
+            for (const char *k = shape; *k; k++)
+                if (*k == 'I' || *k == 'U')
                     push_int(in, rnum(r));
                 else
                     push_str(in, rstr(r));

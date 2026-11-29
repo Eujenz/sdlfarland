@@ -20,4 +20,10 @@ int fs2_town_event(struct Game *g, const SDL_Event *e);
 void fs2_town_update(struct Game *g, Uint32 now);
 void fs2_town_draw(struct Game *g, SDL_Surface *dst, Uint32 now);
 
+/* Exact FS2 SYS argument shape for sub 1..57 (I int, U unit id int, S string), NULL if unknown.
+ * script.c can use it instead of its boundary heuristic (docs/fs2.md section 2). */
+const char *fs2_sys_shape(int sub);
+/* Speaker name shown above a portrait (FS2 table 0x45fb0c; face 14 = name set by op 3D; face >= 30 = that unit's name), or NULL. */
+const char *fs2_speaker_name(struct Game *g, int face_id);
+
 #endif
