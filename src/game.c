@@ -346,10 +346,24 @@ static void run(Game *g, Uint32 now)
             break; /* TODO: volume fade (0F a b) */
         case OP_LOAD_MAP:
             if (!g->have_field) {
+                /* keep units restored by game_load (the Restart script loads
+                 * the map first; field_load would clear the unit table) */
+                static Stage kept;
+                kept = f->stage;
                 memset(f, 0, sizeof(*f));
                 f->script_mode = 1;
-                if (field_load(f, a[0], -1) == 0)
+                if (field_load(f, a[0], -1) == 0) {
                     g->have_field = 1;
+                    f->stage = kept;
+                    f->stage.nunits = MAX_UNITS;
+                    for (int k = 0; k < MAX_UNITS; k++) {
+                        Unit *u = &f->stage.units[k];
+                        if (!u->used || !u->is_char)
+                            continue;
+                        int v = u->id != 10 && u->id < 30 && u->race != 66 && u->race != 71 && u->race != 72;
+                        unit_set_variant(f, u, v ? 'V' : 'A', now);
+                    }
+                }
             } else {
                 field_load_map(f, a[0]);
             }
