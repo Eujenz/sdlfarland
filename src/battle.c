@@ -489,23 +489,39 @@ static void auto_party_plan(Game *g, Unit *u, AiPlan *p)
     for (int i = 0; i < n * n; i++)
         dist[i] = -1;
     int qh = 0, qt = 0;
+    static const int DX[4] = {0, 1, -1, 0}, DY[4] = {1, 0, 0, -1};
+    int climb = race_w(u->race, 0x3a), drop = race_w(u->race, 0x3c);
+    /* goals: walkable tiles next to a hostile with |dh| <= 4 (melee reach) */
     for (int k = PARTY_SLOTS; k < BATTLE_SLOTS; k++) {
         Unit *e = &f->stage.units[k];
-        if (e->used && e->hp > 0 && e->mode != 7 && units_hostile(u, e) && e->x >= 0 && e->y >= 0 && e->x < n &&
-            e->y < n) {
-            dist[e->y * n + e->x] = 0;
-            queue[qt++] = e->y * n + e->x;
+        if (!(e->used && e->hp > 0 && e->mode != 7 && units_hostile(u, e)))
+            continue;
+        const MapCell *ec = map_cell(m, e->x, e->y);
+        for (int d = 0; d < 4; d++) {
+            int gx = e->x + DX[d], gy = e->y + DY[d];
+            const MapCell *gc = map_cell(m, gx, gy);
+            if (!gc || gc->attr0 || gc->attr1 || !ec || abs(gc->height - ec->height) > 4)
+                continue;
+            if (dist[gy * n + gx] < 0) {
+                dist[gy * n + gx] = 0;
+                queue[qt++] = gy * n + gx;
+            }
         }
     }
-    static const int DX[4] = {0, 1, -1, 0}, DY[4] = {1, 0, 0, -1};
+    /* backwards BFS: predecessor a of b is valid if the step a->b respects
+     * the race's climb/drop limits */
     while (qh < qt) {
         int c = queue[qh++], cx = c % n, cy = c / n;
+        const MapCell *bc = map_cell(m, cx, cy);
         for (int d = 0; d < 4; d++) {
             int nx = cx + DX[d], ny = cy + DY[d];
             if (nx < 0 || ny < 0 || nx >= n || ny >= n || dist[ny * n + nx] >= 0)
                 continue;
             const MapCell *mc = map_cell(m, nx, ny);
-            if (!mc || mc->attr0 || mc->attr1)
+            if (!mc || mc->attr0 || mc->attr1 || !bc)
+                continue;
+            int dh = bc->height - mc->height; /* climbing from a=mc to b=bc */
+            if (dh > climb || -dh > drop)
                 continue;
             dist[ny * n + nx] = dist[c] + 1;
             queue[qt++] = ny * n + nx;
@@ -568,7 +584,18 @@ static void begin_player_phase(Game *g, Uint32 now)
     Field *f = &g->field;
     b->turn++;
     if (b->auto_party && b->turn > 60) {
-        fprintf(stderr, "autobattle: stalemate after 60 turns\n");
+        fprintf(stderr, "autobattle: stalemate after 60 turns; remaining enemy-side units:\n");
+        for (int k = PARTY_SLOTS; k < BATTLE_SLOTS; k++) {
+            const Unit *e = &f->stage.units[k];
+            if (e->used && e->hp > 0 && e->mode != 1 && e->mode != 7)
+                fprintf(stderr, "  slot %d id %d race %d mode %d state %d hp %d at (%d,%d) hidden %d\n", k, e->id,
+                        e->race, e->mode, e->state, e->hp, e->x, e->y, e->hidden);
+        }
+        for (int k = 0; k < PARTY_SLOTS; k++) {
+            const Unit *e = &f->stage.units[k];
+            if (e->used)
+                fprintf(stderr, "  party id %d hp %d state %d at (%d,%d)\n", e->id, e->hp, e->state, e->x, e->y);
+        }
         b->result = -1;
         b->state = BS_DONE;
         return;

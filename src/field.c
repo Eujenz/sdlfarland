@@ -89,8 +89,14 @@ static void unit_idle(Unit *u, Uint32 now)
 
 void unit_refresh(Unit *u, Uint32 now)
 {
-    if (u->is_char)
-        unit_idle(u, now);
+    if (!u->is_char)
+        return;
+    /* The reload (FS.EXE 0x4366a8 -> 0x435ee0) always sets the body and
+     * shadow sprites visible (0x433c31(sprite, 1)), so a unit hidden by
+     * SYS 5 reappears on 1F / WAIT_UNIT / CLEAR_SCENE (EVENT02 princess). */
+    if (!(u->state == ST_HIDDEN && u->mode != 7))
+        u->hidden = 0;
+    unit_idle(u, now);
 }
 
 void unit_set_facing(Unit *u, int facing, Uint32 now)
@@ -133,6 +139,7 @@ static void unit_setup(Field *f, Unit *u, Uint32 now)
         return;
     }
     u->is_char = 1;
+    u->hidden = 0; /* (re)loaded units are visible (party slots keep old flags) */
     char letter = 'A';
     if (f->script_mode && u->id != 10 && u->id < 30 && u->race != 66 && u->race != 71 && u->race != 72)
         letter = 'V';

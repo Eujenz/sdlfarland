@@ -1,0 +1,287 @@
+# System UI of FS.EXE: title, menu bar, dialogs, shops, credits
+
+Reverse-engineered from FS1 `FS.EXE` (addresses are FS1 unless marked FS2) with `tools/re/` and a dialog/menu
+dumper (the `.rc` data is in the PE resources, see section 1). Confidence tags: **[H]** read from code or data,
+**[M]** inferred from code shape, **[L]** guess. Resource ids are decimal (hex in brackets where the code uses hex).
+Long Big5 strings are referenced by resource id or address, not copied; `src/ui_strings.h` already holds the
+big tables (stage titles 0x44e48c, victory conditions 0x44e56c).
+
+Key corrections to earlier notes:
+* **Op 0x31 "PARTY_SELECT" is the SHOP.** It opens dialog 150 "物品目錄" (item catalogue) with the int list as ITEM
+  indices. There is no unit-selection dialog behind it; the unit chooser is the sub-dialog 152 "who buys" (5.2).
+* **FS1 has no title menu.** `TITLE.BMP` is a logo; the save-slot dialog (143) pops up over it and its
+  "重新開始" button is New Game (2.2).
+* The hub labels `guild inn weapon store church outfield goodnight ...` exist only in **FS2** `event00..17`
+  (FS1 EVENT03 has `begin battle99 beat99 complete restart`; its shop is inline in `begin`). FS2 hubs go through
+  the town-map mode (6.2).
+
+## 1. Resources and shared helpers
+
+Menu 103, accelerator 106, dialogs 107 109 117 118 119 121 124 126 143 144 145 147 150-154 156. Fonts in all
+dialogs: 新細明體 (size 9-12; 150 uses 華康新儷中黑). Controls are Win32 standard plus owner-draw list boxes
+(style 0x...0111 = LBS_OWNERDRAWFIXED); the engine paints rows itself (item name, price, HP bars ...) from its
+own bitmaps, so a port draws rows itself. Dialog units are 1/4 char-width x 1/8 char-height; a port can scale by
+about 1.5 px/unit for 12 px text.
+
+| id | hex | title / purpose | proc | opened by |
+|---|---|---|---|---|
+| 107 | 0x6b | 角色一覽 unit roster, modeless | 0x43addb | menu 40010 (F2), 0x416151 |
+| 109 | 0x6d | 環境設定 in-game options | 0x415bbf | menu 40012 (F11) |
+| 117 | 0x75 | unit status panel (modeless child, no caption) | 0x43898e | roster, right click |
+| 118 | 0x76 | consumable inventory / sell panel | 0x43a58a | roster tab 道具 |
+| 119 | 0x77 | equipment + pack panel | 0x4393fa | roster tab 裝備 |
+| 121 | 0x79 | magic/ability list panel | | roster tabs 特技/能力 |
+| 124 | 0x7c | 選擇關卡 stage select | | **never opened (dead)** |
+| 126 | 0x7e | 確認 yes/no box (是 = 6, 否 = 7) | 0x43df4a | helper 0x43df26(text) |
+| 143 | 0x8f | 選擇進度 save/load slots | 0x43bbd9 | SaveGame/LoadGame, see `docs/formats/save.md` |
+| 144/145 | 0x90/0x91 | unit detail (id 10 or >= 30 -> 144, else 145) | 0x43c7cf | 0x43c777 |
+| 147 | 0x93 | 選擇音源 | | dead (replaced by 109/156) |
+| 150 | 0x96 | 物品目錄 shop | 0x40e862 | op 0x31 |
+| 151 | 0x97 | 請問要買幾個呢？ quantity | 0x40f787 | shop buy (consumable) |
+| 152 | 0x98 | 請問是誰要買呢？ who buys | 0x40ef23 | shop buy (equipment) |
+| 153 | 0x99 | 請問要賣幾個呢？ sell quantity | 0x43ab79 | dialog 118 |
+| 154 | 0x9a | 偵錯情報 debug log | 0x43cfcc | debug only |
+| 156 | 0x9c | 神奇傳說的環境設定 launch settings | 0x4217e1 | startup |
+
+Helpers: `0x43df26(text)` = modal yes/no (dialog 126) returning 6/7; `0x43e614(kind, text)` = modal info message
+(kind 0/4); `0x43dc46(kind, name)` builds a path (docs/engine-exe.md 1.2); `0x409df0` plays a WAVE.
+Sound effects used by UI: `register` (cash register, every purchase and sale), `meter`, `find`, `levelup`.
+
+## 2. Startup and title flow
+
+### 2.1 Launch settings (dialog 156) [H]
+Shown once before the window exists (WinMain 0x421bbe). Controls: 全畫面顯示 ON/OFF (1092/1093), 使用音源
+MIDI / CD-DA (1090/1091), 效果音 ON/OFF (1094/1095), static 1096 (a hint line), 確定 / 取消. 取消 exits the
+program. Results go to the registry (`FullScreenMode`, `MusicDevice`, `SilenceEffect`). A port replaces this
+with command-line / config.
+
+### 2.2 Title screen [H]
+1. `bmp\title.bmp` (640x480, the "FARLAND SAGA ファーランド サーガ" logo with angels and shield on a map; palette
+   entries 0x20..0xCF are installed from it) is blitted to the back buffer and presented. Mode word 0x45de6c := 1.
+2. If a stored event number (0x45cf8c) is > 0 (registry-restored debug path) `begin` of that event runs (0x421d25).
+3. Otherwise the field handler 0x41b484 sees event 0 and calls **LoadGame(-1)**, i.e. dialog 143 in load mode
+   on top of the title. Its outcomes (0x43c590):
+   * select a slot + **確定(&D)** (id 1): load the file, restore the scene via label `Restart` (save.md).
+     Empty slots cannot be loaded (button disabled in load mode).
+   * **取消(&C)** (id 2) -> result -1 -> `DestroyWindow`: **quit**.
+   * **重新開始(&I)** (id 3) -> result -2 = **New Game**: clears the 50 unit slots (0x1838 bytes at 0x463840),
+     **gold := 200**, unloads the map (0x414a8e(-1)), event := 1, turn := 0, runs **EVENT01 `begin`**.
+     (The inventory array is not cleared here; `0x438177` resets state; EVENT01 `16 1 6` then grants items.)
+   A load failure raises the yes/no retry box 126.
+4. Menu 系統 > 讀取 (F1, command 40028) calls LoadGame(-1) at any time the UI is idle, and 儲存 (F5, 40029) calls
+   SaveGame(-1); on success it plays `find` and shows the message string 0x44d7c4 ("已經儲存了").
+5. After a battle defeat `complete`/`GAMEOVER` goes to EVENT99 `gameover` (picture `gameover`, then the title flow
+   again). Script `PICTURE "title" n` re-shows the logo (op 0x20 `title 1` = 128 ms fade).
+No "options" or "quit" item exists on the title itself: options = F11 (dialog 109), quit = 取消 / Alt+F4.
+
+### 2.3 In-game options (dialog 109, F11) [H]
+Checkboxes (registry names in `engine-exe.md` 1.2): 將左鍵改為右鍵 `ExchangeButton`, 不執行縮放處理 `DisableZoom`,
+不執行色彩效果 `DisablePaletteAnime`, 不執行特殊效果 `DisableEffectAnime`, group 不執行戰鬥效果: 我方
+`DisableBattleFriend` / 敵人 `DisableBattleEnemy`; group 選擇音源: MIDI (1090) / CD-DA (1091). OK stores, cancel keeps.
+Ported equivalent: a settings screen with the same six toggles (swap mouse buttons, no zoom, no palette fx, no
+special fx, skip friendly/enemy battle animation) + music device.
+
+## 3. Menu bar and accelerators (menu 103, accelerator 106)
+
+Handler: main window WM_COMMAND 0x41785x; most commands are ignored unless the UI-state word 0x45cfdc == 0 (idle
+player phase, not mid-animation).
+
+| menu item | cmd | key | behaviour |
+|---|---|---|---|
+| 地圖 > 角色一覽 | 40010 | F2 | opens roster dialog 107 (modeless), 0x416151 (0x4161f4 when fullscreen) |
+| 地圖 > 整體地圖 | 40030 | F3 | toggles whole-map (satellite) view 0x41418a/0x4141a4; stored as `SatelliteView` |
+| 地圖 > 回合結束 | 40009 | F10 | yes/no box "您確定要結束回合嗎？" (0x44d7d0); yes -> ends the player phase (enemy phase) |
+| 地圖 > 全畫面顯示 | 40003 | F4 | toggles full-screen (WndProc 0x422657) |
+| 地圖 > 過關條件 | 40032 | - | info message with `objective[event_no]` (table 0x44e56c, e.g. "打倒剛多！") |
+| (hidden accel) next unit | 40033 | F8 | selects the next player unit that can still act (slots 0..9, id != 0, state not in {1,3,4,5,8}, and not both moved+acted), centres on it and opens its action popup. None left: message 0x44d7a0 ("沒有可行動的角色") + `meter` sound, then posts 40009 |
+| 系統 > 讀取 | 40028 | F1 | LoadGame(-1) (dialog 143) |
+| 系統 > 儲存 | 40029 | F5 | SaveGame(-1) |
+| 系統 > 環境設定 | 40012 | F11 | dialog 109 |
+| 系統 > 結束遊戲 | 40004 | Alt+F4 / F12 | quit |
+| Esc | 7 | Esc | closes the front dialog/popup (generic IDNO) |
+| 道具 > 販賣 / 販賣 > 真的要賣呢？ / 還是不賣 | 1025 / 40018 / 40019 | - | context popups of the sell panels |
+| 魔法1: 施魔法 / 不施魔法; 魔法2: 沒有施魔法的對象 / 不施魔法 | 40024 / 40025 / 40027 | - | context popups after choosing a spell target |
+| 偵錯 (debug) 無敵 / 富人 / 強制過關 / 恢復回合 / 地圖情報 | 40022 / 40031 / 40020 / 40026 / 40021 | Ctrl+I, Ctrl+Z | only active when debug word 0x45cfcc != 0: 富人 = gold 999999, 無敵 = all party level 99, 強制過關 = jump to `complete`; ignore |
+
+The battle popup menus (right click a unit: `<name>的行動`, `<name>的魔法/特技`, ...) are in `docs/battle.md` 10.
+
+## 4. Unit information dialogs
+
+* **Roster 107** (模less, 266x203 du): owner-draw list 1002 (party units, one row each: portrait/name/level/HP),
+  tab control 1022 with tabs **能力, 裝備, 特技, 道具**, buttons 移動 (1004: scroll the map to the selected unit)
+  and 關閉 (1005). Each tab swaps in a child panel: 117 (stats), 119 (equipment), 121 (spell list), 118 (items). [M]
+* **Status panel 117** (and 144/145): portrait frame 1011 (face bitmap), name 1008, class/race line 1010, labels
+  體力(HP) 魔力(MP) 攻擊力 防禦力 智力 抗魔力 敏捷度 with value cells 1014..1020 formatted `%3d/%3d` for HP/MP and
+  `%3d(%c%2d)` (value, buff sign, buff amount = unit +0x2e..+0x36 base plus +0x4c..+0x54 temp) for the five
+  stats; 屬性 (element affinities) 1029..1031 with colour swatches 1044/1046/1048 (RACE element words); 經驗值
+  1032 `%5d`; level 1033 `L%d`. 144 (small, for id 10 / >= 30 monsters) adds 狀態 1034 (state text) and a
+  description box 1068 (RACECOM text); 145 (party/named units) has no description but the equipment text in 1068.
+* Source records: runtime unit 0x7c bytes (docs/battle.md section 3), RACE (name, base stats), ITEM names for the
+  four equipment slots +0x14..+0x1a.
+
+## 5. Shops, inventory, equipment
+
+### 5.1 Op 0x31 (alias PARTY_SELECT, really SHOP) [H]
+`31 id1 id2 ... 0`: ints read by 0x40e7db until a value <= 0 (ids >= 100 use the 0x80 int32 escape). `DialogBoxParam`
+res 150, proc 0x40e862, modal; the script resumes after it closes. Examples: FS1 EVENT03 `begin`
+(`1 3 7 10 11 12 20 21 22 40 41 42 60 61 62 100 101 102`), FS2 event00 `show_weapon*`/`show_item*` (the list
+grows with script variable #0 = chapter: `VAR_CMP 0 n / IF_LT_GOTO` chains, then `31 ...`, `RETURN`).
+
+Dialog 150 layout: header row (0x44d38c, "名稱 ... 價格"), owner-draw list 1082 of **10 rows max** (the list is padded
+with empty rows up to 10; each row = ITEM name + price `%6d` = ITEM +0x14), prompt text 1077 (item description from
+ITEMCOM for the selected row, otherwise a prompt), 持有金 label + gold 1080 (`SetDlgItemInt(gold)`), buttons
+**購買(&B)** (id 2; **disabled when price > gold**) and **走出商店(&R)** (id 1078). Double-clicking a row = 購買.
+走出商店 asks the yes/no box "您確定要走出商店嗎？" (0x44d3b4) and ends the dialog on yes.
+
+### 5.2 Buying [H]
+* Item class (ITEM word +0x2e): 0 weapon, 1 armour, 2 accessory (the three "equipment" classes), 3 = consumable/other.
+* Class != 3 -> dialog **152 "請問是誰要買呢？"**: a list (1099) of the party members (unit slots 0..8 with id != 0);
+  a row is enabled only if the unit has a free **pack slot** (4 u16 at unit +0x1c, +0x1e, +0x20, +0x22). The right
+  box (1100) shows 現在的持有品: weapon / armour / accessories / pack items joined with line breaks. **買了！**
+  (OK): play `register`, `AddItem(unit, item, 1)`, gold -= price.
+* Class == 3 -> dialog **151 "請問要買幾個呢？"**: numeric edit 1073 (qty), 持有金 1076, 金額 1077 = qty x price (updates on
+  EN_CHANGE); 買了！ is disabled when total > gold. OK: `register`, `AddItem(NULL, item, qty)`, gold -= qty x price.
+* `AddItem(unit, item, n)` (0x436a43): class 0-2: needs the unit, writes the item into its first free pack slot,
+  returns 0 (fails, nothing charged) if all four are used. Class >= 3: finds the stack with that item (80 entries of
+  `{i16 item, i16 count}` at 0x462c98, item 0 = free) else the first free entry; fails if none or if
+  `count + n > 99`. `RemoveItem(item, n)` (0x436b89) subtracts and frees the entry at <= 0 (ignores equipment classes).
+  Script op 0x16 `item count` uses the same function (equipment goes to unit slot 1's pack).
+* Gold: `AddGold(delta)` 0x4369cd clamps to 0..999999 and returns the total; `AddGold(0)` reads it.
+
+### 5.3 Selling and equipping [H]
+* **Consumables**: panel 118 (tab 道具; header 0x44ee48 "名稱 ... 件數"): list of the 80-entry inventory (name + `%2d`),
+  prompt "連續按兩下滑鼠鈕即可販賣", 販賣(&S) button (1089), gold 1085. Selecting a row and 販賣 / double-click opens
+  dialog **153** (qty edit 1086, 持有金 1087, 金額 1088): proceeds = **qty x ITEM +0x14 (full price, no halving)**
+  [H: code at 0x43acc4 multiplies, no shift]. OK: `register`, `RemoveItem(item, qty)`, gold += proceeds (clamped).
+* **Equipment panel 119** (武器 combo 1035, 防具 1036, 裝備1 1037, 裝備2 1034 = the four unit slots +0x14..+0x1a, and a
+  持有物 list 1032 = the four pack slots). Double-click / right-click an entry opens a popup:
+  * pack item: **裝備(&E)** (cmd 40016) enabled only if `ITEM.mask(+0x36) == 0 || (mask >> (unit_id-1)) & 1`
+    (a bit per unit id 1..9; 0 = anyone, matches the descriptions 所有的人都可以裝備 / 只適於女性); disabled text
+    此項無法裝備. Equipping swaps with the slot of the item's class (weapon -> +0x14, armour -> +0x16, accessory ->
+    first free of +0x18/+0x1a else swap). **用%d販賣(&S)** (40017) sells for **ITEM price / 2**, plays `register`.
+    **交給%s** passes the item to another party member (needs a free pack slot there; otherwise "%s的持有物已滿").
+  * equipped slot: **解開(&R)** (40015) unequips into the pack; if the pack is full the entry is disabled with
+    因持有物已滿所以解不開.
+* Hover/selection descriptions come from ITEMCOM.DAT; the stat deltas appear in the bottom text 1026.
+
+### 5.4 Inn, church, guild, saving
+* **FS1**: no inn/church screens. Healing is automatic: op 0x1D PLAYER_PHASE sets HP := max, MP := max/2 for every
+  unit at each stage start (script-semantics 9.2). Saving = F5 / autosave (slot 30 in PLAYER_PHASE, slot 31 each
+  player phase, 0x41b5a1). Shop scenes are linear `begin` scripts (EVENT03 etc. with `SYS 13 U` = clerk animation:
+  plays `sale1` if the local date is before 1996-11-05 22:00 (0x44d330), else `sale2`).
+* **FS2** (hub, 6.2): `inn` = a scene, `goodnight` = `SYS 8 "+<text>"` yes/no (dialog 126; result in the compare flag)
+  then `rest_in_peace` fades out and runs `FS2_3C 2 begin` (next story event, day advances); `church` / `guild` /
+  `weapon` / `store` are small scenes that end with `GOTO town` (or `weapon_buy` / `store_buy` = `31` shop + `RETURN`).
+  Script variable #2 tracks the story phase (event01 compares it with 1/2/3 for welcome / work / closed), and `town`
+  branches on variable #1 (set by `SYS 52`) to the `day` / `night` / `dark` pictures `Town00 / Town10 / Town20`.
+No separate "church revive" or "inn price" UI exists.
+
+## 6. Town hub (FS2)
+
+### 6.1 Ops involved
+`PICTURE "TownNN" fade` (FS2 0x43d071 loads `bmp\Town%02d.bmp`), `OP36` (0x36), `FS2_3C ev "label"`, `SYS 4 n 0/1`
+(enable location n), `SYS 52 n`, `SYS 1` (time-of-day), `SYS 8 "+text"`.
+* `FS2_3C a "label"` (handler 0x412dd2 -> 0x410460): jump to **EVENT a, label** (`FS2_3C 0 "town"`, `2 "begin"`).
+* `OP36` (handler 0x412aa4): frees the script buffer and enters **town-map mode** (word 0x47020c := 9, cursor
+  handling, `0x43cf45(1)`); the script resumes only through a location click.
+
+### 6.2 Town map mode (FS2 0x43cff8..0x43d900) [M]
+The `Town%02d` picture is the background; 16 hotspots (struct stride 0x28 at 0x45fda0: RECT + enabled flag +
+label ptr) are hit-tested with `PtInRect` on mouse move; the cursor becomes a hand (cursor 0xa1) over an enabled
+spot, the location name is shown; a click posts WM_COMMAND(index) which sets mode 1 and runs `EVENT[current] label`
+of that location. `SYS 4 n 1` enables location n. Location table (label, display name), FS2 string table
+0x460024, index = n:
+
+0 outfield 往郊外, 1 inn 旅館, 2 guild 公會, 3 weapon 武器店, 4 store 雜貨店, 5 church 教堂, 6 cemetery 墓地,
+7 harbor 港口, 8 cafe 咖啡「Love&&Peace」, 9 macdogal 馬克多卡路的家, 10 smith 打鐵舖, 11 depot 倉庫, 12 lighthouse
+燈台, 13 farm 農田, 14 backdoor 後門. Event scripts define whichever labels they support (`event00` defines the
+generic shops; other events override `guild`, `inn`, `weapon`, ... for the story).
+Town-map WM_COMMANDs seen at 0x43d6xx: whole-map toggle, full-screen, a `find` hint (wave `find` + message 0x46014c), Esc.
+
+## 7. Menu-less crawl screens: OPENING.TXT, ENDING.TXT, STAFFLST.TXT, FS2 STAFF.LST
+
+### 7.1 Op 0x34 STAFF_ROLL n (handler 0x40e4cf) [H]
+Calls `0x445fd7(n)` and switches the game mode word to **8** (credits handler 0x442fbb). n in 0..11 selects
+`(group g, sub s)` from the word table at 0x44f6d8:
+
+| n | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| (g,s) | 0,0 | 1,0 | 1,1 | 2,1 | 2,2 | 3,0 | 3,1 | 3,2 | 4,0 | 5,0 | 6,0 | 7,0 |
+
+Handlers by group (0x443787 g1, 0x444211 g2, 0x444745 g3, 0x444c9c g4, 0x444f7a g5, 0x44508b g6, 0x445e03 g7;
+g0 = 0x44338c). Used by FS1 scripts: EVENT14 (n=8,1,2), EVENT15 (3,4), EVENT18 (10), EVENT26 (5,6,7,9), EVENT50 (11);
+FS2 event00 `begin` uses n=0. Each is a **hard-coded timeline** (millisecond keyframes tested with 0x44390a(ms),
+4 picture layers + 1 text layer, layer motions 0x43fb36, fades 0x43f583, BGM/WAVE) over the pictures named in
+**GRPLIST.DAT**. The mode ends (script continues, mode 4) when the handler returns 0; a click does not skip it
+(the cursor is set to the hourglass 0x7f81).
+* g0 (n=0): **opening crawl**: `OPENING.TXT`, background `V_OP0_01`, switched to `V_OP0_02` at the "/M" mark.
+* g1 (n=1,2) / g2 (n=3,4) / g3 (n=5,6,7) / g4 (n=8): story visual sequences (`V_010_*`/`V_011_*`, `V_02x_*`, `V_03x_*`,
+  `V_040_*`; a `_BG` picture plus numbered overlays `_0A`.. shown in order).
+* g5 (n=9): ending pictures `V_ED0_*`, `V_ED1_*`, `V_ED2..6_BG`, `TGLLOGO` (end card).
+* g6 (n=10): picture `V_050_BG` (640x728, slowly scrolled) + **ENDING.TXT** crawl (Chinese staff list), then the
+  final picture `v_16_ff`.
+* g7 (n=11): **STAFFLST.TXT** crawl, then the end.
+
+### 7.2 GRPLIST.DAT (0x4430b9, 0x1E-byte records, 165 in FS1) [H]
+`u16 group g, u16 sub s, u16 id (picture number used by the timeline code), char name[16] (BMP name, no ext) @+6,
+u16 loaded-flag @+0x16, u16 pal_start @+0x18 (hardware palette slot, 16 or 128, else 0), u16 ?, u16 pal_count
+(0x70)`. `NO_ENTRY` is the sentinel (g=7). Pictures can be taller than the screen (`V_OP0_01` 640x520, `V_050_BG`
+640x728) and are moved by layer motions. A 32-bit port ignores the palette fields.
+
+### 7.3 Text markup (FS1: OPENING.TXT, ENDING.TXT, STAFFLST.TXT) [H]
+Files are SZDD (res_load unpacks). Text is Big5 with Japanese Shift-JIS runs; `text.c` handles both. Parser 0x44173e
+(`/` markup only recognised **before the first visible byte of a line**, line = up to CR LF):
+
+| markup | effect |
+|---|---|
+| `/L` or `/l` (kept in the line text, consumed by the draw routine 0x440a1d) | that line's font size x 1.2 (24 -> 28) |
+| `/S` or `/s` | size x 0.8 (24 -> 19) |
+| `/M` `/m` | **mark**: remembers the scroll position of this line (list 0x4634c4); the sequence changes the background picture when the scroll reaches it |
+| `/I` `/i` | line flag 4: toggles the italic of the base style |
+| `/G` `/g` | line flag 2: use the Gothic face instead of Mincho |
+Markups chain (`/I/L...`). Wrap: a line with `maxbytes` visible bytes is flushed before the next byte is looked at
+(so an exactly full line followed by CR LF yields an extra empty line), DBCS lead bytes count 2. TAB = 1 byte.
+
+Style per file (0x4408e6(size,maxbytes,spacing,style) / 0x44089c(x0,y0)):
+
+| file | size px | max bytes/line | extra spacing | face style | x0 | scroll time |
+|---|---|---|---|---|---|---|
+| OPENING.TXT | 24 | 44 | 8 (pitch 32) | 3 = MS Mincho bold italic | 64 | 120000 ms |
+| ENDING.TXT | 24 | 50 | 4 (pitch 28) | 4 = MS Mincho bold | 24 | 67000 ms (0x105b8) |
+| STAFFLST.TXT | 24 | 50 | 4 (pitch 28) | 3 | 128 | 120000 ms |
+
+Colours: palette entry 244 = (253,253,253) text, 245 = (5,6,6) shadow; faces 0-2 MS Gothic, 3-4 MS Mincho (strings at
+0x44f38c). Weight 700 (bold) always.
+Scroll (0x4426a6): the lines are rendered into 640x480 page bitmaps of `lpp = ceil(480/pitch) - 1` lines;
+`pos = distance * clamp(elapsed / duration)` with `distance = nlines*pitch + page_height`; a line with index i is at
+screen y = 480 - pos + i*pitch (text enters from below, linear speed, ends when `elapsed >= duration`).
+Result: opening 14 px/s, ending 53 px/s, staff list 30 px/s.
+
+### 7.4 FS2 STAFF.LST (rich markup, FS2 exe 0x4553a5, duration 0x23668 = 144000 ms) [M]
+Directive lines `/NAME/` or `/NAME:n/`, several per line: `MINCHO` `GOTIC` (face), `BOLD`, `SIZE:n`, `LINESPACE:n`,
+`FONTCOL:n` (palette 243 = white), `DECOCOL:n` (244 = black outline), `POSX:n` `POSY:n`, `SPACESIZE:n`, `/SPACE/` (blank gap
+of SPACESIZE), lines starting `//` are comments. Plain lines are drawn with the current style. FS2 reuses the FS1
+text for OPENING.TXT and STAFFLST.TXT.
+
+### 7.5 Port implementation
+`src/credits.c` (`credits_load/draw/free`, `credits_marks` for the "/M" times, `credits_duration`) renders all four
+formats; see its header. Test: `tests/credits_demo.c`. Backgrounds, BGM and the g1..g5 picture timelines are NOT part
+of it (hard-coded sequences, a port needs its own scripts using GRPLIST names).
+
+## 8. Game state needed by these screens
+
+* `gold` (i32, 0..999999) - already in `Game`; start value 200.
+* `inv[80] {i16 item, i16 count}` - exists; semantics above (one stack per item, cap 99, equipment never stacked).
+* Per party unit: four equipment words (+0x14..+0x1a) and **four pack words (+0x1c,+0x1e,+0x20,+0x22)** (enemy loot
+  shares +0x1c/+0x1e); unit id for the equip mask bit; moved/acted flags and state for F8 "next unit".
+* Event/stage number (`event_no`), turn counter, 25 script variables (save.md), and for FS2 the town-location
+  enable bitmask (`SYS 4`), day phase variable, and a "current time" picture variant.
+* Strings: stage titles 0x44e48c (save dialog), objective texts 0x44e56c (過關條件), ITEM/ITEMCOM descriptions.
+* Settings: swap mouse buttons, no zoom, no palette fx, no special fx, skip friendly/enemy battle animation, music
+  device, fullscreen, SFX on/off, whole-map view flag.
+
+## 9. Open points
+* Exact owner-draw row layout of the lists (columns/colours) and the sub-dialog button gating beyond what is stated.
+* g1..g5 timelines (per-keyframe times and picture order); only their structure and picture sets are documented.
+* `SYS 20` in FS2 `gameover` (returns to the title) and the FS2 SYS table are not traced.
+* The roster dialog's per-tab content and the exact equip-swap rules were read from the popup code, not every branch.
