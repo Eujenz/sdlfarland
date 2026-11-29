@@ -7,8 +7,7 @@
 static SDL_Window *g_window;
 static SDL_Renderer *g_renderer;
 static SDL_Texture *g_texture;
-static SDL_Surface *g_screen; /* 8-bit indexed */
-static SDL_Surface *g_rgb;    /* 32-bit staging */
+static SDL_Surface *g_screen; /* 32-bit ARGB */
 
 int video_init(const char *title, int scale)
 {
@@ -26,16 +25,14 @@ int video_init(const char *title, int scale)
     SDL_RenderSetLogicalSize(g_renderer, SCREEN_W, SCREEN_H);
     g_texture = SDL_CreateTexture(g_renderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING,
                                   SCREEN_W, SCREEN_H);
-    g_screen = SDL_CreateRGBSurfaceWithFormat(0, SCREEN_W, SCREEN_H, 8, SDL_PIXELFORMAT_INDEX8);
-    g_rgb = SDL_CreateRGBSurfaceWithFormat(0, SCREEN_W, SCREEN_H, 32, SDL_PIXELFORMAT_ARGB8888);
-    if (!g_texture || !g_screen || !g_rgb)
+    g_screen = SDL_CreateRGBSurfaceWithFormat(0, SCREEN_W, SCREEN_H, 32, SDL_PIXELFORMAT_ARGB8888);
+    if (!g_texture || !g_screen)
         return -1;
     return 0;
 }
 
 void video_shutdown(void)
 {
-    SDL_FreeSurface(g_rgb);
     SDL_FreeSurface(g_screen);
     SDL_DestroyTexture(g_texture);
     SDL_DestroyRenderer(g_renderer);
@@ -59,34 +56,40 @@ SDL_Surface *video_load_bmp(const char *relpath)
     return s;
 }
 
-void video_set_palette_from(SDL_Surface *s)
+SDL_Surface *video_to_argb(SDL_Surface *src, int key)
 {
-    if (s && s->format->palette)
-        SDL_SetPaletteColors(g_screen->format->palette, s->format->palette->colors, 0,
-                             s->format->palette->ncolors);
+    if (!src)
+        return NULL;
+    if (key >= 0 && src->format->palette)
+        SDL_SetColorKey(src, SDL_TRUE, (Uint32)key);
+    else
+        SDL_SetColorKey(src, SDL_FALSE, 0);
+    SDL_Surface *dst = SDL_CreateRGBSurfaceWithFormat(0, src->w, src->h, 32, SDL_PIXELFORMAT_ARGB8888);
+    if (!dst)
+        return NULL;
+    SDL_FillRect(dst, NULL, 0x00000000);
+    SDL_SetSurfaceBlendMode(src, SDL_BLENDMODE_NONE);
+    SDL_BlitSurface(src, NULL, dst, NULL);
+    SDL_SetSurfaceBlendMode(dst, SDL_BLENDMODE_BLEND);
+    return dst;
 }
 
 void video_present(int brightness)
 {
-    SDL_Palette *pal = g_screen->format->palette;
-    SDL_Color saved[256];
-    int fade = brightness < 256;
-    if (fade) {
-        SDL_memcpy(saved, pal->colors, sizeof(saved));
-        SDL_Color tmp[256];
-        for (int i = 0; i < 256; i++) {
-            tmp[i].r = (Uint8)(saved[i].r * brightness / 256);
-            tmp[i].g = (Uint8)(saved[i].g * brightness / 256);
-            tmp[i].b = (Uint8)(saved[i].b * brightness / 256);
-            tmp[i].a = 255;
-        }
-        SDL_SetPaletteColors(pal, tmp, 0, 256);
-    }
-    SDL_BlitSurface(g_screen, NULL, g_rgb, NULL);
-    if (fade)
-        SDL_SetPaletteColors(pal, saved, 0, 256);
-    SDL_UpdateTexture(g_texture, NULL, g_rgb->pixels, g_rgb->pitch);
+    if (brightness < 0)
+        brightness = 0;
+    if (brightness > 256)
+        brightness = 256;
+    Uint8 m = (Uint8)(brightness >= 256 ? 255 : brightness);
+    SDL_UpdateTexture(g_texture, NULL, g_screen->pixels, g_screen->pitch);
+    SDL_SetTextureColorMod(g_texture, m, m, m);
+    SDL_SetRenderDrawColor(g_renderer, 0, 0, 0, 255);
     SDL_RenderClear(g_renderer);
     SDL_RenderCopy(g_renderer, g_texture, NULL, NULL);
     SDL_RenderPresent(g_renderer);
+}
+
+int video_save(const char *path)
+{
+    return SDL_SaveBMP(g_screen, path);
 }

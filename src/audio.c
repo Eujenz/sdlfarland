@@ -1,0 +1,593 @@
+#include "audio.h"
+#include "res.h"
+
+#include <SDL.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#ifdef _WIN32
+#include <windows.h>
+#include <mmsystem.h>
+#endif
+
+#define OUT_RATE   44100
+#define SECTOR     2352
+#define MAX_SFX    6
+#define MAX_TRACKS 99
+
+typedef struct {
+    int16_t *pcm;      /* interleaved stereo */
+    uint32_t frames;
+    uint32_t rate;
+} Sample;
+
+typedef struct {
+    Sample   *smp;     /* owned */
+    uint64_t  pos;     /* 32.32 fixed-point source frame position */
+    int       active;
+} Chan;
+
+static SDL_mutex *g_lock;
+static SDL_AudioDeviceID g_dev;
+static int g_inited, g_offline;
+
+static Chan g_voice;
+static Chan g_sfx[MAX_SFX];
+static unsigned g_sfx_next;
+
+static float g_master = 1, g_bgmv = 1, g_voicev = 1, g_sfxv = 1;
+
+/* CD */
+static int   g_ntracks;
+static int   g_lba[MAX_TRACKS + 2];     /* index 1..n, g_lba[n+1] = end of BIN */
+static FILE *g_bin;
+static int   g_cd_active, g_cd_loop;
+static int   g_cd_track;
+static long  g_cd_sec, g_cd_len;        /* sectors read / track length */
+static int16_t g_cd_buf[SECTOR * 8 / 2];/* 8 sectors, interleaved stereo */
+static int   g_cd_buf_n, g_cd_buf_i;    /* in frames */
+
+/* MIDI */
+static int g_midi_playing, g_midi_loop;
+
+static void sample_free(Sample *s)
+{
+    if (s) {
+        free(s->pcm);
+        free(s);
+    }
+}
+
+static uint32_t rd32(const uint8_t *p) { return p[0] | p[1] << 8 | p[2] << 16 | (uint32_t)p[3] << 24; }
+static uint16_t rd16(const uint8_t *p) { return (uint16_t)(p[0] | p[1] << 8); }
+
+static Sample *sample_load(const char *relpath)
+{
+    size_t sz;
+    uint8_t *b = res_load(relpath, &sz);
+    if (!b) {
+        fprintf(stderr, "audio: cannot load %s\n", relpath);
+        return NULL;
+    }
+    Sample *s = NULL;
+    uint16_t fmt = 0, ch = 0, bits = 0;
+    uint32_t rate = 0;
+    const uint8_t *data = NULL;
+    size_t dlen = 0;
+    if (sz < 12 || memcmp(b, "RIFF", 4) || memcmp(b + 8, "WAVE", 4))
+        goto fail;
+    size_t p = 12;
+    while (p + 8 <= sz) {
+        uint32_t cl = rd32(b + p + 4);
+        const uint8_t *cd = b + p + 8;
+        size_t avail = sz - (p + 8);
+        if (!memcmp(b + p, "fmt ", 4) && avail >= 16) {
+            fmt = rd16(cd); ch = rd16(cd + 2); rate = rd32(cd + 4); bits = rd16(cd + 14);
+        } else if (!memcmp(b + p, "data", 4)) {
+            data = cd;
+            dlen = cl > avail ? avail : cl;
+            break;
+        }
+        p += 8 + (size_t)cl + (cl & 1);
+    }
+    if (fmt != 1 || !data || !rate || (ch != 1 && ch != 2) || (bits != 8 && bits != 16))
+        goto fail;
+    size_t bps = (size_t)(bits / 8) * ch;
+    uint32_t n = (uint32_t)(dlen / bps);
+    s = calloc(1, sizeof(*s));
+    if (!s)
+        goto fail;
+    s->pcm = malloc((size_t)n * 4 + 4);
+    if (!s->pcm) {
+        free(s);
+        s = NULL;
+        goto fail;
+    }
+    s->frames = n;
+    s->rate = rate;
+    for (uint32_t i = 0; i < n; i++) {
+        int l, r;
+        const uint8_t *q = data + i * bps;
+        if (bits == 8) {
+            l = (q[0] - 128) << 8;
+            r = ch == 2 ? (q[1] - 128) << 8 : l;
+        } else {
+            l = (int16_t)rd16(q);
+            r = ch == 2 ? (int16_t)rd16(q + 2) : l;
+        }
+        s->pcm[2 * i] = (int16_t)l;
+        s->pcm[2 * i + 1] = (int16_t)r;
+    }
+fail:
+    free(b);
+    if (!s)
+        fprintf(stderr, "audio: unsupported WAV %s\n", relpath);
+    return s;
+}
+
+static void chan_set(Chan *c, Sample *s)
+{
+    sample_free(c->smp);
+    c->smp = s;
+    c->pos = 0;
+    c->active = s != NULL;
+}
+
+/* Mix one channel into acc (int32 stereo). Linear-interpolating resampler. */
+static void chan_mix(Chan *c, int32_t *acc, int frames, float gain)
+{
+    if (!c->active || !c->smp)
+        return;
+    const Sample *s = c->smp;
+    uint64_t step = ((uint64_t)s->rate << 32) / OUT_RATE;
+    int g = (int)(gain * 256);
+    for (int i = 0; i < frames; i++) {
+        uint32_t idx = (uint32_t)(c->pos >> 32);
+        if (idx >= s->frames) {
+            c->active = 0;
+            break;
+        }
+        uint32_t nx = idx + 1 < s->frames ? idx + 1 : idx;
+        int fr = (int)((c->pos >> 16) & 0xFFFF);
+        int l0 = s->pcm[2 * idx], l1 = s->pcm[2 * nx];
+        int r0 = s->pcm[2 * idx + 1], r1 = s->pcm[2 * nx + 1];
+        int l = l0 + (((l1 - l0) * fr) >> 16);
+        int r = r0 + (((r1 - r0) * fr) >> 16);
+        acc[2 * i] += (l * g) >> 8;
+        acc[2 * i + 1] += (r * g) >> 8;
+        c->pos += step;
+    }
+}
+
+/* ---------- CD streaming ---------- */
+static int cd_refill(void)
+{
+    if (!g_bin)
+        return 0;
+    long remain = g_cd_len - g_cd_sec;
+    if (remain <= 0) {
+        if (!g_cd_loop)
+            return 0;
+        g_cd_sec = 0;
+        remain = g_cd_len;
+    }
+    int n = remain > 8 ? 8 : (int)remain;
+    long long off = (long long)(g_lba[g_cd_track] + g_cd_sec) * SECTOR;
+#ifdef _WIN32
+    if (_fseeki64(g_bin, off, SEEK_SET) != 0)
+#else
+    if (fseeko(g_bin, (off_t)off, SEEK_SET) != 0)
+#endif
+        return 0;
+    size_t got = fread(g_cd_buf, SECTOR, (size_t)n, g_bin);
+    if (got == 0)
+        return 0;
+    g_cd_sec += (long)got;
+    g_cd_buf_n = (int)(got * SECTOR / 4);
+    g_cd_buf_i = 0;
+    return 1;
+}
+
+static void cd_mix(int32_t *acc, int frames, float gain)
+{
+    if (!g_cd_active)
+        return;
+    int g = (int)(gain * 256);
+    for (int i = 0; i < frames; i++) {
+        if (g_cd_buf_i >= g_cd_buf_n && !cd_refill()) {
+            g_cd_active = 0;
+            break;
+        }
+        acc[2 * i] += (g_cd_buf[2 * g_cd_buf_i] * g) >> 8;
+        acc[2 * i + 1] += (g_cd_buf[2 * g_cd_buf_i + 1] * g) >> 8;
+        g_cd_buf_i++;
+    }
+}
+
+static void cd_close(void)
+{
+    g_cd_active = 0;
+    if (g_bin) {
+        fclose(g_bin);
+        g_bin = NULL;
+    }
+    g_ntracks = 0;
+}
+
+/* ---------- render / callback ---------- */
+void audio_render(int16_t *out, int frames)
+{
+    int32_t acc[1024 * 2];
+    while (frames > 0) {
+        int n = frames > 1024 ? 1024 : frames;
+        memset(acc, 0, (size_t)n * 8);
+        SDL_LockMutex(g_lock);
+        cd_mix(acc, n, g_bgmv * g_master);
+        chan_mix(&g_voice, acc, n, g_voicev * g_master);
+        for (int k = 0; k < MAX_SFX; k++)
+            chan_mix(&g_sfx[k], acc, n, g_sfxv * g_master);
+        SDL_UnlockMutex(g_lock);
+        for (int i = 0; i < n * 2; i++) {
+            int v = acc[i];
+            out[i] = (int16_t)(v > 32767 ? 32767 : v < -32768 ? -32768 : v);
+        }
+        out += n * 2;
+        frames -= n;
+    }
+}
+
+static void SDLCALL sdl_cb(void *ud, Uint8 *stream, int len)
+{
+    (void)ud;
+    audio_render((int16_t *)stream, len / 4);
+}
+
+int audio_init_offline(void)
+{
+    if (g_inited)
+        return 0;
+    g_lock = SDL_CreateMutex();
+    g_offline = g_inited = 1;
+    return g_lock ? 0 : -1;
+}
+
+int audio_init(void)
+{
+    if (g_inited)
+        return 0;
+    if (SDL_InitSubSystem(SDL_INIT_AUDIO) != 0) {
+        fprintf(stderr, "audio: SDL audio init failed: %s\n", SDL_GetError());
+        return -1;
+    }
+    g_lock = SDL_CreateMutex();
+    SDL_AudioSpec want, have;
+    SDL_zero(want);
+    want.freq = OUT_RATE;
+    want.format = AUDIO_S16SYS;
+    want.channels = 2;
+    want.samples = 1024;
+    want.callback = sdl_cb;
+    g_dev = SDL_OpenAudioDevice(NULL, 0, &want, &have, 0);
+    if (!g_dev) {
+        fprintf(stderr, "audio: open device failed: %s\n", SDL_GetError());
+        SDL_DestroyMutex(g_lock);
+        g_lock = NULL;
+        return -1;
+    }
+    g_inited = 1;
+    SDL_PauseAudioDevice(g_dev, 0);
+    return 0;
+}
+
+static void midi_stop(void);
+
+void audio_shutdown(void)
+{
+    if (!g_inited)
+        return;
+    audio_stop_bgm();
+    if (g_dev)
+        SDL_CloseAudioDevice(g_dev);
+    g_dev = 0;
+    chan_set(&g_voice, NULL);
+    for (int k = 0; k < MAX_SFX; k++)
+        chan_set(&g_sfx[k], NULL);
+    cd_close();
+    SDL_DestroyMutex(g_lock);
+    g_lock = NULL;
+    g_inited = g_offline = 0;
+}
+
+/* ---------- voice / sfx ---------- */
+int audio_play_voice(const char *relpath)
+{
+    if (!g_inited)
+        return -1;
+    Sample *s = sample_load(relpath);
+    if (!s)
+        return -1;
+    SDL_LockMutex(g_lock);
+    chan_set(&g_voice, s);
+    SDL_UnlockMutex(g_lock);
+    return 0;
+}
+
+void audio_stop_voice(void)
+{
+    if (!g_inited)
+        return;
+    SDL_LockMutex(g_lock);
+    g_voice.active = 0;
+    SDL_UnlockMutex(g_lock);
+}
+
+int audio_voice_playing(void)
+{
+    if (!g_inited)
+        return 0;
+    SDL_LockMutex(g_lock);
+    int r = g_voice.active;
+    SDL_UnlockMutex(g_lock);
+    return r;
+}
+
+int audio_play_sfx(const char *relpath)
+{
+    if (!g_inited)
+        return -1;
+    Sample *s = sample_load(relpath);
+    if (!s)
+        return -1;
+    SDL_LockMutex(g_lock);
+    int k = -1;
+    for (int i = 0; i < MAX_SFX; i++)
+        if (!g_sfx[i].active) {
+            k = i;
+            break;
+        }
+    if (k < 0)
+        k = (int)(g_sfx_next++ % MAX_SFX);
+    chan_set(&g_sfx[k], s);
+    SDL_UnlockMutex(g_lock);
+    return 0;
+}
+
+/* ---------- CUE ---------- */
+int audio_set_cd_image(const char *cue_path)
+{
+    if (!g_inited)
+        return -1;
+    SDL_LockMutex(g_lock);
+    cd_close();
+    SDL_UnlockMutex(g_lock);
+    if (!cue_path)
+        return 0;
+
+    FILE *f = fopen(cue_path, "r");
+    if (!f) {
+        fprintf(stderr, "audio: cannot open CUE %s\n", cue_path);
+        return -1;
+    }
+    char line[512], bin[1024] = "";
+    int lba[MAX_TRACKS + 2];
+    int n = 0, cur = 0;
+    for (int i = 0; i < MAX_TRACKS + 2; i++)
+        lba[i] = -1;
+    while (fgets(line, sizeof(line), f)) {
+        char *p = line;
+        while (*p == ' ' || *p == '\t')
+            p++;
+        if (!strncmp(p, "FILE", 4) && !bin[0]) {
+            char *a = strchr(p, '"'), *b = a ? strchr(a + 1, '"') : NULL;
+            if (a && b) {
+                *b = 0;
+                snprintf(bin, sizeof(bin), "%s", a + 1);
+            }
+        } else if (!strncmp(p, "TRACK", 5)) {
+            int t;
+            if (sscanf(p + 5, "%d", &t) == 1 && t >= 1 && t <= MAX_TRACKS) {
+                cur = t;
+                if (t > n)
+                    n = t;
+            }
+        } else if (!strncmp(p, "INDEX", 5) && cur) {
+            int idx, m, s, fr;
+            if (sscanf(p + 5, "%d %d:%d:%d", &idx, &m, &s, &fr) == 4 && idx == 1)
+                lba[cur] = (m * 60 + s) * 75 + fr;
+        }
+    }
+    fclose(f);
+    if (!bin[0] || n == 0) {
+        fprintf(stderr, "audio: bad CUE %s\n", cue_path);
+        return -1;
+    }
+    /* the BIN lives next to the CUE */
+    const char *sl1 = strrchr(cue_path, '/'), *sl2 = strrchr(cue_path, '\\');
+    const char *sl = sl1 > sl2 ? sl1 : sl2;
+    size_t dl = sl ? (size_t)(sl - cue_path + 1) : 0;
+    char path[1280];
+    snprintf(path, sizeof(path), "%.*s%s", (int)dl, cue_path, bin);
+    FILE *bf = fopen(path, "rb");
+    if (!bf) {
+        fprintf(stderr, "audio: cannot open BIN %s\n", path);
+        return -1;
+    }
+#ifdef _WIN32
+    _fseeki64(bf, 0, SEEK_END);
+    long long total = _ftelli64(bf) / SECTOR;
+#else
+    fseeko(bf, 0, SEEK_END);
+    long long total = (long long)ftello(bf) / SECTOR;
+#endif
+    SDL_LockMutex(g_lock);
+    g_bin = bf;
+    g_ntracks = n;
+    memcpy(g_lba, lba, sizeof(g_lba));
+    g_lba[n + 1] = (int)total;
+    SDL_UnlockMutex(g_lock);
+    return 0;
+}
+
+int audio_cd_track_count(void) { return g_ntracks; }
+int audio_cd_track_lba(int t) { return (t >= 1 && t <= g_ntracks) ? g_lba[t] : -1; }
+int audio_cd_position(void)
+{
+    if (!g_cd_active)
+        return -1;
+    SDL_LockMutex(g_lock);
+    int r = (int)g_cd_sec - (g_cd_buf_n - g_cd_buf_i) / 588;
+    SDL_UnlockMutex(g_lock);
+    return r;
+}
+
+/* ---------- MIDI ---------- */
+#ifdef _WIN32
+static char g_midi_tmp[MAX_PATH];
+
+static int mci(const char *cmd)
+{
+    MCIERROR e = mciSendStringA(cmd, NULL, 0, NULL);
+    if (e) {
+        char msg[256];
+        mciGetErrorStringA(e, msg, sizeof(msg));
+        fprintf(stderr, "audio: MCI '%s': %s\n", cmd, msg);
+    }
+    return (int)e;
+}
+
+static void midi_apply_volume(void)
+{
+    DWORD w = (DWORD)(g_bgmv * g_master * 65535.f);
+    midiOutSetVolume(NULL, (w & 0xFFFF) | (w << 16));
+}
+
+static void midi_stop(void)
+{
+    if (g_midi_playing) {
+        mciSendStringA("stop fsbgm", NULL, 0, NULL);
+        mciSendStringA("close fsbgm", NULL, 0, NULL);
+        g_midi_playing = 0;
+    }
+    if (g_midi_tmp[0]) {
+        DeleteFileA(g_midi_tmp);
+        g_midi_tmp[0] = 0;
+    }
+}
+
+static int midi_play(int bgm_no, int loop)
+{
+    midi_stop();
+    char rel[64];
+    size_t sz = 0;
+    snprintf(rel, sizeof(rel), "MIDI/BGM%02d_GS.MID", bgm_no);
+    uint8_t *d = res_load(rel, &sz);
+    if (!d) {
+        snprintf(rel, sizeof(rel), "MIDI/BGM%02d.MID", bgm_no);
+        d = res_load(rel, &sz);
+    }
+    if (!d) {
+        fprintf(stderr, "audio: no MIDI for bgm %d\n", bgm_no);
+        return -1;
+    }
+    /* MCI needs a real file (the source may have been SZDD-compressed) */
+    char dir[MAX_PATH - 32];
+    GetTempPathA(sizeof(dir), dir);
+    snprintf(g_midi_tmp, sizeof(g_midi_tmp), "%sfarland_bgm_%lu.mid", dir, (unsigned long)GetCurrentProcessId());
+    FILE *f = fopen(g_midi_tmp, "wb");
+    int ok = f && fwrite(d, 1, sz, f) == sz;
+    if (f)
+        fclose(f);
+    free(d);
+    if (!ok)
+        return -1;
+    char cmd[MAX_PATH + 64];
+    snprintf(cmd, sizeof(cmd), "open \"%s\" type sequencer alias fsbgm", g_midi_tmp);
+    if (mci(cmd))
+        return -1;
+    midi_apply_volume();
+    if (mci("play fsbgm from 0")) {
+        mciSendStringA("close fsbgm", NULL, 0, NULL);
+        return -1;
+    }
+    g_midi_playing = 1;
+    g_midi_loop = loop;
+    fprintf(stderr, "audio: MIDI %s\n", rel);
+    return 0;
+}
+
+static void midi_tick(void)
+{
+    if (!g_midi_playing)
+        return;
+    char r[64] = "";
+    if (mciSendStringA("status fsbgm mode", r, sizeof(r), NULL) == 0 && strcmp(r, "playing") != 0) {
+        if (g_midi_loop)
+            mciSendStringA("play fsbgm from 0", NULL, 0, NULL);
+        else
+            midi_stop();
+    }
+}
+#else
+static void midi_apply_volume(void) {}
+static void midi_stop(void) { g_midi_playing = 0; }
+static int midi_play(int bgm_no, int loop)
+{
+    (void)loop;
+    fprintf(stderr, "audio: MIDI playback not implemented on this OS (bgm %d)\n", bgm_no);
+    return -1;
+}
+static void midi_tick(void) {}
+#endif
+
+/* ---------- BGM ---------- */
+int audio_play_bgm(int bgm_no, int loop)
+{
+    if (!g_inited)
+        return -1;
+    audio_stop_bgm();
+    if (bgm_no < 0)
+        return 0;
+    int track = bgm_no + 2;
+    if (g_bin && track <= g_ntracks && g_lba[track] >= 0) {
+        SDL_LockMutex(g_lock);
+        g_cd_track = track;
+        g_cd_len = g_lba[track + 1] - g_lba[track];
+        g_cd_sec = 0;
+        g_cd_buf_n = g_cd_buf_i = 0;
+        g_cd_loop = loop;
+        g_cd_active = 1;
+        SDL_UnlockMutex(g_lock);
+        return 0;
+    }
+    if (g_offline)
+        return -1;
+    return midi_play(bgm_no, loop);
+}
+
+void audio_stop_bgm(void)
+{
+    if (!g_inited)
+        return;
+    SDL_LockMutex(g_lock);
+    g_cd_active = 0;
+    SDL_UnlockMutex(g_lock);
+    midi_stop();
+}
+
+int audio_bgm_playing(void)
+{
+    return g_inited && (g_cd_active || g_midi_playing);
+}
+
+void audio_update(void)
+{
+    if (g_inited)
+        midi_tick();
+}
+
+static float clamp01(float v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
+void audio_set_master_volume(float v) { g_master = clamp01(v); if (g_midi_playing) midi_apply_volume(); }
+void audio_set_bgm_volume(float v) { g_bgmv = clamp01(v); if (g_midi_playing) midi_apply_volume(); }
+void audio_set_voice_volume(float v) { g_voicev = clamp01(v); }
+void audio_set_sfx_volume(float v) { g_sfxv = clamp01(v); }

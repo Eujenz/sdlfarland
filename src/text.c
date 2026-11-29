@@ -1,0 +1,421 @@
+#include "text.h"
+#include "codepage_tables.h"
+#include <SDL_ttf.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define MAX_SIZE 96
+#define CACHE_SLOTS 8192
+
+typedef struct {
+    uint32_t key;        /* 0 = empty, see make_key */
+    int w, h, ox, oy, adv;
+    uint8_t *alpha;      /* w*h; NULL if the glyph is blank / missing */
+} Glyph;
+
+static TTF_Font *fonts[MAX_SIZE + 1];
+static char font_file[512];
+static int font_index = 0;
+static int ttf_inited = 0;
+static Glyph *cache = NULL;
+static int cache_used = 0;
+static uint32_t palette[256];
+static int palette_set[256];
+
+/* ---------- codepage ---------- */
+
+static uint32_t big5_pair(uint8_t l, uint8_t t)
+{
+    if (l < BIG5_LEAD_MIN || l > BIG5_LEAD_MAX || t < 0x40) return 0;
+    return big5_table[(l - BIG5_LEAD_MIN) * BIG5_TRAIL_N + (t - 0x40)];
+}
+static uint32_t sjis_pair(uint8_t l, uint8_t t)
+{
+    if (l < SJIS_LEAD_MIN || l > SJIS_LEAD_MAX || t < 0x40 || t - 0x40 >= SJIS_TRAIL_N) return 0;
+    return sjis_table[(l - SJIS_LEAD_MIN) * SJIS_TRAIL_N + (t - 0x40)];
+}
+
+/* decode one character at s[i]; returns bytes consumed (1 or 2) and the codepoint */
+static int decode_one(const uint8_t *s, int i, int len, uint32_t *cp)
+{
+    uint8_t c = s[i];
+    uint32_t u;
+    if (c < 0x80) { *cp = c; return 1; }
+    if (i + 1 < len) {
+        if ((u = big5_pair(c, s[i + 1])) != 0) { *cp = u; return 2; }
+        if ((u = sjis_pair(c, s[i + 1])) != 0) { *cp = u; return 2; }
+    }
+    if (c >= 0xA1 && c <= 0xDF) { *cp = 0xFF61 + (c - 0xA1); return 1; }
+    *cp = 0xFFFD;
+    return 1;
+}
+
+int text_decode_game(const uint8_t *s, int len, uint32_t *out, int cap)
+{
+    int i = 0, n = 0;
+    while (i < len && n < cap) {
+        uint32_t cp;
+        i += decode_one(s, i, len, &cp);
+        out[n++] = cp;
+    }
+    return n;
+}
+
+/* ---------- palette (GUESS) ---------- */
+
+uint32_t text_palette_color(int idx)
+{
+    if (idx == 0) idx = 30;
+    if (idx < 0 || idx > 255) return 0xFFFFFF;
+    if (palette_set[idx]) return palette[idx];
+    if (idx == 205) return 0xFFC840; /* guess: highlighted names in EVENT08 */
+    return 0xFFFFFF;
+}
+void text_set_palette_color(int idx, uint32_t rgb)
+{
+    if (idx < 0 || idx > 255) return;
+    palette[idx] = rgb & 0xFFFFFF;
+    palette_set[idx] = 1;
+}
+
+/* ---------- fonts / init ---------- */
+
+TextStyle text_style_default(void)
+{
+    TextStyle s = { 16, 0xFFFFFF, TEXT_SHADOW, 0x000000, 0 };
+    return s;
+}
+
+static int try_open(const char *path, int index)
+{
+    TTF_Font *f = TTF_OpenFontIndex(path, 16, index);
+    if (!f) return 0;
+    TTF_CloseFont(f);
+    SDL_strlcpy(font_file, path, sizeof font_file);
+    font_index = index;
+    return 1;
+}
+
+int text_init(const char *font_path)
+{
+    static const struct { const char *p; int idx; } list[] = {
+        { "C:\\Windows\\Fonts\\msjhbd.ttc", 0 },
+        { "C:\\Windows\\Fonts\\msjh.ttc", 0 },
+        { "C:\\Windows\\Fonts\\mingliu.ttc", 0 },
+        { "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc", 3 },
+        { "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc", 3 },
+        { "/usr/share/fonts/noto-cjk/NotoSansCJK-Bold.ttc", 3 },
+        { "/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc", 3 },
+        { "/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc", 3 },
+        { "/System/Library/Fonts/PingFang.ttc", 0 },
+        { "/System/Library/Fonts/STHeiti Medium.ttc", 0 },
+        { "/Library/Fonts/Arial Unicode.ttf", 0 },
+    };
+    const char *env = getenv("FARLAND_FONT");
+    if (!ttf_inited) {
+        if (TTF_Init() != 0) return -1;
+        ttf_inited = 1;
+    }
+    font_file[0] = 0;
+    if (!((font_path && *font_path && try_open(font_path, 0)) ||
+          (env && *env && try_open(env, 0)))) {
+        int found = 0;
+        for (size_t i = 0; i < sizeof list / sizeof *list && !found; i++)
+            found = try_open(list[i].p, list[i].idx);
+        if (!found) {
+            SDL_SetError("text_init: no usable CJK font found (set FARLAND_FONT)");
+            return -1;
+        }
+    }
+    if (!cache) cache = (Glyph *)calloc(CACHE_SLOTS, sizeof(Glyph));
+    return cache ? 0 : -1;
+}
+
+const char *text_font_path(void) { return font_file; }
+
+static void cache_flush(void)
+{
+    for (int i = 0; i < CACHE_SLOTS; i++) free(cache[i].alpha);
+    memset(cache, 0, CACHE_SLOTS * sizeof(Glyph));
+    cache_used = 0;
+}
+
+void text_shutdown(void)
+{
+    if (cache) { cache_flush(); free(cache); cache = NULL; }
+    for (int i = 0; i <= MAX_SIZE; i++)
+        if (fonts[i]) { TTF_CloseFont(fonts[i]); fonts[i] = NULL; }
+    if (ttf_inited) { TTF_Quit(); ttf_inited = 0; }
+}
+
+static int clamp_size(int size)
+{
+    if (size <= 0) size = 16;
+    return size > MAX_SIZE ? MAX_SIZE : size;
+}
+
+static TTF_Font *get_font(int size)
+{
+    size = clamp_size(size);
+    if (!fonts[size]) {
+        fonts[size] = TTF_OpenFontIndex(font_file, size, font_index);
+        if (fonts[size]) TTF_SetFontHinting(fonts[size], TTF_HINTING_LIGHT);
+    }
+    return fonts[size];
+}
+
+int text_line_height(int size)
+{
+    TTF_Font *f = get_font(size);
+    return f ? TTF_FontLineSkip(f) : clamp_size(size);
+}
+
+/* ---------- glyph cache (key = size, outline flag, codepoint) ---------- */
+
+static uint32_t make_key(int size, int outline, uint32_t cp)
+{
+    return (((uint32_t)size << 17) | ((uint32_t)outline << 16) | (cp & 0xFFFF)) + 1;
+}
+
+static void render_glyph(Glyph *g, int size, int outline, uint32_t cp)
+{
+    TTF_Font *f = get_font(size);
+    int minx, maxx, miny, maxy, adv;
+    g->w = g->h = g->ox = g->oy = 0;
+    g->alpha = NULL;
+    g->adv = size;
+    if (!f) return;
+    if (TTF_GlyphIsProvided32(f, cp) && TTF_GlyphMetrics32(f, cp, &minx, &maxx, &miny, &maxy, &adv) == 0)
+        g->adv = adv;
+    else if (cp != ' ')
+        return; /* missing glyph: keep the default advance, draw nothing */
+    if (cp == ' ' || cp == 0x3000) return;
+    TTF_SetFontOutline(f, outline ? 1 : 0);
+    SDL_Color white = { 255, 255, 255, 255 };
+    SDL_Surface *s = TTF_RenderGlyph32_Blended(f, cp, white);
+    TTF_SetFontOutline(f, 0);
+    if (!s) return;
+    SDL_Surface *c = SDL_ConvertSurfaceFormat(s, SDL_PIXELFORMAT_ARGB8888, 0);
+    SDL_FreeSurface(s);
+    if (!c) return;
+    g->w = c->w; g->h = c->h;
+    g->ox = g->oy = outline ? -1 : 0;
+    g->alpha = (uint8_t *)malloc((size_t)c->w * c->h);
+    if (g->alpha) {
+        for (int y = 0; y < c->h; y++) {
+            const uint32_t *row = (const uint32_t *)((uint8_t *)c->pixels + y * c->pitch);
+            for (int x = 0; x < c->w; x++) g->alpha[y * c->w + x] = (uint8_t)(row[x] >> 24);
+        }
+    }
+    SDL_FreeSurface(c);
+}
+
+static const Glyph *get_glyph(int size, int outline, uint32_t cp)
+{
+    size = clamp_size(size);
+    uint32_t key = make_key(size, outline, cp);
+    if (cache_used > CACHE_SLOTS * 3 / 4) cache_flush();
+    uint32_t h = (key * 2654435761u) % CACHE_SLOTS;
+    while (cache[h].key && cache[h].key != key) h = (h + 1) % CACHE_SLOTS;
+    if (!cache[h].key) {
+        render_glyph(&cache[h], size, outline, cp);
+        cache[h].key = key;
+        cache_used++;
+    }
+    return &cache[h];
+}
+
+static void blit_mask(SDL_Surface *dst, int x, int y, const Glyph *g, uint32_t rgb)
+{
+    int r = (rgb >> 16) & 255, gr = (rgb >> 8) & 255, b = rgb & 255;
+    if (!g->alpha) return;
+    for (int j = 0; j < g->h; j++) {
+        int dy = y + g->oy + j;
+        uint32_t *row;
+        if (dy < 0 || dy >= dst->h) continue;
+        row = (uint32_t *)((uint8_t *)dst->pixels + dy * dst->pitch);
+        for (int i = 0; i < g->w; i++) {
+            int a = g->alpha[j * g->w + i];
+            int dx = x + g->ox + i;
+            uint32_t d;
+            int dr, dg, db, da;
+            if (!a || dx < 0 || dx >= dst->w) continue;
+            d = row[dx];
+            dr = (d >> 16) & 255; dg = (d >> 8) & 255; db = d & 255; da = d >> 24;
+            dr += ((r - dr) * a + 127) / 255;
+            dg += ((gr - dg) * a + 127) / 255;
+            db += ((b - db) * a + 127) / 255;
+            da += ((255 - da) * a + 127) / 255;
+            row[dx] = ((uint32_t)da << 24) | ((uint32_t)dr << 16) | ((uint32_t)dg << 8) | (uint32_t)db;
+        }
+    }
+}
+
+/* ---------- inline codes ---------- */
+
+/* Parse "[Xnn]" / "[nn]" at s[i]=='['. Returns bytes consumed (0 = not a code). */
+static int parse_code(const uint8_t *s, int i, int len, int *letter, int *num)
+{
+    int j = i + 1, digits = 0, v = 0;
+    *letter = 0; *num = 0;
+    if (j < len && ((s[j] >= 'A' && s[j] <= 'Z') || (s[j] >= 'a' && s[j] <= 'z'))) *letter = s[j++];
+    while (j < len && s[j] >= '0' && s[j] <= '9') {
+        v = v * 10 + (s[j] - '0');
+        if (v > 100000) v = 100000;
+        j++; digits++;
+    }
+    if (j < len && s[j] == ']' && (digits || *letter)) { *num = v; return j + 1 - i; }
+    return 0;
+}
+
+static void apply_code(TextStyle *st, int letter, int num)
+{
+    if (letter == 'S' || letter == 's') st->size = num ? num : 16;
+    else if (letter == 'C' || letter == 'c') st->color = text_palette_color(num);
+}
+
+static int glyph_adv(const TextStyle *st, uint32_t cp)
+{
+    return get_glyph(st->size, 0, cp)->adv + st->spacing;
+}
+
+/* ---------- draw / measure ---------- */
+
+int text_draw(SDL_Surface *dst, int x, int y, const uint8_t *s, int len, const TextStyle *style)
+{
+    TextStyle st = style ? *style : text_style_default();
+    int pen = x, i = 0;
+    if (!cache || !dst) return 0;
+    while (i < len) {
+        uint32_t cp;
+        if (s[i] == '[') {
+            int l, n, k = parse_code(s, i, len, &l, &n);
+            if (k) { apply_code(&st, l, n); i += k; continue; }
+        }
+        if (s[i] == '\n' || s[i] == '\r') { i++; continue; }
+        i += decode_one(s, i, len, &cp);
+        if (st.effect == TEXT_SHADOW) {
+            const Glyph *g = get_glyph(st.size, 0, cp);
+            blit_mask(dst, pen + 1, y + 1, g, st.effect_color);
+            blit_mask(dst, pen + 1, y, g, st.effect_color);
+        } else if (st.effect == TEXT_OUTLINE) {
+            blit_mask(dst, pen, y, get_glyph(st.size, 1, cp), st.effect_color);
+        }
+        blit_mask(dst, pen, y, get_glyph(st.size, 0, cp), st.color);
+        pen += glyph_adv(&st, cp);
+    }
+    return pen - x;
+}
+
+int text_measure(const uint8_t *s, int len, const TextStyle *style, int *out_h)
+{
+    TextStyle st = style ? *style : text_style_default();
+    int w = 0, i = 0, h;
+    if (!cache) return 0;
+    h = text_line_height(st.size);
+    while (i < len) {
+        uint32_t cp;
+        if (s[i] == '[') {
+            int l, n, k = parse_code(s, i, len, &l, &n);
+            if (k) {
+                apply_code(&st, l, n);
+                i += k;
+                if (text_line_height(st.size) > h) h = text_line_height(st.size);
+                continue;
+            }
+        }
+        if (s[i] == '\n' || s[i] == '\r') { i++; continue; }
+        i += decode_one(s, i, len, &cp);
+        w += glyph_adv(&st, cp);
+    }
+    if (out_h) *out_h = h;
+    return w;
+}
+
+/* ---------- wrapping ---------- */
+
+static int is_closing(uint32_t c)
+{
+    switch (c) {
+    case ',': case '.': case '!': case '?': case ';': case ':': case ')': case ']': case '}':
+    case 0x3001: case 0x3002: case 0xFF0C: case 0xFF0E: case 0xFF1B: case 0xFF1A: case 0xFF1F:
+    case 0xFF01: case 0xFF09: case 0x3009: case 0x300B: case 0x300D: case 0x300F: case 0x3011:
+    case 0x3015: case 0x2019: case 0x201D: case 0x2026: case 0x2025: case 0x30FB: case 0xFF5E:
+    case 0x00B7: case 0x2027: case 0xFE50: case 0xFE51: case 0xFE52: case 0xFE54: case 0xFE56:
+    case 0xFE57: case 0xFF3D: case 0xFF5D: case 0x30FC:
+        return 1;
+    }
+    return 0;
+}
+static int is_opening(uint32_t c)
+{
+    switch (c) {
+    case '(': case '[': case '{': case 0xFF08: case 0x3008: case 0x300A: case 0x300C: case 0x300E:
+    case 0x3010: case 0x3014: case 0x2018: case 0x201C: case 0xFF3B: case 0xFF5B: case 0xFE59:
+        return 1;
+    }
+    return 0;
+}
+
+typedef struct { int pos, x; uint32_t cp; TextStyle st; } CharRec; /* a char of the current line */
+
+int text_wrap(const uint8_t *s, int len, int max_width, const TextStyle *style,
+              TextLine *lines, int max_lines)
+{
+    TextStyle st = style ? *style : text_style_default();
+    TextStyle line_style = st;
+    CharRec *ch;
+    int nlines = 0, i = 0, nc = 0, x = 0, line_start = 0;
+
+    if (!cache || max_lines <= 0) return 0;
+    ch = (CharRec *)malloc(sizeof(CharRec) * (size_t)(len + 1));
+    if (!ch) return 0;
+
+#define EMIT(endpos, wid) do { \
+        lines[nlines].start = line_start; lines[nlines].len = (endpos) - line_start; \
+        lines[nlines].width = (wid); lines[nlines].style = line_style; nlines++; } while (0)
+
+    while (i < len && nlines < max_lines) {
+        int pos, adv;
+        uint32_t cp;
+        if (s[i] == '[') {
+            int l, n, k = parse_code(s, i, len, &l, &n);
+            if (k) { apply_code(&st, l, n); i += k; continue; }
+        }
+        if (s[i] == '\r') { i++; continue; }
+        if (s[i] == '\n') {
+            EMIT(i, x);
+            i++;
+            line_start = i; line_style = st; nc = 0; x = 0;
+            continue;
+        }
+        pos = i;
+        i += decode_one(s, i, len, &cp);
+        adv = glyph_adv(&st, cp);
+        if (nc > 0 && x + adv > max_width) {
+            /* first char of the new line is ch[brk] (brk == nc: the current char) */
+            int brk = nc, moved = 0, bx, bpos;
+            TextStyle bst;
+            if (is_closing(cp)) {
+                while (brk > 1 && is_closing(ch[brk - 1].cp)) brk--;
+                if (brk > 1) brk--;
+            }
+            while (brk > 1 && is_opening(ch[brk - 1].cp)) brk--;
+            bpos = brk < nc ? ch[brk].pos : pos;
+            bx = brk < nc ? ch[brk].x : x;
+            bst = brk < nc ? ch[brk].st : st;
+            EMIT(bpos, bx);
+            line_start = bpos; line_style = bst;
+            for (int k = brk; k < nc; k++) { ch[moved] = ch[k]; ch[moved].x -= bx; moved++; }
+            nc = moved;
+            x -= bx;
+            if (nlines >= max_lines) break;
+        }
+        ch[nc].pos = pos; ch[nc].x = x; ch[nc].cp = cp; ch[nc].st = st; nc++;
+        x += adv;
+    }
+    if (nlines < max_lines && (nc > 0 || nlines == 0)) EMIT(len, x);
+#undef EMIT
+    free(ch);
+    return nlines;
+}

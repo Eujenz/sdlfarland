@@ -1,5 +1,6 @@
-/* Video: the original runs at 640x480, 8-bit paletted (DirectDraw).
- * We keep an 8-bit back buffer + palette and upscale through an SDL texture. */
+/* Video: the original runs at 640x480, 8-bit paletted (DirectDraw), remapping
+ * each asset's palette into one hardware palette. We instead compose in 32-bit
+ * ARGB (every 8-bit asset keeps its own palette) and upscale via an SDL texture. */
 #ifndef FARLAND_VIDEO_H
 #define FARLAND_VIDEO_H
 
@@ -11,16 +12,20 @@
 int video_init(const char *title, int scale);
 void video_shutdown(void);
 
-/* 8-bit indexed screen surface the game draws into. */
+/* 32-bit ARGB screen surface the game draws into. */
 SDL_Surface *video_screen(void);
 
-/* Load a BMP (from the game dir, SZDD-aware) as an 8-bit surface. */
+/* Load a BMP (from the game dir, SZDD-aware) as-is (usually 8-bit indexed). */
 SDL_Surface *video_load_bmp(const char *relpath);
 
-/* Copy a surface's palette to the screen palette. */
-void video_set_palette_from(SDL_Surface *s);
+/* Convert an 8-bit surface to ARGB, making palette index `key` transparent
+ * (key < 0: opaque). Does not free the source. */
+SDL_Surface *video_to_argb(SDL_Surface *src, int key);
 
-/* Present the screen (brightness 0..256, 256 = normal) for fades. */
+/* Present the screen. brightness 0..256 (256 = normal) for fades. */
 void video_present(int brightness);
+
+/* Save the current screen to a BMP file (testing aid). */
+int video_save(const char *path);
 
 #endif
