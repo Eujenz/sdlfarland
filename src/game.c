@@ -10,6 +10,7 @@
 #include "fs2.h"
 #include "rules.h"
 #include "save.h"
+#include "scenes.h"
 #include "ui.h"
 #include "text.h"
 #include "video.h"
@@ -564,6 +565,14 @@ static void run(Game *g, Uint32 now)
             g->wait = WAIT_UI;
             return;
         }
+        case OP_STAFF_ROLL: /* 34 n: hard-coded picture sequences (docs/scenes.md) */
+            g->scene = scene_open(a[0]);
+            if (g->scene) {
+                g->scene_t0 = now;
+                g->wait = WAIT_SCENE;
+                return;
+            }
+            break;
         case OP_16: /* 16 item count: add to the party (0x436a43) */
             game_inventory_add(g, a[0], a[1]);
             break;
@@ -914,6 +923,15 @@ void game_update(Game *g, Uint32 now)
         if (!g->pan_period)
             g->wait = WAIT_NONE;
         break;
+    case WAIT_SCENE:
+        if (g->fast)
+            scene_skip_to_end(g->scene);
+        if (scene_draw(g->scene, NULL, now - g->scene_t0)) {
+            scene_free(g->scene);
+            g->scene = NULL;
+            g->wait = WAIT_NONE;
+        }
+        break;
     default:
         break;
     }
@@ -923,6 +941,10 @@ void game_update(Game *g, Uint32 now)
 
 void game_draw(Game *g, SDL_Surface *dst, Uint32 now)
 {
+    if (g->scene) {
+        scene_draw(g->scene, dst, now - g->scene_t0);
+        return;
+    }
     SDL_FillRect(dst, NULL, 0xFF000000);
     if (g->picture) {
         SDL_Rect d = {(SCREEN_W - g->picture->w) / 2, (SCREEN_H - g->picture->h) / 2, 0, 0};

@@ -112,7 +112,7 @@ static void run_event(int game_no, int event_no, const char *label, int autoplay
         g.fast = ks[SDL_SCANCODE_LCTRL] || ks[SDL_SCANCODE_RCTRL];
         game_update(&g, now);
         game_draw(&g, scr, now);
-        video_present(g.brightness);
+        video_present(g.scene ? 256 : g.brightness); /* scenes fade themselves */
         audio_update();
         if (shots_dir && (Sint32)(now - next_shot) >= 0) {
             char path[512];

@@ -9,7 +9,7 @@
 #include "field.h"
 #include "script.h"
 
-enum { WAIT_NONE, WAIT_TIME, WAIT_FX, WAIT_UNIT, WAIT_CLICK, WAIT_PAN, WAIT_FRAME, WAIT_UI };
+enum { WAIT_NONE, WAIT_TIME, WAIT_FX, WAIT_UNIT, WAIT_CLICK, WAIT_PAN, WAIT_FRAME, WAIT_UI, WAIT_SCENE };
 
 /* modal system screens (ui.c) */
 enum { UIK_SHOP, UIK_ROSTER, UIK_SAVE, UIK_LOAD, UIK_TITLE };
@@ -51,6 +51,8 @@ typedef struct Game {
     int mode;       /* 0 script, 1 battle */
     int resume_battle; /* loaded a battle save: Restart END re-enters the battle */
     int resume_turn;
+    struct Scene *scene; /* op 34 story sequence or NULL */
+    Uint32 scene_t0;
     struct UiScreen *ui_screen; /* open modal screen or NULL */
     int ui_kind;
     int quit_request; /* title: 取消 */

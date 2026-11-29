@@ -36,6 +36,10 @@ void credits_set_duration(Credits *c, Uint32 ms);
  * Writes up to cap values, returns the number of marks. */
 int credits_marks(const Credits *c, Uint32 *out_ms, int cap);
 
+/* Override the total scroll distance in px (FS.EXE 0x445fa0: the STAFFLST.TXT sequence uses dist - 360, so the
+ * last lines stay on screen). Applies to credits_draw and credits_marks. */
+void credits_set_distance(Credits *c, int px);
+
 /* Number of laid-out lines and total scroll distance in pixels (for tests/tools). */
 int credits_line_count(const Credits *c);
 int credits_scroll_distance(const Credits *c);
