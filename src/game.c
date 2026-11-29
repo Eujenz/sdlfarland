@@ -18,9 +18,12 @@ static int g_trace;
 /* Dialogue UI (script-semantics.md section 1)                            */
 /* ---------------------------------------------------------------------- */
 
-#define COL_TEXT 0xAAAA99u   /* palette 30 */
-#define COL_NAME 0xDD0033u   /* palette 26 */
-#define COL_SHADOW 0x441111u /* palette 16 */
+/* Runtime hardware-palette colours of the indices the text code uses. The BMP
+ * palettes store other values for 16/26/30 (e.g. SYSTEM.BMP 30 = 170,170,153);
+ * these were measured from an original in-game screenshot (Screenshots/). */
+#define COL_TEXT 0xFCFCFCu   /* palette 30: dialogue text */
+#define COL_NAME 0xFCDC98u   /* palette 26: speaker name */
+#define COL_SHADOW 0x101010u /* palette 16: shadow */
 
 static SDL_Surface *system_sheet(void)
 {
@@ -582,6 +585,14 @@ static void run(Game *g, Uint32 now)
             return;
         case OP_END:
         case OP_END24:
+            if (g->resume_battle && g->have_field) {
+                g->resume_battle = 0;
+                g->mode = 1;
+                SDL_FillRect(g->ui, NULL, 0);
+                g->cur_face = 0;
+                battle_start(g, now);
+                return;
+            }
             if (g->hook_return) {
                 /* battle hook finished: back to the battle (24 resumes the
                  * postponed attack; our pipeline does that in any case) */
@@ -650,6 +661,10 @@ int game_load(Game *g, int slot)
         g->inv[k].count = s.inv_count[k];
     }
     g->battle.turn = s.turn + 1;
+    /* slots 30/31 and saves made during the player phase resume the battle
+     * after the Restart script (FS.EXE: LoadGame returns to the field UI) */
+    g->resume_battle = 1;
+    g->resume_turn = s.turn;
     /* units: restored into the table; sprites are rebuilt by the scene the
      * Restart script loads (LOAD_MAP / CLEAR_SCENE refresh them) */
     if (!g->have_field) {

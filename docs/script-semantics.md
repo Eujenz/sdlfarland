@@ -101,7 +101,7 @@ Per call, with `line` = current line counter:
   y is re-aligned so run bottoms match: `y = prev_run_rect.bottom - nn - 2`. The colour/size persist (globals) until changed again
   (the name call resets them to 16/30 at the start of each page). EVENT01 uses `[S24]啊－－－！？[S16]」`. [H]
 * Font: GDI `CreateFont`, height = size (default 16), weight 700, charset CHINESEBIG5, face "中黑體" (Big5 a4a4 b6c2 c5e9); fall back to any bold CJK font.
-  Glyphs are drawn white into a temp surface then recoloured to palette index `c` (default **30 = RGB(170,170,153)**); **name colour 26 = (221,0,51)**;
+  Glyphs are drawn white into a temp surface then recoloured to palette index `c` (default **30**; runtime colour measured from an original screenshot = RGB(252,252,252) white; the BMP palettes hold other values at 16/26/30); **name colour 26 = (252,220,152) light gold**; shadow 16 = (16,16,16);
   style 1 adds a **drop shadow in palette index 16 = (68,17,17)** offset about (+2,+2) px (copies at +2/+1, +1/+2, +2/+2, +2/+3, +3/+2) under the glyph
   at about (+1,+1). Palette values read from SYSTEM.BMP / FACE*.BMP (identical shared palette, indices 10..63). Exact shadow pixel pattern [M], colours [H].
 * In picture mode (op 32 active) the UI surface is blitted onto the picture at the end of every SAY and presented immediately. [H]

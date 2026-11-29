@@ -288,6 +288,11 @@ static void act_update(Game *g, Uint32 now)
             if (u->anim.anim < 0)
                 unit_play(u, "ATTACK1", APD_RUN, now);
             audio_play_sfx("WAVE/SWING.WAV");
+            if (SDL_getenv("FARLAND_DEBUG"))
+                fprintf(stderr, "attack: unit %d at (%d,%d) -> (%d,%d) facing %d anim %s %s flip %d\n", u->id, u->x,
+                        u->y, b->act.tx, b->act.ty, u->facing,
+                        u->anim.anim >= 0 ? u->anim.apd->anims[u->anim.anim].name : "-", u->sprite,
+                        (u->anim.flags & APD_HFLIP) != 0);
         } else {
             unit_set_variant(f, u, 'E', now);
             unit_play(u, "CAST1A", APD_RUN, now);
@@ -839,8 +844,10 @@ void battle_start(Game *g, Uint32 now)
     Battle *b = &g->battle;
     Field *f = &g->field;
     reach_free(&b->reach);
-    memset(b, 0, sizeof(*b) - sizeof(b->auto_party) * 0);
+    memset(b, 0, sizeof(*b));
     b->auto_party = g->autobattle;
+    b->turn = g->resume_turn; /* 0 for a new battle */
+    g->resume_turn = 0;
     f->script_mode = 0;
     for (int k = 0; k < MAX_UNITS; k++) {
         Unit *u = &f->stage.units[k];
@@ -853,7 +860,6 @@ void battle_start(Game *g, Uint32 now)
         if (u->is_char)
             unit_set_variant(f, u, 'A', now);
     }
-    b->turn = 0;
     begin_player_phase(g, now);
 }
 

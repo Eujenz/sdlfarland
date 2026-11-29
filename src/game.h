@@ -46,6 +46,8 @@ typedef struct Game {
     SDL_Surface *picture; /* op 32 full-screen picture */
 
     int mode;       /* 0 script, 1 battle */
+    int resume_battle; /* loaded a battle save: Restart END re-enters the battle */
+    int resume_turn;
     int hook_return; /* script was started from battle (battleNN/beatNN): END returns there */
     struct {
         int16_t item, count;

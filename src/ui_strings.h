@@ -26,5 +26,56 @@
 #define UI_HP "H" "P" /* HP */
 #define UI_MP "M" "P" /* MP */
 #define UI_LV "L" "v" /* Lv */
+#define UI_TAB_STATS "\xaf" "\xe0" "\xa4" "O" /* 能力 */
+#define UI_TAB_EQUIP "\xb8" "\xcb" "\xb3" "\xc6" /* 裝備 */
+#define UI_TAB_SKILL "\xaf" "S" "\xa7" "\xde" /* 特技 */
+#define UI_LBL_HP "\xc5" "\xe9" "\xa4" "O" /* 體力 */
+#define UI_LBL_MP "\xc5" "]" "\xa4" "O" /* 魔力 */
+#define UI_LBL_ATK "\xa7" "\xf0" "\xc0" "\xbb" "\xa4" "O" /* 攻擊力 */
+#define UI_LBL_DEF "\xa8" "\xbe" "\xbf" "m" "\xa4" "O" /* 防禦力 */
+#define UI_LBL_WIS "\xb4" "\xbc" "\xa4" "O" /* 智力 */
+#define UI_LBL_MGR "\xa7" "\xdc" "\xc5" "]" "\xa4" "O" /* 抗魔力 */
+#define UI_LBL_AGR "\xb1" "\xd3" "\xb1" "\xb6" "\xab" "\xd7" /* 敏捷度 */
+#define UI_LBL_EXP "\xb8" "g" "\xc5" "\xe7" "\xad" "\xc8" /* 經驗值 */
+#define UI_SLOT_WEAPON "\xaa" "Z" "\xbe" "\xb9" /* 武器 */
+#define UI_SLOT_ARMOR "\xa8" "\xbe" "\xa8" "\xe3" /* 防具 */
+#define UI_SLOT_ACC1 "\xb8" "\xcb" "\xb3" "\xc6" "1" /* 裝備1 */
+#define UI_SLOT_ACC2 "\xb8" "\xcb" "\xb3" "\xc6" "2" /* 裝備2 */
+#define UI_CARRY "\xab" "\xf9" "\xa6" "\xb3" "\xaa" "\xab" /* 持有物 */
+#define UI_HDR_NAME "\xa6" "W" "\xba" "\xd9" /* 名稱 */
+#define UI_HDR_PRICE "\xbb" "\xf9" "\xae" "\xe6" /* 價格 */
+#define UI_HDR_COUNT "\xa5" "\xf3" "\xbc" "\xc6" /* 件數 */
+#define UI_HELD_GOLD "\xab" "\xf9" "\xa6" "\xb3" "\xaa" "\xf7" /* 持有金 */
+#define UI_BUY "\xc1" "\xca" "\xb6" "R" /* 購買 */
+#define UI_LEAVE_SHOP "\xa8" "\xab" "\xa5" "X" "\xb0" "\xd3" "\xa9" "\xb1" /* 走出商店 */
+#define UI_BOUGHT "\xb6" "R" "\xa4" "F" "\xa1" "I" /* 買了！ */
+#define UI_WHO_BUYS "\xbd" "\xd0" "\xb0" "\xdd" "\xac" "O" "\xbd" "\xd6" "\xad" "n" "\xb6" "R" "\xa9" "O" "\xa1" "H" /* 請問是誰要買呢？ */
+#define UI_HOW_MANY "\xbd" "\xd0" "\xb0" "\xdd" "\xad" "n" "\xb6" "R" "\xb4" "X" "\xad" "\xd3" "\xa9" "O" "\xa1" "H" /* 請問要買幾個呢？ */
+#define UI_SELL_HOW_MANY "\xbd" "\xd0" "\xb0" "\xdd" "\xad" "n" "\xbd" "\xe6" "\xb4" "X" "\xad" "\xd3" "\xa9" "O" "\xa1" "H" /* 請問要賣幾個呢？ */
+#define UI_CONFIRM_LEAVE "\xb1" "z" "\xbd" "T" "\xa9" "w" "\xad" "n" "\xa8" "\xab" "\xa5" "X" "\xb0" "\xd3" "\xa9" "\xb1" "\xb6" "\xdc" "\xa1" "H" /* 您確定要走出商店嗎？ */
+#define UI_AMOUNT "\xaa" "\xf7" "\xc3" "B" /* 金額 */
+#define UI_CURRENT_HOLD "\xb2" "{" "\xa6" "b" "\xaa" "\xba" "\xab" "\xf9" "\xa6" "\xb3" "\xab" "~" /* 現在的持有品 */
+#define UI_YES "\xac" "O" /* 是 */
+#define UI_NO "\xa7" "_" /* 否 */
+#define UI_UNEQUIP "\xb8" "\xd1" "\xb6" "}" /* 解開 */
+#define UI_SELL_FMT "\xa5" "\xce" "%" "d" "\xb3" "c" "\xbd" "\xe6" /* 用%d販賣 */
+#define UI_SELL "\xb3" "c" "\xbd" "\xe6" /* 販賣 */
+#define UI_GIVE "\xa5" "\xe6" "\xb5" "\xb9" /* 交給 */
+#define UI_GIVE_WHO "\xad" "n" "\xa5" "\xe6" "\xb5" "\xb9" "\xbd" "\xd6" "\xa9" "O" "\xa1" "H" /* 要交給誰呢？ */
+#define UI_CANT_EQUIP "\xa6" "\xb9" "\xb6" "\xb5" "\xb5" "L" "\xaa" "k" "\xb8" "\xcb" "\xb3" "\xc6" /* 此項無法裝備 */
+#define UI_CANT_UNEQUIP "\xa6" "]" "\xab" "\xf9" "\xa6" "\xb3" "\xaa" "\xab" "\xa4" "w" "\xba" "\xa1" "\xa9" "\xd2" "\xa5" "H" "\xb8" "\xd1" "\xa4" "\xa3" "\xb6" "}" /* 因持有物已滿所以解不開 */
+#define UI_PACK_FULL_FMT "%" "s" "\xaa" "\xba" "\xab" "\xf9" "\xa6" "\xb3" "\xaa" "\xab" "\xa4" "w" "\xba" "\xa1" /* %s的持有物已滿 */
+#define UI_CLOSE "\xc3" "\xf6" "\xb3" "\xac" /* 關閉 */
+#define UI_OK "\xbd" "T" "\xa9" "w" /* 確定 */
+#define UI_NEW_GAME "\xad" "\xab" "\xb7" "s" "\xb6" "}" "\xa9" "l" /* 重新開始 */
+#define UI_LOAD "\xc5" "\xaa" "\xa8" "\xfa" /* 讀取 */
+#define UI_SAVE "\xc0" "x" "\xa6" "s" /* 儲存 */
+#define UI_SAVED "\xa4" "w" "\xb8" "g" "\xc0" "x" "\xa6" "s" "\xa4" "F" /* 已經儲存了 */
+#define UI_NOT_ENOUGH "\xaa" "\xf7" "\xbf" "\xfa" "\xa4" "\xa3" "\xa8" "\xac" /* 金錢不足 */
+#define UI_SELL_HINT "\xb3" "s" "\xc4" "\xf2" "\xab" "\xf6" "\xa8" "\xe2" "\xa4" "U" "\xb7" "\xc6" "\xb9" "\xab" "\xb6" "s" "\xa7" "Y" "\xa5" "i" "\xb3" "c" "\xbd" "\xe6" /* 連續按兩下滑鼠鈕即可販賣 */
+#define UI_QTY "\xad" "\xd3" "\xbc" "\xc6" /* 個數 */
+#define UI_NONE "\xa1" "]" "\xb5" "L" "\xa1" "^" /* （無） */
+#define UI_ROSTER "\xa8" "\xa4" "\xa6" "\xe2" "\xa4" "@" "\xc4" "\xfd" /* 角色一覽 */
+#define UI_SHOP_TITLE "\xaa" "\xab" "\xab" "~" "\xa5" "\xd8" "\xbf" "\xfd" /* 物品目錄 */
 
 #endif

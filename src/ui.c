@@ -1,0 +1,1513 @@
+/* Shop / roster / save-slot screens (docs/system-ui.md 2.2, 4, 5). See ui.h. */
+#include "ui.h"
+
+#include <stdarg.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "apd.h"
+#include "audio.h"
+#include "game.h"
+#include "res.h"
+#include "rules.h"
+#include "save.h"
+#include "text.h"
+#include "ui_strings.h"
+#include "video.h"
+
+#define COL_TEXT 0xE8E8D0u
+#define COL_DIM 0x808070u
+#define COL_GOLD 0xFFDD66u
+#define COL_SHADOW 0x201010u
+#define COL_HI 0x3050B0u
+#define COL_WARN 0xFF8878u
+
+#define GOLD_MAX 999999
+#define SHOP_ROWS 10
+#define MAX_SHOP_ITEMS 64
+
+enum { K_SHOP, K_ROSTER, K_SLOTS };
+enum { MT_NONE, MT_WHO, MT_LEAVE, MT_EQ_PACK, MT_EQ_WORN, MT_GIVE };
+enum { TAB_STATS, TAB_EQUIP, TAB_SKILL, TAB_ITEM };
+
+typedef struct {
+    char label[96];
+    int enabled;
+    int id;
+    Unit *unit; /* shown in the side box (current holdings) */
+} MItem;
+
+typedef struct {
+    int tag, arg;
+    char title[96];
+    MItem it[10];
+    int n, cur;
+    int side; /* draw the holdings box for the unit of the current row */
+} Menu;
+
+typedef struct {
+    int active, mode; /* mode 0 buy, 1 sell */
+    int item, price, max, n;
+} Qty;
+
+struct UiScreen {
+    int kind, done, result;
+    Uint32 now, done_at;
+    int mx, my;
+    char msg[128];
+    Uint32 msg_until;
+    Menu menu;
+    Qty qty;
+    Unit *party[PARTY_SLOTS];
+    int np;
+    /* shop */
+    int items[MAX_SHOP_ITEMS], nitems, cur, top;
+    /* roster */
+    int tab, uc, row[4], rtop;
+    int face_id;
+    SDL_Surface *face;
+    /* slots */
+    int mode, nslots;
+    char desc[SAVE_SLOTS][128];
+    int filled[SAVE_SLOTS];
+};
+
+/* ---------------------------------------------------------------------- */
+/* drawing helpers                                                         */
+/* ---------------------------------------------------------------------- */
+
+static int inr(const SDL_Rect *r, int x, int y)
+{
+    return x >= r->x && y >= r->y && x < r->x + r->w && y < r->y + r->h;
+}
+
+static SDL_Rect mkr(int x, int y, int w, int h)
+{
+    SDL_Rect r = {x, y, w, h};
+    return r;
+}
+
+static void fill_alpha(SDL_Surface *d, SDL_Rect r, uint32_t rgb, int a)
+{
+    if (r.x < 0) {
+        r.w += r.x;
+        r.x = 0;
+    }
+    if (r.y < 0) {
+        r.h += r.y;
+        r.y = 0;
+    }
+    if (r.x + r.w > d->w)
+        r.w = d->w - r.x;
+    if (r.y + r.h > d->h)
+        r.h = d->h - r.y;
+    if (r.w <= 0 || r.h <= 0)
+        return;
+    int sr = (rgb >> 16) & 255, sg = (rgb >> 8) & 255, sb = rgb & 255;
+    for (int y = r.y; y < r.y + r.h; y++) {
+        uint32_t *p = (uint32_t *)((uint8_t *)d->pixels + (size_t)y * d->pitch) + r.x;
+        for (int x = 0; x < r.w; x++, p++) {
+            uint32_t v = *p;
+            int da = v >> 24, db = v & 255, dg = (v >> 8) & 255, dr = (v >> 16) & 255;
+            int ao = a + da * (255 - a) / 255;
+            if (ao <= 0)
+                continue;
+            int wd = da * (255 - a) / 255;
+            int rr = (sr * a + dr * wd) / ao, gg = (sg * a + dg * wd) / ao, bb = (sb * a + db * wd) / ao;
+            *p = ((uint32_t)ao << 24) | ((uint32_t)rr << 16) | ((uint32_t)gg << 8) | (uint32_t)bb;
+        }
+    }
+}
+
+static TextStyle tstyle(uint32_t col)
+{
+    TextStyle st = text_style_default();
+    st.size = 16;
+    st.color = col;
+    st.effect = TEXT_SHADOW;
+    st.effect_color = COL_SHADOW;
+    return st;
+}
+
+static int tw(const char *s)
+{
+    TextStyle st = tstyle(COL_TEXT);
+    return text_measure((const uint8_t *)s, (int)strlen(s), &st, NULL);
+}
+
+static int T(SDL_Surface *d, int x, int y, uint32_t col, const char *s)
+{
+    TextStyle st = tstyle(col);
+    return text_draw(d, x, y, (const uint8_t *)s, (int)strlen(s), &st);
+}
+
+static void Tr(SDL_Surface *d, int xr, int y, uint32_t col, const char *s)
+{
+    T(d, xr - tw(s), y, col, s);
+}
+
+static void Tc(SDL_Surface *d, SDL_Rect r, uint32_t col, const char *s)
+{
+    T(d, r.x + (r.w - tw(s)) / 2, r.y + (r.h - 16) / 2 - 1, col, s);
+}
+
+static void Tf(SDL_Surface *d, int x, int y, uint32_t col, const char *fmt, ...)
+{
+    char b[256];
+    va_list ap;
+    va_start(ap, fmt);
+    vsnprintf(b, sizeof b, fmt, ap);
+    va_end(ap);
+    T(d, x, y, col, b);
+}
+
+/* Wrapped description text (Big5, '\r' dropped). */
+static void draw_text_block(SDL_Surface *d, int x, int y, int w, int maxlines, int lh, uint32_t col, const char *s)
+{
+    char buf[512];
+    int n = 0;
+    for (; s && *s && n < (int)sizeof(buf) - 1; s++)
+        if (*s != '\r')
+            buf[n++] = *s;
+    buf[n] = 0;
+    TextStyle st = tstyle(col);
+    TextLine lines[8];
+    if (maxlines > 8)
+        maxlines = 8;
+    int nl = text_wrap((const uint8_t *)buf, n, w, &st, lines, maxlines);
+    for (int i = 0; i < nl; i++)
+        text_draw(d, x, y + i * lh, (const uint8_t *)buf + lines[i].start, lines[i].len, &lines[i].style);
+}
+
+/* 9-slice frame from SYSTEM.APD sheet 0 (copy of game.c draw_frame; FS.EXE 0x41598a). */
+static void draw_frame(SDL_Surface *ui, int x, int y, int wcells, int hcells)
+{
+    Apd *sys = apd_get("SYSTEM");
+    SDL_Surface *s = sys && sys->nsheets > 0 ? sys->sheets[0] : NULL;
+    if (!s)
+        return;
+    SDL_SetColorKey(s, SDL_TRUE, 249);
+    x += 2;
+    y += 2;
+    static const SDL_Rect TL = {0, 0, 16, 16}, T_ = {16, 0, 16, 16}, TR = {48, 0, 16, 16};
+    static const SDL_Rect L = {0, 24, 16, 16}, F = {16, 16, 16, 16}, R = {48, 16, 16, 16};
+    static const SDL_Rect BL = {0, 40, 16, 24}, B = {24, 40, 16, 24}, BR = {48, 40, 16, 24};
+    for (int row = 0; row < hcells + 2; row++) {
+        for (int col = 0; col < wcells + 2; col++) {
+            const SDL_Rect *src;
+            int last_col = col == wcells + 1, last_row = row == hcells + 1;
+            if (row == 0)
+                src = col == 0 ? &TL : last_col ? &TR : &T_;
+            else if (last_row)
+                src = col == 0 ? &BL : last_col ? &BR : &B;
+            else
+                src = col == 0 ? &L : last_col ? &R : &F;
+            SDL_Rect sr = *src;
+            SDL_Rect dr = {x + 16 * col, y + 16 * row, 0, 0};
+            SDL_BlitSurface(s, &sr, ui, &dr);
+        }
+    }
+}
+
+/* Frame whose outer box is about (x,y,w,h); content should start 20 px inside. */
+static void panel(SDL_Surface *d, int x, int y, int w, int h)
+{
+    int wc = (w + 15) / 16 - 2, hc = (h - 8 + 15) / 16 - 2;
+    draw_frame(d, x - 2, y - 2, wc < 1 ? 1 : wc, hc < 1 ? 1 : hc);
+}
+
+static void button(UiScreen *s, SDL_Surface *d, SDL_Rect r, const char *label, int enabled)
+{
+    int hot = enabled && inr(&r, s->mx, s->my);
+    fill_alpha(d, r, hot ? COL_HI : 0x101830u, hot ? 230 : 200);
+    SDL_Rect b[4] = {mkr(r.x, r.y, r.w, 1), mkr(r.x, r.y + r.h - 1, r.w, 1), mkr(r.x, r.y, 1, r.h),
+                     mkr(r.x + r.w - 1, r.y, 1, r.h)};
+    for (int i = 0; i < 4; i++)
+        fill_alpha(d, b[i], enabled ? 0xB8C0E8u : 0x585860u, 255);
+    Tc(d, r, enabled ? COL_TEXT : COL_DIM, label);
+}
+
+static void row_cursor(SDL_Surface *d, SDL_Rect r)
+{
+    fill_alpha(d, r, COL_HI, 170);
+}
+
+/* ---------------------------------------------------------------------- */
+/* data helpers                                                            */
+/* ---------------------------------------------------------------------- */
+
+static uint8_t *g_comdata[2];
+static size_t g_comsize[2];
+static int g_comtried[2];
+
+/* ITEMCOM.DAT (kind 0) / MAGICCOM.DAT (1): u32 offset table padded to 0x400. */
+static const char *com_text(int kind, int idx)
+{
+    static const char *names[2] = {"DATA/ITEMCOM.DAT", "DATA/MAGICCOM.DAT"};
+    if (!g_comtried[kind]) {
+        g_comtried[kind] = 1;
+        g_comdata[kind] = res_load(names[kind], &g_comsize[kind]);
+    }
+    const uint8_t *p = g_comdata[kind];
+    size_t n = g_comsize[kind];
+    if (!p || idx < 0 || idx >= 255 || n < 0x400)
+        return "";
+    uint32_t off = (uint32_t)(p[idx * 4] | (p[idx * 4 + 1] << 8) | (p[idx * 4 + 2] << 16) |
+                              ((uint32_t)p[idx * 4 + 3] << 24));
+    if (off < 0x400 || off >= n)
+        return "";
+    /* the file always ends with a NUL of the last string; make sure we stop inside it */
+    if (memchr(p + off, 0, n - off) == NULL)
+        return "";
+    return (const char *)p + off;
+}
+
+static const char *uname(const Unit *u)
+{
+    if (u->name[0])
+        return u->name;
+    return race_name(u->race);
+}
+
+static int party_list(Game *g, Unit **out)
+{
+    int n = 0;
+    for (int k = 0; k < PARTY_SLOTS; k++) {
+        Unit *u = &g->field.stage.units[k];
+        if (u->used && u->id > 0 && u->mode == 0)
+            out[n++] = u;
+    }
+    return n;
+}
+
+static int free_pack(const Unit *u)
+{
+    for (int k = 0; k < 4; k++)
+        if (u->pack[k] == 0)
+            return k;
+    return -1;
+}
+
+static int can_equip(const Unit *u, int item)
+{
+    int m = item_w(item, 0x36);
+    if (m == 0)
+        return 1;
+    int bit = u->id - 1;
+    return bit >= 0 && bit < 16 && ((m >> bit) & 1);
+}
+
+static int item_valid(int item)
+{
+    return item > 0 && item < item_count();
+}
+
+static void set_gold(Game *g, long v)
+{
+    g->gold = (int)(v < 0 ? 0 : v > GOLD_MAX ? GOLD_MAX : v);
+}
+
+static void sfx_register(void)
+{
+    audio_play_sfx("WAVE/REGISTER.WAV");
+}
+
+static void set_msg(UiScreen *s, const char *m)
+{
+    snprintf(s->msg, sizeof s->msg, "%s", m);
+    s->msg_until = s->now + 1800;
+}
+
+static int inv_owned(Game *g, int item)
+{
+    for (int k = 0; k < 80; k++)
+        if (g->inv[k].item == item && g->inv[k].count > 0)
+            return g->inv[k].count;
+    return 0;
+}
+
+static int inv_has_room(Game *g, int item)
+{
+    if (inv_owned(g, item))
+        return 1;
+    for (int k = 0; k < 80; k++)
+        if (g->inv[k].count <= 0)
+            return 1;
+    return 0;
+}
+
+static void inv_remove(Game *g, int item, int n)
+{
+    for (int k = 0; k < 80 && n > 0; k++)
+        if (g->inv[k].item == item && g->inv[k].count > 0) {
+            int t = g->inv[k].count < n ? g->inv[k].count : n;
+            g->inv[k].count = (int16_t)(g->inv[k].count - t);
+            n -= t;
+            if (g->inv[k].count <= 0) {
+                g->inv[k].count = 0;
+                g->inv[k].item = 0;
+            }
+        }
+}
+
+/* ---------------------------------------------------------------------- */
+/* popup menu and quantity box                                             */
+/* ---------------------------------------------------------------------- */
+
+#define MENU_W 220
+#define MENU_ROW 24
+
+static SDL_Rect menu_box(const Menu *m)
+{
+    int w = MENU_W, h = 52 + m->n * MENU_ROW + 12;
+    int x = m->side ? 56 : (640 - w) / 2;
+    return mkr(x, 110, w, h);
+}
+
+static SDL_Rect menu_row(const Menu *m, int i)
+{
+    SDL_Rect b = menu_box(m);
+    return mkr(b.x + 18, b.y + 46 + i * MENU_ROW, b.w - 36, MENU_ROW - 2);
+}
+
+static void menu_begin(UiScreen *s, int tag, const char *title, int arg)
+{
+    memset(&s->menu, 0, sizeof s->menu);
+    s->menu.tag = tag;
+    s->menu.arg = arg;
+    snprintf(s->menu.title, sizeof s->menu.title, "%s", title);
+}
+
+static void menu_add(UiScreen *s, const char *label, int enabled, int id, Unit *u)
+{
+    Menu *m = &s->menu;
+    if (m->n >= 10)
+        return;
+    snprintf(m->it[m->n].label, sizeof m->it[0].label, "%s", label);
+    m->it[m->n].enabled = enabled;
+    m->it[m->n].id = id;
+    m->it[m->n].unit = u;
+    m->n++;
+}
+
+static void menu_start_cursor(Menu *m)
+{
+    m->cur = 0;
+    for (int i = 0; i < m->n; i++)
+        if (m->it[i].enabled) {
+            m->cur = i;
+            return;
+        }
+}
+
+static void holdings_box(UiScreen *s, SDL_Surface *d, const Unit *u, int x, int y)
+{
+    panel(d, x, y, 250, 250);
+    T(d, x + 20, y + 18, COL_GOLD, UI_CURRENT_HOLD);
+    int ly = y + 44;
+    if (!u)
+        return;
+    T(d, x + 20, ly, COL_GOLD, uname(u));
+    ly += 22;
+    for (int k = 0; k < 4; k++)
+        if (u->equip[k]) {
+            T(d, x + 20, ly, COL_TEXT, item_name(u->equip[k]));
+            ly += 20;
+        }
+    for (int k = 0; k < 4; k++)
+        if (u->pack[k]) {
+            T(d, x + 20, ly, COL_TEXT, item_name(u->pack[k]));
+            ly += 20;
+        }
+    (void)s;
+}
+
+static void menu_draw(UiScreen *s, SDL_Surface *d)
+{
+    Menu *m = &s->menu;
+    SDL_Rect b = menu_box(m);
+    panel(d, b.x, b.y, b.w, b.h);
+    T(d, b.x + 20, b.y + 18, COL_GOLD, m->title);
+    for (int i = 0; i < m->n; i++) {
+        SDL_Rect r = menu_row(m, i);
+        if (i == m->cur)
+            row_cursor(d, r);
+        T(d, r.x + 6, r.y + 2, m->it[i].enabled ? COL_TEXT : COL_DIM, m->it[i].label);
+    }
+    if (m->side && m->n > 0)
+        holdings_box(s, d, m->it[m->cur].unit, b.x + b.w + 8, b.y);
+}
+
+/* 0 = nothing, 1 = chosen (id in *id), 2 = cancelled */
+static int menu_event(UiScreen *s, const SDL_Event *e, int *id)
+{
+    Menu *m = &s->menu;
+    if (e->type == SDL_KEYDOWN) {
+        SDL_Keycode k = e->key.keysym.sym;
+        if (k == SDLK_UP && m->n)
+            m->cur = (m->cur + m->n - 1) % m->n;
+        else if (k == SDLK_DOWN && m->n)
+            m->cur = (m->cur + 1) % m->n;
+        else if (k == SDLK_RETURN || k == SDLK_KP_ENTER || k == SDLK_z) {
+            if (m->n && m->it[m->cur].enabled) {
+                *id = m->it[m->cur].id;
+                return 1;
+            }
+        } else if (k == SDLK_ESCAPE || k == SDLK_x)
+            return 2;
+    } else if (e->type == SDL_MOUSEMOTION) {
+        for (int i = 0; i < m->n; i++) {
+            SDL_Rect r = menu_row(m, i);
+            if (inr(&r, e->motion.x, e->motion.y))
+                m->cur = i;
+        }
+    } else if (e->type == SDL_MOUSEBUTTONDOWN) {
+        if (e->button.button == SDL_BUTTON_RIGHT)
+            return 2;
+        if (e->button.button == SDL_BUTTON_LEFT)
+            for (int i = 0; i < m->n; i++) {
+                SDL_Rect r = menu_row(m, i);
+                if (inr(&r, e->button.x, e->button.y)) {
+                    m->cur = i;
+                    if (m->it[i].enabled) {
+                        *id = m->it[i].id;
+                        return 1;
+                    }
+                }
+            }
+    }
+    return 0;
+}
+
+#define QTY_X 170
+#define QTY_Y 130
+static SDL_Rect qty_rect(int i)
+{
+    switch (i) {
+    case 0: return mkr(QTY_X + 130, QTY_Y + 84, 28, 26); /* - */
+    case 1: return mkr(QTY_X + 206, QTY_Y + 84, 28, 26); /* + */
+    case 2: return mkr(QTY_X + 30, QTY_Y + 168, 110, 28); /* ok */
+    default: return mkr(QTY_X + 160, QTY_Y + 168, 110, 28); /* cancel */
+    }
+}
+
+static void qty_set(Qty *q, int n)
+{
+    if (n > q->max)
+        n = q->max;
+    if (n < 1)
+        n = 1;
+    q->n = n;
+}
+
+static void qty_draw(UiScreen *s, Game *g, SDL_Surface *d)
+{
+    Qty *q = &s->qty;
+    panel(d, QTY_X, QTY_Y, 300, 214);
+    T(d, QTY_X + 22, QTY_Y + 20, COL_GOLD, q->mode ? UI_SELL_HOW_MANY : UI_HOW_MANY);
+    T(d, QTY_X + 22, QTY_Y + 50, COL_TEXT, item_name(q->item));
+    T(d, QTY_X + 22, QTY_Y + 86, COL_TEXT, UI_QTY);
+    button(s, d, qty_rect(0), "-", q->n > 1);
+    button(s, d, qty_rect(1), "+", q->n < q->max);
+    char b[16];
+    snprintf(b, sizeof b, "%2d", q->n);
+    SDL_Rect nr = mkr(QTY_X + 160, QTY_Y + 84, 44, 26);
+    Tc(d, nr, COL_TEXT, b);
+    T(d, QTY_X + 22, QTY_Y + 120, COL_TEXT, UI_AMOUNT);
+    Tf(d, QTY_X + 100, QTY_Y + 120, COL_GOLD, "%7d", q->n * q->price);
+    T(d, QTY_X + 22, QTY_Y + 142, COL_TEXT, UI_HELD_GOLD);
+    Tf(d, QTY_X + 100, QTY_Y + 142, COL_TEXT, "%7d", g->gold);
+    button(s, d, qty_rect(2), q->mode ? UI_SELL : UI_BOUGHT, q->max >= 1);
+    button(s, d, qty_rect(3), UI_CANCEL, 1);
+}
+
+/* 0 nothing, 1 ok, 2 cancel */
+static int qty_event(UiScreen *s, const SDL_Event *e)
+{
+    Qty *q = &s->qty;
+    if (e->type == SDL_KEYDOWN) {
+        SDL_Keycode k = e->key.keysym.sym;
+        if (k == SDLK_RIGHT || k == SDLK_UP)
+            qty_set(q, q->n + 1);
+        else if (k == SDLK_LEFT || k == SDLK_DOWN)
+            qty_set(q, q->n - 1);
+        else if (k == SDLK_PAGEUP)
+            qty_set(q, q->n + 10);
+        else if (k == SDLK_PAGEDOWN)
+            qty_set(q, q->n - 10);
+        else if (k == SDLK_HOME)
+            qty_set(q, 1);
+        else if (k == SDLK_END)
+            qty_set(q, q->max);
+        else if (k == SDLK_RETURN || k == SDLK_KP_ENTER || k == SDLK_z)
+            return q->max >= 1 ? 1 : 0;
+        else if (k == SDLK_ESCAPE || k == SDLK_x)
+            return 2;
+    } else if (e->type == SDL_MOUSEWHEEL) {
+        qty_set(q, q->n + (e->wheel.y > 0 ? 1 : -1));
+    } else if (e->type == SDL_MOUSEBUTTONDOWN) {
+        if (e->button.button == SDL_BUTTON_RIGHT)
+            return 2;
+        if (e->button.button == SDL_BUTTON_LEFT) {
+            int x = e->button.x, y = e->button.y;
+            SDL_Rect r0 = qty_rect(0), r1 = qty_rect(1), r2 = qty_rect(2), r3 = qty_rect(3);
+            if (inr(&r0, x, y))
+                qty_set(q, q->n - 1);
+            else if (inr(&r1, x, y))
+                qty_set(q, q->n + 1);
+            else if (inr(&r2, x, y))
+                return q->max >= 1 ? 1 : 0;
+            else if (inr(&r3, x, y))
+                return 2;
+        }
+    }
+    return 0;
+}
+
+/* ---------------------------------------------------------------------- */
+/* shop                                                                    */
+/* ---------------------------------------------------------------------- */
+
+static SDL_Rect shop_row(int i) { return mkr(44, 54 + i * 22, 540, 22); }
+static SDL_Rect shop_buy_btn(void) { return mkr(340, 424, 110, 28); }
+static SDL_Rect shop_leave_btn(void) { return mkr(470, 424, 120, 28); }
+
+static UiScreen *screen_new(int kind)
+{
+    UiScreen *s = calloc(1, sizeof *s);
+    if (!s)
+        return NULL;
+    s->kind = kind;
+    s->mx = s->my = -1;
+    s->face_id = -1;
+    return s;
+}
+
+UiScreen *ui_shop_open(Game *g, const int *items, int n)
+{
+    (void)g;
+    UiScreen *s = screen_new(K_SHOP);
+    if (!s)
+        return NULL;
+    for (int i = 0; i < n && s->nitems < MAX_SHOP_ITEMS; i++)
+        if (item_valid(items[i]))
+            s->items[s->nitems++] = items[i];
+    return s;
+}
+
+static int shop_price(const UiScreen *s, int i)
+{
+    return item_w(s->items[i], 0x14);
+}
+
+static void shop_scroll_fix(UiScreen *s)
+{
+    if (s->cur < s->top)
+        s->top = s->cur;
+    if (s->cur >= s->top + SHOP_ROWS)
+        s->top = s->cur - SHOP_ROWS + 1;
+    if (s->top < 0)
+        s->top = 0;
+}
+
+static void shop_buy(UiScreen *s, Game *g)
+{
+    if (s->cur < 0 || s->cur >= s->nitems)
+        return;
+    int item = s->items[s->cur], price = shop_price(s, s->cur);
+    if (price > g->gold) {
+        set_msg(s, UI_NOT_ENOUGH);
+        return;
+    }
+    if (item_w(item, 0x2E) < 3) { /* equipment: who buys */
+        Unit *pl[PARTY_SLOTS];
+        int np = party_list(g, pl);
+        menu_begin(s, MT_WHO, UI_WHO_BUYS, item);
+        s->menu.side = 1;
+        for (int i = 0; i < np; i++)
+            menu_add(s, uname(pl[i]), free_pack(pl[i]) >= 0, i, pl[i]);
+        menu_start_cursor(&s->menu);
+        if (s->menu.n == 0)
+            s->menu.tag = MT_NONE;
+    } else {
+        int owned = inv_owned(g, item);
+        int mx = 99 - owned;
+        if (price > 0 && g->gold / price < mx)
+            mx = g->gold / price;
+        if (!inv_has_room(g, item) || mx < 1) {
+            set_msg(s, UI_NOT_ENOUGH);
+            return;
+        }
+        s->qty.active = 1;
+        s->qty.mode = 0;
+        s->qty.item = item;
+        s->qty.price = price;
+        s->qty.max = mx;
+        s->qty.n = 1;
+    }
+}
+
+static void shop_leave_ask(UiScreen *s)
+{
+    menu_begin(s, MT_LEAVE, UI_CONFIRM_LEAVE, 0);
+    menu_add(s, UI_YES, 1, 1, NULL);
+    menu_add(s, UI_NO, 1, 0, NULL);
+    menu_start_cursor(&s->menu);
+    /* the title is long: widen via side-less box is enough at 16px (10 chars) */
+}
+
+static void shop_event(UiScreen *s, Game *g, const SDL_Event *e)
+{
+    if (e->type == SDL_KEYDOWN) {
+        SDL_Keycode k = e->key.keysym.sym;
+        if (k == SDLK_UP && s->cur > 0)
+            s->cur--;
+        else if (k == SDLK_DOWN && s->cur < s->nitems - 1)
+            s->cur++;
+        else if (k == SDLK_PAGEUP)
+            s->cur = s->cur - SHOP_ROWS < 0 ? 0 : s->cur - SHOP_ROWS;
+        else if (k == SDLK_PAGEDOWN)
+            s->cur = s->cur + SHOP_ROWS >= s->nitems ? (s->nitems ? s->nitems - 1 : 0) : s->cur + SHOP_ROWS;
+        else if (k == SDLK_HOME)
+            s->cur = 0;
+        else if (k == SDLK_END)
+            s->cur = s->nitems ? s->nitems - 1 : 0;
+        else if (k == SDLK_RETURN || k == SDLK_KP_ENTER || k == SDLK_z)
+            shop_buy(s, g);
+        else if (k == SDLK_ESCAPE || k == SDLK_x)
+            shop_leave_ask(s);
+        shop_scroll_fix(s);
+    } else if (e->type == SDL_MOUSEWHEEL) {
+        int c = s->cur - (e->wheel.y > 0 ? 1 : -1);
+        s->cur = c < 0 ? 0 : c >= s->nitems ? (s->nitems ? s->nitems - 1 : 0) : c;
+        shop_scroll_fix(s);
+    } else if (e->type == SDL_MOUSEMOTION) {
+        for (int i = 0; i < SHOP_ROWS && s->top + i < s->nitems; i++) {
+            SDL_Rect r = shop_row(i);
+            if (inr(&r, e->motion.x, e->motion.y))
+                s->cur = s->top + i;
+        }
+    } else if (e->type == SDL_MOUSEBUTTONDOWN) {
+        int x = e->button.x, y = e->button.y;
+        if (e->button.button == SDL_BUTTON_RIGHT) {
+            shop_leave_ask(s);
+            return;
+        }
+        if (e->button.button != SDL_BUTTON_LEFT)
+            return;
+        SDL_Rect bb = shop_buy_btn(), lb = shop_leave_btn();
+        for (int i = 0; i < SHOP_ROWS && s->top + i < s->nitems; i++) {
+            SDL_Rect r = shop_row(i);
+            if (inr(&r, x, y)) {
+                s->cur = s->top + i;
+                if (e->button.clicks >= 2)
+                    shop_buy(s, g);
+            }
+        }
+        if (inr(&bb, x, y) && s->nitems && shop_price(s, s->cur) <= g->gold)
+            shop_buy(s, g);
+        else if (inr(&lb, x, y))
+            shop_leave_ask(s);
+    }
+}
+
+static void shop_draw(UiScreen *s, Game *g, SDL_Surface *d)
+{
+    panel(d, 24, 10, 592, 284);
+    T(d, 44, 24, COL_GOLD, UI_SHOP_TITLE);
+    T(d, 130, 28, COL_GOLD, UI_HDR_NAME);
+    Tr(d, 584, 28, COL_GOLD, UI_HDR_PRICE);
+    for (int i = 0; i < SHOP_ROWS; i++) {
+        int k = s->top + i;
+        if (k >= s->nitems)
+            break;
+        SDL_Rect r = shop_row(i);
+        int afford = shop_price(s, k) <= g->gold;
+        if (k == s->cur)
+            row_cursor(d, r);
+        T(d, r.x + 8, r.y + 2, afford ? COL_TEXT : COL_DIM, item_name(s->items[k]));
+        char b[16];
+        snprintf(b, sizeof b, "%6d", shop_price(s, k));
+        Tr(d, r.x + r.w - 6, r.y + 2, afford ? COL_GOLD : COL_DIM, b);
+    }
+    if (s->nitems > SHOP_ROWS) { /* scroll thumb */
+        int th = 220 * SHOP_ROWS / s->nitems;
+        int ty = 54 + (220 - th) * s->top / (s->nitems - SHOP_ROWS);
+        fill_alpha(d, mkr(588, 54, 4, 220), 0x000000u, 120);
+        fill_alpha(d, mkr(588, ty, 4, th), 0xB8C0E8u, 220);
+    }
+    panel(d, 24, 300, 592, 170);
+    if (s->nitems) {
+        draw_text_block(d, 44, 318, 540, 4, 20, COL_TEXT, com_text(0, s->items[s->cur]));
+    }
+    T(d, 44, 430, COL_TEXT, UI_HELD_GOLD);
+    Tf(d, 124, 430, COL_GOLD, "%7d", g->gold);
+    button(s, d, shop_buy_btn(), UI_BUY, s->nitems && shop_price(s, s->cur) <= g->gold);
+    button(s, d, shop_leave_btn(), UI_LEAVE_SHOP, 1);
+}
+
+static void menu_done_shop(UiScreen *s, Game *g, int tag, int arg, int id)
+{
+    if (tag == MT_LEAVE) {
+        if (id == 1) {
+            s->done = 1;
+            s->result = 0;
+        }
+    } else if (tag == MT_WHO) {
+        Unit *pl[PARTY_SLOTS];
+        int np = party_list(g, pl);
+        if (id < 0 || id >= np)
+            return;
+        Unit *u = pl[id];
+        int f = free_pack(u);
+        int price = item_w(arg, 0x14);
+        if (f < 0 || price > g->gold)
+            return;
+        u->pack[f] = (int16_t)arg;
+        set_gold(g, (long)g->gold - price);
+        sfx_register();
+    }
+}
+
+/* ---------------------------------------------------------------------- */
+/* roster                                                                  */
+/* ---------------------------------------------------------------------- */
+
+#define R_CX 228
+#define R_CY 64
+
+static SDL_Rect r_unit_row(int i) { return mkr(26, 30 + i * 30, 160, 28); }
+static SDL_Rect r_tab(int i) { return mkr(R_CX + i * 96, 24, 92, 26); }
+static SDL_Rect r_close(void) { return mkr(516, 424, 100, 28); }
+static SDL_Rect r_sell_btn(void) { return mkr(R_CX + 280, R_CY + 262, 100, 28); }
+static SDL_Rect r_eq_row(int i) { return mkr(R_CX, R_CY + i * 26, 380, 24); }
+static SDL_Rect r_sk_row(int i) { return mkr(R_CX, R_CY + i * 24, 380, 22); }
+static SDL_Rect r_it_row(int i) { return mkr(R_CX, R_CY + 26 + i * 22, 380, 22); }
+
+UiScreen *ui_roster_open(Game *g)
+{
+    UiScreen *s = screen_new(K_ROSTER);
+    if (!s)
+        return NULL;
+    s->np = party_list(g, s->party);
+    return s;
+}
+
+static void refresh(UiScreen *s, Game *g)
+{
+    if (s->kind == K_SHOP || s->kind == K_SLOTS) {
+        if (s->kind == K_SHOP)
+            s->np = party_list(g, s->party);
+        return;
+    }
+    s->np = party_list(g, s->party);
+    if (s->uc >= s->np)
+        s->uc = s->np ? s->np - 1 : 0;
+}
+
+static Unit *cur_unit(UiScreen *s)
+{
+    return s->uc >= 0 && s->uc < s->np ? s->party[s->uc] : NULL;
+}
+
+/* inventory entries with count > 0 */
+static int inv_list(Game *g, int *idx)
+{
+    int n = 0;
+    for (int k = 0; k < 80; k++)
+        if (g->inv[k].item > 0 && g->inv[k].count > 0)
+            idx[n++] = k;
+    return n;
+}
+
+static int tab_rows(UiScreen *s, Game *g)
+{
+    Unit *u = cur_unit(s);
+    int idx[80];
+    switch (s->tab) {
+    case TAB_EQUIP: return 8;
+    case TAB_SKILL: {
+        int n = 0;
+        for (int k = 0; u && k < 10; k++)
+            if (u->magic[k] > 0)
+                n++;
+        return n;
+    }
+    case TAB_ITEM: return inv_list(g, idx);
+    default: return 0;
+    }
+}
+
+static void roster_clamp(UiScreen *s, Game *g)
+{
+    int n = tab_rows(s, g);
+    int *r = &s->row[s->tab];
+    if (*r >= n)
+        *r = n ? n - 1 : 0;
+    if (*r < 0)
+        *r = 0;
+    if (s->tab == TAB_ITEM) {
+        if (*r < s->rtop)
+            s->rtop = *r;
+        if (*r >= s->rtop + 10)
+            s->rtop = *r - 9;
+        if (s->rtop < 0)
+            s->rtop = 0;
+    }
+}
+
+static int eq_item_at(const Unit *u, int row)
+{
+    return row < 4 ? u->equip[row] : u->pack[row - 4];
+}
+
+static void eq_activate(UiScreen *s, Game *g)
+{
+    Unit *u = cur_unit(s);
+    int r = s->row[TAB_EQUIP];
+    (void)g;
+    if (!u || eq_item_at(u, r) == 0)
+        return;
+    if (r < 4) {
+        menu_begin(s, MT_EQ_WORN, item_name(u->equip[r]), r);
+        menu_add(s, free_pack(u) >= 0 ? UI_UNEQUIP : UI_CANT_UNEQUIP, free_pack(u) >= 0, 0, NULL);
+        menu_add(s, UI_CANCEL, 1, 1, NULL);
+    } else {
+        int item = u->pack[r - 4];
+        char b[96];
+        snprintf(b, sizeof b, UI_SELL_FMT, item_w(item, 0x14) / 2);
+        int ok = item_w(item, 0x2E) < 3 && can_equip(u, item);
+        menu_begin(s, MT_EQ_PACK, item_name(item), r - 4);
+        menu_add(s, ok ? UI_TAB_EQUIP : UI_CANT_EQUIP, ok, 0, NULL);
+        menu_add(s, b, 1, 1, NULL);
+        menu_add(s, UI_GIVE, s->np > 1, 2, NULL);
+        menu_add(s, UI_CANCEL, 1, 3, NULL);
+    }
+    menu_start_cursor(&s->menu);
+}
+
+static void item_activate(UiScreen *s, Game *g)
+{
+    int idx[80];
+    int n = inv_list(g, idx);
+    int r = s->row[TAB_ITEM];
+    if (r < 0 || r >= n)
+        return;
+    int item = g->inv[idx[r]].item;
+    s->qty.active = 1;
+    s->qty.mode = 1;
+    s->qty.item = item;
+    s->qty.price = item_w(item, 0x14);
+    s->qty.max = g->inv[idx[r]].count;
+    s->qty.n = 1;
+}
+
+static void menu_done_roster(UiScreen *s, Game *g, int tag, int arg, int id)
+{
+    Unit *u = cur_unit(s);
+    if (!u)
+        return;
+    if (tag == MT_EQ_WORN) {
+        int f = free_pack(u);
+        if (id == 0 && f >= 0 && u->equip[arg]) {
+            u->pack[f] = u->equip[arg];
+            u->equip[arg] = 0;
+        }
+    } else if (tag == MT_EQ_PACK) {
+        int item = u->pack[arg];
+        if (!item)
+            return;
+        if (id == 0) {
+            int cls = item_w(item, 0x2E), slot;
+            if (cls < 0 || cls > 2 || !can_equip(u, item))
+                return;
+            if (cls == 2)
+                slot = u->equip[2] == 0 ? 2 : u->equip[3] == 0 ? 3 : 2;
+            else
+                slot = cls;
+            int old = u->equip[slot];
+            u->equip[slot] = (int16_t)item;
+            u->pack[arg] = (int16_t)old;
+        } else if (id == 1) {
+            set_gold(g, (long)g->gold + item_w(item, 0x14) / 2);
+            u->pack[arg] = 0;
+            sfx_register();
+        } else if (id == 2) {
+            menu_begin(s, MT_GIVE, UI_GIVE_WHO, arg);
+            s->menu.side = 1;
+            for (int i = 0; i < s->np; i++)
+                if (s->party[i] != u)
+                    menu_add(s, uname(s->party[i]), 1, i, s->party[i]);
+            menu_start_cursor(&s->menu);
+        }
+    } else if (tag == MT_GIVE) {
+        if (id < 0 || id >= s->np)
+            return;
+        Unit *to = s->party[id];
+        int f = free_pack(to);
+        if (f < 0) {
+            char b[160];
+            snprintf(b, sizeof b, UI_PACK_FULL_FMT, uname(to));
+            set_msg(s, b);
+            return;
+        }
+        to->pack[f] = u->pack[arg];
+        u->pack[arg] = 0;
+    }
+}
+
+static void roster_move_unit(UiScreen *s, int d)
+{
+    if (s->np <= 0)
+        return;
+    s->uc = (s->uc + d + s->np) % s->np;
+}
+
+static void roster_event(UiScreen *s, Game *g, const SDL_Event *e)
+{
+    if (e->type == SDL_KEYDOWN) {
+        SDL_Keycode k = e->key.keysym.sym;
+        if (k == SDLK_TAB)
+            s->tab = (s->tab + ((e->key.keysym.mod & KMOD_SHIFT) ? 3 : 1)) % 4;
+        else if (k == SDLK_LEFT || k == SDLK_PAGEUP)
+            roster_move_unit(s, -1);
+        else if (k == SDLK_RIGHT || k == SDLK_PAGEDOWN)
+            roster_move_unit(s, 1);
+        else if (k == SDLK_UP) {
+            if (s->tab == TAB_STATS)
+                roster_move_unit(s, -1);
+            else if (s->row[s->tab] > 0)
+                s->row[s->tab]--;
+        } else if (k == SDLK_DOWN) {
+            if (s->tab == TAB_STATS)
+                roster_move_unit(s, 1);
+            else
+                s->row[s->tab]++;
+        } else if (k == SDLK_RETURN || k == SDLK_KP_ENTER || k == SDLK_z) {
+            if (s->tab == TAB_EQUIP)
+                eq_activate(s, g);
+            else if (s->tab == TAB_ITEM)
+                item_activate(s, g);
+        } else if (k == SDLK_ESCAPE || k == SDLK_x) {
+            s->done = 1;
+            s->result = 0;
+        }
+    } else if (e->type == SDL_MOUSEWHEEL) {
+        if (s->tab != TAB_STATS)
+            s->row[s->tab] -= e->wheel.y > 0 ? 1 : -1;
+    } else if (e->type == SDL_MOUSEMOTION) {
+        int x = e->motion.x, y = e->motion.y;
+        if (s->tab == TAB_EQUIP)
+            for (int i = 0; i < 8; i++) {
+                SDL_Rect r = r_eq_row(i);
+                if (inr(&r, x, y))
+                    s->row[TAB_EQUIP] = i;
+            }
+        else if (s->tab == TAB_SKILL)
+            for (int i = 0; i < 10; i++) {
+                SDL_Rect r = r_sk_row(i);
+                if (inr(&r, x, y))
+                    s->row[TAB_SKILL] = i;
+            }
+        else if (s->tab == TAB_ITEM)
+            for (int i = 0; i < 10; i++) {
+                SDL_Rect r = r_it_row(i);
+                if (inr(&r, x, y))
+                    s->row[TAB_ITEM] = s->rtop + i;
+            }
+    } else if (e->type == SDL_MOUSEBUTTONDOWN) {
+        int x = e->button.x, y = e->button.y;
+        if (e->button.button == SDL_BUTTON_RIGHT) {
+            /* right-click on an equipment row = its popup; elsewhere = close */
+            if (s->tab == TAB_EQUIP) {
+                for (int i = 0; i < 8; i++) {
+                    SDL_Rect r = r_eq_row(i);
+                    if (inr(&r, x, y)) {
+                        s->row[TAB_EQUIP] = i;
+                        eq_activate(s, g);
+                        return;
+                    }
+                }
+            }
+            s->done = 1;
+            s->result = 0;
+            return;
+        }
+        if (e->button.button != SDL_BUTTON_LEFT)
+            return;
+        SDL_Rect cl = r_close();
+        if (inr(&cl, x, y)) {
+            s->done = 1;
+            s->result = 0;
+            return;
+        }
+        for (int i = 0; i < s->np; i++) {
+            SDL_Rect r = r_unit_row(i);
+            if (inr(&r, x, y))
+                s->uc = i;
+        }
+        for (int i = 0; i < 4; i++) {
+            SDL_Rect r = r_tab(i);
+            if (inr(&r, x, y))
+                s->tab = i;
+        }
+        int dbl = e->button.clicks >= 2;
+        if (s->tab == TAB_EQUIP) {
+            for (int i = 0; i < 8; i++) {
+                SDL_Rect r = r_eq_row(i);
+                if (inr(&r, x, y)) {
+                    s->row[TAB_EQUIP] = i;
+                    if (dbl)
+                        eq_activate(s, g);
+                }
+            }
+        } else if (s->tab == TAB_SKILL) {
+            for (int i = 0; i < 10; i++) {
+                SDL_Rect r = r_sk_row(i);
+                if (inr(&r, x, y))
+                    s->row[TAB_SKILL] = i;
+            }
+        } else if (s->tab == TAB_ITEM) {
+            for (int i = 0; i < 10; i++) {
+                SDL_Rect r = r_it_row(i);
+                if (inr(&r, x, y)) {
+                    s->row[TAB_ITEM] = s->rtop + i;
+                    if (dbl)
+                        item_activate(s, g);
+                }
+            }
+            SDL_Rect sb = r_sell_btn();
+            if (inr(&sb, x, y))
+                item_activate(s, g);
+        }
+    }
+}
+
+static void face_ensure(UiScreen *s, const Unit *u)
+{
+    if (s->face_id == u->id)
+        return;
+    if (s->face)
+        SDL_FreeSurface(s->face);
+    s->face = NULL;
+    s->face_id = u->id;
+    char path[64];
+    snprintf(path, sizeof path, "BMP/FACE%02dA.BMP", u->id);
+    SDL_Surface *raw = video_load_bmp(path);
+    if (raw) {
+        s->face = video_to_argb(raw, raw->format->BitsPerPixel == 8 ? 255 : -1);
+        SDL_FreeSurface(raw);
+    }
+}
+
+static void stats_draw(UiScreen *s, Game *g, SDL_Surface *d, const Unit *u)
+{
+    (void)g;
+    int tx = R_CX;
+    if (s->face) {
+        SDL_Rect src = {0, 0, s->face->w, s->face->h > 176 ? 176 : s->face->h};
+        SDL_Rect dr = {R_CX, R_CY, 0, 0};
+        SDL_BlitSurface(s->face, &src, d, &dr);
+        tx = R_CX + s->face->w + 14;
+    } else
+        tx = R_CX + 120;
+    int y = R_CY;
+    T(d, tx, y, COL_GOLD, uname(u));
+    y += 24;
+    T(d, tx, y, COL_TEXT, race_name(u->race));
+    Tf(d, tx + 120, y, COL_TEXT, "%s %d", UI_LV, u->level);
+    y += 26;
+    T(d, tx, y, COL_GOLD, UI_LBL_HP);
+    Tf(d, tx + 64, y, COL_TEXT, "%3d/%3d", u->hp, u->maxhp);
+    y += 22;
+    T(d, tx, y, COL_GOLD, UI_LBL_MP);
+    Tf(d, tx + 64, y, COL_TEXT, "%3d/%3d", u->mp, u->maxmp);
+    y += 26;
+    static const char *lbl[5] = {UI_LBL_ATK, UI_LBL_DEF, UI_LBL_WIS, UI_LBL_MGR, UI_LBL_AGR};
+    int val[5] = {unit_atk(u), unit_dfn(u), unit_wis(u), unit_mgr(u), unit_agr(u)};
+    for (int k = 0; k < 5; k++) {
+        T(d, tx, y, COL_GOLD, lbl[k]);
+        int b = u->buff[k];
+        Tf(d, tx + 64, y, COL_TEXT, "%3d(%c%2d)", val[k], b < 0 ? '-' : '+', b < 0 ? -b : b);
+        y += 22;
+    }
+    y += 4;
+    T(d, tx, y, COL_GOLD, UI_LBL_EXP);
+    Tf(d, tx + 64, y, COL_TEXT, "%5d", u->exp);
+}
+
+static void roster_draw(UiScreen *s, Game *g, SDL_Surface *d)
+{
+    Unit *u = cur_unit(s);
+    roster_clamp(s, g);
+    /* left: party list */
+    panel(d, 8, 8, 192, 360);
+    for (int i = 0; i < s->np; i++) {
+        SDL_Rect r = r_unit_row(i);
+        if (i == s->uc)
+            row_cursor(d, r);
+        T(d, r.x + 6, r.y + 4, s->party[i]->hp > 0 ? COL_TEXT : COL_DIM, uname(s->party[i]));
+        char b[24];
+        snprintf(b, sizeof b, "%2d", s->party[i]->level);
+        Tr(d, r.x + r.w - 4, r.y + 4, COL_GOLD, b);
+    }
+    /* right: tabs + panel */
+    panel(d, 208, 8, 424, 360);
+    static const char *tabs[4] = {UI_TAB_STATS, UI_TAB_EQUIP, UI_TAB_SKILL, UI_ITEM};
+    for (int i = 0; i < 4; i++) {
+        SDL_Rect r = r_tab(i);
+        fill_alpha(d, r, i == s->tab ? COL_HI : 0x101830u, i == s->tab ? 230 : 160);
+        Tc(d, r, i == s->tab ? COL_GOLD : COL_TEXT, tabs[i]);
+    }
+    /* bottom: description */
+    panel(d, 8, 376, 624, 96);
+    char desc[512] = "";
+    if (u) {
+        if (s->tab == TAB_STATS) {
+            face_ensure(s, u);
+            stats_draw(s, g, d, u);
+        } else if (s->tab == TAB_EQUIP) {
+            static const char *slot_lbl[4] = {UI_SLOT_WEAPON, UI_SLOT_ARMOR, UI_SLOT_ACC1, UI_SLOT_ACC2};
+            for (int i = 0; i < 8; i++) {
+                SDL_Rect r = r_eq_row(i);
+                if (i == s->row[TAB_EQUIP])
+                    row_cursor(d, r);
+                T(d, r.x + 6, r.y + 3, COL_GOLD, i < 4 ? slot_lbl[i] : UI_CARRY);
+                int it = eq_item_at(u, i);
+                if (it)
+                    T(d, r.x + 100, r.y + 3, COL_TEXT, item_name(it));
+                if (i == 3)
+                    fill_alpha(d, mkr(r.x, r.y + r.h + 1, r.w, 1), 0xB8C0E8u, 120);
+            }
+            int it = eq_item_at(u, s->row[TAB_EQUIP]);
+            if (it)
+                snprintf(desc, sizeof desc, "%s", com_text(0, it));
+        } else if (s->tab == TAB_SKILL) {
+            int row = 0;
+            for (int k = 0; k < 10; k++) {
+                int m = u->magic[k];
+                if (m <= 0)
+                    continue;
+                SDL_Rect r = r_sk_row(row);
+                if (row == s->row[TAB_SKILL])
+                    row_cursor(d, r);
+                T(d, r.x + 6, r.y + 2, COL_TEXT, magic_name(m));
+                int cost = magic_w(m, 0x16);
+                Tf(d, r.x + 200, r.y + 2, COL_TEXT, "%s %3d", UI_MP, cost < 0 ? -cost : cost);
+                row++;
+            }
+        } else {
+            int idx[80];
+            int n = inv_list(g, idx);
+            T(d, R_CX + 8, R_CY + 2, COL_GOLD, UI_HDR_NAME);
+            Tr(d, R_CX + 372, R_CY + 2, COL_GOLD, UI_HDR_COUNT);
+            for (int i = 0; i < 10 && s->rtop + i < n; i++) {
+                int k = s->rtop + i;
+                SDL_Rect r = r_it_row(i);
+                if (k == s->row[TAB_ITEM])
+                    row_cursor(d, r);
+                T(d, r.x + 8, r.y + 2, COL_TEXT, item_name(g->inv[idx[k]].item));
+                Tf(d, r.x + r.w - 40, r.y + 2, COL_TEXT, "%2d", g->inv[idx[k]].count);
+            }
+            if (n) {
+                int k = s->row[TAB_ITEM];
+                if (k < n)
+                    snprintf(desc, sizeof desc, "%s", com_text(0, g->inv[idx[k]].item));
+            }
+            button(s, d, r_sell_btn(), UI_SELL, n > 0);
+            T(d, 28, 450, COL_TEXT, UI_HELD_GOLD);
+            Tf(d, 108, 450, COL_GOLD, "%7d", g->gold);
+            if (!desc[0])
+                snprintf(desc, sizeof desc, "%s", UI_SELL_HINT);
+        }
+    }
+    if (desc[0])
+        draw_text_block(d, 28, 392, 470, 2, 20, COL_TEXT, desc);
+    button(s, d, r_close(), UI_CLOSE, 1);
+}
+
+/* ---------------------------------------------------------------------- */
+/* save slots                                                              */
+/* ---------------------------------------------------------------------- */
+
+#define SL_VIS 13
+
+static SDL_Rect sl_row(int i) { return mkr(46, 58 + i * 24, 548, 24); }
+static SDL_Rect sl_btn(const UiScreen *s, int which) /* 0 ok, 1 new game, 2 cancel */
+{
+    if (s->mode == 0) {
+        static const int xs[3] = {120, 260, 400};
+        return mkr(xs[which], 410, 120, 30);
+    }
+    return mkr(which == 0 ? 200 : 340, 410, 120, 30);
+}
+
+static void slots_refresh_one(UiScreen *s, int i)
+{
+    int r = save_slot_info(i, s->desc[i], sizeof s->desc[i]);
+    s->filled[i] = r == 1;
+    if (r < 0)
+        snprintf(s->desc[i], sizeof s->desc[i], "%02d:   ???", i);
+}
+
+UiScreen *ui_slots_open(Game *g, int mode)
+{
+    (void)g;
+    UiScreen *s = screen_new(K_SLOTS);
+    if (!s)
+        return NULL;
+    s->mode = mode ? 1 : 0;
+    s->nslots = mode ? 30 : SAVE_SLOTS;
+    for (int i = 0; i < s->nslots; i++)
+        slots_refresh_one(s, i);
+    if (!s->mode) /* start on the first used slot */
+        for (int i = 0; i < s->nslots; i++)
+            if (s->filled[i]) {
+                s->cur = i;
+                break;
+            }
+    if (s->cur >= SL_VIS)
+        s->top = s->cur - SL_VIS + 1;
+    return s;
+}
+
+static void slots_fix(UiScreen *s)
+{
+    if (s->cur < 0)
+        s->cur = 0;
+    if (s->cur >= s->nslots)
+        s->cur = s->nslots - 1;
+    if (s->cur < s->top)
+        s->top = s->cur;
+    if (s->cur >= s->top + SL_VIS)
+        s->top = s->cur - SL_VIS + 1;
+}
+
+static void slots_confirm(UiScreen *s, Game *g)
+{
+    int i = s->cur;
+    if (s->mode == 0) {
+        if (!s->filled[i])
+            return;
+        s->done = 1;
+        s->result = i;
+    } else {
+        if (game_save(g, i) == 0) {
+            audio_play_sfx("WAVE/FIND.WAV");
+            slots_refresh_one(s, i);
+            set_msg(s, UI_SAVED);
+            s->msg_until = s->now + 5000;
+            s->done_at = s->now + 700;
+            s->result = i;
+        } else
+            set_msg(s, "Save failed");
+    }
+}
+
+static void slots_event(UiScreen *s, Game *g, const SDL_Event *e)
+{
+    if (s->done_at) /* saved: waiting to close */
+        return;
+    if (e->type == SDL_KEYDOWN) {
+        SDL_Keycode k = e->key.keysym.sym;
+        if (k == SDLK_UP)
+            s->cur--;
+        else if (k == SDLK_DOWN)
+            s->cur++;
+        else if (k == SDLK_PAGEUP)
+            s->cur -= SL_VIS;
+        else if (k == SDLK_PAGEDOWN)
+            s->cur += SL_VIS;
+        else if (k == SDLK_HOME)
+            s->cur = 0;
+        else if (k == SDLK_END)
+            s->cur = s->nslots - 1;
+        else if (k == SDLK_RETURN || k == SDLK_KP_ENTER || k == SDLK_z)
+            slots_confirm(s, g);
+        else if (k == SDLK_ESCAPE || k == SDLK_x) {
+            s->done = 1;
+            s->result = -1;
+        } else if (k == SDLK_n && s->mode == 0) {
+            s->done = 1;
+            s->result = -2;
+        }
+        slots_fix(s);
+    } else if (e->type == SDL_MOUSEWHEEL) {
+        s->cur -= e->wheel.y > 0 ? 1 : -1;
+        slots_fix(s);
+    } else if (e->type == SDL_MOUSEMOTION) {
+        for (int i = 0; i < SL_VIS && s->top + i < s->nslots; i++) {
+            SDL_Rect r = sl_row(i);
+            if (inr(&r, e->motion.x, e->motion.y))
+                s->cur = s->top + i;
+        }
+    } else if (e->type == SDL_MOUSEBUTTONDOWN) {
+        int x = e->button.x, y = e->button.y;
+        if (e->button.button == SDL_BUTTON_RIGHT) {
+            s->done = 1;
+            s->result = -1;
+            return;
+        }
+        if (e->button.button != SDL_BUTTON_LEFT)
+            return;
+        for (int i = 0; i < SL_VIS && s->top + i < s->nslots; i++) {
+            SDL_Rect r = sl_row(i);
+            if (inr(&r, x, y)) {
+                s->cur = s->top + i;
+                if (e->button.clicks >= 2)
+                    slots_confirm(s, g);
+            }
+        }
+        SDL_Rect ok = sl_btn(s, 0), nw = sl_btn(s, 1), ca = sl_btn(s, s->mode == 0 ? 2 : 1);
+        if (inr(&ok, x, y))
+            slots_confirm(s, g);
+        else if (s->mode == 0 && inr(&nw, x, y)) {
+            s->done = 1;
+            s->result = -2;
+        } else if (inr(&ca, x, y)) {
+            s->done = 1;
+            s->result = -1;
+        }
+    }
+}
+
+static void slots_draw(UiScreen *s, SDL_Surface *d)
+{
+    panel(d, 24, 16, 592, 384);
+    T(d, 44, 30, COL_GOLD, s->mode ? UI_SAVE : UI_LOAD);
+    for (int i = 0; i < SL_VIS && s->top + i < s->nslots; i++) {
+        int k = s->top + i;
+        SDL_Rect r = sl_row(i);
+        if (k == s->cur)
+            row_cursor(d, r);
+        T(d, r.x + 6, r.y + 3, (s->mode || s->filled[k]) ? COL_TEXT : COL_DIM, s->desc[k]);
+    }
+    if (s->nslots > SL_VIS) {
+        int th = 312 * SL_VIS / s->nslots;
+        int ty = 58 + (312 - th) * s->top / (s->nslots - SL_VIS);
+        fill_alpha(d, mkr(598, 58, 4, 312), 0x000000u, 120);
+        fill_alpha(d, mkr(598, ty, 4, th), 0xB8C0E8u, 220);
+    }
+    int ok_en = s->mode ? 1 : s->filled[s->cur];
+    button(s, d, sl_btn(s, 0), s->mode ? UI_SAVE : UI_OK, ok_en && !s->done_at);
+    if (s->mode == 0)
+        button(s, d, sl_btn(s, 1), UI_NEW_GAME, 1);
+    button(s, d, sl_btn(s, s->mode == 0 ? 2 : 1), UI_CANCEL, !s->done_at);
+}
+
+/* ---------------------------------------------------------------------- */
+/* public API                                                              */
+/* ---------------------------------------------------------------------- */
+
+int ui_event(UiScreen *s, Game *g, const SDL_Event *e)
+{
+    if (!s)
+        return 0;
+    int relevant = e->type == SDL_KEYDOWN || e->type == SDL_KEYUP || e->type == SDL_MOUSEMOTION ||
+                   e->type == SDL_MOUSEBUTTONDOWN || e->type == SDL_MOUSEBUTTONUP || e->type == SDL_MOUSEWHEEL ||
+                   e->type == SDL_TEXTINPUT;
+    if (e->type == SDL_MOUSEMOTION) {
+        s->mx = e->motion.x;
+        s->my = e->motion.y;
+    } else if (e->type == SDL_MOUSEBUTTONDOWN) {
+        s->mx = e->button.x;
+        s->my = e->button.y;
+    }
+    if (s->done || (e->type != SDL_KEYDOWN && e->type != SDL_MOUSEMOTION && e->type != SDL_MOUSEBUTTONDOWN &&
+                    e->type != SDL_MOUSEWHEEL))
+        return relevant;
+    refresh(s, g);
+    if (s->qty.active) {
+        int r = qty_event(s, e);
+        if (r == 1) {
+            Qty q = s->qty;
+            s->qty.active = 0;
+            if (q.mode == 0) {
+                if ((long)q.n * q.price <= g->gold && inv_has_room(g, q.item)) {
+                    game_inventory_add(g, q.item, q.n);
+                    set_gold(g, (long)g->gold - (long)q.n * q.price);
+                    sfx_register();
+                }
+            } else if (inv_owned(g, q.item) >= q.n) {
+                inv_remove(g, q.item, q.n);
+                set_gold(g, (long)g->gold + (long)q.n * q.price);
+                sfx_register();
+            }
+        } else if (r == 2)
+            s->qty.active = 0;
+        return 1;
+    }
+    if (s->menu.tag != MT_NONE) {
+        int id = 0;
+        int r = menu_event(s, e, &id);
+        if (r) {
+            int tag = s->menu.tag, arg = s->menu.arg;
+            s->menu.tag = MT_NONE;
+            if (r == 1) {
+                if (s->kind == K_SHOP)
+                    menu_done_shop(s, g, tag, arg, id);
+                else
+                    menu_done_roster(s, g, tag, arg, id);
+            }
+        }
+        return 1;
+    }
+    switch (s->kind) {
+    case K_SHOP: shop_event(s, g, e); break;
+    case K_ROSTER: roster_event(s, g, e); roster_clamp(s, g); break;
+    default: slots_event(s, g, e); break;
+    }
+    return 1;
+}
+
+void ui_update(UiScreen *s, Game *g, Uint32 now)
+{
+    (void)g;
+    if (!s)
+        return;
+    s->now = now;
+    if (s->done_at && (Sint32)(now - s->done_at) >= 0)
+        s->done = 1;
+}
+
+void ui_draw(UiScreen *s, Game *g, SDL_Surface *dst, Uint32 now)
+{
+    if (!s || !dst)
+        return;
+    s->now = now;
+    refresh(s, g);
+    fill_alpha(dst, mkr(0, 0, dst->w, dst->h), 0x000000u, 150);
+    switch (s->kind) {
+    case K_SHOP: shop_draw(s, g, dst); break;
+    case K_ROSTER: roster_draw(s, g, dst); break;
+    default: slots_draw(s, dst); break;
+    }
+    if (s->qty.active)
+        qty_draw(s, g, dst);
+    else if (s->menu.tag != MT_NONE)
+        menu_draw(s, dst);
+    if (s->msg[0] && (Sint32)(now - s->msg_until) < 0) {
+        int w = tw(s->msg) + 40;
+        panel(dst, (640 - w) / 2, 214, w, 52);
+        T(dst, (640 - w) / 2 + 20, 232, COL_WARN, s->msg);
+    }
+}
+
+int ui_done(const UiScreen *s, int *result)
+{
+    if (!s)
+        return 1;
+    if (s->done && result)
+        *result = s->result;
+    return s->done;
+}
+
+void ui_close(UiScreen *s)
+{
+    if (!s)
+        return;
+    if (s->face)
+        SDL_FreeSurface(s->face);
+    free(s);
+}
