@@ -1,0 +1,46 @@
+/* Save/load in the original FS.EXE format (docs/formats/save.md).
+ * File = 0x194-byte header + 50 x 0x7c unit records, "<root>/SAVE/SAVExx.DAT". */
+#ifndef FARLAND_SAVE_H
+#define FARLAND_SAVE_H
+
+#include <stdint.h>
+
+#include "stage.h"
+
+#define SAVE_SLOTS 32          /* 0..29 manual, 30 = script autosave (op 0x35), 31 = per-turn autosave */
+#define SAVE_SLOT_AUTO_SCRIPT 30
+#define SAVE_SLOT_AUTO_TURN 31
+#define SAVE_NUM_VARS 25       /* script variables a..y: the exe saves only 0x32 bytes of 0x46d240 */
+#define SAVE_INV_SLOTS 80      /* inventory entries at 0x462c98 */
+#define SAVE_MAX_COUNT 99
+#define SAVE_NUM_UNITS 50      /* BATTLE_SLOTS */
+
+typedef struct {
+    uint16_t event;            /* current EVENT number (0x45cf8c); on load the label "Restart" of it runs */
+    uint16_t turn;             /* battle turn counter (0x45cf90), 0-based; menu shows turn+1 */
+    int16_t vars[SAVE_NUM_VARS];
+    uint16_t time[8];          /* SYSTEMTIME of the save: year, month, dow, day, hour, min, sec, ms */
+    int16_t bgm;               /* BGM track (0x44d4f0); > 0 is restarted after load */
+    int32_t gold;              /* 0x44eb94, max 999999 */
+    int16_t inv_item[SAVE_INV_SLOTS];   /* ITEM index, 0 = free entry */
+    int16_t inv_count[SAVE_INV_SLOTS];  /* 1..99 */
+    uint8_t blob_tail[4];      /* 4 unused bytes after the inventory, kept raw */
+    Unit units[SAVE_NUM_UNITS]; /* only the on-disk fields are meaningful; see save.c */
+} SaveGame;
+
+/* Set the game data root (directory containing SAVE/). Call once before anything else.
+ * Independent of res_init(), but both should normally get the same directory. */
+void save_set_root(const char *dir);
+
+/* Write slot 0..31 (stamps the current local time). Returns 0 on success, -1 on error. */
+int save_write(int slot, const SaveGame *s);
+
+/* Read slot. Returns 0 on success, -1 if the file is missing, empty or malformed. */
+int save_read(int slot, SaveGame *s);
+
+/* Menu text like the original list: "NN: StageNN:TurnNNN  <title>  mm/dd hh:mm" (title is
+ * Big5, taken from FS.EXE if exe_load() succeeded). Returns 1 if the slot holds a save,
+ * 0 if it is empty (desc = "NN:   <empty>"), -1 on bad slot / read error. */
+int save_slot_info(int slot, char *desc, int cap);
+
+#endif

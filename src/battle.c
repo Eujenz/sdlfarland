@@ -47,6 +47,55 @@ static void add_pop(Battle *b, Unit *u, const char *txt, uint32_t col, Uint32 no
     b->npops++;
 }
 
+/* Damage number with the original NUMBER.APD digits (POP_0..POP_9, 16 px advance). */
+static void add_num_pop(Battle *b, Unit *u, int value, Uint32 now)
+{
+    Apd *num = apd_get("NUMBER");
+    char txt[16];
+    snprintf(txt, sizeof(txt), "%d", value);
+    if (!num || b->npops >= 24) {
+        add_pop(b, u, txt, 0xFFFFFF, now);
+        return;
+    }
+    int k = b->npops++;
+    memset(&b->pops[k], 0, sizeof(b->pops[k]));
+    b->pops[k].u = u;
+    b->pops[k].t0 = now;
+    int n = (int)strlen(txt);
+    if (n > 5)
+        n = 5;
+    for (int i = 0; i < n; i++) {
+        char an[8];
+        snprintf(an, sizeof(an), "POP_%c", txt[i]);
+        apd_play(&b->pops[k].dig[i], num, apd_find_anim(num, an), APD_RUN, now);
+    }
+    b->pops[k].ndig = n;
+}
+
+/* ASCII anim id of a MAGIC record (8 bytes at 0x22). */
+static void magic_anim_id(int m, char *out)
+{
+    for (int i = 0; i < 8; i += 2) {
+        int w = magic_w(m, 0x22 + i);
+        out[i] = (char)(w & 0xFF);
+        out[i + 1] = (char)((w >> 8) & 0xFF);
+    }
+    out[8] = 0;
+    for (int i = 0; i < 8; i++)
+        if ((unsigned char)out[i] < 0x20 || (unsigned char)out[i] > 0x7E) {
+            out[i] = 0;
+            break;
+        }
+}
+
+static int fx_busy(const Battle *b)
+{
+    for (int k = 0; k < b->nfx; k++)
+        if (!b->fx[k].pl.finished && b->fx[k].pl.anim >= 0)
+            return 1;
+    return 0;
+}
+
 static Unit *first_party(Stage *st)
 {
     for (int k = 0; k < PARTY_SLOTS; k++)
@@ -187,39 +236,97 @@ static void act_update(Game *g, Uint32 now)
             b->act.stage = 6;
             break;
         }
-        Unit *t[MAX_TARGETS];
-        int nt;
-        if (!(b->act.tx == u->x && b->act.ty == u->y))
-            u->facing = (int16_t)dir_between(u->x, u->y, b->act.tx, b->act.ty);
-        if (b->act.action == 0)
-            nt = weapon_hit_list(f->map, &f->stage, u, b->act.tx, b->act.ty, t, MAX_TARGETS);
-        else if (b->act.action >= 1000) {
-            Unit *x = unit_at(&f->stage, b->act.tx, b->act.ty);
-            nt = 0;
-            if (x)
-                t[nt++] = x;
-        } else {
-            nt = spell_hit_list(f->map, &f->stage, u, b->act.action, b->act.tx, b->act.ty, t, MAX_TARGETS);
+        Unit **t = b->act.targets;
+        if (!b->act.hook_done) {
+            int nt;
+            if (!(b->act.tx == u->x && b->act.ty == u->y))
+                u->facing = (int16_t)dir_between(u->x, u->y, b->act.tx, b->act.ty);
+            if (b->act.action == 0)
+                nt = weapon_hit_list(f->map, &f->stage, u, b->act.tx, b->act.ty, t, MAX_TARGETS);
+            else if (b->act.action >= 1000) {
+                Unit *x = unit_at(&f->stage, b->act.tx, b->act.ty);
+                nt = 0;
+                if (x)
+                    t[nt++] = x;
+            } else {
+                nt = spell_hit_list(f->map, &f->stage, u, b->act.action, b->act.tx, b->act.ty, t, MAX_TARGETS);
+            }
+            b->act.ntargets = nt;
+            b->act.hook_done = 1;
+            /* battleNN hook before the attack (0x403e21): hostile pairs where
+             * neither id is 10 and one side is the player team */
+            for (int k = 0; k < nt; k++) {
+                Unit *v = t[k];
+                if (!units_hostile(u, v) || u->id == 10 || v->id == 10 || (u->mode != 0 && v->mode != 0))
+                    continue;
+                int nn = u->mode != 0 ? u->id : v->id;
+                char label[16];
+                snprintf(label, sizeof(label), "battle%02d", nn);
+                if (game_hook(g, label))
+                    return; /* the script runs; we come back to stage 2 */
+            }
+        }
+        if (b->act.action > 0 && b->act.action < 1000) {
             int cost = magic_w(b->act.action, 0x16);
             if (cost > 0)
                 u->mp = (int16_t)(u->mp - cost);
         }
-        b->act.nres = resolve_action(f->map, u, b->act.action, t, nt, b->act.res);
+        if (b->act.action >= 1000)
+            game_inventory_take(g, b->act.action - 1000);
+        b->act.nres = resolve_action(f->map, u, b->act.action, t, b->act.ntargets, b->act.res);
         u->acted = 1;
-        /* attack animation (battle sprite B / E) */
-        unit_set_variant(f, u, b->act.action == 0 ? 'B' : 'E', now);
-        unit_play(u, b->act.action == 0 ? "ATTACK1" : "CAST1A", APD_RUN, now);
-        if (b->act.action == 0)
+        /* attack animation (battle sprite B / E): ATTACK<group+1>, group =
+         * weapon ITEM +0x30 (docs/battle-fx.md, guess), fallback ATTACK1 */
+        b->nfx = 0;
+        if (b->act.action == 0) {
+            unit_set_variant(f, u, 'B', now);
+            char an[16];
+            int grp = item_w(u->equip[0], 0x30);
+            snprintf(an, sizeof(an), "ATTACK%d", grp >= 0 && grp <= 5 ? grp + 1 : 1);
+            u->anim.anim = -1;
+            unit_play(u, an, APD_RUN, now);
+            if (u->anim.anim < 0)
+                unit_play(u, "ATTACK1", APD_RUN, now);
             audio_play_sfx("WAVE/SWING.WAV");
-        else if (b->act.action >= 1000 || b->act.action > 0)
-            audio_play_sfx("WAVE/magic04.WAV");
+        } else {
+            unit_set_variant(f, u, 'E', now);
+            unit_play(u, "CAST1A", APD_RUN, now);
+            if (b->act.action < 1000) {
+                int snd = magic_w(b->act.action, 0x2E);
+                if (snd > 0) {
+                    char path[32];
+                    snprintf(path, sizeof(path), "WAVE/MAGIC%02d.WAV", snd);
+                    audio_play_sfx(path);
+                }
+                char id[9];
+                magic_anim_id(b->act.action, id);
+                Apd *e = id[0] ? apd_get(id) : NULL;
+                if (e) {
+                    int ai = apd_find_anim(e, "F.EFFECT");
+                    if (ai < 0)
+                        ai = apd_find_anim(e, "EFFECT");
+                    if (ai < 0 && e->nanims > 0)
+                        ai = 0;
+                    int nt = b->act.ntargets > 0 ? b->act.ntargets : 1;
+                    for (int k = 0; k < nt && b->nfx < MAX_TARGETS; k++) {
+                        int x = b->act.ntargets > 0 ? b->act.targets[k]->x : b->act.tx;
+                        int y = b->act.ntargets > 0 ? b->act.targets[k]->y : b->act.ty;
+                        b->fx[b->nfx].x = x;
+                        b->fx[b->nfx].y = y;
+                        apd_play(&b->fx[b->nfx].pl, e, ai, APD_RUN, now);
+                        b->nfx++;
+                    }
+                }
+            }
+        }
         b->act.t = now;
         b->act.stage = 3;
         break;
     }
-    case 3: /* wait for the swing, then show results */
-        if (!(u->anim.finished || now - b->act.t > 1200))
+    case 3: /* wait for the swing / spell effect, then show results */
+        if (!((u->anim.finished && !fx_busy(b)) || now - b->act.t > 3500))
             break;
+        b->nfx = 0;
         for (int k = 0; k < b->act.nres; k++) {
             Result *r = &b->act.res[k];
             char txt[24];
@@ -231,20 +338,29 @@ static void act_update(Game *g, Uint32 now)
                 snprintf(txt, sizeof(txt), "%d", -r->value);
                 col = 0x60FF60;
             } else {
-                snprintf(txt, sizeof(txt), "%d", r->value);
-                col = r->crit ? 0xFFD040 : 0xFFFFFF;
                 if (r->target->is_char)
                     unit_play(r->target, r->target->hp > 0 ? "S/DAMAGE" : "DOWN_DAMAGE", APD_RUN, now);
                 audio_play_sfx("WAVE/BATTLE01.WAV");
+                add_num_pop(b, r->target, r->value, now);
+                continue;
             }
             add_pop(b, r->target, txt, col, now);
         }
         b->act.t = now;
         b->act.stage = 4;
         break;
-    case 4: /* deaths, loot */
+    case 4: /* beatNN / afterNN hooks, then deaths and loot */
         if (now - b->act.t < 900)
             break;
+        while (b->act.hook_idx < b->act.nres) {
+            Unit *t = b->act.res[b->act.hook_idx++].target;
+            if (t->mode == 0 || t->id == 10 || t->mode == 7)
+                continue;
+            char label[16];
+            snprintf(label, sizeof(label), "%s%02d", t->hp <= 0 ? "beat" : "after", t->id);
+            if (game_hook(g, label))
+                return;
+        }
         for (int k = 0; k < b->act.nres; k++) {
             Unit *t = b->act.res[k].target;
             if (b->act.res[k].status && t->hp > 0)
@@ -468,6 +584,7 @@ static void begin_player_phase(Game *g, Uint32 now)
     }
     b->state = BS_PLAYER;
     f->cursor_on = !b->auto_party;
+    game_save(g, 31); /* per-turn autosave */
     char m[48];
     snprintf(m, sizeof(m), UI_TURN_FMT, b->turn);
     set_msg(b, m, now, 1200);
@@ -560,6 +677,10 @@ static void open_menu(Game *g, Unit *u)
     menu_add(b, UI_MOVE, 1, !u->moved);
     menu_add(b, UI_ATTACK, 2, can_attack);
     menu_add(b, UI_MAGIC, 3, !u->acted && has_magic && u->state != ST_SILENCE);
+    int has_items = 0;
+    for (int k = 0; k < 80; k++)
+        has_items |= g->inv[k].count > 0 && item_w(g->inv[k].item, 0x2E) >= 3;
+    menu_add(b, UI_ITEM, 6, !u->acted && has_items);
     menu_add(b, UI_WAIT, 4, 1);
     menu_add(b, UI_CANCEL, 5, 1);
     while (b->menu_sel < b->menu_n - 1 && !b->menu_ok[b->menu_sel])
@@ -589,6 +710,24 @@ static void open_spell_list(Game *g)
     b->state = BS_SUBLIST;
 }
 
+static void open_item_list(Game *g)
+{
+    Battle *b = &g->battle;
+    b->menu_n = 0;
+    b->menu_sel = 0;
+    b->menu_kind = 2;
+    for (int k = 0; k < 80 && b->menu_n < MENU_MAX - 1; k++) {
+        int it = g->inv[k].item;
+        if (g->inv[k].count <= 0 || item_w(it, 0x2E) < 3)
+            continue;
+        char line[64];
+        snprintf(line, sizeof(line), "%s x%d", item_name(it), g->inv[k].count);
+        menu_add(b, line, it, 1);
+    }
+    menu_add(b, UI_CANCEL, -1, 1);
+    b->state = BS_SUBLIST;
+}
+
 static void begin_targeting(Game *g, int action)
 {
     Battle *b = &g->battle;
@@ -602,6 +741,13 @@ static void begin_targeting(Game *g, int action)
         int nt = weapon_targets_now(g, u, u->x, u->y, t);
         for (int k = 0; k < nt; k++)
             field_hl_set(f, t[k]->x, t[k]->y, HL_TARGET);
+    } else if (action >= 1000) {
+        /* items: the unit itself or an adjacent unit (M: range not traced) */
+        for (int k = 0; k < BATTLE_SLOTS; k++) {
+            Unit *t = &f->stage.units[k];
+            if (t->used && t->mode != 7 && abs(t->x - u->x) + abs(t->y - u->y) <= 1)
+                field_hl_set(f, t->x, t->y, HL_CAST);
+        }
     } else {
         for (int y = 0; y < n; y++)
             for (int x = 0; x < n; x++)
@@ -621,11 +767,11 @@ static void menu_choose(Game *g, Uint32 now)
     if (!b->menu_ok[b->menu_sel])
         return;
     int id = b->menu_id[b->menu_sel];
-    if (b->menu_kind == 1) {
+    if (b->menu_kind == 1 || b->menu_kind == 2) {
         if (id < 0)
             open_menu(g, u);
         else
-            begin_targeting(g, id);
+            begin_targeting(g, b->menu_kind == 2 ? 1000 + id : id);
         return;
     }
     switch (id) {
@@ -645,6 +791,9 @@ static void menu_choose(Game *g, Uint32 now)
     case 4:
         g->field.cursor_on = 0;
         b->state = BS_FACING;
+        break;
+    case 6:
+        open_item_list(g);
         break;
     default:
         b->state = BS_PLAYER;
@@ -904,6 +1053,12 @@ void battle_update(Game *g, Uint32 now)
             b->pops[w++] = b->pops[k];
     b->npops = w;
 
+    for (int k = 0; k < b->npops; k++)
+        for (int i = 0; i < b->pops[k].ndig; i++)
+            apd_update(&b->pops[k].dig[i], now);
+    for (int k = 0; k < b->nfx; k++)
+        apd_update(&b->fx[k].pl, now);
+
     switch (b->state) {
     case BS_ACTING:
         act_update(g, now);
@@ -954,12 +1109,24 @@ void battle_draw(Game *g, SDL_Surface *dst, Uint32 now)
 {
     Battle *b = &g->battle;
     Field *f = &g->field;
+    /* spell effects */
+    for (int k = 0; k < b->nfx; k++) {
+        int wx, wy;
+        map_tile_world(f->map, b->fx[k].x, b->fx[k].y, &wx, &wy);
+        apd_player_draw(&b->fx[k].pl, now, dst, wx - f->scroll_x, wy - f->scroll_y);
+    }
     /* floating numbers */
     for (int k = 0; k < b->npops; k++) {
         if ((Sint32)(now - b->pops[k].t0) < 0 || !b->pops[k].u->used)
             continue;
         int sx, sy;
         field_unit_screen(f, b->pops[k].u, &sx, &sy);
+        if (b->pops[k].ndig > 0) {
+            int x0 = sx - 16 * b->pops[k].ndig / 2 + 8;
+            for (int i = 0; i < b->pops[k].ndig; i++)
+                apd_player_draw(&b->pops[k].dig[i], now, dst, x0 + 16 * i, sy - 56);
+            continue;
+        }
         int rise = (int)(now - b->pops[k].t0) / 30;
         draw_text(dst, sx - 12, sy - 64 - rise - 18 * (k % 2), b->pops[k].txt, b->pops[k].col);
     }

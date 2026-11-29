@@ -1,0 +1,270 @@
+# Battle effects and popups: data survey (FS1)
+
+Scope: `gamedata\FS\DATA\MAGIC.DAT`, `gamedata\FS\SPRITE\*.APD` and `*.BMP`, and the top level of `gamedata\FS\WAVE`. Read-only analysis. Reproduce with `python tools/fx_report.py` (prints the raw Markdown tables this file is based on). Helpers used: `tools/dump_apd.py` (`parse`) and `tools/dump_tables.py` (`decode_str`, Big5 first with Shift-JIS pairs marked `«»`).
+
+Confidence tags follow `docs/formats/tables.md`: **confirmed**, **likely**, **guess**.
+
+---
+
+## 1. MAGIC records and their sprites
+
+- MAGIC.DAT has **90 records of 54 bytes** (FS1). Names are Big5 at 0x00. Records whose name is Shift-JIS show `«»` around each pair. Some names carry trailing bytes that do not decode (for example record 1 shows `«ト»`); the names are otherwise as stored.
+- The ASCII animation ID is at 0x22. A value of `0` (or an empty field) means no animation ID.
+- **62 records have an ID. All 62 have a matching `SPRITE\<ID>.APD`. No ID is missing a sprite, and no ID resolves only to a `.BMP`.** The 28 records without an ID are: 0 (none), 6-8, 14-18, 26-28, 31, 36, 39, 42-43, 46, 48-49, 54, 56-57, 59, 61, 63, 66, 70. Of these, 28 (靜寂), 31 (號令), 61 (猛打) and 63 (滅神亂舞) have a non-zero sound number, so they play a sound without a sprite (likely, from the record layout).
+- Records 67-70 are the item-animation pseudo spells (docs/formats/tables.md). Records 67-69 reuse the HEALING, RESTORE and RESSUREC sprites; record 70 has no ID.
+- Some IDs are shared: HEAT (2, 3), BURST (1, 65, 83), HEALING (22, 32, 40, 67), RESTORE (13, 45, 68), MEICIA (29, 64), BREATH_2 (72, 84), BREATH_3 (73, 85), BREATH_4 (21, 23, 74, 86), PETRO (50, 75, 87), THUNDER1 (82, 89), CHARM (52, 88), FLASH (5, 51).
+- Several sprites use the anim name `F.EFFECT`, which is the usual "the spell effect" anim. Some sprites carry only animation names for the caster or target (for example `B.RUN1`), which suggests the spell reuses a character pose (likely).
+
+The table lists every record. Columns: `sound` is the 16-bit field at 0x2e (see section 4). `anim names` are the anim names of the APD in stored order. Anim names are shown exactly as stored, so names such as `F.F.EFFECT3` (record 62) and `F.STANDA` (record 37) are not typos in this document.
+
+| id | Big5 name | ASCII anim id (0x22) | sound (0x2e) | sprite | anim names |
+|---|---|---|---|---|---|
+| 0 | «な»«し» | - | 0 | (no id) | - |
+| 1 | 火燄爆發«ト» | BURST | 1 | BURST.APD | F.EFFECT |
+| 2 | 溶解 | HEAT | 7 | HEAT.APD | F.EFFECT |
+| 3 | 熱刀 | HEAT | 3 | HEAT.APD | F.EFFECT |
+| 4 | 爆發音«ョ»«ン» | EXPLODE | 1 | EXPLODE.APD | F.EFFECT |
+| 5 | 閃光 | FLASH | 8 | FLASH.APD | F.EFFECT |
+| 6 | «欠»«番» | - | 0 | (no id) | - |
+| 7 | «欠»«番» | - | 0 | (no id) | - |
+| 8 | «欠»«番» | - | 0 | (no id) | - |
+| 9 | 鳳凰 | PHOENIX | 1 | PHOENIX.APD | B.EFFECT, F.EFFECT, PHOENIX |
+| 10 | 淨化 | PURIFY | 2 | PURIFY.APD | F.EFFECT |
+| 11 | 凍結 | FREEZE | 2 | FREEZE.APD | F.EFFECT |
+| 12 | 暴風雪 | BLIZZARD | 12 | BLIZZARD.APD | SNOW3, SNOW2, SNOW1 |
+| 13 | 復原 | RESTORE | 2 | RESTORE.APD | B.EFFECT, F.EFFECT |
+| 14 | «欠»«番» | - | 0 | (no id) | - |
+| 15 | «欠»«番» | - | 0 | (no id) | - |
+| 16 | «欠»«番» | - | 0 | (no id) | - |
+| 17 | «欠»«番» | - | 0 | (no id) | - |
+| 18 | «欠»«番» | - | 0 | (no id) | - |
+| 19 | 美人魚 | MERMAID | 15 | MERMAID.APD | STAR, ACTION |
+| 20 | 搖曳閃電 | THUNDER | 4 | THUNDER.APD | F.EFFECT |
+| 21 | 急速 | BREATH_4 | 11 | BREATH_4.APD | F.EFFECT |
+| 22 | 援助 | HEALING | 2 | HEALING.APD | F.EFFECT |
+| 23 | 沉默 | BREATH_4 | 11 | BREATH_4.APD | F.EFFECT |
+| 24 | 搖籃曲 | LULLABY | 0 | LULLABY.APD | F.EFFECT |
+| 25 | 激勵 | CHEER | 7 | CHEER.APD | F.EFFECT |
+| 26 | «欠»«番» | - | 0 | (no id) | - |
+| 27 | «欠»«番» | - | 0 | (no id) | - |
+| 28 | 靜寂 | - | 5 | (no id) | - |
+| 29 | 守護天使．梅喜雅 | MEICIA | 18 | MEICIA.APD | STAR, TOUCH_DOWN |
+| 30 | 石尖 | EDGE | 16 | EDGE.APD | F.EFFECT |
+| 31 | 號令 | - | 19 | (no id) | - |
+| 32 | 大地 | HEALING | 2 | HEALING.APD | F.EFFECT |
+| 33 | 衛護 | PROTECT | 21 | PROTECT.APD | B.EFFECT, F.EFFECT |
+| 34 | 毒霧 | POISON | 22 | POISON.APD | F.EFFECT |
+| 35 | 地震 | QUAKE | 6 | QUAKE.APD | ROCK8, ROCK7, ROCK6, ROCK5, ROCK3, ROCK2, ROCK1, ROCK4 |
+| 36 | «欠»«番» | - | 0 | (no id) | - |
+| 37 | 禿鷲 | VULTURE | 14 | VULTURE.APD | CRASH2, CRASH1, F.RUN, B.RUN, F.STANDA, F.STANDB |
+| 38 | 暴走駝鳥 | OSTRICH | 23 | OSTRICH.APD | F.RUN, EFFECTA |
+| 39 | «欠»«番» | - | 0 | (no id) | - |
+| 40 | 痊癒 | HEALING | 2 | HEALING.APD | F.EFFECT |
+| 41 | 復活 | RESSUREC | 3 | RESSUREC.APD | F.EFFECT, B.EFFECT |
+| 42 | «欠»«番» | - | 0 | (no id) | - |
+| 43 | «欠»«番» | - | 0 | (no id) | - |
+| 44 | 魔法盾 | MSHIELD | 21 | MSHIELD.APD | B.EFFECT, F.EFFECT |
+| 45 | 甦醒 | RESTORE | 2 | RESTORE.APD | B.EFFECT, F.EFFECT |
+| 46 | «欠»«番» | - | 0 | (no id) | - |
+| 47 | 守護天使．繪黎亞 | ELICIA | 7 | ELICIA.APD | ACTION2, ACTION4, STAR, ACTION3, ACTION1 |
+| 48 | «欠»«番» | - | 0 | (no id) | - |
+| 49 | «欠»«番» | - | 0 | (no id) | - |
+| 50 | 石化霧 | PETRO | 22 | PETRO.APD | F.EFFECT |
+| 51 | 邪惡之眼 | FLASH | 8 | FLASH.APD | F.EFFECT |
+| 52 | 魅力 | CHARM | 7 | CHARM.APD | F.EFFECT |
+| 53 | 夢魔 | MARE | 22 | MARE.APD | F.EFFECT |
+| 54 | «欠»«番» | - | 0 | (no id) | - |
+| 55 | 奪命 | LSTEAL | 3 | LSTEAL.APD | EFFECTA, EFFECTB |
+| 56 | «欠»«番» | - | 0 | (no id) | - |
+| 57 | «欠»«番» | - | 0 | (no id) | - |
+| 58 | 月光 | BLOSSM | 24 | BLOSSM.APD | B.RUN2, B.RUN1, F.RUN1, F.RUN2, F.EFFECT |
+| 59 | «欠»«番» | - | 0 | (no id) | - |
+| 60 | 強打 | SLASHER | 17 | SLASHER.APD | B.EFFECT, F.EFFECT, B.RUN2, B.RUN1, F.RUN2, F.RUN1 |
+| 61 | 猛打 | - | 18 | (no id) | - |
+| 62 | 霸王吼 | SHOUT | 20 | SHOUT.APD | F.EFFECT4, F.F.EFFECT3, B.B.EFFECT3, F.B.EFFECT3, B.F.EFFECT3, B.EFFECT4, B.EFFECT2, B.EFFECT1, F.EFFECT2, F.EFFECT1 |
+| 63 | 滅神亂舞 | - | 3 | (no id) | - |
+| 64 | 犧牲 | MEICIA | 7 | MEICIA.APD | STAR, TOUCH_DOWN |
+| 65 | 逢迎 | BURST | 1 | BURST.APD | F.EFFECT |
+| 66 | «死»«神»«の»«首» | - | 0 | (no id) | - |
+| 67 | («薬»«草»«系») | HEALING | 2 | HEALING.APD | F.EFFECT |
+| 68 | («状»«態»«回»«復»«系») | RESTORE | 2 | RESTORE.APD | B.EFFECT, F.EFFECT |
+| 69 | («蘇»«生»«系») | RESSUREC | 3 | RESSUREC.APD | F.EFFECT, B.EFFECT |
+| 70 | («毒»«消»«し») | - | 0 | (no id) | - |
+| 71 | «炎»«の»«ブ»«レ»«ス» | BREATH_1 | 1 | BREATH_1.APD | F.EFFECT |
+| 72 | «氷»«の»«ブ»«レ»«ス» | BREATH_2 | 8 | BREATH_2.APD | F.EFFECT |
+| 73 | «毒»«の»«ブ»«レ»«ス» | BREATH_3 | 22 | BREATH_3.APD | F.EFFECT |
+| 74 | «風»«の»«ブ»«レ»«ス» | BREATH_4 | 9 | BREATH_4.APD | F.EFFECT |
+| 75 | «石»«化»«の»«ブ»«レ»«ス» | PETRO | 22 | PETRO.APD | F.EFFECT |
+| 76 | «地»«獄»«の»«炎» | BREATH_6 | 1 | BREATH_6.APD | F.EFFECT |
+| 77 | «ボ»«ウ»«リ»«ン»«グ» | BOWL | 10 | BOWL.APD | B.RUN1, B.RUN2, F.RUN2, F.RUN1 |
+| 78 | «ア»«イ»«シ»«ク»«ル» | ICE | 8 | ICE.APD | F.EFFECT, EFFECT1 |
+| 79 | «ト»«ル»«ネ»«ー»«ド» | TORNADO | 9 | TORNADO.APD | F.EFFECT |
+| 80 | «ス»«ト»«ー»«ン» | STONE | 14 | STONE.APD | F.EFFECT |
+| 81 | «ド»«レ»«イ»«ン» | DRAIN | 3 | DRAIN.APD | EFFECTA, EFFECTB |
+| 82 | «ヴ»«ォ»«ル»«ト»«レ»«イ»«ン» | THUNDER1 | 4 | THUNDER1.APD | F.EFFECT |
+| 83 | «フ»«レ»«ー»«ム»«カ»«ノ»«ン» | BURST | 1 | BURST.APD | F.EFFECT |
+| 84 | «フ»«リ»«ー»«ズ»«カ»«ノ»«ン» | BREATH_2 | 8 | BREATH_2.APD | F.EFFECT |
+| 85 | «ア»«ー»«ス»«カ»«ノ»«ン» | BREATH_3 | 22 | BREATH_3.APD | F.EFFECT |
+| 86 | «ス»«ト»«ー»«ム»«カ»«ノ»«ン» | BREATH_4 | 9 | BREATH_4.APD | F.EFFECT |
+| 87 | «ペ»«ト»«ロ»«カ»«ノ»«ン» | PETRO | 22 | PETRO.APD | F.EFFECT |
+| 88 | «チ»«ャ»«ー»«ム»«カ»«ノ»«ン» | CHARM | 7 | CHARM.APD | F.EFFECT |
+| 89 | «ヴ»«ォ»«ル»«テ»«ッ»«ク»«シ»«ャ»«ワ»«ー» | THUNDER1 | 4 | THUNDER1.APD | F.EFFECT |
+
+Records with an ID but no SPRITE APD/BMP: 0
+
+---
+
+## 2. Damage numbers and popups (`SPRITE\NUMBER.APD`)
+
+`NUMBER.APD` is the only APD with `POP_*` anims (`3DPA`, sheet `Number.bmp`, 216 frames, 178 patterns). It also holds the popup texts. battle.md section 10 lists the same names.
+
+### 2.1 Digit anims
+
+| anim | pattern ids used | frames used |
+|---|---|---|
+| `POP_0` | 0-7 | 0-7 |
+| `POP_1` | 16-23 | 16-23 |
+| `POP_2` .. `POP_9` | 16k .. 16k+7 (`POP_2` 32-39, `POP_9` 144-151) | same |
+
+- Each digit `d` owns a block of 16 frames at `16*d`. Only the first 8 (`16d .. 16d+7`) are used by the anim. The other 8 (`16d+8 .. 16d+15`) are not referenced by any anim (unused).
+- Pattern `k` is a single frame `k` for the sampled indices (0-7, 16-23, 144-151, 160-175 checked; the rest of the pattern table was not walked). Patterns 160 and up are multi-frame popup groups (see 2.3).
+- All digit frames are **16 x 32 px**, anchor `ox = -8, oy = -16`. So the glyph is centred horizontally on the position and its bottom is at `pos.y`.
+
+Script, for `POP_0` (every digit uses the same shape with its own frame block):
+```
+S30  P0-3   M0,-16  S60  P4-7   M0,-16  S60  P0-3   M0,16  S40  P4-7   M0,16  P0
+```
+That is: a 30 ms first step, a hop up 16 px over two 4-frame sub-steps, then back down. Step delays are ms (`S`, confirmed in apd.md section "Open questions").
+
+### 2.2 Composing a multi-digit number
+
+- A digit cell is **16 px wide** for every digit (all 10 digit blocks use the same 16 px cell, confirmed from the frame rects). So the advance between digits is 16 px (likely).
+- The anchor is centred per digit (`ox = -8`). For an `n`-digit number, the natural composition is to draw digit `i` (left to right) at `x = pos.x + (i - (n-1)/2) * 16`, which centres the whole number on `pos.x` (guess; the engine code that places the digits was not traced).
+- Digit order, sign and any `+`/`-` glyph: no sign or minus glyph was found in the `POP_*` anims. A separate sprite or a colour change would be needed for those (guess).
+- Each digit is played with its own `POP_d` anim, so digits in one number may hop at the same time (likely).
+
+### 2.3 Popup texts
+
+| anim | patterns (in script order) | notes |
+|---|---|---|
+| `MP_UP!` | 160, 161 | MP up |
+| `STR_UP!` | 162, 163 | STR up |
+| `WIS_UP!` | 164, 165 | WIS up |
+| `MGR_UP!` | 166, 167 | MGR up |
+| `AGR_UP!` | 168, 169 | AGR up |
+| `DEF_UP!` | 170, 171 | DEF up |
+| `MISS!` | 172, 173 | miss |
+| `WELL` | 174, 175 | well (heal or other) (guess for meaning) |
+| `HP_UP!` | 176, 177 | HP up |
+
+- Popups use a similar script (`S30`, `M0,-8` hops, `S60`), alternating between 2 patterns. The pattern frames are **16 x 24** glyphs (a few 32 x 24) with anchor `oy = -16`. Each pattern draws several glyph frames at the same origin (apd.md "Pattern"), so a popup word is a set of letter frames (likely). Pattern 160 = frames 160-164, pattern 161 = frames 165-169, and so on.
+- Note that the popups use the same anim script as the digits (`S30`, `M0,-8` hops, then `S60`), so the text bobs up and down.
+
+---
+
+## 3. Character battle anims (`SPRITE\CHAR_xx<variant>.APD`)
+
+The variant letter selects a file for one character. Each file holds its own set of anims. Representative races (five): CHAR_00, CHAR_02, CHAR_06, CHAR_34, CHAR_51. The RACE.DAT mapping from `CHAR_xx` number to race name was not verified.
+
+Anim names have a facing prefix: `F.` or `B.` (apd.md), and some have `S.` (CHAR_51A, CHAR_51B) which is not known (guess: a side view).
+
+### 3.1 What each variant letter holds
+
+| variant | CHAR_00 | CHAR_02 | CHAR_06 | CHAR_34 | CHAR_51 |
+|---|---|---|---|---|---|
+| A | damage (`S/`, `A/`, `DOWN_`, `UP_`, `MIDDLE_DAMAGE`), `DEFENSE`, `STAND`, `COMPLETE`, `F/B.DEAD` | damage, `DEFENSE`, `STAND`, `COMPLETE` (no DEAD) | damage, `DEFENSE`, `STAND`, `COMPLETE` (no DEAD) | damage, `DEFENSE`, `STAND`, `COMPLETE` | damage, `DEFENSE`, `STAND`, `COMPLETE` |
+| B | `ATTACK1-5`, `DASH_ATTACK1` (A/B/C), `RUN`, `RUN1/2`, `JUMP1/2`, `DOWN1/2` | `ATTACK1-6`, `DASH_ATTACK1` (A/B/C), `RUN`, `RUN1/2`, `JUMP`, `DOWN` | `ATTACK1-6`, `DASH_ATTACK1` (A/B/C), `RUN`, `RUN1/2`, `JUMP`, `DOWN` | `ATTACK1`, `RUN1/2`, `JUMP1/2`, `DOWN1/2` (no DASH) | `ATTACK1`, `RUN1/2`, `JUMP1/2`, `DOWN1/2` |
+| C | `LEVEL_UP` (3 frames) | `LEVEL_UP` (5 frames) | `LEVEL_UP` (10 frames) | none | none |
+| D | `SURPRISE`, `RUN1/2`, `WALK1/2`, `SET` | `ROLL1/2`, `SURPRISE`, `RUN1/2`, `WALK1/2`, `EVENT1B-G` | `RUNA1/2`, `WALKA/B`, `SET1/2`, `EVENT1A/B` | none | `EVENTA/B` |
+| E | `CAST1A/B`, `CAST2A/B` | `CAST1A/B`, `CAST2A/B` | `CAST1A/B`, `CAST2A/B` | none | none |
+| V | `BOW`, `SURPRISE`, `RUN1/2`, `WALK1/2`, `SET` | `BOW`, `ROLL1/2`, `RUN1/2`, `WALK1/2`, `EVENT1B-G` | (no BOW; walk and run only) | none | none |
+| Z | none | none | none | `DEAD` (A./S./plain) | `DEAD` |
+| F, G, H, I | short event and walk sets (`EVENTA`, `EVENT`, `SET`, `WALK`) | | | | |
+
+Reading the table:
+- **Attack**: variant B (`ATTACK*`). Confirmed by the anim name.
+- **Dash attack**: variant B (`DASH_ATTACK1`, `A/B/C` sub-anims). Present in CHAR_00/02/06 only.
+- **Run**: variant B (`RUN`, `RUN1`, `RUN2`), with walk/run variants in D and V.
+- **Cast**: variant E (`CAST1*`, `CAST2*`), in CHAR_00/02/06 only. CHAR_34 and CHAR_51 have no cast anims.
+- **Level-up**: variant C (`LEVEL_UP`, front facing only).
+- **Damage**: variant A (`*_DAMAGE`, `S/DAMAGE`, `A/DAMAGE`).
+- **Defense**: variant A (`DEFENSE`). The `F./B.` pairs are the usual facing pairs.
+- **Death**: `DEAD` in CHAR_00A (`F.DEAD`, `B.DEAD`) and in variant Z for CHAR_34 and CHAR_51. CHAR_02 and CHAR_06 have **no** `DEAD` anim; death for those races is probably handled by a damage anim (guess).
+
+### 3.2 ATTACK1..ATTACK6 and weapon classes
+
+- Attack anims per race: CHAR_00 has ATTACK1-5, CHAR_02 has ATTACK1-6, CHAR_06 has ATTACK1-6, CHAR_34 and CHAR_51 have only ATTACK1. So the number of attack anims differs per race (confirmed from names).
+- ITEM.DAT has a weapon field at 0x30 (attack animation group, 0..5) and at 0x32 (weapon class, confirmed in docs/formats/tables.md). Counted over the category-0 weapons:
+
+| attack group (0x30) | count | weapon classes present (0x32 value: count) |
+|---|---|---|
+| 0 | 55 | 0 single target: 45, 3 bow: 10 |
+| 1 | 29 | 0: 13, 1 line: 11, 3 bow: 5 |
+| 2 | 8 | 0: 4, 1 line: 4 |
+| 3 | 16 | 0: 6, 1 line: 10 |
+| 4 | 7 | 0: 7 |
+| 5 | 5 | 0: 3, 2 arc: 2 |
+
+- **Likely (guess)**: `ATTACKn` is the weapon attack group `n-1` (0..5 -> ATTACK1..ATTACK6). The table also shows that group and weapon class are not one-to-one: group 0 holds both melee and bow items. The same group therefore may have a different motion depending on the weapon.
+- **Bows**: the bow pose is `BOW` in variant V, present only in CHAR_00V and CHAR_02V. This is consistent with bow users having a separate anim (likely). CHAR_06 has no BOW anim, so a bow user of that race would have to use something else (guess).
+- **Arc and line weapons** (classes 1 and 2) have no dedicated anim name. Their attacks may be shown by the same ATTACK group with a different effect script (guess).
+
+---
+
+## 4. Sound effects (`WAVE\*.WAV`, top level)
+
+Top level has 75 files (the stage folders were excluded). Likely use from name alone (all guesses unless marked):
+
+| file | guess |
+|---|---|
+| `SWING.WAV` | weapon swing (melee attack) |
+| `LEVELUP.WAV` | level up (matches variant C `LEVEL_UP`) |
+| `MAGIC01.WAV` .. `MAGIC24.WAV` | spell sound effects, indexed by MAGIC.DAT 0x2e (section 4.1). **Confirmed** by file names and the value range 1..24 |
+| `BATTLE01-18, 20, 21.WAV` | battle music or stingers (guess; sizes 0.7 KB to 30 KB; BATTLE07 and BATTLE17 are very short, so probably stingers) |
+| `MYTURN.WAV` | "my turn" cue (guess) |
+| `HORSE.WAV`, `NEIGH.WAV`, `RUMBLING.WAV`, `CARRIAGE.WAV`, `CHIRP.WAV`, `HOWL.WAV`, `SING.WAV`, `WHISTLE.WAV` | creature or ambient sounds (likely; maybe monster abilities) |
+| `CRASH.WAV`, `FALL.WAV`, `FAULT.WAV`, `BOWL.WAV` | impacts or falls. `BOWL` may match MAGIC 77 (ボウリング, bowling), a monster ability (guess) |
+| `ANGRY.WAV`, `BEAT.WAV`, `KNOCK.WAV`, `NOISE.WAV`, `FRAMES.WAV`, `METER.WAV` | hits, impacts or UI (guess) |
+| `DOOR.WAV`, `OPEN.WAV`, `CLOSE.WAV`, `FIND.WAV`, `GATHER.WAV`, `REGISTER.WAV`, `RAISE.WAV`, `MOMENTS.WAV`, `FIRSTCRY.WAV`, `run.wav` | event or UI sounds (guess) |
+
+Whether `SWING` is used for the `ATTACK*` anims or for the bow shot was not traced.
+
+### 4.1 MAGIC.DAT sound field
+
+- MAGIC.DAT has a field at **0x2e (s16)** that holds a sound number. The docs (tables.md) say `wave\magic%02d.wav`, 1..24 (likely). The data agree: 65 of the 90 records hold a value in 1..24 and the rest hold 0 or a value outside this range. The distinct non-zero values are 1-12 and 14-24; **13 is not used by any record**.
+- Value 0 means no sound (for example LULLABY, record 24). This matches the `MAGICnn.WAV` naming with no file for 0.
+- Other small-int fields that were checked for values 1..24, with the meaning already known from tables.md:
+
+| field offset | records with value in 1..24 | distinct values |
+|---|---|---|
+| 0x14 | 54 | [1, 2, 4, 6, 8, 10, 12, 14, 15, 16, 20, 22, 24] |
+| 0x16 | 38 | [1, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20] |
+| 0x18 | 11 | [1, 5, 10, 20] |
+| 0x1a | 19 | [1, 10, 20] |
+| 0x1c | 13 | [1, 10, 20] |
+| 0x1e | 56 | [1, 2] |
+| 0x20 | 63 | [1, 3, 4, 5, 6, 8, 9] |
+| 0x2e | 65 | [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24] |
+| 0x30 | 32 | [1, 2] |
+| 0x32 | 46 | [1, 2, 3, 4, 5] |
+| 0x34 | 25 | [1, 2, 4, 8, 16] |
+
+
+The bitfield at 0x34 (learner mask) and the range/area fields are confirmed in tables.md and are not repeated here.
+
+---
+
+## 5. Open questions
+
+1. Which sound plays for melee swings (`SWING.WAV`) and bow shots: needs the battle code path that calls the sound, not traced here.
+2. Whether `ATTACKn` is selected by the weapon's 0x30 group (guess), and what the arc and line weapons play.
+3. Whether the digit composition (16 px advance, centred) matches the engine; the placement code was not traced.
+4. Death for CHAR_02 and CHAR_06 (no `DEAD` anim).
+5. Meaning of the `S.` prefix in CHAR_51A and CHAR_51B.
+6. Which RACE.DAT entries use each CHAR_xx sprite set.
+7. The 8 unused frames in each digit block (`16d+8 .. 16d+15`).
+
+## 6. Reproducing
+
+- `python tools/fx_report.py` prints sections 1-4 as Markdown. It reads `gamedata\FS` and writes nothing.
+- Read-only: nothing under `gamedata` or `src` was changed.

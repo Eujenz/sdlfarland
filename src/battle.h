@@ -52,6 +52,10 @@ typedef struct {
         Result res[MAX_TARGETS];
         int nres;
         int from_ai;
+        Unit *targets[MAX_TARGETS];
+        int ntargets;
+        int hook_done; /* battleNN checked */
+        int hook_idx;  /* next result for beatNN/afterNN */
     } act;
     int enemy_slot;
     Unit *ai_unit;      /* unit whose step is running (re-run rule) */
@@ -63,8 +67,16 @@ typedef struct {
         char txt[24];
         Uint32 t0;
         uint32_t col;
+        int ndig;            /* > 0: damage number drawn with NUMBER.APD digits */
+        ApdPlayer dig[5];
     } pops[24];
     int npops;
+    /* spell effect sprites (SPRITE/<MAGIC anim id>.APD), drawn on target tiles */
+    struct {
+        int x, y;
+        ApdPlayer pl;
+    } fx[MAX_TARGETS];
+    int nfx;
     char msg[96];
     Uint32 msg_until;
     int result; /* 1 won, -1 lost */

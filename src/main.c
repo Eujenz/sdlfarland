@@ -22,13 +22,14 @@
 #include "map.h"
 #include "res.h"
 #include "rules.h"
+#include "save.h"
 #include "script.h"
 #include "text.h"
 #include "video.h"
 
 static int g_quit;
 static const char *g_shot;
-static int g_play, g_autobattle;
+static int g_play, g_autobattle, g_load = -1;
 
 static void run_event(int game_no, int event_no, const char *label, int autoplay, const char *shots_dir,
                       int shots_ms, int max_ms)
@@ -38,7 +39,13 @@ static void run_event(int game_no, int event_no, const char *label, int autoplay
     g.autoplay = autoplay;
     g.chain = g_play;
     g.autobattle = g_autobattle;
-    if (game_run_event(&g, event_no, label) != 0)
+    if (g_load >= 0) {
+        if (game_load(&g, g_load) != 0) {
+            fprintf(stderr, "cannot load save slot %d\n", g_load);
+            return;
+        }
+        event_no = g.event_no;
+    } else if (game_run_event(&g, event_no, label) != 0)
         return;
     SDL_Surface *scr = video_screen();
     Uint32 t0 = SDL_GetTicks(), next_shot = t0;
@@ -222,6 +229,13 @@ int main(int argc, char **argv)
             autoplay = 1;
             continue;
         }
+        if (strcmp(argv[a], "--load") == 0 && a + 1 < argc) {
+            g_load = atoi(argv[++a]);
+            g_play = 1;
+            if (event < 0)
+                event = 0;
+            continue;
+        }
         if (strcmp(argv[a], "--play") == 0) {
             g_play = 1;
             continue;
@@ -263,6 +277,7 @@ int main(int argc, char **argv)
         fprintf(stderr, "bad game dir\n");
         return 1;
     }
+    save_set_root(game_dir);
     if (decode_game) {
         /* test: decode every event script, print instruction counts */
         int tot = 0, garbage_total = 0;

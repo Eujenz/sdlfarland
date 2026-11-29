@@ -7,6 +7,8 @@
 
 #include "audio.h"
 #include "exe.h"
+#include "rules.h"
+#include "save.h"
 #include "text.h"
 #include "video.h"
 
@@ -323,6 +325,7 @@ static void run(Game *g, Uint32 now)
             break;
         }
         case OP_BGM:
+            g->bgm = a[0];
             if (a[0] < 0)
                 audio_stop_bgm();
             else
@@ -544,11 +547,15 @@ static void run(Game *g, Uint32 now)
             SDL_FreeSurface(g->picture);
             g->picture = NULL;
             break;
-        case OP_16:
-            break; /* add items to party: inventory not implemented yet */
+        case OP_16: /* 16 item count: add to the party (0x436a43) */
+            game_inventory_add(g, a[0], a[1]);
+            break;
         case OP_RESET:
             g->reset_flag = 1;
             memset(g->vars, 0, sizeof(g->vars));
+            break;
+        case OP_AUTOSAVE:
+            game_save(g, 30);
             break;
         case OP_PLAYER_PHASE:
             /* 0x40daca: refill, reset flags, start the battle */
@@ -569,11 +576,21 @@ static void run(Game *g, Uint32 now)
                 snprintf(g->status, sizeof(g->status), "PLAYER_PHASE (battle starts)");
                 return;
             }
+            game_save(g, 30); /* 1D autosaves to slot 30 */
             g->mode = 1;
             battle_start(g, now);
             return;
         case OP_END:
         case OP_END24:
+            if (g->hook_return) {
+                /* battle hook finished: back to the battle (24 resumes the
+                 * postponed attack; our pipeline does that in any case) */
+                g->hook_return = 0;
+                g->mode = 1;
+                SDL_FillRect(g->ui, NULL, 0);
+                g->cur_face = 0;
+                return;
+            }
             if (g->chain && g->reset_flag) {
                 int next = g->event_no + 1;
                 fprintf(stderr, "event %d complete -> event %d begin\n", g->event_no, next);
@@ -593,6 +610,116 @@ void game_click(Game *g)
 {
     if (g->wait == WAIT_CLICK)
         g->wait = WAIT_NONE;
+}
+
+int game_save(Game *g, int slot)
+{
+    static SaveGame s;
+    memset(&s, 0, sizeof(s));
+    s.event = (uint16_t)g->event_no;
+    s.turn = (uint16_t)(g->battle.turn > 0 ? g->battle.turn - 1 : 0);
+    for (int k = 0; k < SAVE_NUM_VARS && k < 26; k++)
+        s.vars[k] = g->vars[k];
+    s.bgm = (int16_t)g->bgm;
+    s.gold = g->gold;
+    for (int k = 0; k < SAVE_INV_SLOTS && k < 80; k++) {
+        s.inv_item[k] = g->inv[k].item;
+        s.inv_count[k] = g->inv[k].count;
+    }
+    if (g->have_field)
+        for (int k = 0; k < 50; k++)
+            s.units[k] = g->field.stage.units[k];
+    int r = save_write(slot, &s);
+    if (SDL_getenv("FARLAND_DEBUG"))
+        fprintf(stderr, "save slot %d: %s\n", slot, r == 0 ? "ok" : "failed");
+    return r;
+}
+
+int game_load(Game *g, int slot)
+{
+    static SaveGame s;
+    if (save_read(slot, &s) != 0)
+        return -1;
+    memset(g->vars, 0, sizeof(g->vars));
+    for (int k = 0; k < SAVE_NUM_VARS && k < 26; k++)
+        g->vars[k] = s.vars[k];
+    g->gold = s.gold;
+    g->bgm = s.bgm;
+    for (int k = 0; k < SAVE_INV_SLOTS && k < 80; k++) {
+        g->inv[k].item = s.inv_item[k];
+        g->inv[k].count = s.inv_count[k];
+    }
+    g->battle.turn = s.turn + 1;
+    /* units: restored into the table; sprites are rebuilt by the scene the
+     * Restart script loads (LOAD_MAP / CLEAR_SCENE refresh them) */
+    if (!g->have_field) {
+        memset(&g->field, 0, sizeof(g->field));
+        stage_clear(&g->field.stage);
+        g->field.script_mode = 1;
+    }
+    for (int k = 0; k < 50; k++) {
+        Unit *u = &g->field.stage.units[k];
+        *u = s.units[k];
+        u->apd = NULL;
+        u->anim.apd = NULL;
+        u->anim.anim = -1;
+        u->moving = 0;
+        u->is_char = u->used && u->race >= 0 && u->race != 68;
+    }
+    if (game_run_event(g, s.event, "Restart") != 0 && game_run_event(g, s.event, "begin") != 0)
+        return -1;
+    if (s.bgm > 0)
+        audio_play_bgm(s.bgm, 1);
+    return 0;
+}
+
+int game_hook(Game *g, const char *label)
+{
+    if (!g->script)
+        return 0;
+    int pc = script_find_label(g->script, label);
+    if (pc < 0)
+        return 0;
+    if (SDL_getenv("FARLAND_DEBUG"))
+        fprintf(stderr, "battle hook %s (event %d)\n", label, g->event_no);
+    g->pc = pc;
+    g->sp = 0;
+    g->wait = WAIT_NONE;
+    g->finished = 0;
+    g->hook_return = 1;
+    g->mode = 0;
+    return 1;
+}
+
+void game_inventory_add(Game *g, int item, int count)
+{
+    if (item <= 0 || count <= 0)
+        return;
+    int free_slot = -1;
+    for (int k = 0; k < 80; k++) {
+        if (g->inv[k].item == item && g->inv[k].count > 0) {
+            g->inv[k].count = (int16_t)SDL_min(99, g->inv[k].count + count);
+            return;
+        }
+        if (free_slot < 0 && g->inv[k].count <= 0)
+            free_slot = k;
+    }
+    if (free_slot >= 0) {
+        g->inv[free_slot].item = (int16_t)item;
+        g->inv[free_slot].count = (int16_t)SDL_min(99, count);
+    }
+}
+
+void game_inventory_take(Game *g, int item)
+{
+    if (item_w(item, 0x2E) < 3) /* only consumables are used up */
+        return;
+    for (int k = 0; k < 80; k++)
+        if (g->inv[k].item == item && g->inv[k].count > 0) {
+            if (--g->inv[k].count == 0)
+                g->inv[k].item = 0;
+            return;
+        }
 }
 
 void game_update(Game *g, Uint32 now)

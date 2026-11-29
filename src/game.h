@@ -23,6 +23,7 @@ typedef struct Game {
     int16_t vars[26];
     int flag_eq, flag_lt;
     int gold;
+    int bgm; /* current BGM number (saved) */
 
     int wait;
     Uint32 wait_until;
@@ -45,6 +46,10 @@ typedef struct Game {
     SDL_Surface *picture; /* op 32 full-screen picture */
 
     int mode;       /* 0 script, 1 battle */
+    int hook_return; /* script was started from battle (battleNN/beatNN): END returns there */
+    struct {
+        int16_t item, count;
+    } inv[80]; /* party inventory (0x462c98) */
     Battle battle;
     int autobattle; /* testing: party AI-controlled */
     int chain;      /* follow RESET/END into the next event, battle -> complete */
@@ -63,5 +68,15 @@ int game_run_event(Game *g, int no, const char *label);
 void game_update(Game *g, Uint32 now);
 void game_draw(Game *g, SDL_Surface *dst, Uint32 now);
 void game_click(Game *g); /* any key / mouse button */
+
+/* Run label of the current EVENT as a battle hook; returns 1 if it exists. */
+int game_hook(Game *g, const char *label);
+/* Inventory: add `count` of item (cap 99 each); remove one consumable. */
+void game_inventory_add(Game *g, int item, int count);
+void game_inventory_take(Game *g, int item);
+
+/* Save/load in the original SAVE/saveNN.dat format (docs/formats/save.md). */
+int game_save(Game *g, int slot);
+int game_load(Game *g, int slot); /* then runs label Restart of the saved event */
 
 #endif
