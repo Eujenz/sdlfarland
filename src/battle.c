@@ -1932,6 +1932,8 @@ static int plan_and_start(Game *g, Unit *u, int who, Uint32 now)
         if (nd < 0)
             nd = 0;
     }
+    if (SDL_getenv("FARLAND_DEBUG") && who == 1)
+        fprintf(stderr, "party unit %d race %d lvl %d equip %d %d %d %d magic %d %d %d %d\n", u->id, u->race, u->level, u->equip[0], u->equip[1], u->equip[2], u->equip[3], u->magic[0], u->magic[1], u->magic[2], u->magic[3]);
     if (SDL_getenv("FARLAND_DEBUG"))
         fprintf(stderr, "ai unit %d (mode %d, %d,%d m%d a%d hp%d): dest %d,%d nd %d action %d -> %d,%d\n", u->id,
                 u->mode, u->x, u->y, u->moved, u->acted, u->hp, p.dest_x, p.dest_y, nd, p.action, p.target_x,
@@ -2253,6 +2255,39 @@ void battle_purge_generic(Stage *st)
  * units that already exist, so the party keeps the level of the chapter's first scene stage (e.g.
  * 15 in EVENT28 before a level 27 battle). A real run carries the levels of the earlier chapters.
  * Raise the party to the average enemy level (the data authors set both about equal). */
+/* --autobattle only: `--event N` starts FS2 chapters with the bare new-game party (no weapon,
+ * no armour, nothing in the pack), which the player would have bought in town. A unit without a
+ * weapon cannot attack at all, so give each such unit the best affordable weapon and armour it
+ * may equip (price cap grows with level). */
+static void harness_equip_party(Game *g, int lvl)
+{
+    Stage *st = &g->field.stage;
+    for (int k = 0; k < PARTY_SLOTS; k++) {
+        Unit *u = &st->units[k];
+        if (!u->used || u->mode != 0)
+            continue;
+        for (int slot = 0; slot < 2; slot++) {
+            if (u->equip[slot])
+                continue;
+            int cap = 150 + 120 * (lvl > u->level ? lvl : u->level > 0 ? u->level : 1), best = 0, bp = -1;
+            for (int it = 1; it < item_count(); it++) {
+                int m = item_w(it, 0x36), price = item_w(it, 0x14);
+                if (item_w(it, 0x2E) != slot || price > cap || price <= bp)
+                    continue;
+                if (m != 0 && (u->id < 1 || u->id > 16 || !((m >> (u->id - 1)) & 1)))
+                    continue;
+                best = it;
+                bp = price;
+            }
+            if (best) {
+                u->equip[slot] = (int16_t)best;
+                if (SDL_getenv("FARLAND_DEBUG"))
+                    fprintf(stderr, "autobattle: unit %d equips item %d (slot %d)\n", u->id, best, slot);
+            }
+        }
+    }
+}
+
 static void harness_normalise_party(Game *g)
 {
     Stage *st = &g->field.stage;
@@ -2264,11 +2299,14 @@ static void harness_normalise_party(Game *g)
             cnt++;
         }
     }
-    if (cnt == 0)
+    if (cnt == 0) {
+        harness_equip_party(g, 1);
         return;
+    }
     int target = (sum + cnt / 2) / cnt;
     if (target > 99)
         target = 99;
+    harness_equip_party(g, target);
     for (int k = 0; k < PARTY_SLOTS; k++) {
         Unit *u = &st->units[k];
         if (!u->used || u->mode != 0 || u->level >= target)
