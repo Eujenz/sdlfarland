@@ -774,6 +774,39 @@ static void resolve_magic_one(Unit *att, Unit *t, Result *r, int id, int *draine
         *drained += r->value;
 }
 
+/* Expected damage of `action` (0 = weapon, else a spell/skill id) from att on t, without rolling
+ * (no RNG, nothing modified). Weapon: average of the facing multiplier. 0 for non-damage spells.
+ * Used by the --autobattle harness only. */
+int estimate_damage(const Unit *att, const Unit *t, int action)
+{
+    if (action <= 0 || action >= 1000) {
+        int base = element_step(att, t, physical_base(att, t));
+        return imax(1, base * 115 / 100);
+    }
+    switch (action) {
+    case 2: case 3: case 10: case 13: case 21: case 22: case 25: case 28: case 31: case 32: case 33:
+    case 40: case 41: case 44: case 45: case 47: case 63: case 64:
+        return 0;
+    }
+    int sb, se;
+    int code = status_of_spell(action, &sb, &se);
+    if (code != 0 && !(code == 5 && (action == 11 || action == 12 || action == 72 || action == 78 || action == 84)))
+        return 0;
+    int v = 0;
+    for (int k = 0; k < 3; k++)
+        if ((v = magic_w(action, 0x18 + 2 * k)) != 0)
+            break;
+    if (v == 0)
+        return 0;
+    v = iabs(v);
+    int base;
+    if (magic_w(action, 0x16) <= 0)
+        base = imax(1, unit_atk(att) + v - unit_dfn(t));
+    else
+        base = imax(1, unit_wis(att) + v - unit_mgr(t));
+    return element_step(att, t, base);
+}
+
 int resolve_action(const Map *m, Unit *att, int action, Unit **targets, int ntargets, Result *res)
 {
     return resolve_action_dash(m, att, action, targets, ntargets, res, 0);

@@ -27,7 +27,7 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-EXE = ROOT / "build_soak" / "farland.exe"
+EXE = Path(os.environ["FARLAND_EXE"]) if os.environ.get("FARLAND_EXE") else ROOT / "build_soak" / "farland.exe"
 GAME_DIR = "out/soak_fs"
 LOG_DIR = ROOT / "out" / "soak"
 REPORT = ROOT / "docs" / "soak-report.md"
@@ -51,12 +51,13 @@ DECODE_MARKS = ("decode error", "missing label", "cannot load")
 # --campaign mode: play each FS1 chapter from begin through battle to complete.
 CAMP_SRC = ROOT.parent / "extracted" / "TGL" / "FS"   # pristine game dir, copied per event
 CAMP_EVENTS = list(range(1, 51))
-CAMP_PAR = 3
+CAMP_PAR = int(os.environ.get("CAMP_PAR", "3"))
 CAMP_TIMEOUT = 1500          # per-process wall-clock limit (s); runner kills the engine
 CAMP_MAX_MS = 1400000
 CAMP_TAIL = 15
-CAMP_LOG_DIR = ROOT / "out" / "campaign"
-CAMP_REPORT = ROOT / "docs" / "campaign-report.md"
+CAMP_TAG = os.environ.get("CAMP_TAG", "")   # private runs: separate game dirs/logs/report
+CAMP_LOG_DIR = ROOT / "out" / ("campaign" + CAMP_TAG)
+CAMP_REPORT = ROOT / ("docs" if not CAMP_TAG else "out") / f"campaign-report{CAMP_TAG}.md"
 CAMP_NO_TRANSITION_OK = {25, 26, 50}   # these end the story arcs and may END without RESET
 
 RE_TRANSITION = re.compile(r"^event (\d+) complete -> event (\d+) begin\s*$")
@@ -320,7 +321,7 @@ def run_campaign_one(ev: int) -> dict:
     read line by line; the engine is killed as soon as `event N complete -> event N+1 begin`
     appears (PASS).  A runner-side deadline kills it after CAMP_TIMEOUT seconds.
     """
-    game_rel = f"out/camp_fs_{ev}"
+    game_rel = f"out/camp{CAMP_TAG}_fs_{ev}"
     game = ROOT / game_rel
     if game.exists():
         shutil.rmtree(game)

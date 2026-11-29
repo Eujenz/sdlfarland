@@ -1468,7 +1468,173 @@ static int hostile_alive(const Unit *u, const Unit *e)
     return e->used && e->hp > 0 && e->mode != 7 && e->state != ST_HIDDEN && units_hostile(u, e);
 }
 
-/* Best offensive spell for `u` from `x,y`. Returns the score (> 0 if usable). */
+/* ---- harness knowledge: where can the enemy hit next phase ---------------------------- */
+#define TH_MAX 48
+typedef struct {
+    int ne;
+    Unit *en[TH_MAX];
+    int dm[TH_MAX];     /* expected damage of that enemy against the planning unit */
+    uint64_t *mask;     /* n*n: bit i set = enemy i can hit that tile after moving */
+    int n;
+} Threat;
+
+static int enemy_max_range(const Unit *e)
+{
+    int mx = item_w(e->equip[0], 0x2c);
+    if (e->equip[0] <= 0 || mx < 1)
+        mx = 1;
+    for (int k = 0; k < 4; k++) {
+        int m = e->magic[k];
+        if (m <= 0 || m >= magic_count() || e->state == ST_SILENCE)
+            continue;
+        int c = magic_w(m, 0x16);
+        if (e->mp < (c < 0 ? -c : c))
+            continue;
+        int r = magic_w(m, 0x20);
+        if (magic_w(m, 0x32) == 1)
+            r += 1;
+        if (r > mx)
+            mx = r;
+    }
+    return mx > 9 ? 9 : mx;
+}
+
+static int enemy_dmg_vs(const Unit *e, const Unit *u)
+{
+    int best = estimate_damage(e, u, 0);
+    if (e->state == ST_SILENCE)
+        return best;
+    for (int k = 0; k < 4; k++) {
+        int m = e->magic[k];
+        if (m <= 0 || m >= magic_count())
+            continue;
+        int c = magic_w(m, 0x16);
+        if (e->mp < (c < 0 ? -c : c))
+            continue;
+        int d = estimate_damage(e, u, m);
+        if (d > best)
+            best = d;
+    }
+    return best;
+}
+
+static void threat_mark(Threat *th, int sx, int sy, int R, uint64_t bit)
+{
+    int n = th->n;
+    for (int dy = -R; dy <= R; dy++)
+        for (int dx = -(R - abs(dy)); dx <= R - abs(dy); dx++) {
+            int tx = sx + dx, ty = sy + dy;
+            if (tx >= 0 && ty >= 0 && tx < n && ty < n)
+                th->mask[ty * n + tx] |= bit;
+        }
+}
+
+static void threat_build(Game *g, const Unit *u, Threat *th)
+{
+    Field *f = &g->field;
+    int n = f->map->n;
+    memset(th, 0, sizeof(*th));
+    th->n = n;
+    th->mask = calloc((size_t)n * n, sizeof(uint64_t));
+    if (!th->mask)
+        return;
+    for (int k = PARTY_SLOTS; k < BATTLE_SLOTS && th->ne < TH_MAX; k++) {
+        Unit *e = &f->stage.units[k];
+        if (!hostile_alive(u, e) || e->mode == 1 || unit_disabled(e) || !units_hostile(e, u))
+            continue;
+        int i = th->ne++;
+        th->en[i] = e;
+        th->dm[i] = enemy_dmg_vs(e, u);
+        int R = enemy_max_range(e);
+        uint64_t bit = (uint64_t)1 << i;
+        threat_mark(th, e->x, e->y, R, bit);
+        if (e->mode == 3)
+            continue; /* stationary: no movement flood */
+        Reach er;
+        memset(&er, 0, sizeof(er));
+        Unit tmp = *e;
+        tmp.moved = tmp.acted = 0;
+        reach_build(&er, f->map, &f->stage, &tmp);
+        for (int y = 0; y < n; y++)
+            for (int x = 0; x < n; x++)
+                if (reach_ok(&er, x, y))
+                    threat_mark(th, x, y, R, bit);
+        reach_free(&er);
+    }
+}
+
+static void threat_free(Threat *th)
+{
+    free(th->mask);
+    th->mask = NULL;
+}
+
+/* expected damage the unit would take standing on (x,y) during the enemy phase */
+static int threat_at(const Threat *th, int x, int y)
+{
+    if (!th->mask || x < 0 || y < 0 || x >= th->n || y >= th->n)
+        return 0;
+    uint64_t m = th->mask[y * th->n + x];
+    int s = 0;
+    for (int i = 0; i < th->ne; i++)
+        if (m & ((uint64_t)1 << i))
+            s += th->dm[i];
+    return s;
+}
+
+/* value (in "hp points") of the risk of standing where `dm` damage is expected */
+static int risk_penalty(const Unit *u, int dm)
+{
+    int hp = u->hp > 1 ? u->hp : 1;
+    int death = 200 + u->maxhp;
+    if (dm <= 0)
+        return 0;
+    if (dm < hp)
+        return (int)((long)dm * dm * death / ((long)hp * hp) / 2);
+    int over = (dm - hp) * 100 / hp; /* percent */
+    return death / 2 + death * (over > 100 ? 100 : over) / 400;
+}
+
+static int att_value(const Unit *t, int dmg)
+{
+    if (dmg <= 0)
+        return 0;
+    int d = dmg < t->hp ? dmg : t->hp;
+    int v = d;
+    if (dmg >= t->hp)
+        v += 40 + t->maxhp / 4; /* a kill removes all its future damage */
+    v += (t->maxhp - t->hp) / 8; /* focus fire on the wounded */
+    return v;
+}
+
+static int is_heal_spell(int m) { return m == 22 || m == 32 || m == 40 || m == 47; }
+
+/* value of a support action on an ally (0 = useless) */
+static int support_value(const Unit *caster, const Unit *t, int m)
+{
+    if (!t->used || t->mode == 7 || units_hostile(caster, t))
+        return 0;
+    int missing = t->maxhp - t->hp;
+    if (is_heal_spell(m)) {
+        if (t->state == ST_DEAD || missing <= 0)
+            return 0;
+        int amt = m == 47 ? missing : (unit_wis(caster) < missing ? unit_wis(caster) : missing);
+        int v = amt * 13 / 10;
+        if (t->hp * 100 < t->maxhp * 40)
+            v += 30;
+        return v;
+    }
+    if (m == 13 || m == 45) {
+        if (t->state >= 2 && t->state != ST_DEAD && t->state != ST_HIDDEN)
+            return 70;
+        return 0;
+    }
+    if (m == 41 || m == 64)
+        return (t->state == ST_DEAD && t->mode == 0) ? 150 : 0;
+    return 0;
+}
+
+/* Best spell for `u` standing on x,y: returns its value (> 0 if usable). */
 static int auto_best_spell(Game *g, Unit *u, int x, int y, int *out_m, int *out_tx, int *out_ty)
 {
     Field *f = &g->field;
@@ -1482,31 +1648,39 @@ static int auto_best_spell(Game *g, Unit *u, int x, int y, int *out_m, int *out_
         int m = u->magic[k];
         if (m <= 0 || m >= magic_count() || m == 2)
             continue;
-        if (SDL_getenv("FARLAND_ONLY_SPELL") && atoi(SDL_getenv("FARLAND_ONLY_SPELL")) != m)
-            continue; /* test aid: only cast this spell */
         int cost = magic_w(m, 0x16);
-        int support = SDL_getenv("FARLAND_SUPPORT") != NULL; /* test aid: also cast ally spells, rotate spells */
-        if (u->mp < (cost < 0 ? -cost : cost) || (magic_w(m, 0x30) != 0 && !support))
+        if (u->mp < (cost < 0 ? -cost : cost))
             continue;
-        if (magic_w(m, 0x18) == 0 && magic_w(m, 0x1a) == 0 && magic_w(m, 0x1c) == 0)
+        int heal = is_heal_spell(m) || m == 13 || m == 45 || m == 41 || m == 64;
+        int offense = !heal && magic_w(m, 0x30) != 1 &&
+                      (magic_w(m, 0x18) != 0 || magic_w(m, 0x1a) != 0 || magic_w(m, 0x1c) != 0);
+        if (!heal && !offense)
             continue;
-        for (int j = support ? 0 : PARTY_SLOTS; j < BATTLE_SLOTS; j++) {
+        for (int j = 0; j < BATTLE_SLOTS; j++) {
             const Unit *e = &f->stage.units[j];
-            if (support ? (!e->used || e->hp <= 0 || e->mode == 7 || (j >= PARTY_SLOTS && e->mode == 0))
-                        : !hostile_alive(u, e))
+            if (!e->used || e->mode == 7 || e->state == ST_HIDDEN)
+                continue;
+            if (offense ? !hostile_alive(u, e) : (units_hostile(u, e) || (e->hp <= 0 && m != 41 && m != 64)))
                 continue;
             if (!spell_castable(f->map, u, m, e->x, e->y))
                 continue;
             Unit *t[MAX_TARGETS];
             int nt = spell_hit_list(f->map, &f->stage, u, m, e->x, e->y, t, MAX_TARGETS);
             int score = 0;
-            for (int q = 0; q < nt; q++)
-                score += units_hostile(u, t[q]) ? 100 : (support && magic_w(m, 0x30) != 0 ? 100 : -150);
-            if (nt == 0)
-                continue;
-            score += 50 - (e->hp / 4 < 50 ? e->hp / 4 : 50);
-            if (support)
-                score -= 60 * g_spell_used[m & 127];
+            for (int q = 0; q < nt; q++) {
+                if (offense) {
+                    int d = estimate_damage(u, t[q], m);
+                    if (units_hostile(u, t[q]))
+                        score += att_value(t[q], d);
+                    else
+                        score -= 3 * (d < t[q]->hp ? d : t[q]->hp) / 2;
+                } else {
+                    score += support_value(u, t[q], m);
+                    if (units_hostile(u, t[q]))
+                        score -= 100;
+                }
+            }
+            score -= 3; /* keep MP: a weapon blow of equal worth wins */
             if (score > best) {
                 best = score;
                 *out_m = m;
@@ -1520,6 +1694,41 @@ static int auto_best_spell(Game *g, Unit *u, int x, int y, int *out_m, int *out_
     return best;
 }
 
+/* Best healing item from tile x,y (self or adjacent ally). Returns value, sets item id + target tile. */
+static int auto_best_item(Game *g, Unit *u, int x, int y, int *out_it, int *out_tx, int *out_ty)
+{
+    Field *f = &g->field;
+    int best = 0;
+    for (int k = 0; k < 80; k++) {
+        int it = g->inv[k].item;
+        if (g->inv[k].count <= 0 || it <= 0 || item_w(it, 0x2E) < 3)
+            continue;
+        int rest = item_w(it, 0x16);
+        if (rest <= 0)
+            continue;
+        for (int j = 0; j < BATTLE_SLOTS; j++) {
+            const Unit *t = &f->stage.units[j];
+            if (!t->used || t->mode == 7 || t->hp <= 0 || t->state == ST_HIDDEN || units_hostile(u, t))
+                continue;
+            int tx = t == u ? x : t->x, ty = t == u ? y : t->y;
+            if (abs(tx - x) + abs(ty - y) > 1)
+                continue;
+            int missing = t->maxhp - t->hp;
+            int low = t->hp * 100 < t->maxhp * 40;
+            if (missing <= 0 || (missing < rest / 2 && !low))
+                continue;
+            int v = (rest < missing ? rest : missing) * 12 / 10 + (low ? 30 : 0) - 5;
+            if (v > best) {
+                best = v;
+                *out_it = it;
+                *out_tx = tx;
+                *out_ty = ty;
+            }
+        }
+    }
+    return best;
+}
+
 static int auto_tile_free(Game *g, const Unit *u, int x, int y)
 {
     Field *f = &g->field;
@@ -1530,89 +1739,28 @@ static int auto_tile_free(Game *g, const Unit *u, int x, int y)
     return !o || o == u || o->mode == 7;
 }
 
-static void auto_party_plan(Game *g, Unit *u, AiPlan *p)
+static int g_last_fight_turn; /* turn of the last attack/cast by either side (harness only) */
+
+/* BFS distance (in steps) from every tile to the nearest tile from which the party unit could
+ * attack; -1 = unreachable. Dead units block movement for good (FS.EXE 0x4372e2 / 0x4374eb do
+ * not look at the state). */
+static int *auto_dist_field(Game *g, Unit *u)
 {
-    Battle *b = &g->battle;
     Field *f = &g->field;
     const Map *m = f->map;
     int n = m->n;
-    p->dest_x = u->x;
-    p->dest_y = u->y;
-    p->action = -1;
-    p->face = -1;
-    reach_free(&b->reach);
-    reach_build(&b->reach, f->map, &f->stage, u);
-
-    /* 1. weapon: best (weakest target, then shortest walk) */
-    if (!u->acted) {
-        int best_hp = 1 << 30, best_d = 1 << 30;
-        Unit *t[MAX_TARGETS];
-        for (int y = 0; y < n; y++)
-            for (int x = 0; x < n; x++) {
-                int here = x == u->x && y == u->y;
-                if (!here && (u->moved || !reach_ok(&b->reach, x, y)))
-                    continue;
-                int nt = weapon_targets_from(f->map, &f->stage, u, x, y, t, MAX_TARGETS);
-                int d = abs(x - u->x) + abs(y - u->y);
-                for (int k = 0; k < nt; k++)
-                    if (t[k]->hp < best_hp || (t[k]->hp == best_hp && d < best_d)) {
-                        best_hp = t[k]->hp;
-                        best_d = d;
-                        p->dest_x = x;
-                        p->dest_y = y;
-                        p->action = 0;
-                        p->target_x = t[k]->x;
-                        p->target_y = t[k]->y;
-                    }
-            }
-        if (p->action == 0 && !SDL_getenv("FARLAND_PREFER_SPELL")) /* env: test aid, casts before swinging */
-            return;
-        /* 2. spell from any reachable tile (prefer standing still) */
-        int bs = 0, bm = 0, btx = 0, bty = 0, bx = u->x, by = u->y;
-        for (int y = 0; y < n; y++)
-            for (int x = 0; x < n; x++) {
-                int here = x == u->x && y == u->y;
-                if (!here && (u->moved || !reach_ok(&b->reach, x, y)))
-                    continue;
-                int mm = 0, tx = 0, ty = 0;
-                int s = auto_best_spell(g, u, x, y, &mm, &tx, &ty);
-                if (s > 0 && (s > bs || (s == bs && here))) {
-                    bs = s;
-                    bm = mm;
-                    btx = tx;
-                    bty = ty;
-                    bx = x;
-                    by = y;
-                }
-            }
-        if (bs > 0) {
-            p->dest_x = bx;
-            p->dest_y = by;
-            p->action = bm;
-            p->target_x = btx;
-            p->target_y = bty;
-            return;
-        }
-        if (p->action == 0)
-            return;
-    }
-    if (u->moved)
-        return;
-
-    /* 3. approach: BFS distance field from the goal tiles over walkable cells */
     int *dist = malloc(sizeof(int) * (size_t)n * n);
     int *queue = malloc(sizeof(int) * (size_t)n * n);
     if (!dist || !queue) {
         free(dist);
         free(queue);
-        return;
+        return NULL;
     }
     for (int i = 0; i < n * n; i++)
         dist[i] = -1;
     int qh = 0, qt = 0;
     static const int DX[4] = {0, 1, -1, 0}, DY[4] = {1, 0, 0, -1};
     int climb = race_w(u->race, 0x3a), drop = race_w(u->race, 0x3c);
-    /* goals, pass A: tiles from which the weapon reaches a hostile */
     Unit *tt[MAX_TARGETS];
     for (int y = 0; y < n; y++)
         for (int x = 0; x < n; x++)
@@ -1620,7 +1768,6 @@ static void auto_party_plan(Game *g, Unit *u, AiPlan *p)
                 dist[y * n + x] = 0;
                 queue[qt++] = y * n + x;
             }
-    /* pass B: tiles from which an offensive spell reaches a hostile */
     if (qt == 0)
         for (int y = 0; y < n; y++)
             for (int x = 0; x < n; x++) {
@@ -1630,7 +1777,6 @@ static void auto_party_plan(Game *g, Unit *u, AiPlan *p)
                     queue[qt++] = y * n + x;
                 }
             }
-    /* pass C: plain adjacency to a hostile with |dh| <= 4 */
     if (qt == 0)
         for (int k = PARTY_SLOTS; k < BATTLE_SLOTS; k++) {
             Unit *e = &f->stage.units[k];
@@ -1649,8 +1795,6 @@ static void auto_party_plan(Game *g, Unit *u, AiPlan *p)
                 }
             }
         }
-    /* backwards BFS: predecessor a of b is valid if the step a->b respects the race's
-     * climb/drop limits; dead units' tiles are impassable */
     while (qh < qt) {
         int c = queue[qh++], cx = c % n, cy = c / n;
         const MapCell *bc = map_cell(m, cx, cy);
@@ -1664,24 +1808,107 @@ static void auto_party_plan(Game *g, Unit *u, AiPlan *p)
             Unit *o = unit_at(&f->stage, nx, ny);
             if (o && o != u && o->mode != 7 && o->state == ST_DEAD)
                 continue;
-            int dh = bc->height - mc->height; /* climbing from a=mc to b=bc */
+            int dh = bc->height - mc->height;
             if (dh > climb || -dh > drop)
                 continue;
             dist[ny * n + nx] = dist[c] + 1;
             queue[qt++] = ny * n + nx;
         }
     }
-    int cur = dist[u->y * n + u->x] >= 0 ? dist[u->y * n + u->x] : 1 << 30;
-    int best = cur;
-    for (int y = 0; y < n; y++)
-        for (int x = 0; x < n; x++)
-            if (reach_ok(&b->reach, x, y) && dist[y * n + x] >= 0 && dist[y * n + x] < best) {
-                best = dist[y * n + x];
-                p->dest_x = x;
-                p->dest_y = y;
-            }
-    free(dist);
     free(queue);
+    return dist;
+}
+
+/* Testing harness only (--autobattle): a greedy-but-careful player for the party. Not part of
+ * the original game logic. For every tile the unit can reach this turn it scores
+ *   the best action from there (weapon or spell by expected damage, kills and wounded targets
+ *   count extra; heal / cure / revive spells and healing items for allies in need)
+ *   - the risk of standing there (expected enemy damage next phase against the unit's hp),
+ *   - walking, and, for tiles without any action, the BFS distance to the nearest firing tile
+ *     (so it closes in on the enemy, but only through tiles the enemy cannot punish, until the
+ *     fight stalls for 3 turns).
+ * A unit that already acted (and did not move) retreats to the safest tile. */
+static void auto_party_plan(Game *g, Unit *u, AiPlan *p)
+{
+    Battle *b = &g->battle;
+    Field *f = &g->field;
+    int n = f->map->n;
+    p->dest_x = u->x;
+    p->dest_y = u->y;
+    p->action = -1;
+    p->face = -1;
+    reach_free(&b->reach);
+    reach_build(&b->reach, f->map, &f->stage, u);
+
+    Threat th;
+    threat_build(g, u, &th);
+    int bold = b->turn - g_last_fight_turn >= 3; /* nothing happens: stop being careful */
+    int *dist = auto_dist_field(g, u);
+
+    int best_score = -(1 << 30);
+    int bx = u->x, by = u->y, bact = -1, btx = 0, bty = 0;
+    int unit_low = u->hp * 100 < u->maxhp * 35;
+    for (int y = 0; y < n; y++)
+        for (int x = 0; x < n; x++) {
+            int here = x == u->x && y == u->y;
+            if (!here && (u->moved || !reach_ok(&b->reach, x, y)))
+                continue;
+            int av = 0, act = -1, tx = 0, ty = 0;
+            if (!u->acted) {
+                Unit *t[MAX_TARGETS];
+                int nt = weapon_targets_from(f->map, &f->stage, u, x, y, t, MAX_TARGETS);
+                for (int k = 0; k < nt; k++) {
+                    int v = att_value(t[k], estimate_damage(u, t[k], 0)) + 1;
+                    if (v > av) {
+                        av = v;
+                        act = 0;
+                        tx = t[k]->x;
+                        ty = t[k]->y;
+                    }
+                }
+                int mm = 0, sx = 0, sy = 0;
+                int sv = auto_best_spell(g, u, x, y, &mm, &sx, &sy);
+                if (sv > av) {
+                    av = sv;
+                    act = mm;
+                    tx = sx;
+                    ty = sy;
+                }
+                int it = 0, ix = 0, iy = 0;
+                int iv = auto_best_item(g, u, x, y, &it, &ix, &iy);
+                if (iv > av) {
+                    av = iv;
+                    act = 1000 + it;
+                    tx = ix;
+                    ty = iy;
+                }
+            }
+            int pen = risk_penalty(u, threat_at(&th, x, y));
+            if (bold)
+                pen /= 4;
+            else if (unit_low)
+                pen = pen * 3 / 2;
+            int score = av - pen - (abs(x - u->x) + abs(y - u->y)) / 2;
+            if (av == 0 && !u->acted)
+                score -= dist && dist[y * n + x] >= 0 ? dist[y * n + x] * 6 : 400;
+            if (here)
+                score += 2;
+            if (score > best_score) {
+                best_score = score;
+                bx = x;
+                by = y;
+                bact = act;
+                btx = tx;
+                bty = ty;
+            }
+        }
+    p->dest_x = bx;
+    p->dest_y = by;
+    p->action = bact;
+    p->target_x = btx;
+    p->target_y = bty;
+    threat_free(&th);
+    free(dist);
 }
 
 static int plan_and_start(Game *g, Unit *u, int who, Uint32 now)
@@ -1708,6 +1935,8 @@ static int plan_and_start(Game *g, Unit *u, int who, Uint32 now)
         fprintf(stderr, "ai unit %d (mode %d, %d,%d m%d a%d hp%d): dest %d,%d nd %d action %d -> %d,%d\n", u->id,
                 u->mode, u->x, u->y, u->moved, u->acted, u->hp, p.dest_x, p.dest_y, nd, p.action, p.target_x,
                 p.target_y);
+    if (p.action >= 0 && p.action < 1000)
+        g_last_fight_turn = b->turn;
     if (p.action < 0 && nd == 0) {
         if (p.face >= 0 && p.face <= 3)
             u->facing = (int16_t)p.face;
@@ -1744,6 +1973,21 @@ static void begin_player_phase(Game *g, Uint32 now)
         b->result = -1;
         b->state = BS_DONE;
         return;
+    }
+    if (SDL_getenv("FARLAND_DEBUG")) {
+        int ne = 0, ehp = 0;
+        for (int k = PARTY_SLOTS; k < BATTLE_SLOTS; k++) {
+            const Unit *e = &f->stage.units[k];
+            if (e->used && e->hp > 0 && e->mode != 1 && e->mode != 7) {
+                ne++;
+                ehp += e->hp;
+            }
+        }
+        fprintf(stderr, "turn %d: enemies %d (hp %d); party hp", b->turn, ne, ehp);
+        for (int k = 0; k < PARTY_SLOTS; k++)
+            if (f->stage.units[k].used)
+                fprintf(stderr, " %d:%d/%d", f->stage.units[k].id, f->stage.units[k].hp, f->stage.units[k].maxhp);
+        fprintf(stderr, "\n");
     }
     for (int k = 0; k < PARTY_SLOTS; k++)
         if (f->stage.units[k].used)
@@ -1979,6 +2223,53 @@ static void menu_choose(Game *g, Uint32 now)
 /* public                                                                   */
 /* ---------------------------------------------------------------------- */
 
+/* SYS 6 (script-semantics.md 8; used by the beat99 hooks of EV02-04, 06-11, ...): the boss is down,
+ * every generic (id 10) or scripted (id > 30) enemy-side unit that is not defeated leaves the
+ * field, so the victory check passes. Chests and pickups (mode 7) stay. */
+void battle_purge_generic(Stage *st)
+{
+    for (int k = PARTY_SLOTS; k < BATTLE_SLOTS && k < st->nunits; k++) {
+        Unit *u = &st->units[k];
+        if (u->used && u->mode != 0 && u->mode != 7 && u->state != ST_DEAD && (u->id == 10 || u->id > 30))
+            u->used = 0;
+    }
+}
+
+/* Harness only: `--event N` starts a chapter from scratch, and AddUnit keeps the stats of party
+ * units that already exist, so the party keeps the level of the chapter's first scene stage (e.g.
+ * 15 in EVENT28 before a level 27 battle). A real run carries the levels of the earlier chapters.
+ * Raise the party to the average enemy level (the data authors set both about equal). */
+static void harness_normalise_party(Game *g)
+{
+    Stage *st = &g->field.stage;
+    int sum = 0, cnt = 0;
+    for (int k = PARTY_SLOTS; k < BATTLE_SLOTS; k++) {
+        const Unit *e = &st->units[k];
+        if (e->used && e->mode != 0 && e->mode != 1 && e->mode != 7 && e->hp > 0 && e->level > 0) {
+            sum += e->level;
+            cnt++;
+        }
+    }
+    if (cnt == 0)
+        return;
+    int target = (sum + cnt / 2) / cnt;
+    if (target > 99)
+        target = 99;
+    for (int k = 0; k < PARTY_SLOTS; k++) {
+        Unit *u = &st->units[k];
+        if (!u->used || u->mode != 0 || u->level >= target)
+            continue;
+        int from = u->level;
+        while (u->level < target) {
+            u->level++;
+            unit_level_up(u, 0);
+        }
+        u->exp = (int16_t)((u->level - 1) * 100 > 9899 ? 9899 : (u->level - 1) * 100);
+        if (SDL_getenv("FARLAND_DEBUG"))
+            fprintf(stderr, "autobattle: unit %d level %d -> %d (enemy average %d)\n", u->id, from, u->level, target);
+    }
+}
+
 void battle_start(Game *g, Uint32 now)
 {
     Battle *b = &g->battle;
@@ -1986,6 +2277,7 @@ void battle_start(Game *g, Uint32 now)
     reach_free(&b->reach);
     memset(b, 0, sizeof(*b));
     b->auto_party = g->autobattle;
+    g_last_fight_turn = 0;
     b->turn = g->resume_turn; /* 0 for a new battle */
     g->resume_turn = 0;
     f->script_mode = 0;
@@ -2002,6 +2294,8 @@ void battle_start(Game *g, Uint32 now)
         if (u->is_char)
             unit_set_variant(f, u, 'A', now);
     }
+    if (b->auto_party)
+        harness_normalise_party(g);
     begin_player_phase(g, now);
 }
 

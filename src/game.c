@@ -245,6 +245,12 @@ static void sys_op(Game *g, const Inst *in, Uint32 now)
             u->hidden = a[1] == 0;
         break;
     }
+    case 6: /* purge generic (id 10) and scripted (id > 30) enemy units, except
+             * defeated records; beat99 uses it to end the battle (docs
+             * script-semantics.md 8) */
+        if (g->have_field)
+            battle_purge_generic(&f->stage);
+        break;
     case 11: /* black screen */
         break;
     case 15: { /* solo scene */

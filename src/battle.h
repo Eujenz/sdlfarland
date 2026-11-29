@@ -136,6 +136,8 @@ typedef struct {
 } Battle;
 
 void battle_start(struct Game *g, Uint32 now);
+/* SYS 6 (beat99 hooks): remove every live generic / scripted enemy so the battle is won. */
+void battle_purge_generic(Stage *st);
 void battle_update(struct Game *g, Uint32 now);
 void battle_draw(struct Game *g, SDL_Surface *dst, Uint32 now);
 /* Input: key = SDL keycode; mouse button 1 left, 3 right. */
