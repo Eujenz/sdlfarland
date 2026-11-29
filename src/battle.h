@@ -5,6 +5,7 @@
 
 #include <SDL.h>
 
+#include "apd.h"
 #include "rules.h"
 
 struct Game;
@@ -23,6 +24,17 @@ enum {
 };
 
 #define MENU_MAX 16
+
+/* A sprite of a scripted spell sequence (FS.EXE 0x41b6c0 setup / 0x41d5b3 runner state machines). */
+typedef struct {
+    int on;    /* drawn */
+    int layer; /* 0 behind the units, 1 in front */
+    int tile;  /* x,y are tile coordinates (else screen pixels) */
+    int x, y;
+    int dy;    /* extra screen offset (tile mode) */
+    int a, b;  /* per-sprite data (star target offsets) */
+    ApdPlayer pl;
+} SpSprite;
 
 typedef struct {
     int state;
@@ -95,6 +107,29 @@ typedef struct {
         ApdPlayer pl;
     } fx[128];
     int nfx;
+    /* scripted spell sequences: one running at a time */
+    struct {
+        int kind;       /* spell id (0 none) */
+        int stage;
+        int cnt;
+        int flip;
+        int dir;
+        Uint32 t0, st0; /* sequence / stage start */
+        const Apd *apd;
+        SpSprite s[104];
+        int ns;
+        int bx, by;     /* base screen position */
+        int wx, wy, wpos, wn, wphase; /* walking effect sprite: tile, path index, steps, step parity */
+        char wpath[12];
+        int hit_done[MAX_TARGETS];
+        int done;
+    } sq;
+    /* screen palette effects (white flash / dim / R,G halving), alpha 0..255, linear fade */
+    struct {
+        Uint32 t0;
+        int ms;
+        int from[3], to[3]; /* [0] white, [1] black, [2] red+green halved */
+    } pal;
     char msg[96];
     Uint32 msg_until;
     int result; /* 1 won, -1 lost */
