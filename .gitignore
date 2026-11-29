@@ -6,3 +6,4 @@ build/
 tools/re/.fs1.asm
 tools/re/.fs2.asm
 build2/
+build*/
