@@ -95,5 +95,9 @@ void apd_update(ApdPlayer *pl, Uint32 now);
 /* Current pattern, or -1. */
 int apd_player_pattern(const ApdPlayer *pl);
 void apd_player_draw(const ApdPlayer *pl, Uint32 now, SDL_Surface *dst, int x, int y);
+/* Current sprite offset of the anim (committed M steps + linear progress). */
+void apd_player_offset(const ApdPlayer *pl, Uint32 now, int *ox, int *oy);
+/* Keep the current frame but cancel the accumulated offset (unit reached its tile). */
+void apd_player_zero_offset(ApdPlayer *pl, Uint32 now);
 
 #endif

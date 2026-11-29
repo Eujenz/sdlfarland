@@ -6,24 +6,8 @@
 #include <string.h>
 
 #include "res.h"
+#include "rules.h"
 #include "video.h"
-
-/* RACE.DAT: 0x56-byte records; word at +0x38 = shadow size class. */
-static uint8_t *g_race;
-static size_t g_race_size;
-
-static int race_count(void)
-{
-    return (int)(g_race_size / 0x56);
-}
-
-static int race_word(int race, int off)
-{
-    if (!g_race || race < 0 || race >= race_count())
-        return 0;
-    const uint8_t *p = g_race + race * 0x56 + off;
-    return (int16_t)(p[0] | (p[1] << 8));
-}
 
 static const char *facing_prefix(int facing)
 {
@@ -91,17 +75,29 @@ static void unit_idle(Unit *u, Uint32 now)
             }
         }
     }
+    /* battle: a party unit that moved and acted shows COMPLETE */
+    if (u->mode == 0 && u->moved && u->acted && u->state == 0 && u->variant == 'A') {
+        char nm[24];
+        snprintf(nm, sizeof(nm), "%sCOMPLETE", facing_prefix(u->facing));
+        if (u->apd && apd_find_anim(u->apd, nm) >= 0) {
+            unit_play(u, "COMPLETE", APD_RUN | APD_LOOP, now);
+            return;
+        }
+    }
     unit_play(u, state_anim(u), APD_RUN | APD_LOOP, now);
+}
+
+void unit_refresh(Unit *u, Uint32 now)
+{
+    if (u->is_char)
+        unit_idle(u, now);
 }
 
 void unit_set_facing(Unit *u, int facing, Uint32 now)
 {
-    u->facing = facing;
-    if (u->anim_base[0]) {
-        char base[32];
-        snprintf(base, sizeof(base), "%s", u->anim_base);
-        unit_play(u, base, APD_RUN | APD_LOOP, now);
-    }
+    if (facing != 4)
+        u->facing = facing;
+    unit_refresh(u, now);
 }
 
 static void load_char_sprite(Unit *u, char letter)
@@ -162,7 +158,8 @@ void unit_start_path(Unit *u, const char *action, const char *path, Uint32 now)
 
 int unit_busy(const Unit *u)
 {
-    return u->moving || (u->apd && !u->anim.finished && !(u->anim.flags & APD_LOOP));
+    return u->moving || (u->apd && u->anim.apd && u->anim.anim >= 0 && !u->anim.finished &&
+                         !(u->anim.flags & APD_LOOP));
 }
 
 /* Map a path action to the APD anim base for one tile. */
@@ -183,6 +180,7 @@ static void action_anim(const Unit *u, int phase, char *out, size_t cap)
 
 static void path_begin_step(Unit *u, Uint32 now)
 {
+    u->hidden = 0;
     int dx, dy;
     int fc = path_dir(u->path[u->path_pos], &dx, &dy);
     if (fc >= 0)
@@ -205,10 +203,8 @@ static void path_update(Unit *u, Uint32 now)
             path_dir(u->path[u->path_pos], &dx, &dy);
             u->x += dx;
             u->y += dy;
-            if (++u->path_pos >= u->path_len) {
+            if (++u->path_pos >= u->path_len)
                 u->moving = 0;
-                unit_idle(u, now);
-            }
             return;
         }
         return;
@@ -222,8 +218,10 @@ static void path_update(Unit *u, Uint32 now)
     u->y += dy;
     u->walk_phase++;
     if (++u->path_pos >= u->path_len) {
+        /* sprite stays on the last walk frame until refreshed, placed on
+         * the final tile with offset 0 (FS.EXE 0x4121a2 step 3) */
         u->moving = 0;
-        unit_idle(u, now);
+        apd_player_zero_offset(&u->anim, now);
         return;
     }
     path_begin_step(u, now);
@@ -236,6 +234,8 @@ int field_load_map(Field *f, int map_no)
         return -1;
     map_free(f->map);
     f->map = m;
+    free(f->hl);
+    f->hl = NULL;
     return 0;
 }
 
@@ -246,8 +246,9 @@ int field_load_units(Field *f, int stage_no)
         return -1;
     }
     Uint32 now = SDL_GetTicks();
-    for (int k = 0; k < f->stage.nunits; k++)
-        unit_setup(f, &f->stage.units[k], now);
+    for (int k = 0; k < MAX_UNITS; k++)
+        if (f->stage.units[k].used)
+            unit_setup(f, &f->stage.units[k], now);
     return 0;
 }
 
@@ -255,16 +256,19 @@ int field_load(Field *f, int map_no, int stage_no)
 {
     int sm = f->script_mode;
     memset(f, 0, sizeof(*f));
+    stage_clear(&f->stage);
     f->script_mode = sm;
-    if (!g_race)
-        g_race = res_load("DATA/RACE.DAT", &g_race_size);
     f->system = apd_get("SYSTEM");
     if (field_load_map(f, map_no) != 0)
         return -1;
     if (stage_no >= 0)
         field_load_units(f, stage_no);
-    if (f->stage.nunits > 0)
-        field_center_on(f, f->stage.units[0].x, f->stage.units[0].y);
+    const Unit *first = NULL;
+    for (int k = 0; k < MAX_UNITS && !first; k++)
+        if (f->stage.units[k].used)
+            first = &f->stage.units[k];
+    if (first)
+        field_center_on(f, first->x, first->y);
     else {
         f->scroll_x = (f->map->world_w - SCREEN_W) / 2;
         f->scroll_y = (f->map->world_h - SCREEN_H) / 2;
@@ -276,6 +280,90 @@ void field_free(Field *f)
 {
     map_free(f->map);
     f->map = NULL;
+    free(f->hl);
+    f->hl = NULL;
+}
+
+void field_hl_clear(Field *f)
+{
+    if (!f->map)
+        return;
+    size_t n = (size_t)f->map->n * f->map->n;
+    if (!f->hl)
+        f->hl = calloc(n, sizeof(uint32_t));
+    else
+        memset(f->hl, 0, n * sizeof(uint32_t));
+}
+
+void field_hl_set(Field *f, int x, int y, uint32_t argb)
+{
+    if (!f->map)
+        return;
+    if (!f->hl)
+        field_hl_clear(f);
+    if (x >= 0 && y >= 0 && x < f->map->n && y < f->map->n)
+        f->hl[y * f->map->n + x] = argb;
+}
+
+int field_pick_tile(Field *f, int sx, int sy, int *ox, int *oy)
+{
+    if (!f->map)
+        return 0;
+    int wx = sx + f->scroll_x, wy = sy + f->scroll_y;
+    int best = -1;
+    for (int k = 0; k < f->map->ncells; k++) {
+        const MapCell *c = &f->map->cells[k];
+        if (c->attr1 && c->nparts == 0)
+            continue;
+        int cx, cy;
+        map_tile_world(f->map, c->x, c->y, &cx, &cy);
+        int dx = abs(wx - cx), dy = abs(wy - cy);
+        if (dx * 16 + dy * 32 <= 32 * 16 && c->x + c->y > best) {
+            best = c->x + c->y;
+            *ox = c->x;
+            *oy = c->y;
+        }
+    }
+    return best >= 0;
+}
+
+void field_unit_screen(Field *f, const Unit *u, int *sx, int *sy)
+{
+    int wx, wy;
+    map_tile_world(f->map, u->x, u->y, &wx, &wy);
+    int ox, oy;
+    apd_player_offset(&u->anim, SDL_GetTicks(), &ox, &oy);
+    *sx = wx - f->scroll_x + ox;
+    *sy = wy - f->scroll_y + oy;
+}
+
+/* translucent diamond on tile (x,y) */
+static void draw_hl_tile(Field *f, SDL_Surface *dst, int x, int y, uint32_t argb, int sx, int sy)
+{
+    int cx, cy;
+    map_tile_world(f->map, x, y, &cx, &cy);
+    cx -= sx;
+    cy -= sy;
+    Uint8 a = (Uint8)(argb >> 24), r = (Uint8)(argb >> 16), g = (Uint8)(argb >> 8), b = (Uint8)argb;
+    for (int dy = -15; dy <= 15; dy++) {
+        int py = cy + dy;
+        if (py < 0 || py >= dst->h)
+            continue;
+        int half = (16 - abs(dy)) * 2 - 1;
+        Uint32 *row = (Uint32 *)((Uint8 *)dst->pixels + py * dst->pitch);
+        for (int dx = -half; dx <= half; dx++) {
+            int px = cx + dx;
+            if (px < 0 || px >= dst->w)
+                continue;
+            Uint32 v = row[px];
+            int edge = (abs(dx) >= half - 1) || abs(dy) >= 15;
+            Uint8 aa = edge ? 230 : a;
+            Uint8 r0 = (Uint8)(((v >> 16) & 255) * (255 - aa) / 255 + r * aa / 255);
+            Uint8 g0 = (Uint8)(((v >> 8) & 255) * (255 - aa) / 255 + g * aa / 255);
+            Uint8 b0 = (Uint8)((v & 255) * (255 - aa) / 255 + b * aa / 255);
+            row[px] = 0xFF000000u | ((Uint32)r0 << 16) | ((Uint32)g0 << 8) | b0;
+        }
+    }
 }
 
 void field_center_on(Field *f, int x, int y)
@@ -301,21 +389,23 @@ Unit *field_spawn(Field *f, const char *sprite, int id, int x, int y)
 {
     Unit *u = field_unit(f, id);
     if (!u) {
-        if (f->stage.nunits >= MAX_UNITS)
-            return NULL;
-        u = &f->stage.units[f->stage.nunits++];
+        for (int k = BATTLE_SLOTS; k < MAX_UNITS && !u; k++)
+            if (!f->stage.units[k].used)
+                u = &f->stage.units[k];
+        if (!u)
+            return NULL; /* all script slots in use: op skipped */
     }
     memset(u, 0, sizeof(*u));
     u->used = 1;
     u->id = (int16_t)id;
-    u->race = -1;
+    u->race = 68; /* no sprite of its own */
+    u->mode = 1;
     u->x = x;
     u->y = y;
     snprintf(u->sprite, sizeof(u->sprite), "%s", sprite);
     u->apd = apd_get(sprite);
-    unit_play(u, "STAND", APD_RUN | APD_LOOP, SDL_GetTicks());
-    if (u->anim.anim < 0 && u->apd && u->apd->nanims > 0)
-        apd_play(&u->anim, u->apd, 0, APD_RUN | APD_LOOP, SDL_GetTicks());
+    u->hidden = 1; /* shown by the first ANIM (op 08) */
+    u->anim.anim = -1;
     return u;
 }
 
@@ -337,6 +427,19 @@ void field_update(Field *f, Uint32 now)
     }
 }
 
+/* depth key: while stepping toward +x/+y use the destination tile */
+static int unit_depth(const Unit *u)
+{
+    int d = u->x + u->y;
+    if (u->moving && u->path_pos < u->path_len) {
+        int dx, dy;
+        path_dir(u->path[u->path_pos], &dx, &dy);
+        if (dx + dy > 0)
+            d += dx + dy;
+    }
+    return d;
+}
+
 typedef struct {
     Field *f;
     Uint32 now;
@@ -347,7 +450,7 @@ static void shadow_draw(Field *f, const Unit *u, SDL_Surface *dst, int x, int y)
     static const char *names[] = {NULL, "SMALL", "MIDDLE", "LARGE", "HUGE"};
     if (!f->system || u->state == 10 || !u->is_char)
         return;
-    int s = race_word(u->race, 0x38);
+    int s = race_w(u->race, 0x38);
     if (s <= 0)
         return;
     if (s > 4)
@@ -363,16 +466,34 @@ static void draw_sprites(void *ud, int diagonal, SDL_Surface *dst, int sx, int s
 {
     DrawCtx *c = ud;
     Field *f = c->f;
+    if (f->hl || f->cursor_on) {
+        int n = f->map->n;
+        for (int x = 0; x < n; x++) {
+            int y = diagonal - x;
+            if (y < 0 || y >= n)
+                continue;
+            if (f->hl && f->hl[y * n + x])
+                draw_hl_tile(f, dst, x, y, f->hl[y * n + x], sx, sy);
+            if (f->cursor_on && f->cursor_x == x && f->cursor_y == y)
+                draw_hl_tile(f, dst, x, y, 0x60FFFFFFu, sx, sy);
+        }
+    }
     for (int pass = 0; pass < 2; pass++)
         for (int k = 0; k < f->stage.nunits; k++) {
             Unit *u = &f->stage.units[k];
-            if (!u->used || !u->apd || u->hidden || u->x + u->y != diagonal)
+            if (!u->used || !u->apd || u->hidden || unit_depth(u) != diagonal)
                 continue;
             int wx, wy;
             map_tile_world(f->map, u->x, u->y, &wx, &wy);
-            if (pass == 0)
-                shadow_draw(f, u, dst, wx - sx, wy - sy);
-            else
+            if (pass == 0) {
+                /* while walking a path the step anim's M offset moves the
+                 * unit along the ground, so the shadow follows it; in-place
+                 * anims (jumps, SURPRISE) keep the shadow on the ground */
+                int ox = 0, oy = 0;
+                if (u->moving)
+                    apd_player_offset(&u->anim, c->now, &ox, &oy);
+                shadow_draw(f, u, dst, wx - sx + ox, wy - sy + oy);
+            } else
                 apd_player_draw(&u->anim, c->now, dst, wx - sx, wy - sy);
         }
 }

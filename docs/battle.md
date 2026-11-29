@@ -1,0 +1,510 @@
+# Farland Saga (FS1) - battle system, recovered from FS.EXE
+
+Static analysis of `gamedata\FS\FS.EXE` (FS1). Written for implementation of milestone 3 (stage 1 battle).
+Behaviour is described, not copied. Addresses are VAs (image base 0x400000).
+Confidence: **H** = code read and cross-checked against data, **M** = code read, not independently checked, **L** = inferred.
+Nothing here was run; the numbers in section 12 are hand computations from the data files.
+FS2 was not analysed (MAGIC record is 0x40 there; offsets below are FS1).
+
+Conventions: "slots" = the four equipment words of a unit (+0x14 weapon, +0x16 armour, +0x18 accessory 1, +0x1a accessory 2).
+`rand(n)` = section 1. Integer division and shifts are C-style (truncate toward zero) unless noted.
+
+## 0. Function index
+
+| addr | what | conf |
+|---|---|---|
+| 0x41b484 | battle phase state machine (game mode 1), state var 0x45cfdc | H |
+| 0x41622e | window proc: mouse/keys/menu commands of the player phase | M |
+| 0x40a320 / 0x40a4a3 / 0x40a800 / 0x40bf95 | enemy phase driver / one unit's turn / AI evaluator / melee-reach test | M |
+| 0x402066 (+0x40268d, 0x402893) | build move range + attackable list (`BuildRange(unit, action)`) | H |
+| 0x401000 | rebuild step path (dir array 0x450900, 4 = end) from the range grid | H |
+| 0x401440 | build target list for an action (`Targets(x, y, action)`), list at 0x450120 (0x1c-byte entries), count 0x450990 | H |
+| 0x403f3a | execute action (`Execute(action)`; <0 = resume 0x45098c) | H |
+| 0x403e21 | pre-attack `battleNN` script trigger | H |
+| 0x40448a | resolve one attack/spell/item on one target | H |
+| 0x4074f4 / 0x40780b | physical/"agility" success roll / magic success roll | H |
+| 0x402f51 | post-action state machine (0x45099c): drops, labels beatNN/afterNN, EXP, level-up, victory/defeat | H |
+| 0x402a2a | builds floating result numbers/messages ("Number" APD, `POP_%d`) | M |
+| 0x407cf6 / 0x407d47 | per-phase status tick (poison, recovery) | H |
+| 0x438626 | end-of-round reset (flags, MP regen, buff decay) | H |
+| 0x437c0d / 0x437f3d / 0x4376de | AddUnit / LoadStageUnits / LevelUp | H |
+| 0x4372e2 | move cost of a cell for a unit | H |
+| 0x4373f6 | "are hostile" | H |
+| 0x4374eb | FindUnit(mode, key) | H |
+| 0x43d0c8 | rand(n) | H |
+
+## 1. Random numbers (0x43d0c8) - H
+
+Wichmann-Hill style integer generator, three states at 0x44efb8/bc/c0, **never reseeded**: initial values (0x00a7, 0x4df8, 0x141e).
+Step: `x = 171*(x%177) - 2*(x/177)`, `y = 172*(y%176) - 35*(y/176)`, `z = 170*(z%178) - 63*(z/178)`;
+if a value is negative add 30269 / 30307 / 30323 respectively. Result: `rand(n) = (x+y+z) % n` for n>0, so **rand(n) is in [0, n-1]**.
+Every roll in the engine is `rand(100) < p` (chance exactly p%, p>=100 means always) or `rand(3) - 1` (noise in {-1,0,+1}).
+Because the seed is fixed, a deterministic port can reproduce the original rolls exactly if it makes the same number of calls in the same order (not attempted here).
+
+## 2. Data tables - field meanings
+
+Offsets are inside the record. All words are s16 unless noted. Full table with evidence is in `formats/tables.md` (updated).
+
+### 2.1 RACE.DAT (0x56 bytes) - H unless noted
+| off | field | use |
+|---|---|---|
+| 0x00 | name[20] Big5 | shown for ids 10 and >=30 |
+| 0x14 | **EXP value** | enemy kill EXP base (section 9). 0 for party classes/chests, 14-26 enemies |
+| 0x16 / 0x18 | base HP / HP per level | AddUnit / LevelUp |
+| 0x1a / 0x1c | base MP / MP per level | |
+| 0x1e / 0x20 | base STR / per level | |
+| 0x22 / 0x24 | base DEF / per level | |
+| 0x26 / 0x28 | base WIS / per level | |
+| 0x2a / 0x2c | base MGR (magic resist) / per level | |
+| 0x2e / 0x30 | base AGR (agility) / per level | |
+| 0x32, 0x34, 0x36 | element affinity 0, 1, 2 of the race (signed) | element step of damage, section 7.5 (M for the names: 0 fire+/ice-, 1 wind-thunder+/earth-, 2 light+/dark-) |
+| 0x38 | size class 1..4 | shadow sprite SMALL/MIDDLE/LARGE/HUGE (M1 notes) |
+| 0x3a | **max climb** (height step up allowed) | movement; 3/4/8/99(fliers=unlimited) |
+| 0x3c | **max drop** | movement; 4/6/8/99 |
+| 0x3e + 2*t, t=0..7 | **move cost** on terrain t | movement; 99 = impassable; fliers 90 on t=0 |
+| 0x4e | 8-byte short name | copied to unit +0x38 for ids >= 10 |
+
+### 2.2 ITEM.DAT (0x38 bytes) - H unless noted
+| off | field | use |
+|---|---|---|
+| 0x14 | price | shop (L) |
+| 0x16 / 0x18 | HP restore / MP restore (consumables) | |
+| 0x1a | **ATK bonus** (STR) | |
+| 0x1c | **DEF bonus** | |
+| 0x1e | **WIS bonus** | |
+| 0x20 | **MGR bonus** | |
+| 0x22 | **AGR bonus** (signed; armour -1..) | hit rolls |
+| 0x24 / 0x26 / 0x28 | element affinity 0/1/2 | element step |
+| 0x2a / 0x2c | **range min / max** (Manhattan) | weapons 1..1, spear 1..2/3, bows 1..5/6/7; consumables 0..1 |
+| 0x2e | category: 0 weapon, 1 armour, 2 accessory, 3 consumable | slot choice (M for slots) |
+| 0x30 | weapon: attack animation group 0..5; consumable: 67-70 = MAGIC record whose animation is played | M |
+| 0x32 | **weapon class**: 0 single target, 1 line forward (spear/club), 2 front arc (3 cells), 3 bow (single, ignores height); >3 = no targets. Consumables: unknown 1..14 | H |
+| 0x34 | **status code**: weapon = state inflicted (20% roll); consumable = state it cures (1 = revives) | H |
+| 0x36 | equip class mask (who may equip) | L |
+
+### 2.3 MAGIC.DAT (0x36 bytes in FS1) - H unless noted
+| off | field | use |
+|---|---|---|
+| 0x00 | name[20] | |
+| 0x14 | **learn level** (0 = never auto-learned) | LevelUp; also tier: `tier = 0 if (level-learn)<10, 1 if <20, else 2` (0x41b660) |
+| 0x16 | **MP cost** (stored signed; **negative = physical skill**: uses STR/DEF, cost is the absolute value) | |
+| 0x18 / 0x1a / 0x1c | **power values** (signed) - the first non-zero one is the spell's strength `abs(v)`; sign = element (+ fire / thunder / light, - ice / earth / dark) | damage |
+| 0x1e / 0x20 | **range min / max** (Manhattan distance from caster) | cast range and area |
+| 0x22 | 8-char animation id (APD name) | |
+| 0x2a, 0x2c | unused (0) | |
+| 0x2e | sound/effect number (`wave\magic%02d.wav`, 1..24) | M |
+| 0x30 | **target side**: 0 enemies, 1 allies (incl. self), 2 both | |
+| 0x32 | **area shape** 0..5, section 7.7 | |
+| 0x34 | **learner mask**: bit (party id-1) set = that character learns it | |
+
+Records 67-70 are "pseudo spells" used only for item animations; 71-89 are monster abilities (learn level 0).
+
+### 2.4 Unit states (word +0x10) - H
+`0` normal, `1` dead (HP 0), `2` poison, `3` sleep, `4` petrified, `5` frozen, `6` silence, `7` charm, `8` paralysis, `9` (used by data, no battle effect found), `10` hidden placeholder/chest.
+Labels come from the debug strings of the spell cases (痲痺 paralysis, 沈默 silence, 昏睡 sleep, 結凍 frozen, 中毒 poison, 石化 petrify, 出神 charm).
+"Disabled" set D = {1, 3, 4, 5, 8}: cannot act, cannot be selected as active, exerts no zone of control, is hit x3.
+
+## 3. Runtime unit (0x7c bytes, 50 slots at 0x463840..0x465078)
+
+**Slots 0-9 (0x463840..0x463d18) = player-team units, slots 10-49 = everything else.** Slot index is the order of creation; ids are in the record.
+
+| off | type | field | conf |
+|---|---|---|---|
+| 0x00 | u16 | id (0 = empty slot). 1-9 party characters, 10 generic enemy, 11-29 and >=31 named enemies/NPC, 30 special | H |
+| 0x02 | u16 | race index | H |
+| 0x04 | u16 | level | H |
+| 0x06 | u16 | facing: 0 +y, 1 +x, 2 -x, 3 -y, 4 none (same as movement direction codes) | H |
+| 0x08 / 0x0c | i32 | tile x / y | H |
+| 0x10 | u16 | state (2.4) | H |
+| 0x12 | u16 | **mode** = team + AI class (section 8): 0 player team; non-zero = enemy team | H |
+| 0x14 0x16 0x18 0x1a | u16 | equipment ITEM indices: weapon, armour, accessory 1, accessory 2 | H |
+| 0x1c | u16 | loot ITEM index (dropped on death / chest contents) | H |
+| 0x1e | u16 | loot gold | H |
+| 0x24 | s16 | max HP | H |
+| 0x26 | s16 | HP | H |
+| 0x28 | s16 | max MP | H |
+| 0x2a | s16 | MP | H |
+| 0x2c | s16 | EXP, starts `(level-1)*100`, cap 9899 | H |
+| 0x2e 0x30 0x32 0x34 0x36 | s16 | STR, DEF, WIS, MGR, AGR (cap 999) | H |
+| 0x38 | u16[10] | learned magic ids (party; rebuilt at every level-up). For ids >= 10 the first 8 bytes are the name copied from RACE+0x4e | H |
+| 0x4c 0x4e 0x50 0x52 0x54 | s16 | temporary buffs STR, DEF, WIS, MGR, AGR (spells; decay by 1 toward 0 each round) | H |
+| 0x56 0x58 0x5a | s16 | temporary element bonuses 0/1/2 (read by damage code; no writer found in battle code) | M |
+| 0x5c | i32 | **moved** flag | H |
+| 0x60 | i32 | **acted** flag (a unit whose both flags are set shows the COMPLETE pose) | H |
+| 0x64 | i32 | charged flag (spell 63): next physical attack x3, no crit/dodge rolls; cleared when a result number is shown | M |
+| 0x68 | i32 | status persistence 0..100 (set to 100 when a spell inflicts a status; see 6.3) | H |
+| 0x6c | i32 | sprite id cache | M |
+| 0x70 0x74 0x78 | i32 | sprite handles (body, shadow, status overlay) | M |
+
+### 3.1 LoadStageUnits(n) 0x437f3d
+1. Every slot 10..49 that is in use is freed (sprites released, 0x7c bytes zeroed). **Slots 0-9 survive between stages.**
+2. Unreferenced race sprite cache is freed.
+3. For each 0x1c-byte STAGE record: zero a 0x7c temp unit, copy the record into it, then **move the 4 bytes at +0x18..0x1b to +0x1c..0x1f and zero +0x18..0x1b**.
+   So STAGE words 12 and 13 are **loot item and loot gold, not accessories**; every STAGE unit starts with empty accessory slots. (Verified on stage 1: chest = item 101 軟皮, enemies carry 藥草 or gold 240.)
+   Party accessories are therefore only ever set by the equip dialogs.
+4. AddUnit(temp):
+   * limit = 10 slots if `mode == 0`, else 50.
+   * `mode == 0` (party): look for an existing slot 0..9 with the same id. **If found, only x, y, facing and state are overwritten** (level/stats/equipment persist). Otherwise take the first free slot in 0..9.
+   * `mode != 0`: first free slot in **10..49**.
+   * Not found/no free slot: abort load (returns 0).
+   * New unit, if `race < raceCount` and `mode != 7`: copy base stats (maxHP=RACE+0x16, HP=maxHP, maxMP=+0x1a, MP=maxMP, STR +0x1e, DEF +0x22, WIS +0x26, MGR +0x2a, AGR +0x2e), then apply LevelUp `level-1` times with `randflag = (mode != 0)` (so **enemies get noise, new party members do not**), then `state==1` -> HP=0; `state != 0` (other) -> +0x68 = 100; EXP = (level-1)*100; if id >= 10 copy RACE+0x4e name.
+   * `mode == 7` (chests/loot bags): no stats at all.
+   * Finally +0x5c = +0x60 = 1 (so units start in the "done" pose until the phase script resets them), sprite refresh.
+
+### 3.2 LevelUp(unit, randflag, announce) 0x4376de - H
+For each stat pair (stat, growth): `stat = min(999, stat + growth + noise)`, `noise = randflag ? rand(3)-1 : 0`.
+Order and sources: HP(+0x24) += RACE+0x18, MP(+0x28) += +0x1c, STR += +0x20, DEF += +0x24, WIS += +0x28, MGR += +0x2c, AGR += +0x30.
+Then HP = maxHP, MP = maxMP.
+Then (party `mode==0` and race != 12): rebuild the learned list: for magic i = 1.. with `MAGIC[i].mask & (1 << (id-1))` and `0 < MAGIC[i].learnLevel <= level`, append i (max 10). With `announce` and `learnLevel == level` it plays "levelup" and shows a "learned" message.
+
+Level scaling is therefore `stat(L) = base + (L-1)*growth + sum of (L-1) noise terms` (noise only for enemies; mean 0).
+
+## 4. Turn structure - H (flow), M (UI details)
+
+There is **no per-unit initiative**. It is player phase -> enemy phase, repeated.
+
+State machine in 0x41b484, variable 0x45cfdc (0x45be2c = "state to go to when the busy state finishes"):
+
+| state | meaning |
+|---|---|
+| 7 | start of battle: camera to unit 0x463848.., then -> 6 (next=0) |
+| 6 | busy: runs the per-phase status tick one unit per call (`0x407d47`, 6.3) until done, then state := 0x45be2c |
+| 0 | **player phase**, free cursor. Entering it from 6 plays `myturn`, autosaves slot 0x1f, increments the turn counter (0x45cf90) |
+| 1 | choosing a destination / attack target ("目的地 或 欲攻擊的對象 請按左鍵") |
+| 2 | choosing facing ("請指定方向") for Wait |
+| 3 | choosing the cast tile ("請指定施魔法的地點", needs confirm "您確定要在這裡施魔法嗎？") |
+| 4 | choosing the item target ("請指定使用對象") |
+| 5 | post-action resolution (0x402f51, section 9), then back to the saved state |
+
+* **Player phase.** Any unit of slots 0-9 may be selected in any order (right-click = popup menu, see 10). F10 / menu "回合結束" (command 0x9c49) asks for confirmation; if no unit has an action left it just says "沒有可行動的角色". When units remain un-acted the engine does not force the end.
+* **End of player phase** (after the yes): `0x45be2c = 7`, state 6, status tick over **enemy** units (0x407cf6(0): slots 10..49) -> state 7.
+* **Enemy phase** (state 7): `0x40a320(0)` is called repeatedly; it walks the slot table 0..49 in order and gives each unit that is non-empty, `mode != 1`, `mode != 7`, and **hostile to unit slot 0** (0x4373f6(unit, slot0)) one `0x40a4a3` call (section 8); disabled units (D) are skipped. After the last unit it runs **0x438626 (round reset)** and returns "done"; then 0x41b484 centres the camera on the first party unit, runs the status tick over the **party** (0x407cf6(1): slots 0..9), then state 0 (new player phase, turn counter +1).
+* **Round reset 0x438626**, for every non-empty unit: +0x5c = +0x60 = 0; `MP = min(maxMP, MP + (maxMP+9)/10)`; each buff word (+0x4c,+0x4e,+0x50,+0x52,+0x54) moves 1 toward 0 (`v -> sign(v)*(|v|-1)`).
+* A unit's own turn: it may **move once** (+0x5c) and **act once** (+0x60), in either order; the game does not force an order. A unit whose both flags are set is skipped by "next unit" cycling. Wait (command 0x68, choose facing) sets +0x5c (L: it may leave +0x60 untouched; the exe cycles over `+0x5c==0 || +0x60==0` units).
+* Debug-menu items found: invincible (all party level 99, stats 999), rich, force-win (`complete`), restore turn (clear flags).
+
+### 4.1 Team / hostility - H
+There is **no team field**. `0x4373f6(a, b)` (hostile?): false if a==b, or either has `mode == 7` or `state == 1`; otherwise `(a.mode != 0) != (b.mode != 0)` XOR `(a.state == 7)` (the test applies to a only). So the player team = `mode 0` (always in slots 0-9, all player-controlled), everything else is the enemy team. **Charm (state 7) flips the charmed unit's alliances**; a charmed party unit is then moved by the enemy AI (it is hostile to slot 0), a charmed enemy is skipped by the enemy phase. There are no AI-controlled allies. `mode 1` units are on the enemy team, can be attacked, never act and do not count for victory.
+
+### 4.2 Victory / defeat - H (all in 0x402f51 state 8, run after every action)
+* Defeat: count party units (slots 0..9, id != 0) whose state is not in D. If 0: open label **`GAMEOVER` of EVENT99** (`0x40c0f0(0x63, "GAMEOVER")`).
+* Victory: count units in slots 10..49 with id != 0, HP > 0, `mode != 1`, `mode != 7`. If 0: open label **`COMPLETE` of the current EVENT** (`0x45cf8c`). (Menu "強制過關" jumps straight to it.)
+* Other script hooks (labels of the current EVENT file, looked up with `lstrcmpi`):
+  * `battleNN` - before an attack: for each target in the list that is hostile to the attacker, where neither unit has id 10 and at least one is `mode 0`, NN = id of the non-party one. If the label exists it runs (script mode 4, END resumes `Execute(-1)`), otherwise the attack proceeds (0x403e21).
+  * `beatNN` - after an action, for each target with `mode != 0`, id != 10, whose state is 1 (killed). NN = target id.
+  * `afterNN` - same, target survived.
+  * Both are looked up in 0x402f51 state 3, one second after the effect animation ends.
+
+## 5. Movement - H
+
+Direction codes everywhere (path array, facing, 0x4371ff): `0 = +y, 1 = +x, 2 = -x, 3 = -y`. `0x43738d(x1,y1,x2,y2)` = direction from 1 to 2: if `|dx| > |dy|` -> `dx<0 ? 2 : 1`, else -> `dy>=0 ? 0 : 3`.
+
+**There is no Move stat. Every unit has a movement budget of 30** (grid centre value 0x1e), spent by the RACE terrain cost table:
+* Step cost into cell c = `RACE+0x3e+2*t` where `t` = cell terrain (byte +4) **but `t = 0` if cell attr1 (byte+3) != 0 or if any unit that is not a chest (mode 7) stands on it** (0x4372e2). Cell `attr0 (byte+2) != 0` is not enterable at all (0x4371ff returns 0). Cells outside the world pixel rect are not enterable.
+* Reachable iff `remaining = 30 - total_cost >= 1`; the engine relaxes neighbours depth first (value = max remaining), recursing only while remaining > 1; the result is the same as Dijkstra with budget 29. Example: hero (race 0): 7 tiles of terrain 1 (cost 4), 4 tiles of terrain 3 (cost 6).
+* Because terrain 0 costs 99 for ordinary races, **units cannot pass through any other unit, friend or foe** (and cannot end on one). Races with cost 4 on terrain 0 (ids 8, 60, 61, 65: ghost-like) can; fliers have cost 90 (still blocked by the budget) and unlimited height limits.
+* **Height**: step from cur to nb allowed iff `h(nb) - h(cur) <= RACE+0x3a` (climb) and `h(cur) - h(nb) <= RACE+0x3c` (drop); h = cell s16 +0 (M1). Typical 4 / 4-6 (infantry), 8 (some), 99 (fliers).
+* **Zone of control** (0x402893): applies only to units with `RACE+0x3e == 99` (ordinary ground units). A cell that is 4-adjacent to a living, non-disabled (not in D) hostile unit whose height differs by `< 8` is reachable but is a dead end: its value is forced to 1, no expansion from it. (The origin cell is exempt.)
+* Mode 3 units never run the flood: reach = own cell only.
+* Path (0x401000): from the destination, repeatedly step to the neighbour with the **highest remaining value** (respecting the height limits), ties prefer continuing straight; the dir list is reversed. The unit walks it and then updates x,y.
+* Moving sets +0x5c only if the path is non-empty. A unit may move even after it acted, and act after moving (they are independent).
+
+## 6. Actions
+
+### 6.1 Attack range and target lists - H
+Weapon attack (`action 0`): BuildRange marks hostile units at Manhattan distance `ITEM.min..max` of the weapon from the unit's current tile; for height `|dh| > 4` the target is skipped unless weapon class 3 (bow); class 1 additionally needs the target on the same row or column. Before executing, the unit turns to face the target tile (`facing = dir(unit -> target)`).
+Target list built by 0x401440 per weapon class (units at `|dh| > 4`, dead (state 1) or chests are not hit):
+* class 0 single: the unit at the chosen tile (hits friends too if you click one; the UI only offers enemies).
+* class 1 line: every unit on the tiles `r = min..max` straight ahead in the facing direction (spear pierces).
+* class 2 arc: the 3 tiles front, front-left, front-right of the facing (table 0x44d030: facing 0 -> dirs {2,0,1}, 1 -> {3,1,0}, 2 -> {0,2,3}, 3 -> {1,3,2}).
+* class 3 bow: single target at the chosen tile.
+
+### 6.2 Dash attack - M
+In `Execute`, a **party** unit with `+0x64 == 0` that has targets, whose path is a **straight line of >= 3 steps** starting in its facing direction, with every step's height change `<= 2` (bows: target must be at distance 1) gets `crit = 1` pre-set on every target ("DASH_ATTACK" animation). No counter-attacks exist in the executable.
+
+### 6.3 Status ticks (0x407d47), once per phase per side - H
+Run for the side that is about to act (enemies when the player phase ends, party when the enemy phase ends), for each unit by state:
+* **2 poison**: damage = `min(HP, maxHP/10 + 1)` (HP 0 -> state 1); then persistence -10.
+* 3 sleep -15, 5 frozen -10, 6 silence -15, 7 charm -10, 8 paralysis -10; **4 petrified: never recovers by time**.
+* After the decrement (floor 0): `rand(100) > +0x68` -> state := 0 ("recovered"). Statuses cast by spells start at 100, so the first tick never cures; the chance per tick is `(99 - persistence)/100`. Statuses written by weapons (7.6) do not set +0x68 (so they use the old value, usually 0: cured at the first tick) - L.
+
+### 6.4 Item use (action >= 1000, ITEM index = action-1000) - H
+* Dead (state 1) or mode 7 target: no effect unless `ITEM.+0x34 == 1` (revive items).
+* HP: `heal = min(ITEM.hp, maxHP-HP)`, MP likewise; result value is the negative heal.
+* `ITEM.+0x34 != 0`: if `target.state == +0x34` the state becomes 0 ("well"), else "miss".
+* Special ids (byte table 0x40735d): 6 治療之花 cures any state; 7 興奮劑 cures states 1 or 3; 8, 9 cure 1 or 5; 175-180 add +5 to max HP / max MP / STR / DEF / WIS / MGR; 183 cures all.
+* Consumables (cat 3) are removed from the inventory (0x436b89, inventory = 80 pairs of (id,count) at 0x462c98, max 99).
+
+### 6.5 Success rolls - H
+`HitRoll(att, def, base, label)` (0x4074f4):
+```
+p = max(base, 1)
+if def.state in {1,3,4,5,8}:            p *= 3
+elif att.facing == def.facing:           p *= 2          # attacker behind
+elif att.facing != (def.facing ^ 3):     p += p/2        # side; front = no change
+A = att.AGR + att.bonusAGR + sum(ITEM.agr over 4 slots)
+D = def.AGR + def.bonusAGR + sum(ITEM.agr over 4 slots)
+p = max(1, p * A / D)
+success = rand(100) < p
+```
+`MagicHit` (0x40780b) is identical except `A = WIS + bonusWIS + sum ITEM.wis + AGR + bonusAGR + sum ITEM.agr` and `D = MGR + bonusMGR + sum ITEM.mgr + AGR + bonusAGR + sum ITEM.agr`.
+
+## 7. Attack / spell resolution `0x40448a(attacker, result, action)` - H
+
+`result` entry (0x1c bytes): +0 target unit, +4/+8 attacker x/y at attack time, +0xc hit flag (1), +0x10 crit/dash flag, +0x14 **value** (>0 damage, <=0 heal, values >= 0x15f90 are message codes), +0x18 status code to apply.
+Message codes: 0x15f90 status applied/no text, 0x15f91 STR up, 92 DEF, 93 WIS, 94 MGR, 95 AGR, 96 "miss/no effect", 97 "well/cured", 98 HP up, 99 MP up.
+
+### 7.1 Physical attack (action 0)
+```
+atk = STR + bonusSTR + ITEM[weapon].atk + ITEM[acc1].atk + ITEM[acc2].atk          # slots +0x14,+0x18,+0x1a
+def = DEF + bonusDEF + ITEM[armour].def + ITEM[acc1].def + ITEM[acc2].def          # slots +0x16,+0x18,+0x1a
+base = max(1, atk - def)
+```
+1. If target is asleep (state 3) it wakes (state 0).
+2. If attacker `+0x64 == 0`: crit roll `HitRoll(att, tgt, 3)`; success sets crit.
+3. If attacker `+0x64 == 0` and target not in D: **dodge roll `HitRoll(tgt, att, 3)`** (note: arguments swapped, so the facing/state modifiers apply with roles reversed). Success: crit and hit flags cleared, value = "miss" (0x15f96), target turns to face the attacker, stop.
+4. If `tgt.mode == 0` or `tgt.id == 10`: weapon status: if `ITEM[weapon].+0x34 != 0` and `HitRoll(att, tgt, 20)`: result.+0x18 = that state code; later (0x402f51 sub-state 8) the target's state is set to it.
+5. element step (7.5), then multiplier `Lc` (percent):
+```
+Lc = 100
+if attacker.+0x64 != 0: Lc += 200
+if result.crit:         Lc += 80
+if attackerDir == target.facing:          Lc += 25      # behind (dir = facing of the attacker toward the target)
+elif attackerDir != target.facing ^ 3:    Lc += 15      # side
+Lc += 2 * (h(attacker tile) - h(target tile))           # +2% per height level
+damage = max(1, base * Lc / 100)
+```
+6. `value = min(damage, HP)`, `HP -= value`; `HP == 0` -> state 1 (dead). There is **no terrain defence in damage** (table 0x44eb98 is used only by the AI, section 8).
+
+### 7.2 Magic (action 1..89, MP cost > 0)
+Cost is paid by the UI/AI (`MP -= |MAGIC+0x16|`) before the call.
+```
+wis = WIS + bonusWIS + sum ITEM.wis (4 slots);  mgr = MGR + bonusMGR + sum ITEM.mgr (4 slots)
+v   = |first non-zero of MAGIC[+0x18,+0x1a,+0x1c]|
+base = max(1, wis + v - mgr)
+```
+then element step (7.5). **No facing/height/crit multiplier and no dodge** for spells and skills. Result `min(base, HP)`.
+
+### 7.3 Skills (MP cost field <= 0: ids 60-65)
+Same as 7.1's `atk`/`def`, `base = max(1, atk + v - def)`, element step, no multiplier. They are physical but never crit/dodge. Silence (state 6) blocks anything whose |cost| > 0, i.e. also skills (AI check).
+
+### 7.4 Spell effects that are not plain damage (case table 0x40747f -> 0x40740f) - M
+Everything not listed is plain damage (7.2/7.3).
+| ids | effect |
+|---|---|
+| 1, 9 | thaw a frozen target (state 5 -> 0) then damage |
+| 2 溶解 | thaw only (state 5), else miss |
+| 3 熱刀 / 21 急速 / 33 衛護 / 44 魔法盾 | buff STR / AGR / DEF / MGR: `bonus = min(bonus + stat/10 + 1, stat/2)` |
+| 10 淨化 | cure poison (state 2) |
+| 13 復原 / 45 甦醒 | cure any state except dead |
+| 22 援助, 32 大地, 40 痊癒 | heal `min(wis_total, maxHP-HP)` (living only) |
+| 41 復活 | revive a dead target: HP = `min(wis_total/2, maxHP)`, state 0 |
+| 47 守護天使繪黎亞 | heal to full and state 0 |
+| 25 激勵 | clear target's moved and acted flags (extra turn) |
+| 31 號令 | make the target face the caster's direction, `p = 60 - (E1att - E1def)` |
+| 28 靜寂 | silence (state 6) everyone in the area, no roll |
+| 55, 81 | drain: damage target, caster's own entry heals the same amount |
+| 63 滅神亂舞 | set `+0x64 = 1` on the caster |
+| 64 犧牲 | caster HP 0, state 1; target revived with `HP = min(wis_total/2, maxHP)` |
+| 5, 51, 74, 79, 82, 86, 89 | paralysis (8) |
+| 23 | silence (6) |
+| 24, 53 | sleep (3) |
+| 11, 12, 72, 78, 84 | frozen (5) + damage (the status check runs first, damage after) |
+| 34, 73, 85 | poison (2) |
+| 50, 75, 87 | petrify (4) |
+| 52, 88 | charm (7) |
+
+Status application (all of the above): only if `tgt.mode == 0 or tgt.id == 10` (**named enemies are immune**), tgt not in D (and not dead), then `MagicHit(att, tgt, p)` with
+`p = base + (E_att - E_def)` where `E_k = RACE.elem[k] + unit.elemBonus[k] + sum ITEM.elem[k]` for the attacker/defender:
+paralysis 5/51: 30 + E0 diff; paralysis 74/79/82/86/89: 30 + E1 diff; silence 23: 40 + E1; sleep 24: 30 + E1; sleep 53: 30 + E2; freeze 11/12/72/78/84: 30 + E0; poison 34/73/85: 40 + E1; petrify 50/75/87: 20 + E2; charm 52/88: 50 + E2 (cases 0x4049f4..0x4060d6; the mapping of element index to case was read from the +0x32/+0x34/+0x36 offsets, M). 號令 (31) is `60 - (E1att - E1def)`, i.e. reversed sign. On success: `state = code`, `+0x68 = 100`, message 0x15f90.
+
+### 7.5 Element step - M (read twice, but the loop looks like a compiler/author quirk)
+For k = 0..2: `A_k` = attacker `RACE.elem[k] + unit.elemBonus[k] + sum ITEM.elem[k]` (4 slots), `D_k` likewise for the defender.
+Element k is *active* if `A_k != 0`, `D_k != 0` and `sign(A_k)` equals the sign of the attacker's race element k **or** of the attacker's weapon element k. The engine remembers the **last** active k (the comparison against the running maximum is never updated, so it is not the largest difference).
+With the chosen k:
+* same sign (both >= 0 or both < 0): `m = (|D| - |A| + 100) / 4`; `base = max(1, base * (100 - m) / 100)` (resist).
+* opposite sign: `m = |D - A| / 2`; `base = max(1, base * (100 + m) / 100)` (weakness).
+The spell's own element fields (`0x18..0x1c`) are **not** part of this test, only its magnitude is used.
+
+### 7.6 Spell targets / areas - H (0x401440 + 0x402066)
+Shape `MAGIC.+0x32`:
+| shape | meaning |
+|---|---|
+| 0 | single chosen tile; castable tiles = distance `min..max` from caster |
+| 1 | area radius `tier` (0,1,2 from level - learn level) around the chosen tile; castable tiles `min..max` from caster |
+| 2 | line straight ahead of the caster, tiles `r = min..max`; ids 60 and 62 stop at height changes (M) |
+| 3 | diamond around the **caster**, radius `max`, excluding radius < `min` |
+| 4 | the whole battlefield |
+| 5 | the row/column through the caster along its facing (both directions), `min..max` |
+
+Side filter `+0x30`: 0 hostile only, 1 allies (including the caster), 2 both. Targets exclude dead units, except ids 41 and 64 which want dead units (state 1) and id 35 which needs `RACE.+0x3e == 99` (ground units only, "earthquake"). Spells 55 and 81 also add the caster as a target.
+
+## 8. Enemy AI - M (structure), L (exact weights)
+
+Per unit (0x40a4a3): BuildRange(unit, 0); `0x40a800` picks a destination tile and an action; path; Execute (`0x403e21`/`0x403f3a`). `0x40a320` re-runs the same unit if only one of the two flags changed.
+
+AI type in `0x40a800`: `type = mode` (mode 0 = charmed party unit -> 4); **if `type != 6` and the unit already acted (+0x60) or is in D: type = 5**.
+Each tile of a 21x21 window (+-10, only tiles that the range grid made reachable) gets a score; the best score wins, ties go to the smaller Manhattan distance from the current tile (0x40bd64..).
+
+Tile score ingredients:
+* Weapon: for every hostile unit attackable from that tile (weapon class, range, height rules): `w + dir bonus`, `w` = 20 (types 2,3,4), 5 (type 5), 40 (type 6); +10 to `w` for type 2 attacking from its own tile; direction bonus 8 (attacking the target's back), 4 (side), 0 (front) (divided by 4 for type 5); a charmed target (state 7) is worth only 5; a charmed party unit (mode 0) gets +40 for a target in line at distance >= 3 (0x40aec6). The best target per tile is kept (table 0x453ad0).
+* Spells: for each learned spell with enough MP (silence blocks all costs), scores by effect: damage spells count enemies in the area (about 40 each, -20 for allies), heals score the missing HP % of allies (+1 if centred), cure/revive 50-100 by state, status spells are skipped if the target already has the state; the best spell of the tile is stored with the weapon score and compared (cell field +4 vs +2).
+* Position: `-(count*3)/2` summed over hostile units within 1..4 tiles of the tile (danger; **not applied to type 6**); if no hostile is in weapon reach (or type 5): type 5 adds the distance to the nearest hostile (flee), the others subtract `(distance_to_nearest_hostile - 4)` (type 6 doubles the distance first) -> they walk toward the nearest hostile.
+* Terrain: `+ TERRAIN[t] / 10` (`/5` for type 5), `TERRAIN = [0,10,15,20,40,15,20,10]` (0x44eb98, dwords, via 0x43714d). Terrain 4 is the best cover.
+* Staying put: type 2 gives its own tile +10; type 5 gives its own tile +10 only if no hostile non-disabled unit is within distance 4 (0x40aa13).
+
+Resulting behaviours:
+| mode (STAGE word 9) | behaviour |
+|---|---|
+| 0 | player team (party). If charmed the AI plays it as type 4 |
+| 1 | inert enemy team unit, never acts, ignored by victory check |
+| 2 | **guard**: prefers to stay (+10 on own tile) and attacks what is in reach, otherwise walks toward the nearest hostile |
+| 3 | **stationary**: the range flood is skipped (only its own tile); attacks only what is in weapon/spell reach |
+| 4 | **aggressive**: moves toward hostiles, avoids tiles with many hostiles nearby, picks the best target |
+| 5 | **flee/retreat**: after acting every unit switches to this; also settable in data. Maximises distance, favours cover |
+| 6 | **charger/support**: ignores the danger penalty, doubles the approach term, weapon weight 40 |
+| 7 | object (chest/loot), not a unit |
+
+An action chosen with a spell: MP cost subtracted, `+0x60 = 1`, spell cast at `cell.+0x10/+0xc` (x,y). Weapon: the unit moves along the path and attacks the planned target. If no target: faces the nearest hostile (`0x43738d`).
+
+## 9. After an action (0x402f51, sub-state 0x45099c 2..8; 8 -> done) - H
+State numbers are visited in the order 2,3,4,5,6,7,8 (the jump table index is state-2, listed here in visiting order):
+2. wait for effect sprites to finish.
+3. +1000 ms: free sprites; for each target with `mode != 0` and `id != 10`: run label `BEAT%02d` (state 1) or `AFTER%02d` of the current EVENT.
+4. for each target with `mode != 0` and `HP == 0`: state := 1 and start the death animation (generic enemies id 10 / > 30 only).
+5. wait for death animations.
+6. **EXP**, only if the acting unit is a party unit:
+```
+for each target entry with a numeric result v (v < 0x15f90):
+   if target.mode != 0 (enemy):
+        e = RACE[target.race].+0x14 * v / target.maxHP
+        if target.HP == 0: e += RACE[target.race].+0x14          # kill bonus
+        if target.id != 10: e *= 2                                # named enemy
+        f = max(10, (target.level - attacker.level) * 20 + 100)   # percent
+        e = max(1, e * f / 100)                                   # party target -> 0
+   else (support effect on any non-enemy target, value != 0):
+        e = bonus (7 for the first such target, then halved each time, minimum 1)
+   pool += e
+```
+   `pool == 0` skips to 8.
+7. animate: each 20 ms `delta = max(1, pool/100)`, `exp += delta` (cap 9899); when `exp >= (level + gained) * 100` another level is gained (sound "levelup"). After the pool is empty: `level += gained`, LevelUp(unit, randflag=1, announce=1) once per gained level (+1 level, stats grow, HP/MP refilled, new spells learned).
+8. results: for each target that died and is `mode != 0`: if loot (+0x1c item or +0x1e gold) exists the unit becomes a pickup object (state 0, mode 7, race 69 chest if item else 70 gold bag), otherwise ids 10 and > 30 are removed; weapon-inflicted states (result +0x18) are applied; then the victory / defeat tests of 4.2.
+
+Pickups (0x418cf1, after each player action): an object (mode 7) within distance 1 of the acting unit: at distance 0 the loot is taken (item added to the inventory or "can't carry" message; gold added, "獲得%dGold"); at distance 1 a hidden object (state 10) becomes visible ("發現了什麼！").
+Level cap 99 (exp cap 9899); stat cap 999; HP/MP cap 999.
+
+## 10. Battle UI essentials - M/L
+* Player phase: **right-click a unit** builds a popup (0x4186b0): "`<name>的行動 (HP:cur/max)`" (command 0x66, greyed if both flags are set), "`<name>的魔法/特技 (MP:cur/max)`" submenu with entries `%s<TAB>MP:%d` (ids 0x1388 + magic id, greyed if MP < cost or the unit is disabled/silenced), "使用道具(&U)" submenu `%s<TAB>%3d個` (ids 0x1770 + item id; inventory items with count > 0), "偵錯模式(&D)" when the debug flag is on.
+* 0x66 = move/attack: shows the reach, state 1; left-click on a reachable tile moves there (the unit is virtually moved, range recomputed from there); clicking a highlighted enemy attacks (path + attack in one `Execute(0)`). 0x68 = choose facing / wait (state 2, arrows `TURN_EAST/WEST/SOUTH/NORTH`). 0x69 = confirm/execute. 0x1388+m = cast spell m (state 3), 0x1770+i = use item i (state 4).
+* Menu bar: 地圖 > 角色一覽 (unit list F2), 整體地圖 (F3), 回合結束 (F10), 全畫面 (F4), 過關條件 (victory condition text, table 0x44e56c indexed by event number); 系統 > load/save/options/quit.
+* Cursor / overlays (SYSTEM.APD anims present in the file): `CURSOR`, `MOVE`, `ATTACK`, `ENEMY`, `FRIEND`, `WAIT`, `TURN_*`, status overlays `DEAD POISON MUTE SLEEP CHARM`, size shadows `SMALL MIDDLE LARGE HUGE` (+`.M`), `F./B.SWEAT`. `0x40131d(x,y)` picks the cursor style under the mouse: -1 invalid tile, `ENEMY` for hostile marks, `FRIEND` for ally marks. Which anim paints the move/attack tiles was not traced (L).
+* Floating numbers: APD "Number" with frames `POP_<digit>`; text popups `hp_up! mp_up! str_up! def_up! wis_up! mgr_up! agr_up! miss! well`.
+* Unit info dialogs (resources 107/144/145, procs 0x43addb/0x43c7cf) show `L%d`, `%3d/%3d` HP/MP and `%3d(%c%2d)` stat with equipment bonus; renderer 0x438a1b.
+
+## 11. Implementation notes for stage 1
+* Party units come from STAGE001 via AddUnit; they need persistent slots 0-9, so save/load must keep unit structs.
+* STAGE001 enemies are race 34 (醜小鬼, modes 2 and 4) and 51 (狼犬, modes 4 and 6) with weapon ITEM 150 (敵劍a ATK 2) and accessories empty; loot: item 1 (藥草) on three imps, gold 240 on one.
+* The chest at (17,32) (race 69, mode 7) holds ITEM 101 (軟皮).
+
+## 12. Numeric checks (hand computed from data)
+Hero (id 1, race 0 劍士, L1): HP 34 MP 10 STR 28 DEF 13 WIS 10 MGR 14 AGR 24; weapon 短劍 ATK 5, armour 軟皮 DEF 6 AGR -1.
+Imp (race 34 醜小鬼, L1, mode 2): HP 31 MP 4 STR 23 DEF 18 WIS 6 MGR 8 AGR 21, weapon 敵劍a ATK 2; wolfhound (race 51): HP 25 STR 21 DEF 19 AGR 26.
+* Hero hits imp from the front: atk 28+5 = 33, def 18, damage 15 (HP 31 -> 16 -> 1 -> dead on the 3rd hit, the last hit clamped to 1). With a dash crit (+80%): 15*180/100 = 27.
+* Imp hits hero: atk 23+2 = 25, def 13+6 = 19, damage 6 (hero HP 34).
+* Crit chance of the hero on the imp: `3*(24-1)/21 = 3` -> 3%. Dodge of the imp: `3*21/23 = 2` -> 2%.
+* EXP for the 3 hits on an id-10 imp (EXP base 16): 16*15/31 = 7, 7, then 16*1/31 + 16 = 16 -> 30 EXP at equal level; 100 EXP per level, so about 3.3 kills.
+* Hero move budget on road (cost 4): 7 tiles; terrain 3 (cost 6): 4 tiles from a fresh budget (30-6k >= 1 -> k <= 4).
+
+## 13. Still unknown
+* Exact AI scoring constants of the spell part and the per-spell evaluation table (0x40beb0..0x40bf21); direction/height bonuses above are read but not tested. For a faithful port transcribe 0x40a800.
+* Meaning of the unit word +0x6c..., ITEM +0x32 on consumables, ITEM +0x36 mask, MAGIC +0x2a/+0x2c (zero), states 9.
+* Where unit +0x64 is cleared besides the number popup, how Wait sets the acted flag, the exact weapon-status application (+0x68).
+* FS2: MAGIC record is 0x40 bytes, offsets above are for FS1 only; FS2 AI/damage was not compared.
+* Which APD animation draws the move/attack tile highlights.
+
+## 8.x AI transcription (0x40a320 / 0x40a4a3 / 0x40a800, 0x40bf95, tables 0x40beb0..0x40bf51) - H
+Read instruction by instruction; implemented in `src/ai.c`. This corrects section 8 in three places: the approach term depends on the *danger count being 0* (not on weapon reach), a silenced unit casts nothing at all, and a spell chosen for another tile only moves the unit (8.x.6).
+
+### 8.x.1 Driver
+* `0x40a320(0)` (enemy phase): keeps a slot pointer; picks the next slot with id != 0, `mode != 1`, `mode != 7`, `hostile(unit, slot0)`. No more units -> round reset (section 4) and "done". A unit in D is skipped. Otherwise one `0x40a4a3` call.
+* **Replay rule**: flags before the step: moved (+0x5c), acted (+0x60). After the step the same unit is run again iff (moved changed and acted == 0) or (acted changed and moved == 0). So a unit that attacks without moving gets a second step as type 5 (acted -> flee: hit and run), and a unit that only moved gets a second step to attack or cast.
+* `0x40a4a3` = BuildRange(unit, 0), `0x40a800` (destination), path (0x401000), action choice (8.x.6), then `0x403e21` (script battleNN) / `0x403f3a` (Execute).
+
+### 8.x.2 Type, window, tile validity
+* `type = mode` (mode 0 = charmed party unit -> 4). If `type != 6` and (acted or state in D) then `type = 5`.
+* Window: dx, dy = -10..10 around the unit (21x21, cell `[dx+10][dy+10]`, evaluation order dy outer, dx inner). Cell record: base s16, best weapon score, best spell score, spell id, weapon target index+1, cast tile.
+* A tile is usable iff: map cell exists, `attr0 == 0` **and `attr1 == 0`**, move-range value > 0 (own tile always; if the unit already moved only the own tile, because the flood is skipped; mode 3 floods nothing), and no other unit of any kind (chests and dead units included) stands on it. Unusable tiles get -9999 (0xd8f1) and are never selected.
+* Nothing is random: the AI never calls rand().
+
+### 8.x.3 Base score of a usable tile (s16 word arithmetic)
+```
+base = 0
+own tile:  type 2 -> 10.   type 5 -> 10, then set to 0 for every hostile non-D unit within distance 1..4 (hostile(that, self))
+base += TERRAIN[t] / (type == 5 ? 5 : 10)          TERRAIN = {0,10,15,20,40,15,20,10}
+danger (not for type 6): for each unit within 1..4 (slot order) with hostile(self, that) and not in D:
+              base -= (cnt*3)/2 ; cnt++            -> 0,1,3,4,6,7,... cumulative
+if type == 5 or cnt == 0:                          (cnt = danger count, NOT "no target in reach")
+    nd = min distance to any hostile unit (alive, mode != 7; disabled ones count), 999 if none
+    if type == 6: nd *= 2
+    type 5: base += nd           others: base -= (nd - 4)
+```
+### 8.x.4 Weapon score (only if not acted and not in D)
+`mn..mx` = ITEM[weapon] +0x2a/+0x2c. For every unit in slot order within distance mn..mx of the tile (any unit, hostile or not):
+```
+w0 = 20 (types 2,3,4 and others), 5 (type 5), 40 (type 6)
+(quirk) type 2 on its own tile: for each unit of that list, attackable or not: base := 0 and w0 += 10
+        (the own-tile +10 is wiped as soon as any unit is in weapon range; w0 grows by 10 per unit seen so far)
+skip unless attackable(tile, that): hostile(self,that), that alive, not mode 7,
+        weapon class != 3 -> |h(tile)-h(that)| <= 4;  class 1 -> same row or column as the tile
+w  = (that.state == 7 charmed) ? 5 : w0
+d  = dir_between(tile -> that); bonus = 8 if d == that.facing (back), 0 if (d^3) == that.facing (front), else 4 (side)
+type 5: bonus /= 4
+charmed party unit (mode 0): if tile, that and unit share x or share y, and dist(unit, tile) >= 3: bonus += 40
+total = w + bonus
+table[that] keeps the best (tile, total); cell.weapon = max total, cell.target = that entry (strict '<': first unit wins ties)
+```
+### 8.x.5 Spell score (only if not acted, not in D, not silenced; each learned spell i = 0..9)
+Skipped when id == 0, state == 6 (silence blocks everything, skills too), MP < |cost| (cost = |MAGIC+0x16|), id == 31, or shape not in 0..4. Units in the area are taken in slot order from the *current* unit table (the caster still counts at its old tile).
+
+| shape (`MAGIC+0x32`) | cast tiles t (cy outer, cx inner) | area around t |
+|---|---|---|
+| 0 | distance min..max from the candidate tile, cell attr0 == 0 | distance 0 |
+| 1 | same | 0..tier, tier = 0/1/2 for (level - learn level) < 10 / < 20 / else |
+| 3 | the candidate tile only | distance min..max |
+| 4 | the candidate tile only | 0..9999 (everything) |
+| 2 | line, see below | - |
+
+For shapes 0,1,3,4: `v` = running total over the units of the area. A dead unit or object (mode 7) is only considered when the side filter agrees with `hostile(self, that)` (side 1 -> yes for dead/objects, side 0 -> no, side 2 -> always). Per-unit contribution by spell id (`H` = hostile(self,that), `centre` = unit stands on t):
+
+| spell ids | contribution |
+|---|---|
+| 13, 45 (cure all) | if !H and state != 0: **assign** v = 60 poison, 50 sleep, 80 petrify, 70 frozen, 80 charm, 60 paralysis (silence, dead: unchanged); then if v > 0 and centre: v += 1 |
+| 32, 40 (heal) | if !H, alive, not mode 7, hp < maxHP: v += (maxHP-hp)*100/maxHP; then if v > 0 and centre: +1 |
+| 41 (revive) | if !H and (dead or mode 7): **assign** v = 100 (a chest or a dead party unit counts for an enemy caster) |
+| 47 (full heal) | if !H: dead/mode 7 -> v += 40, else v += (maxHP-hp)*10/maxHP |
+| 55, 81 (drain) | if caster hp < maxHP and H: v += (caster maxHP - hp) - that.MGR/10 |
+| all other ids (damage, status, 1-12, 14-31, 33-39, 42-44, 46, 48-54, 56-80, 82-89) | if H: v += 30 (type 6: 50), +1 if centre; then -20 if the target already has the status: ids 11,12,78 state 5; 50 state 2; 52 state 7; 53 state 3. If !H (ally, or the caster itself): v -= 20 (type 6: 10) |
+
+After the area: `if v > 0 and the candidate tile is the unit's own tile: v += 5`; `v -= i*10` (list position); if `v > cell.spell` store id, t, score (first t in scan order wins ties). Ids such as 22 (heal-like) fall in the "other" row, i.e. the AI treats them as attacks and never casts them on allies.
+
+Shape 2 (line): units within min..max of the candidate tile, excluding dead, mode 7 and the caster, side-filtered (side 2 passes, else `(side==0) == H`), and sharing the tile's x or y. `dir = dir_between(tile -> that)`. Hostile: `arr[dir] += 20` (type 6: 40), minus 20 for ids 72 / 73 / 74 / 75 when the target is already in state 5 / 2 / 8 / 4; id 77 also walks the line tile by tile (0x4371ff: cell exists, attr0 == 0, inside the world rect) and drops the target if the ground rises on the way. Not hostile: `arr[dir] -= 40`. The last unit seen in a direction supplies that direction's cast tile. The best direction needs `arr > 0` (first maximum wins, i.e. lowest direction code) and `> cell.spell`. No +5 and no `-i*10` here. Id 62 is skipped.
+
+### 8.x.6 Tile total, tie-breaks, action
+* `total = base + max(cell.weapon, cell.spell)` (signed words).
+* Best tile: highest total; on equal total the smaller Manhattan distance from the current tile; remaining ties go to the first scanned (dy outer from -10, dx inner from -10). The initial best is -9999, so a tile worth exactly -9999 is never taken; with no candidate the unit stays.
+* Action at the chosen tile `c`: if `c.spell_id != 0 and c.spell > c.weapon`: on the unit's own tile cast it at the stored cast tile (MP -= |cost|, acted = 1); **on any other tile only walk there and face the cast tile** (`face = dir(dest -> cast tile)`, no action; the replay rule then runs the unit again). Else if `c.target != 0`: walk there and use the weapon on table entry `c.target-1` (target tile = that unit's tile). Else: walk there and face the nearest hostile (strictly smaller distance wins; the exe's initial minimum is an uninitialised local, 999 is the sane reading).
+* Then path 0x401000, `0x403e21` (battleNN) and Execute. The AI never uses items.
+
+### 8.x.7 Summary per type
+| type | own-tile term | weapon w | danger | approach / flee | terrain |
+|---|---|---|---|---|---|
+| 2 guard | +10 (wiped to 0 when any unit is in weapon range; w0 +10 per unit) | 20 | yes | -(nd-4) if no danger | /10 |
+| 3 stationary | only tile reachable (no flood) | 20 | yes | - | /10 |
+| 4 aggressive, charmed party (0) | - | 20 | yes | -(nd-4) if no danger | /10 |
+| 5 retreat, after acting | +10 only if no active hostile within 4 | 5, bonus/4 | yes | +nd always | /5 |
+| 6 charger | - | 40 | **no** | -(2nd-4) always | /10 |
+
+### 8.x.8 Open points
+* The exe reads the 10 magic words at +0x38 raw. For units with id >= 10 (all stage-1 enemies) the first 8 bytes of that area hold the name (section 3), so the original walks MAGIC records indexed by Big5 characters. `ai.c` ignores ids outside 1..magic_count()-1: such enemies cast nothing unless the loader fills `Unit.magic[]`. What the exe really does there was not traced.
+* The status-avoid ids of the "other" row do not all match 7.4: id 50 checks state 2 (poison) although 7.4 lists 50 as petrify (not verified against the MAGIC names).
+* The byte tables were decoded for ids 11..78 (status penalties) and 13..81 (cases); ids outside them are "other / no penalty".

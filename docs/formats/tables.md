@@ -48,24 +48,28 @@ Not covered here: `EVENTnn.DAT`, `STAGEnnn.DAT`, `VSLLST.DAT` (FS2), which have 
 - **ITEMCOM alignment:** `ITEMCOM[i]` describes `ITEM[i]` with shift 0. Checked on `藥草` (1), `妖精的眼淚` (3) and others.
   FS has 191 description slots (indices 0..190), so items 191..199 have no description. FS2 has 170 (0..169) of 180.
 
-Fields (offsets are within the 56-byte record):
+Fields (offsets are within the 56-byte record). **Confirmed against the battle code** (`docs/battle.md`, FS.EXE 0x40448a, 0x401440, 0x402066) unless tagged otherwise.
 
 | Offset | Type | Name | Confidence | Evidence |
 |---|---|---|---|---|
-| 0x14 | u16 | price | likely | Rises within every family. Swords 60, 150, 300, 500, 800, 1300, 1800, 2400, 3200, 4500 (FS). FS2 max 8000. |
-| 0x16 | u16 | HP restore | likely | `藥草` = 20 and its text says 可恢復體力20點. |
-| 0x18 | u16 | MP restore | likely | `妖精的眼淚` = 40 HP and 10 MP, matching its text 可恢復體力40點，魔力10點. |
-| 0x1A | u16 | attack | likely | Weapon power 5, 10, 15, 20 ... 50 across the sword family, in order of price. |
-| 0x1C | u16 | defense | likely | Armor and gloves, 4 up to 46, monotonic with price. Also small values on a few weapons. |
-| 0x1E | u16 | magic bonus | guess | Staves (杖) run 4, 8, 12 ... 40 in FS. Also nonzero on some other items. |
-| 0x22, 0x24, 0x26, 0x28 | s16 | modifiers | guess | Signed values, for example -2 to -10 on swords and -20 to +15 on some armor. Meaning not established. |
-| 0x2A | u16 | equip flag | likely | FS: 0 on 20 records (none, the consumables, and key items such as 百科辭典 and 護身符), 1 on 178 equipment records, 2 on two records, `南瓜a/南瓜b` (FS) and `爪A/爪B` (FS2), probably monster-only. |
-| 0x2C | u16 | sub-kind | guess | 1 = sword and armor, 2 = spear, 3 = club or rod, 5-7 = bows. |
-| 0x2E | u16 | category | likely | 0 = weapon, 1 = body armor, 3 = consumable (19 records in FS, 15 in FS2). |
-| 0x30 | u16 | grade / icon | guess | Weapons 0..5, rising with tier. Consumables 67..70. |
-| 0x32 | u16 | unknown | guess | 0..15. |
-| 0x34 | u16 | unknown | guess | Mostly 0. |
-| 0x36 | u16 | equip mask | guess | Values 1, 2, 4, 8, 16, 32, 64, 128, 256 follow the weapon families in list order. Some armor uses 9, 185, 187. Likely a bitmask of usable classes, but the bit-to-class mapping is not established. |
+| 0x14 | s16 | price | likely | Rises within every family. Swords 60, 150, 300 ... FS2 max 8000. Shop code not traced. |
+| 0x16 | s16 | HP restore (consumables) | **confirmed** | `藥草` = 20; battle code heals `min(value, maxHP-HP)`. |
+| 0x18 | s16 | MP restore (consumables) | **confirmed** | `妖精的眼淚` = 40 HP + 10 MP. |
+| 0x1a | s16 | ATK bonus (adds to STR) | **confirmed** | Damage formula sums it over weapon + 2 accessory slots. |
+| 0x1c | s16 | DEF bonus | **confirmed** | Summed over armour + 2 accessory slots. |
+| 0x1e | s16 | WIS bonus (magic power) | **confirmed** | Staves. Summed over all 4 slots. |
+| 0x20 | s16 | MGR bonus (magic resist) | **confirmed** | Summed over all 4 slots. |
+| 0x22 | s16 | AGR bonus (agility, signed) | **confirmed** | Armour -1 .. -10, bows -3; used in hit/crit/dodge rolls. |
+| 0x24, 0x26, 0x28 | s16 | element affinity 0, 1, 2 (signed) | **confirmed** (meaning of the 3 elements: likely 0 fire(+)/ice(-), 1 thunder-wind(+)/earth(-), 2 light(+)/dark(-)) | Element step of the damage formula; rings +-5, dark weapons -20. |
+| 0x2a | s16 | **minimum range** | **confirmed** | Weapons 1, consumables 0 (self allowed). Replaces the old "equip flag" guess. |
+| 0x2c | s16 | **maximum range** | **confirmed** | Sword/claw 1, spear 2, staff/club 3, bows 5-7, consumables 1. Replaces the old "sub-kind" guess. |
+| 0x2e | u16 | category | **confirmed** | 0 weapon, 1 body armour, 2 accessory, 3 consumable. |
+| 0x30 | u16 | weapon: attack animation group (0..5); consumable: MAGIC record number (67-70) whose animation is shown | likely | Used only by the animation code. |
+| 0x32 | u16 | **weapon class** | **confirmed** | 0 single target, 1 straight line ahead (spears/clubs, pierces), 2 3-tile arc in front, 3 bow (single, ignores height). Consumables: 1..14, meaning unknown. |
+| 0x34 | u16 | **status code** | **confirmed** | Weapon: state inflicted with a 20% roll (2 poison, 3 sleep, 6 silence, 7 charm, 8 paralysis). Consumable: state it cures; 1 = revives the dead (興奮劑, 白蘭地, 銘酒). |
+| 0x36 | u16 | equip mask | guess | Values 1, 2, 4, 8, 16, 32, 64, 128, 256 follow weapon families; likely who may equip. Read by the equip dialog (0x4393fa), not traced. |
+
+Slot usage: unit equipment words are +0x14 weapon, +0x16 armour, +0x18 and +0x1a accessories (all ITEM indices). Weapon ATK counts for the weapon and both accessories, DEF for armour and both accessories.
 
 Descriptions for equipment include a line of the form 所有的人都可以裝備 (anyone can equip) or 只適於女性 (women only). That is a further hint that the mask controls who may equip an item.
 
@@ -80,18 +84,23 @@ Descriptions for equipment include a line of the form 所有的人都可以裝�
 - **Name** at 0x00, Big5, about 10 bytes. Record 0 is Shift-JIS `なし`. Some names carry trailing non-Big5 bytes.
 - **ASCII ID** at 0x22, 8 bytes. Confirmed as an animation key: e.g. `BURST`, `HEAT`, `PHOENIX`, `BLIZZARD`, `RESTORE`. In FS, 62 of the 89 non-empty IDs have a matching `SPRITE\<ID>.APD` or `.BMP`. The rest are either ID-less or have differently named sprites.
 
-Fields:
+Fields (FS1 54-byte record; **confirmed against the battle code**, `docs/battle.md` 2.3). The earlier "MP cost / power / secondary / target kind / group / flags" labels were wrong.
 
 | Offset | Type | Name | Confidence | Evidence |
 |---|---|---|---|---|
-| 0x14 | u16 | MP cost | likely | Range 0..24 (FS). Early spells are 1 to 4. `鳳凰` (PHOENIX) = 20. |
-| 0x16 | u16 | power | likely | Heal or damage amount, range 0..80 (FS). `鳳凰` = 80, `BURST` = 10, `復原` (RESTORE) = 14. Stored signed; for example 65516 = -20. |
-| 0x18 | s16 | secondary | guess | Signed. `BLIZZARD` = -10. |
-| 0x1E | u16 | target kind | guess | 0..2. |
-| 0x20 | u16 | group | guess | 0..15. |
+| 0x14 | s16 | **learn level** | **confirmed** | LevelUp teaches the spell when `0 < value <= level`; also gives the area tier (`level - learn`: <10 -> 0, <20 -> 1, else 2). 鳳凰 = 20. |
+| 0x16 | s16 | **MP cost** (negative = physical skill: STR/DEF formula, cost = absolute value) | **confirmed** | Menu greys the entry when MP < cost; `強打 -20`, `鳳凰 80`. |
+| 0x18, 0x1a, 0x1c | s16 | **power per element 0/1/2** (signed) | **confirmed** | The first non-zero one gives the spell strength `abs(v)` added to WIS (or STR); sign = element direction. 鳳凰 +20 (e0), 暴風雪 -10 (e0), 搖曳閃電 +10 (e1), 石尖 -5 (e1), 月光 -20 (e2). |
+| 0x1e | s16 | **range min** | **confirmed** | Distance from caster. |
+| 0x20 | s16 | **range max** | **confirmed** | 3..9. |
 | 0x22 | ascii8 | animation ID | confirmed | See above. |
-| 0x34 | u16 | flags | guess | Bitmask; values up to 768 (FS) or 384 (FS2). |
+| 0x2a, 0x2c | s16 | unused (always 0) | confirmed | |
+| 0x2e | s16 | sound effect number (`wave\magic%02d.wav`, 1..24) | likely | Used in the spell animation code. |
+| 0x30 | s16 | **target side** | **confirmed** | 0 enemies, 1 allies, 2 both. |
+| 0x32 | s16 | **area shape** | **confirmed** | 0 single tile, 1 radius by level tier, 2 line ahead of the caster, 3 diamond around the caster, 4 whole field, 5 row/column through the caster along its facing. |
+| 0x34 | u16 | **learner mask** | **confirmed** | Bit `(party id - 1)`: 1 Ralph skills, 2 boxer skills, 4 fire, 8 sacrifice/sweep, 16 thunder/songs, 32 holy, 64 dark, 128 ice/water, 256 earth, 512 monsters. |
 
+- Records 67-70 are pseudo spells used only for item animations; 71-89 are monster abilities (learn level 0).
 - **MAGICCOM alignment:** `MAGICCOM[i]` describes `MAGIC[i]` with shift 0. Checked on `火燄爆發` (1), which says 用火燄將敵人圍住 (surrounds enemies with fire), and `溶解` (2).
 - MAGICCOM has 66 strings in both games, but there are 90 (FS) and 84 (FS2) records. The records past about index 65 have no description. Not verified what they are.
 
@@ -106,16 +115,25 @@ Fields:
   - RACE 19 `弓兵` at RACECOM 20 (用射箭攻擊). RACE 21 `輕步兵` at RACECOM 22 (以槍為武器).
 - RACECOM has 74 strings in FS and 75 in FS2, consistent with the +1 shift. RACECOM[0] is unused.
 
-Fields (all guesses, except where noted):
+Fields (**confirmed against LoadStageUnits, LevelUp, the move code and the damage code**, `docs/battle.md` 2.1). Words are s16.
 
-| Offset | Type | Name | Confidence | Evidence |
-|---|---|---|---|---|
-| 0x00 | big5 | name | confirmed | |
-| 0x14 | u16 | unknown | guess | 0..26. |
-| 0x16 | u16 | base A | guess | 12..96. Low for mage types and high for knights, so possibly base HP. |
-| 0x38 | u16 | unknown | guess | 0..4. |
-| 0x3A | u16 | unknown | guess | Values 0, 4, 8, 99. 99 recurs at 0x3C..0x4C. |
-| 0x4E | u16 | unknown | guess | Sparse. |
+| Offset | Name | Confidence | Evidence |
+|---|---|---|---|
+| 0x00 | name[20], Big5 | confirmed | |
+| 0x14 | **EXP value** of the race (kill/hit EXP base) | **confirmed** | 0 for party classes and chests, 14..26 for enemies; `醜小鬼` 16, `狼犬` 14. |
+| 0x16 / 0x18 | **base HP** / HP per level | **confirmed** | |
+| 0x1a / 0x1c | base MP / MP per level | **confirmed** | |
+| 0x1e / 0x20 | base STR / per level | **confirmed** | |
+| 0x22 / 0x24 | base DEF / per level | **confirmed** | |
+| 0x26 / 0x28 | base WIS / per level | **confirmed** | |
+| 0x2a / 0x2c | base MGR / per level | **confirmed** | |
+| 0x2e / 0x30 | base AGR / per level | **confirmed** | |
+| 0x32, 0x34, 0x36 | element affinity 0, 1, 2 (signed) | **confirmed** | Element step of damage; knights +10 e2, vampires -20 e2. |
+| 0x38 | size class 1..4 (shadow sprite) | likely | Was "unknown 0..4". |
+| 0x3a | **max climb** (height step up allowed) | **confirmed** | 2/3/4/8, 99 = unlimited (fliers). Was "values 0,4,8,99". |
+| 0x3c | **max drop** | **confirmed** | 4/6/8, 99 = unlimited. |
+| 0x3e + 2*t, t = 0..7 | **move cost per terrain t** | **confirmed** | Budget is 30 per move; 99 = impassable; fliers 90 on t=0; ghosts 4 everywhere. The "99 recurs at 0x3C..0x4C" note was this table. |
+| 0x4e | 8-byte short name (copied to unit name for ids >= 10) | **confirmed** | |
 
 ### 3.5 GRPLIST.DAT (graphic group list)
 
@@ -168,9 +186,9 @@ All of these are **CRLF** text. Encodings are described per file.
 
 ## 4. Open questions
 
-1. Equip mask and the modifier bytes in ITEM (0x22..0x28, 0x36): mapping to classes and stats.
+1. ITEM equip mask (0x36) mapping to classes; ITEM 0x32 on consumables. (The modifier words 0x22..0x28 are resolved: AGR and 3 element affinities.)
 2. Whether the MAGIC power field is signed in every case, and whether MAGIC records 66..89 (or 66..83 in FS2) are monster abilities.
-3. The RACE base-stat fields and the 0x3A..0x4C run.
+3. (Resolved, see 3.4.) Remaining: nothing known for RACE.
 4. SAMPLE.DAT: whether the engine reads it at all, and what its u16 arrays are.
 5. FS2 GRPLIST.DAT: confirm that it is unused, or find the real FS2 graphic list.
 6. The `/M` and `/L` line markers in the story text.

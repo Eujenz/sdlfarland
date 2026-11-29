@@ -1,5 +1,7 @@
-/* Stage unit placement (DATA/STAGEnnn.DAT, 28-byte records) and the runtime
- * unit list. See docs/formats/stage.md. */
+/* Units: STAGE placement records (DATA/STAGEnnn.DAT, 28 bytes) and the
+ * runtime unit table. Mirrors FS.EXE's 50-slot table (0x463840): slots 0-9
+ * are the player team and survive between stages, 10-49 everything else;
+ * slots 50+ hold script sprites (op 13/14). See docs/battle.md section 3. */
 #ifndef FARLAND_STAGE_H
 #define FARLAND_STAGE_H
 
@@ -7,25 +9,40 @@
 
 #include "apd.h"
 
-#define MAX_UNITS 96
+#define MAX_UNITS 72
+#define PARTY_SLOTS 10
+#define BATTLE_SLOTS 50
+
+/* unit states (word +0x10) */
+enum { ST_OK = 0, ST_DEAD = 1, ST_POISON = 2, ST_SLEEP = 3, ST_STONE = 4, ST_FROZEN = 5, ST_SILENCE = 6,
+       ST_CHARM = 7, ST_PARALYSIS = 8, ST_9 = 9, ST_HIDDEN = 10 };
 
 typedef struct {
-    /* from the file */
-    int16_t id, race, level, side;
+    /* --- record (STAGE file / runtime 0x7c struct) --- */
+    int16_t id, race, level;
+    int16_t facing;          /* 0 +y, 1 +x, 2 -x, 3 -y, 4 none */
     int32_t x, y;
-    int16_t state, mode;
-    int16_t equip[4];
-    /* runtime */
+    int16_t state, mode;     /* mode: 0 player team, else enemy team / AI class; 7 = object */
+    int16_t equip[4];        /* weapon, armour, accessory 1, accessory 2 (ITEM index, 0 = none) */
+    int16_t loot_item, loot_gold;
+    int16_t maxhp, hp, maxmp, mp, exp;
+    int16_t str, def, wis, mgr, agr;
+    int16_t magic[10];       /* learned spell ids */
+    int16_t buff[5];         /* STR DEF WIS MGR AGR temporary bonuses */
+    int16_t elem_bonus[3];
+    int32_t moved, acted, charged, persist;
+    char name[16];           /* RACE+0x4e name for named units (Big5) */
+
+    /* --- runtime / presentation --- */
     int used;
-    int facing;          /* 0 +y, 1 +x, 2 -x, 3 -y, 4 none (STAGE word 3 / op 1F) */
-    char sprite[32];     /* APD name without extension */
-    char variant;        /* letter for char_NN? sprites, 0 for named sprites */
-    int is_char;         /* sprite is CHAR_%02d<variant> of race */
+    char sprite[32];         /* APD name without extension */
+    char variant;            /* letter for CHAR_%02d? sprites */
+    int is_char;             /* sprite is CHAR_<race><variant> */
     int hidden;
     Apd *apd;
     ApdPlayer anim;
-    char anim_base[32];  /* anim name without F./B. prefix, e.g. "STAND" */
-    /* path walking (op 19) */
+    char anim_base[32];
+    /* path walking (op 19 and battle moves) */
     char action[16];
     char path[160];
     int path_len, path_pos;
@@ -34,11 +51,16 @@ typedef struct {
 } Unit;
 
 typedef struct {
-    int nunits;
+    int nunits; /* highest used index + 1 */
     Unit units[MAX_UNITS];
 } Stage;
 
-/* Load DATA/STAGEnnn.DAT into st. Returns number of units or -1. */
+/* AddUnit semantics (FS.EXE 0x437f3d): frees slots 10-49, keeps party slots
+ * (only x, y, facing, state are overwritten for an existing party id), adds
+ * new units with stats from RACE + level-ups. Returns units added or -1. */
 int stage_load_units(Stage *st, int stage_no);
+
+/* Clear every slot (new game). */
+void stage_clear(Stage *st);
 
 #endif

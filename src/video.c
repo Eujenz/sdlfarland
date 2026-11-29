@@ -53,6 +53,18 @@ SDL_Surface *video_load_bmp(const char *relpath)
     SDL_RWops *rw = SDL_RWFromConstMem(buf, (int)sz);
     SDL_Surface *s = SDL_LoadBMP_RW(rw, 1);
     free(buf);
+    /* BMP palettes store a reserved byte that SDL may read as alpha; the
+     * original treats every entry as opaque. */
+    if (s && s->format->palette) {
+        SDL_Palette *p = s->format->palette;
+        SDL_Color c[256];
+        int n = p->ncolors < 256 ? p->ncolors : 256;
+        for (int i = 0; i < n; i++) {
+            c[i] = p->colors[i];
+            c[i].a = 255;
+        }
+        SDL_SetPaletteColors(p, c, 0, n);
+    }
     return s;
 }
 

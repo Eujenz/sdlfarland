@@ -374,22 +374,40 @@ int apd_player_pattern(const ApdPlayer *pl)
     return an->entries[st->first + pl->entry].pattern;
 }
 
-void apd_player_draw(const ApdPlayer *pl, Uint32 now, SDL_Surface *dst, int x, int y)
+void apd_player_offset(const ApdPlayer *pl, Uint32 now, int *ox, int *oy)
 {
-    int p = apd_player_pattern(pl);
-    if (p < 0)
+    *ox = *oy = 0;
+    if (!pl->apd || pl->anim < 0)
         return;
     const ApdAnim *an = &pl->apd->anims[pl->anim];
     const ApdStep *st = &an->steps[pl->step];
     int flip = (pl->flags & APD_HFLIP) != 0;
-    int ox = pl->cdx, oy = pl->cdy;
+    *ox = pl->cdx;
+    *oy = pl->cdy;
     if (st->duration > 0) {
         Uint32 el = pl->finished ? (Uint32)st->duration : now - pl->step_start;
         if (el > (Uint32)st->duration)
             el = (Uint32)st->duration;
         int dx = flip ? -st->dx : st->dx;
-        ox += (int)((Sint64)dx * (Sint64)el / st->duration);
-        oy += (int)((Sint64)st->dy * (Sint64)el / st->duration);
+        *ox += (int)((Sint64)dx * (Sint64)el / st->duration);
+        *oy += (int)((Sint64)st->dy * (Sint64)el / st->duration);
     }
-    apd_draw_pattern(pl->apd, p, dst, x + ox, y + oy, flip);
+}
+
+void apd_player_zero_offset(ApdPlayer *pl, Uint32 now)
+{
+    int ox, oy;
+    apd_player_offset(pl, now, &ox, &oy);
+    pl->cdx -= ox;
+    pl->cdy -= oy;
+}
+
+void apd_player_draw(const ApdPlayer *pl, Uint32 now, SDL_Surface *dst, int x, int y)
+{
+    int p = apd_player_pattern(pl);
+    if (p < 0)
+        return;
+    int ox, oy;
+    apd_player_offset(pl, now, &ox, &oy);
+    apd_draw_pattern(pl->apd, p, dst, x + ox, y + oy, (pl->flags & APD_HFLIP) != 0);
 }

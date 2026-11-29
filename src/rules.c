@@ -1,0 +1,989 @@
+/* Battle rules core (FS1), implemented from docs/battle.md (recovered from FS.EXE).
+ * Pure logic, no drawing.  Section numbers in comments refer to battle.md.
+ * Confidence markers: M = medium / ambiguous in the spec, the most literal reading was taken. */
+#include <stdlib.h>
+#include <string.h>
+
+#include "rules.h"
+
+#define STAT_CAP 999
+#define EXP_CAP 9899
+#define LEVEL_CAP 99
+#define MOVE_BUDGET 30
+
+/* ---- small helpers ------------------------------------------------------- */
+static int imin(int a, int b) { return a < b ? a : b; }
+static int imax(int a, int b) { return a > b ? a : b; }
+static int iabs(int a) { return a < 0 ? -a : a; }
+static int isgn(int a) { return (a > 0) - (a < 0); }
+
+static const int DX[4] = {0, 1, -1, 0}; /* 0 +y, 1 +x, 2 -x, 3 -y */
+static const int DY[4] = {1, 0, 0, -1};
+
+/* Unit slot occupied by a real battle unit (not a script sprite). */
+static int slot_live(const Unit *u) { return u->used && u->id != 0; }
+
+/* ---- 1. RNG (0x43d0c8) ----------------------------------------------------- */
+static int rs_x = 0x00a7, rs_y = 0x4df8, rs_z = 0x141e;
+
+void rng_seed_default(void)
+{
+    rs_x = 0x00a7;
+    rs_y = 0x4df8;
+    rs_z = 0x141e;
+}
+
+int rng(int n)
+{
+    rs_x = 171 * (rs_x % 177) - 2 * (rs_x / 177);
+    if (rs_x < 0)
+        rs_x += 30269;
+    rs_y = 172 * (rs_y % 176) - 35 * (rs_y / 176);
+    if (rs_y < 0)
+        rs_y += 30307;
+    rs_z = 170 * (rs_z % 178) - 63 * (rs_z / 178);
+    if (rs_z < 0)
+        rs_z += 30323;
+    if (n <= 0)
+        return 0;
+    return (rs_x + rs_y + rs_z) % n;
+}
+
+/* ---- units ---------------------------------------------------------------- */
+static int item_ok(int it) { return it > 0 && it < item_count(); }
+static int item_f(int it, int off) { return item_ok(it) ? item_w(it, off) : 0; }
+
+/* Sum an ITEM word over the given equipment slots (bitmask: 1 weapon, 2 armour, 4 acc1, 8 acc2). */
+static int equip_sum(const Unit *u, int off, int slots)
+{
+    int s = 0;
+    for (int k = 0; k < 4; k++)
+        if (slots & (1 << k))
+            s += item_f(u->equip[k], off);
+    return s;
+}
+
+int unit_atk(const Unit *u) { return u->str + u->buff[0] + equip_sum(u, 0x1a, 1 | 4 | 8); }
+int unit_dfn(const Unit *u) { return u->def + u->buff[1] + equip_sum(u, 0x1c, 2 | 4 | 8); }
+int unit_wis(const Unit *u) { return u->wis + u->buff[2] + equip_sum(u, 0x1e, 15); }
+int unit_mgr(const Unit *u) { return u->mgr + u->buff[3] + equip_sum(u, 0x20, 15); }
+int unit_agr(const Unit *u) { return u->agr + u->buff[4] + equip_sum(u, 0x22, 15); }
+
+int unit_disabled(const Unit *u)
+{
+    int s = u->state;
+    return s == 1 || s == 3 || s == 4 || s == 5 || s == 8;
+}
+
+/* 0x4373f6 */
+int units_hostile(const Unit *a, const Unit *b)
+{
+    if (a == b || a->mode == 7 || b->mode == 7 || a->state == 1 || b->state == 1)
+        return 0;
+    return ((a->mode != 0) != (b->mode != 0)) ^ (a->state == 7);
+}
+
+/* Same-side test used by spell side filters (hostility without the dead/object exclusions). */
+static int units_same_side(const Unit *a, const Unit *b)
+{
+    return (((a->mode != 0) != (b->mode != 0)) ^ (a->state == 7)) == 0;
+}
+
+/* 0x43738d */
+int dir_between(int x1, int y1, int x2, int y2)
+{
+    int dx = x2 - x1, dy = y2 - y1;
+    if (iabs(dx) > iabs(dy))
+        return dx < 0 ? 2 : 1;
+    return dy >= 0 ? 0 : 3;
+}
+
+/* 3.2 LevelUp 0x4376de */
+void unit_level_up(Unit *u, int randflag)
+{
+    int r = u->race;
+    int16_t *stat[7] = {&u->maxhp, &u->maxmp, &u->str, &u->def, &u->wis, &u->mgr, &u->agr};
+    for (int k = 0; k < 7; k++) {
+        int noise = randflag ? rng(3) - 1 : 0;
+        int v = *stat[k] + race_w(r, 0x18 + 4 * k) + noise;
+        *stat[k] = (int16_t)imin(STAT_CAP, v);
+    }
+    u->hp = u->maxhp;
+    u->mp = u->maxmp;
+    if (u->mode == 0 && u->race != 12 && u->id >= 1) {
+        int n = 0;
+        memset(u->magic, 0, sizeof(u->magic));
+        for (int i = 1; i < magic_count() && n < 10; i++) {
+            int mask = magic_w(i, 0x34) & 0xffff;
+            int ll = magic_w(i, 0x14);
+            if ((mask & (1 << (u->id - 1))) && ll > 0 && ll <= u->level)
+                u->magic[n++] = (int16_t)i;
+        }
+    }
+}
+
+/* 3.1 step 4 (AddUnit stat part) */
+void unit_init_stats(Unit *u)
+{
+    if (u->mode == 7 || u->race < 0 || u->race >= race_count())
+        return;
+    int r = u->race;
+    u->maxhp = (int16_t)race_w(r, 0x16);
+    u->hp = u->maxhp;
+    u->maxmp = (int16_t)race_w(r, 0x1a);
+    u->mp = u->maxmp;
+    u->str = (int16_t)race_w(r, 0x1e);
+    u->def = (int16_t)race_w(r, 0x22);
+    u->wis = (int16_t)race_w(r, 0x26);
+    u->mgr = (int16_t)race_w(r, 0x2a);
+    u->agr = (int16_t)race_w(r, 0x2e);
+    for (int k = 1; k < u->level; k++)
+        unit_level_up(u, u->mode != 0);
+    if (u->state == 1)
+        u->hp = 0;
+    else if (u->state != 0)
+        u->persist = 100;
+    u->exp = (int16_t)imin(EXP_CAP, imax(0, (u->level - 1) * 100));
+    if (u->id >= 10) {
+        /* RACE+0x4e: 8-byte short name */
+        char tmp[9];
+        for (int k = 0; k < 8; k++) {
+            /* race_w gives words; read the bytes out of them */
+            int w = race_w(r, 0x4e + (k & ~1));
+            tmp[k] = (char)((k & 1) ? ((w >> 8) & 0xff) : (w & 0xff));
+        }
+        tmp[8] = 0;
+        memset(u->name, 0, sizeof(u->name));
+        memcpy(u->name, tmp, 9);
+    }
+}
+
+/* ---- 5. Movement ------------------------------------------------------------- */
+static int in_world(const Map *m, int x, int y)
+{
+    int wx, wy;
+    map_tile_world(m, x, y, &wx, &wy);
+    return wx >= 0 && wy >= 0 && wx < m->world_w && wy < m->world_h;
+}
+
+static const Unit *unit_at(const Stage *st, int x, int y, const Unit *ignore)
+{
+    int n = imin(st->nunits, BATTLE_SLOTS);
+    for (int k = 0; k < n; k++) {
+        const Unit *o = &st->units[k];
+        if (!slot_live(o) || o == ignore || o->mode == 7)
+            continue;
+        if (o->x == x && o->y == y)
+            return o;
+    }
+    return NULL;
+}
+
+static int cell_h(const Map *m, int x, int y)
+{
+    const MapCell *c = map_cell(m, x, y);
+    return c ? c->height : 0;
+}
+
+void reach_free(Reach *r)
+{
+    free(r->remain);
+    free(r->occ);
+    r->remain = NULL;
+    r->occ = NULL;
+    r->n = 0;
+}
+
+/* Cost of stepping into (x,y) for race r (0x4372e2): terrain forced to 0 on attr1 or when a non-chest unit stands there. */
+static int step_cost(const Map *m, const Stage *st, const Unit *u, const MapCell *c, int x, int y)
+{
+    int t = c->terrain & 7;
+    if (c->attr1 != 0 || unit_at(st, x, y, u))
+        t = 0;
+    return race_w(u->race, 0x3e + 2 * t);
+}
+
+static int zoc_cell(const Map *m, const Stage *st, const Unit *u, int x, int y)
+{
+    int n = imin(st->nunits, BATTLE_SLOTS);
+    int h = cell_h(m, x, y);
+    for (int k = 0; k < n; k++) {
+        const Unit *o = &st->units[k];
+        if (!slot_live(o) || o == u || unit_disabled(o) || !units_hostile(u, o))
+            continue;
+        if (iabs(o->x - x) + iabs(o->y - y) != 1)
+            continue;
+        if (iabs(cell_h(m, o->x, o->y) - h) < 8)
+            return 1;
+    }
+    return 0;
+}
+
+void reach_build(Reach *r, const Map *m, const Stage *st, const Unit *u)
+{
+    int n = m->n;
+    r->n = n;
+    r->remain = malloc((size_t)n * n);
+    r->occ = calloc((size_t)n * n, 1);
+    memset(r->remain, -1, (size_t)n * n);
+    int cnt = imin(st->nunits, BATTLE_SLOTS);
+    for (int k = 0; k < cnt; k++) {
+        const Unit *o = &st->units[k];
+        if (slot_live(o) && o->mode != 7 && o != u && o->x >= 0 && o->y >= 0 && o->x < n && o->y < n)
+            r->occ[o->y * n + o->x] = 1;
+    }
+    if (u->x < 0 || u->y < 0 || u->x >= n || u->y >= n)
+        return;
+    r->remain[u->y * n + u->x] = MOVE_BUDGET;
+    if (u->mode == 3 || u->race < 0 || u->race >= race_count()) /* 5: mode 3 units never run the flood */
+        return;
+
+    int climb = race_w(u->race, 0x3a), drop = race_w(u->race, 0x3c);
+    int ground = race_w(u->race, 0x3e) == 99; /* ZOC applies to ordinary ground units only */
+    int *queue = malloc(sizeof(int) * (size_t)n * n * 8);
+    int qh = 0, qt = 0;
+    queue[qt++] = u->y * n + u->x;
+    /* Label-correcting search for max remaining budget; result equals the depth-first relaxation of the exe. */
+    while (qh < qt) {
+        int cur = queue[qh++];
+        int cx = cur % n, cy = cur / n, rem = r->remain[cur];
+        if (rem <= 1)
+            continue;
+        int ch = cell_h(m, cx, cy);
+        for (int d = 0; d < 4; d++) {
+            int nx = cx + DX[d], ny = cy + DY[d];
+            const MapCell *c = map_cell(m, nx, ny);
+            if (!c || c->attr0 != 0 || !in_world(m, nx, ny))
+                continue;
+            int dh = c->height - ch;
+            if (dh > climb || -dh > drop)
+                continue;
+            int cost = step_cost(m, st, u, c, nx, ny);
+            int nv = rem - cost;
+            if (nv < 1)
+                continue;
+            if (ground && !(nx == u->x && ny == u->y) && zoc_cell(m, st, u, nx, ny))
+                nv = 1; /* reachable dead end */
+            int idx = ny * n + nx;
+            if (nv > r->remain[idx]) {
+                r->remain[idx] = (int8_t)nv;
+                if (qt >= n * n * 8) /* cannot happen in practice; keep memory safe */
+                    qt = n * n * 8 - 1;
+                queue[qt++] = idx;
+            }
+        }
+    }
+    free(queue);
+}
+
+int reach_ok(const Reach *r, int x, int y)
+{
+    if (!r->remain || x < 0 || y < 0 || x >= r->n || y >= r->n)
+        return 0;
+    int i = y * r->n + x;
+    return r->remain[i] >= 1 && !r->occ[i];
+}
+
+int reach_path(const Reach *r, const Map *m, const Unit *u, int x, int y, char *dirs, int cap)
+{
+    int n = r->n;
+    if (!r->remain || x < 0 || y < 0 || x >= n || y >= n || r->remain[y * n + x] < 1)
+        return -1;
+    int climb = race_w(u->race, 0x3a), drop = race_w(u->race, 0x3c);
+    char rev[512];
+    int len = 0, last = -1;
+    int cx = x, cy = y;
+    while (!(cx == u->x && cy == u->y)) {
+        int cur = r->remain[cy * n + cx];
+        int best = -1, bestv = cur; /* neighbour must have strictly more budget left */
+        int ch = cell_h(m, cx, cy);
+        for (int d = 0; d < 4; d++) {
+            int nx = cx + DX[d], ny = cy + DY[d];
+            if (nx < 0 || ny < 0 || nx >= n || ny >= n)
+                continue;
+            int v = r->remain[ny * n + nx];
+            if (v < 0)
+                continue;
+            /* forward step nb -> cur: climb if cur is higher, drop if lower */
+            int dh = ch - cell_h(m, nx, ny);
+            if (dh > climb || -dh > drop)
+                continue;
+            if (v > bestv || (v == bestv && best >= 0 && d == last)) {
+                best = d;
+                bestv = v;
+            }
+        }
+        if (best < 0 || len >= (int)sizeof(rev))
+            return -1;
+        rev[len++] = (char)best; /* backward direction; forward direction is the opposite */
+        last = best;
+        cx += DX[best];
+        cy += DY[best];
+    }
+    if (len > cap)
+        return -1;
+    for (int k = 0; k < len; k++) {
+        int back = rev[len - 1 - k];
+        dirs[k] = (char)(3 - back); /* opposite: 0<->3, 1<->2 */
+    }
+    return len;
+}
+
+/* ---- 6.1 weapon targets -------------------------------------------------------- */
+static int unit_hit_ok(const Map *m, const Unit *att, const Unit *t, int ignore_height)
+{
+    if (!slot_live(t) || t->state == 1 || t->mode == 7)
+        return 0;
+    if (!ignore_height && iabs(cell_h(m, att->x, att->y) - cell_h(m, t->x, t->y)) > 4)
+        return 0;
+    return 1;
+}
+
+static int weapon_range(const Unit *u, int *mn, int *mx, int *cls)
+{
+    int it = u->equip[0];
+    *mn = item_f(it, 0x2a);
+    *mx = item_f(it, 0x2c);
+    *cls = item_f(it, 0x32);
+    return *cls <= 3;
+}
+
+int weapon_targets_from(const Map *m, Stage *st, const Unit *u, int x, int y, Unit **out, int cap)
+{
+    int mn, mx, cls, n = 0;
+    if (!weapon_range(u, &mn, &mx, &cls))
+        return 0;
+    int cnt = imin(st->nunits, BATTLE_SLOTS);
+    int h0 = cell_h(m, x, y);
+    for (int k = 0; k < cnt && n < cap; k++) {
+        Unit *t = &st->units[k];
+        if (!slot_live(t) || !units_hostile(u, t))
+            continue;
+        int dx = t->x - x, dy = t->y - y, d = iabs(dx) + iabs(dy);
+        if (d < mn || d > mx)
+            continue;
+        if (iabs(h0 - cell_h(m, t->x, t->y)) > 4 && cls != 3)
+            continue;
+        if (cls == 1 && dx != 0 && dy != 0)
+            continue;
+        out[n++] = t;
+    }
+    return n;
+}
+
+/* arc table 0x44d030: per facing the three directions {front-left?, front, front-right?} */
+static const int ARC[4][3] = {{2, 0, 1}, {3, 1, 0}, {0, 2, 3}, {1, 3, 2}};
+
+static int add_unit_at(const Map *m, Stage *st, const Unit *att, int x, int y, Unit **out, int n, int cap, int ignore_h)
+{
+    int cnt = imin(st->nunits, BATTLE_SLOTS);
+    for (int k = 0; k < cnt && n < cap; k++) {
+        Unit *t = &st->units[k];
+        if (!slot_live(t) || t->x != x || t->y != y || !unit_hit_ok(m, att, t, ignore_h))
+            continue;
+        out[n++] = t;
+    }
+    return n;
+}
+
+int weapon_hit_list(const Map *m, Stage *st, const Unit *u, int tx, int ty, Unit **out, int cap)
+{
+    int mn, mx, cls, n = 0;
+    if (!weapon_range(u, &mn, &mx, &cls))
+        return 0;
+    int f = dir_between(u->x, u->y, tx, ty); /* the unit turns to face the target tile first */
+    switch (cls) {
+    case 0:
+        n = add_unit_at(m, st, u, tx, ty, out, n, cap, 0);
+        break;
+    case 3:
+        n = add_unit_at(m, st, u, tx, ty, out, n, cap, 1);
+        break;
+    case 1:
+        for (int r = mn; r <= mx; r++)
+            n = add_unit_at(m, st, u, u->x + DX[f] * r, u->y + DY[f] * r, out, n, cap, 0);
+        break;
+    case 2:
+        for (int k = 0; k < 3; k++) {
+            int d = ARC[f][k];
+            n = add_unit_at(m, st, u, u->x + DX[d], u->y + DY[d], out, n, cap, 0);
+        }
+        break;
+    }
+    return n;
+}
+
+/* ---- 7.6 spells: castable tiles / areas ------------------------------------------ */
+static int spell_tier(const Unit *u, int magic)
+{
+    int d = u->level - magic_w(magic, 0x14);
+    return d < 10 ? 0 : d < 20 ? 1 : 2;
+}
+
+/* Is tile (x,y) inside the spell's shape for caster u aimed at (tx,ty)? */
+static int in_shape(const Map *m, const Unit *u, int magic, int tx, int ty, int x, int y)
+{
+    int mn = magic_w(magic, 0x1e), mx = magic_w(magic, 0x20);
+    int shape = magic_w(magic, 0x32);
+    int dx = x - u->x, dy = y - u->y, d = iabs(dx) + iabs(dy);
+    switch (shape) {
+    case 0:
+        return x == tx && y == ty;
+    case 1:
+        return iabs(x - tx) + iabs(y - ty) <= spell_tier(u, magic);
+    case 2: {
+        int f = u->facing & 3;
+        if (u->facing == 4)
+            f = 0; /* M: facing "none" treated as +y */
+        for (int r = mn; r <= mx; r++) {
+            int px = u->x + DX[f] * r, py = u->y + DY[f] * r;
+            if ((magic == 60 || magic == 62) && r > 0 && cell_h(m, px, py) != cell_h(m, u->x + DX[f] * (r - 1), u->y + DY[f] * (r - 1))) {
+                /* M: ids 60 and 62 stop at height changes (the changed tile is not hit) */
+                return 0;
+            }
+            if (px == x && py == y)
+                return 1;
+        }
+        return 0;
+    }
+    case 3:
+        return d >= mn && d <= mx;
+    case 4:
+        return 1;
+    case 5: {
+        int f = u->facing == 4 ? 0 : (u->facing & 3);
+        int along = (f == 0 || f == 3) ? (dx == 0) : (dy == 0);
+        return along && d >= mn && d <= mx;
+    }
+    }
+    return 0;
+}
+
+int spell_castable(const Map *m, const Unit *u, int magic, int tx, int ty)
+{
+    if (magic <= 0 || magic >= magic_count() || !map_cell(m, tx, ty))
+        return 0;
+    int mn = magic_w(magic, 0x1e), mx = magic_w(magic, 0x20);
+    int shape = magic_w(magic, 0x32);
+    int d = iabs(tx - u->x) + iabs(ty - u->y);
+    if (shape == 0 || shape == 1)
+        return d >= mn && d <= mx;
+    /* shapes 2-5 are fixed on the caster: castable tiles are exactly the affected tiles (M) */
+    return in_shape(m, u, magic, tx, ty, tx, ty);
+}
+
+int spell_hit_list(const Map *m, Stage *st, const Unit *u, int magic, int tx, int ty, Unit **out, int cap)
+{
+    if (magic <= 0 || magic >= magic_count())
+        return 0;
+    int side = magic_w(magic, 0x30);
+    int wantdead = magic == 41 || magic == 64;
+    int n = 0;
+    int cnt = imin(st->nunits, BATTLE_SLOTS);
+    for (int k = 0; k < cnt && n < cap; k++) {
+        Unit *t = &st->units[k];
+        if (!slot_live(t) || t->mode == 7)
+            continue;
+        if (wantdead ? t->state != 1 : t->state == 1)
+            continue;
+        if (magic == 35 && race_w(t->race, 0x3e) != 99)
+            continue;
+        if (!in_shape(m, u, magic, tx, ty, t->x, t->y))
+            continue;
+        int same = (t == u) || units_same_side(u, t);
+        if (side == 0 && same)
+            continue;
+        if (side == 1 && !same)
+            continue;
+        out[n++] = t;
+    }
+    if ((magic == 55 || magic == 81) && n < cap) {
+        int have = 0;
+        for (int k = 0; k < n; k++)
+            have |= out[k] == u;
+        if (!have)
+            out[n++] = (Unit *)u;
+    }
+    return n;
+}
+
+/* ---- 6.5 success rolls -------------------------------------------------------------- */
+int hit_chance(const Unit *att, const Unit *def, int base, int magic)
+{
+    int p = imax(base, 1);
+    if (unit_disabled(def))
+        p *= 3;
+    else if (att->facing == def->facing)
+        p *= 2;
+    else if (att->facing != (def->facing ^ 3))
+        p += p / 2;
+    int A, D;
+    if (magic) {
+        A = unit_wis(att) + unit_agr(att);
+        D = unit_mgr(def) + unit_agr(def);
+    } else {
+        A = unit_agr(att);
+        D = unit_agr(def);
+    }
+    if (D == 0)
+        D = 1; /* M: guard against division by zero (the exe would fault) */
+    return imax(1, p * A / D);
+}
+
+static int hit_roll(const Unit *att, const Unit *def, int base, int magic)
+{
+    return rng(100) < hit_chance(att, def, base, magic);
+}
+
+/* ---- 7.5 element step ----------------------------------------------------------------- */
+static int elem_total(const Unit *u, int k)
+{
+    return race_w(u->race, 0x32 + 2 * k) + u->elem_bonus[k] + equip_sum(u, 0x24 + 2 * k, 15);
+}
+
+static int element_step(const Unit *att, const Unit *def, int base)
+{
+    int k_last = -1;
+    for (int k = 0; k < 3; k++) {
+        int A = elem_total(att, k), D = elem_total(def, k);
+        if (A == 0 || D == 0)
+            continue;
+        int sr = isgn(race_w(att->race, 0x32 + 2 * k));
+        int sw = isgn(item_f(att->equip[0], 0x24 + 2 * k));
+        if (isgn(A) == sr || isgn(A) == sw)
+            k_last = k; /* the LAST active element wins */
+    }
+    if (k_last < 0)
+        return base;
+    int A = elem_total(att, k_last), D = elem_total(def, k_last);
+    if ((A >= 0) == (D >= 0)) {
+        int mm = (iabs(D) - iabs(A) + 100) / 4;
+        return imax(1, base * (100 - mm) / 100);
+    }
+    int mm = iabs(D - A) / 2;
+    return imax(1, base * (100 + mm) / 100);
+}
+
+/* ---- 7. resolution ----------------------------------------------------------------------- */
+static void apply_damage(Unit *t, Result *r, int dmg)
+{
+    r->value = imin(dmg, t->hp);
+    t->hp = (int16_t)(t->hp - r->value);
+    if (t->hp <= 0) {
+        t->hp = 0;
+        t->state = 1;
+    }
+}
+
+static int physical_base(const Unit *att, const Unit *t)
+{
+    return imax(1, unit_atk(att) - unit_dfn(t));
+}
+
+static void resolve_weapon(Unit *att, Unit *t, Result *r, int dash)
+{
+    int base = physical_base(att, t);
+    if (t->state == 3)
+        t->state = 0;
+    if (att->charged == 0) {
+        if (hit_roll(att, t, 3, 0))
+            r->crit = 1;
+        if (!unit_disabled(t) && hit_roll(t, att, 3, 0)) {
+            r->crit = 0;
+            r->hit = 0;
+            r->value = RES_MISS;
+            t->facing = (int16_t)dir_between(t->x, t->y, att->x, att->y);
+            return;
+        }
+    }
+    (void)dash; /* dash crit was pre-set by the caller */
+    if (t->mode == 0 || t->id == 10) {
+        int code = item_f(att->equip[0], 0x34);
+        if (code != 0 && hit_roll(att, t, 20, 0))
+            r->status = code;
+    }
+    base = element_step(att, t, base);
+    int Lc = 100;
+    if (att->charged != 0)
+        Lc += 200;
+    if (r->crit)
+        Lc += 80;
+    if (att->facing == t->facing)
+        Lc += 25;
+    else if (att->facing != (t->facing ^ 3))
+        Lc += 15;
+    /* height of attacker tile - height of target tile; the tile heights are filled in by resolve_action */
+    Lc += 2 * r->hdiff;
+    apply_damage(t, r, imax(1, base * Lc / 100));
+}
+
+static int status_of_spell(int id, int *basep, int *elem)
+{
+    switch (id) {
+    case 5: case 51: *basep = 30; *elem = 0; return 8;
+    case 74: case 79: case 82: case 86: case 89: *basep = 30; *elem = 1; return 8;
+    case 23: *basep = 40; *elem = 1; return 6;
+    case 24: *basep = 30; *elem = 1; return 3;
+    case 53: *basep = 30; *elem = 2; return 3;
+    case 11: case 12: case 72: case 78: case 84: *basep = 30; *elem = 0; return 5;
+    case 34: case 73: case 85: *basep = 40; *elem = 1; return 2;
+    case 50: case 75: case 87: *basep = 20; *elem = 2; return 4;
+    case 52: case 88: *basep = 50; *elem = 2; return 7;
+    }
+    return 0;
+}
+
+static void set_status(Unit *t, Result *r, int code)
+{
+    t->state = (int16_t)code;
+    t->persist = 100;
+    r->value = RES_STATUS;
+}
+
+static void resolve_magic_one(Unit *att, Unit *t, Result *r, int id, int *drained)
+{
+    int cost = magic_w(id, 0x16);
+    int v = 0;
+    for (int k = 0; k < 3; k++)
+        if ((v = magic_w(id, 0x18 + 2 * k)) != 0)
+            break;
+    v = iabs(v);
+    int skill = cost <= 0;
+    int wis = unit_wis(att);
+    int sbase, selem;
+    int scode = status_of_spell(id, &sbase, &selem);
+    int bi = -1, msg = 0;
+
+    switch (id) {
+    case 2: /* thaw only */
+        if (t->state == 5) {
+            t->state = 0;
+            r->value = RES_WELL;
+        } else
+            r->value = RES_MISS;
+        return;
+    case 3: bi = 0; msg = RES_STR_UP; break;
+    case 33: bi = 1; msg = RES_DEF_UP; break;
+    case 44: bi = 3; msg = RES_MGR_UP; break;
+    case 21: bi = 4; msg = RES_AGR_UP; break;
+    case 10:
+        if (t->state == 2) {
+            t->state = 0;
+            r->value = RES_WELL;
+        } else
+            r->value = RES_MISS;
+        return;
+    case 13: case 45:
+        if (t->state != 0 && t->state != 1) {
+            t->state = 0;
+            r->value = RES_WELL;
+        } else
+            r->value = RES_MISS;
+        return;
+    case 22: case 32: case 40:
+        if (t->state == 1) {
+            r->value = RES_MISS;
+            return;
+        }
+        {
+            int heal = imax(0, imin(wis, t->maxhp - t->hp));
+            t->hp = (int16_t)(t->hp + heal);
+            r->value = -heal;
+        }
+        return;
+    case 41: case 64:
+        if (t->state == 1) {
+            t->hp = (int16_t)imin(wis / 2, t->maxhp);
+            if (t->hp < 1)
+                t->hp = 1; /* M: guard so a revived unit is never at 0 HP */
+            t->state = 0;
+            r->value = -t->hp;
+        } else
+            r->value = RES_MISS;
+        return;
+    case 47: {
+        int heal = t->maxhp - t->hp;
+        t->hp = t->maxhp;
+        t->state = 0;
+        r->value = -heal;
+        return;
+    }
+    case 25:
+        t->moved = t->acted = 0;
+        r->value = RES_STATUS;
+        return;
+    case 31: /* 號令 */
+        if ((t->mode == 0 || t->id == 10) && !unit_disabled(t)) {
+            int p = 60 - (elem_total(att, 1) - elem_total(t, 1));
+            if (hit_roll(att, t, p, 1)) {
+                t->facing = att->facing;
+                r->value = RES_STATUS;
+                return;
+            }
+        }
+        r->value = RES_MISS;
+        return;
+    case 28: /* M: no roll, but the usual status gating (named enemies immune, disabled/dead skipped) */
+        if ((t->mode == 0 || t->id == 10) && !unit_disabled(t))
+            set_status(t, r, 6);
+        else
+            r->value = RES_MISS;
+        return;
+    case 63:
+        att->charged = 1;
+        r->value = RES_STATUS;
+        return;
+    default:
+        break;
+    }
+    if (bi >= 0) {
+        int stat = bi == 0 ? t->str : bi == 1 ? t->def : bi == 3 ? t->mgr : t->agr; /* M: base stat, not total */
+        int nb = imin(t->buff[bi] + stat / 10 + 1, stat / 2);
+        t->buff[bi] = (int16_t)nb;
+        r->value = msg;
+        return;
+    }
+    if (scode != 0) {
+        int ok = 0;
+        if ((t->mode == 0 || t->id == 10) && !unit_disabled(t)) {
+            int p = sbase + (elem_total(att, selem) - elem_total(t, selem));
+            ok = hit_roll(att, t, p, 1);
+        }
+        if (ok)
+            set_status(t, r, scode);
+        else
+            r->value = RES_MISS;
+        if (scode != 5 || !(id == 11 || id == 12 || id == 72 || id == 78 || id == 84))
+            return; /* status-only spells */
+        /* frozen + damage: status first, damage after */
+    }
+    if (id == 1 || id == 9) {
+        if (t->state == 5)
+            t->state = 0;
+    }
+    int base;
+    if (skill)
+        base = imax(1, unit_atk(att) + v - unit_dfn(t));
+    else
+        base = imax(1, wis + v - unit_mgr(t));
+    base = element_step(att, t, base);
+    apply_damage(t, r, base); /* with a freeze, the damage number replaces the status message */
+    if (id == 55 || id == 81)
+        *drained += r->value;
+}
+
+int resolve_action(const Map *m, Unit *att, int action, Unit **targets, int ntargets, Result *res)
+{
+    return resolve_action_dash(m, att, action, targets, ntargets, res, 0);
+}
+
+static int special_item_cure(int id, int state)
+{
+    switch (id) {
+    case 6: return state != 0;
+    case 7: return state == 1 || state == 3;
+    case 8: case 9: return state == 1 || state == 5;
+    case 183: return state != 0;
+    }
+    return -1;
+}
+
+static void resolve_item_one(Unit *t, Result *r, int id)
+{
+    int code = item_f(id, 0x34);
+    int special = (id == 6 || id == 7 || id == 8 || id == 9 || id == 183);
+    if ((t->state == 1 || t->mode == 7) && code != 1 && !special) {
+        r->value = RES_MISS;
+        return;
+    }
+    if (id >= 175 && id <= 180) {
+        switch (id) {
+        case 175: t->maxhp = (int16_t)imin(STAT_CAP, t->maxhp + 5); r->value = RES_HP_UP; break;
+        case 176: t->maxmp = (int16_t)imin(STAT_CAP, t->maxmp + 5); r->value = RES_MP_UP; break;
+        case 177: t->str = (int16_t)imin(STAT_CAP, t->str + 5); r->value = RES_STR_UP; break;
+        case 178: t->def = (int16_t)imin(STAT_CAP, t->def + 5); r->value = RES_DEF_UP; break;
+        case 179: t->wis = (int16_t)imin(STAT_CAP, t->wis + 5); r->value = RES_WIS_UP; break;
+        case 180: t->mgr = (int16_t)imin(STAT_CAP, t->mgr + 5); r->value = RES_MGR_UP; break;
+        }
+        return;
+    }
+    int hp = item_f(id, 0x16), mp = item_f(id, 0x18);
+    int hh = imax(0, imin(hp, t->maxhp - t->hp));
+    int mh = imax(0, imin(mp, t->maxmp - t->mp));
+    t->hp = (int16_t)(t->hp + hh);
+    t->mp = (int16_t)(t->mp + mh);
+    r->value = hh > 0 ? -hh : (mh > 0 ? RES_MP_UP : 0);
+    if (hh == 0 && mh == 0 && hp > 0)
+        r->value = 0;
+    if (special) {
+        if (special_item_cure(id, t->state)) {
+            t->state = 0;
+            r->value = r->value ? r->value : RES_WELL;
+        } else if (!hh && !mh)
+            r->value = RES_MISS;
+    } else if (code != 0) {
+        if (t->state == code) {
+            t->state = 0;
+            if (!r->value)
+                r->value = RES_WELL;
+        } else if (!hh && !mh)
+            r->value = RES_MISS;
+    }
+    if (t->state == 0 && t->hp <= 0)
+        t->hp = 1; /* M: revived unit never stays at 0 HP */
+}
+
+int resolve_action_dash(const Map *m, Unit *att, int action, Unit **targets, int ntargets, Result *res, int dash)
+{
+    int drained = 0, caster_idx = -1;
+    if (action >= 1 && action < 1000 && action < magic_count()) {
+        /* spells that need the caster state before anything else happens */
+        if (action == 64) {
+            /* 犧牲: the caster dies; wis total is taken before that */
+        }
+    }
+    for (int i = 0; i < ntargets; i++) {
+        Unit *t = targets[i];
+        Result *r = &res[i];
+        memset(r, 0, sizeof(*r));
+        r->target = t;
+        r->hit = 1;
+        r->crit = dash ? 1 : 0;
+        r->hdiff = cell_h(m, att->x, att->y) - cell_h(m, t->x, t->y);
+        if (action == 0) {
+            resolve_weapon(att, t, r, dash);
+        } else if (action >= 1000) {
+            r->crit = 0;
+            resolve_item_one(t, r, action - 1000);
+        } else {
+            r->crit = 0;
+            if ((action == 55 || action == 81) && t == att) {
+                caster_idx = i; /* healed after the others took damage */
+                continue;
+            }
+            resolve_magic_one(att, t, r, action, &drained);
+        }
+    }
+    if (caster_idx >= 0) {
+        Unit *t = targets[caster_idx];
+        int heal = imax(0, imin(drained, t->maxhp - t->hp));
+        t->hp = (int16_t)(t->hp + heal);
+        res[caster_idx].value = -heal;
+    }
+    if (action == 64) {
+        att->hp = 0;
+        att->state = 1;
+    }
+    return ntargets;
+}
+
+/* ---- 9 steps 6/7: EXP ------------------------------------------------------------------------- */
+int exp_for_results(const Unit *att, const Result *res, int n)
+{
+    if (att->mode != 0)
+        return 0;
+    int pool = 0, sup = 7;
+    for (int i = 0; i < n; i++) {
+        const Unit *t = res[i].target;
+        int v = res[i].value;
+        if (!t || v >= RES_STATUS)
+            continue;
+        int e;
+        if (t->mode != 0) {
+            int eb = race_w(t->race, 0x14);
+            e = t->maxhp > 0 ? eb * v / t->maxhp : 0;
+            if (t->hp == 0)
+                e += eb;
+            if (t->id != 10)
+                e *= 2;
+            int f = imax(10, (t->level - att->level) * 20 + 100);
+            e = imax(1, e * f / 100);
+        } else {
+            if (v == 0)
+                continue;
+            e = sup;
+            sup = imax(1, sup / 2);
+        }
+        pool += e;
+    }
+    return pool;
+}
+
+int unit_gain_exp(Unit *u, int exp)
+{
+    int e = imin(EXP_CAP, u->exp + imax(0, exp));
+    int gained = 0;
+    u->exp = (int16_t)e;
+    while (u->level + gained < LEVEL_CAP && e >= (u->level + gained) * 100)
+        gained++;
+    u->level = (int16_t)(u->level + gained);
+    for (int k = 0; k < gained; k++)
+        unit_level_up(u, 1);
+    return gained;
+}
+
+/* ---- 6.3 / round reset / victory -------------------------------------------------------------- */
+int status_tick(Unit *u)
+{
+    int dmg = 0;
+    switch (u->state) {
+    case 2:
+        dmg = imin(u->hp, u->maxhp / 10 + 1);
+        u->hp = (int16_t)(u->hp - dmg);
+        if (u->hp <= 0) {
+            u->hp = 0;
+            u->state = 1;
+            return dmg;
+        }
+        u->persist -= 10;
+        break;
+    case 3: u->persist -= 15; break;
+    case 5: u->persist -= 10; break;
+    case 6: u->persist -= 15; break;
+    case 7: u->persist -= 10; break;
+    case 8: u->persist -= 10; break;
+    default:
+        return 0; /* 4 petrified never recovers; 0,1,9,10 nothing */
+    }
+    if (u->persist < 0)
+        u->persist = 0;
+    if (rng(100) > u->persist)
+        u->state = 0;
+    return dmg;
+}
+
+void round_reset(Stage *st)
+{
+    int n = imin(st->nunits, BATTLE_SLOTS);
+    for (int k = 0; k < n; k++) {
+        Unit *u = &st->units[k];
+        if (!slot_live(u))
+            continue;
+        u->moved = u->acted = 0;
+        u->mp = (int16_t)imin(u->maxmp, u->mp + (u->maxmp + 9) / 10);
+        for (int b = 0; b < 5; b++) {
+            int v = u->buff[b];
+            u->buff[b] = (int16_t)(v > 0 ? v - 1 : v < 0 ? v + 1 : 0);
+        }
+    }
+}
+
+int battle_won(const Stage *st)
+{
+    for (int k = PARTY_SLOTS; k < BATTLE_SLOTS && k < st->nunits; k++) {
+        const Unit *u = &st->units[k];
+        if (slot_live(u) && u->hp > 0 && u->mode != 1 && u->mode != 7)
+            return 0;
+    }
+    return 1;
+}
+
+int battle_lost(const Stage *st)
+{
+    for (int k = 0; k < PARTY_SLOTS && k < st->nunits; k++) {
+        const Unit *u = &st->units[k];
+        if (slot_live(u) && !unit_disabled(u))
+            return 0;
+    }
+    return 1;
+}

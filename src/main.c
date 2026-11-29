@@ -2,7 +2,8 @@
  *
  *   farland <game_dir> [--fs2] [--cd file.cue]
  *           [--stage N [--units M]] [--shot out.bmp]
- *           [--event N [--label begin] [--autoplay] [--shots DIR MS] [--max-ms MS]]
+ *           [--event N [--label begin] [--play] [--autoplay] [--autobattle]
+ *                      [--shots DIR MS] [--max-ms MS]]
  *
  * Without --stage/--event: logo + title screens (milestone 0).
  * --stage N: map viewer for MAP/STAGEnn.MAP (milestone 1); arrows / right-drag scroll.
@@ -20,12 +21,14 @@
 #include "game.h"
 #include "map.h"
 #include "res.h"
+#include "rules.h"
 #include "script.h"
 #include "text.h"
 #include "video.h"
 
 static int g_quit;
 static const char *g_shot;
+static int g_play, g_autobattle;
 
 static void run_event(int game_no, int event_no, const char *label, int autoplay, const char *shots_dir,
                       int shots_ms, int max_ms)
@@ -33,6 +36,8 @@ static void run_event(int game_no, int event_no, const char *label, int autoplay
     static Game g;
     game_init(&g, game_no);
     g.autoplay = autoplay;
+    g.chain = g_play;
+    g.autobattle = g_autobattle;
     if (game_run_event(&g, event_no, label) != 0)
         return;
     SDL_Surface *scr = video_screen();
@@ -41,22 +46,29 @@ static void run_event(int game_no, int event_no, const char *label, int autoplay
     while (!g_quit) {
         SDL_Event e;
         while (SDL_PollEvent(&e)) {
+            Uint32 tnow = SDL_GetTicks();
             if (e.type == SDL_QUIT)
                 g_quit = 1;
             else if (e.type == SDL_KEYDOWN) {
                 SDL_Keycode k = e.key.keysym.sym;
-                if (k == SDLK_ESCAPE)
+                if (k == SDLK_F12 || (k == SDLK_ESCAPE && g.mode == 0))
                     g_quit = 1;
-                else if (k == SDLK_RETURN || k == SDLK_SPACE || k == SDLK_z)
+                else if (g.mode == 1)
+                    battle_key(&g, k, tnow);
+                else
+                    game_click(&g); /* any key advances dialogue */
+            } else if (e.type == SDL_MOUSEBUTTONDOWN) {
+                if (g.mode == 1)
+                    battle_mouse(&g, e.button.x, e.button.y, e.button.button, tnow);
+                else if (e.button.button == SDL_BUTTON_LEFT || e.button.button == SDL_BUTTON_RIGHT)
                     game_click(&g);
-            } else if (e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT)
-                game_click(&g);
+            } else if (e.type == SDL_MOUSEMOTION && g.mode == 1) {
+                battle_motion(&g, e.motion.x, e.motion.y);
+            }
         }
         Uint32 now = SDL_GetTicks();
         const Uint8 *ks = SDL_GetKeyboardState(NULL);
         g.fast = ks[SDL_SCANCODE_LCTRL] || ks[SDL_SCANCODE_RCTRL];
-        if (g.fast)
-            game_click(&g);
         game_update(&g, now);
         game_draw(&g, scr, now);
         video_present(g.brightness);
@@ -210,6 +222,15 @@ int main(int argc, char **argv)
             autoplay = 1;
             continue;
         }
+        if (strcmp(argv[a], "--play") == 0) {
+            g_play = 1;
+            continue;
+        }
+        if (strcmp(argv[a], "--autobattle") == 0) {
+            g_autobattle = 1;
+            g_play = 1;
+            continue;
+        }
         if (strcmp(argv[a], "--fs2") == 0) {
             game_no = 2;
             continue;
@@ -271,6 +292,7 @@ int main(int argc, char **argv)
         return 1;
     }
 
+    tables_load(game_no);
     text_init(NULL);
     audio_init();
     if (cue)

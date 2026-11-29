@@ -1,0 +1,412 @@
+/* Headless test of src/rules.c against docs/battle.md section 12 (STAGE001, map 01).
+ *
+ * Build (from the port directory, MSYS2 ucrt64 shell):
+ *   export PATH=/c/msys64/ucrt64/bin:$PATH
+ *   gcc -std=c99 -O1 -Wall -o tests/rules_test tests/rules_test.c src/rules.c src/tables.c \
+ *       src/res.c src/map.c src/stage.c src/video.c $(pkg-config --cflags --libs sdl2)
+ * Run:
+ *   tests/rules_test ["C:/Users/USER/Documents/Farland Saga/extracted/TGL/FS"]
+ * No window is opened (video.c is only linked for its BMP helpers). */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "../src/res.h"
+#include "../src/rules.h"
+
+static int g_fail, g_pass;
+#define CHECK(cond, ...)                                  \
+    do {                                                  \
+        if (cond) {                                       \
+            g_pass++;                                     \
+        } else {                                          \
+            g_fail++;                                     \
+            printf("FAIL line %d: ", __LINE__);           \
+            printf(__VA_ARGS__);                          \
+            printf("\n");                                 \
+        }                                                 \
+    } while (0)
+
+static Stage st;
+
+static Unit *find_id(int id, int race)
+{
+    for (int k = 0; k < BATTLE_SLOTS; k++)
+        if (st.units[k].used && st.units[k].id == id && (race < 0 || st.units[k].race == race))
+            return &st.units[k];
+    return NULL;
+}
+
+/* Attack with weapon: retry (fresh RNG draws) until the roll gives a hit; fills r. */
+static int attack_until_hit(const Map *m, const Unit *a0, const Unit *t0, int dash, Result *r, Unit *att, Unit *tgt)
+{
+    for (int tries = 0; tries < 2000; tries++) {
+        *att = *a0;
+        *tgt = *t0;
+        Unit *tl[1] = {tgt};
+        resolve_action_dash(m, att, 0, tl, 1, r, dash);
+        if (r->hit)
+            return 1;
+    }
+    return 0;
+}
+
+int main(int argc, char **argv)
+{
+    const char *dir = argc > 1 ? argv[1] : "C:/Users/USER/Documents/Farland Saga/extracted/TGL/FS";
+    if (res_init(dir) != 0 || tables_load(1) != 0) {
+        printf("cannot load data from %s\n", dir);
+        return 2;
+    }
+    Map *m = map_load(1);
+    if (!m) {
+        printf("cannot load map 01\n");
+        return 2;
+    }
+    stage_clear(&st);
+    int added = stage_load_units(&st, 1);
+    printf("stage 1: %d units, map n=%d\n", added, m->n);
+    for (int k = 0; k < BATTLE_SLOTS; k++) {
+        Unit *u = &st.units[k];
+        if (!u->used)
+            continue;
+        printf("  slot %2d id %2d race %2d L%d mode %d st %d (%2d,%2d) f%d hp %d/%d mp %d str %d def %d wis %d mgr %d agr %d eq %d,%d,%d,%d\n",
+               k, u->id, u->race, u->level, u->mode, u->state, u->x, u->y, u->facing, u->hp, u->maxhp, u->mp, u->str, u->def,
+               u->wis, u->mgr, u->agr, u->equip[0], u->equip[1], u->equip[2], u->equip[3]);
+    }
+
+    /* ---- RNG ---- */
+    rng_seed_default();
+    int a = rng(100), b = rng(100);
+    rng_seed_default();
+    CHECK(rng(100) == a && rng(100) == b, "rng reseed reproducible");
+    int seen[3] = {0, 0, 0}, ok = 1;
+    for (int i = 0; i < 3000; i++) {
+        int v = rng(3);
+        if (v < 0 || v > 2)
+            ok = 0;
+        else
+            seen[v]++;
+    }
+    CHECK(ok && seen[0] > 700 && seen[1] > 700 && seen[2] > 700, "rng(3) covers 0..2 (%d %d %d)", seen[0], seen[1], seen[2]);
+    printf("rng first draws after seed: %d %d\n", a, b);
+
+    /* ---- hero stats ---- */
+    Unit *hero = find_id(1, 0);
+    CHECK(hero != NULL, "hero (id 1, race 0) present");
+    if (!hero)
+        return 1;
+    CHECK(hero->level == 1, "hero level %d", hero->level);
+    CHECK(hero->maxhp == 34 && hero->maxmp == 10 && hero->str == 28 && hero->def == 13 && hero->wis == 10 && hero->mgr == 14 &&
+              hero->agr == 24,
+          "hero stats HP%d MP%d STR%d DEF%d WIS%d MGR%d AGR%d", hero->maxhp, hero->maxmp, hero->str, hero->def, hero->wis, hero->mgr,
+          hero->agr);
+    printf("hero equip: weapon %d (%s) armour %d (%s)\n", hero->equip[0], item_name(hero->equip[0]), hero->equip[1],
+           item_name(hero->equip[1]));
+    CHECK(unit_atk(hero) == 33, "hero atk %d (expect 33)", unit_atk(hero));
+    CHECK(unit_dfn(hero) == 19, "hero def total %d (expect 19)", unit_dfn(hero));
+
+    /* ---- imp: base + growth, noise bounds (statistical over many units) ---- */
+    Unit *imp = find_id(10, 34);
+    CHECK(imp != NULL, "imp (id 10, race 34) present");
+    if (!imp)
+        return 1;
+    printf("imp equip: weapon %d (%s)\n", imp->equip[0], item_name(imp->equip[0]));
+    {
+        Unit t;
+        memset(&t, 0, sizeof t);
+        t.id = 10;
+        t.race = 34;
+        t.level = 1;
+        t.mode = 2;
+        unit_init_stats(&t);
+        CHECK(t.maxhp == 31 && t.str == 23 && t.def == 18 && t.agr == 21 && t.maxmp == 4 && t.wis == 6 && t.mgr == 8,
+              "imp L1 HP%d MP%d STR%d DEF%d WIS%d MGR%d AGR%d", t.maxhp, t.maxmp, t.str, t.def, t.wis, t.mgr, t.agr);
+        /* noise stays within +-(L-1) around base + (L-1)*growth */
+        int worst = 0, any = 0;
+        for (int L = 2; L <= 12; L++) {
+            for (int rep = 0; rep < 40; rep++) {
+                memset(&t, 0, sizeof t);
+                t.id = 10;
+                t.race = 34;
+                t.level = (int16_t)L;
+                t.mode = 2;
+                unit_init_stats(&t);
+                int vals[7] = {t.maxhp, t.maxmp, t.str, t.def, t.wis, t.mgr, t.agr};
+                for (int s = 0; s < 7; s++) {
+                    int expect = race_w(34, 0x16 + 4 * s) + (L - 1) * race_w(34, 0x18 + 4 * s);
+                    int dev = vals[s] - expect;
+                    if (dev < 0)
+                        dev = -dev;
+                    if (dev > worst)
+                        worst = dev;
+                    if (dev)
+                        any = 1;
+                    CHECK(dev <= L - 1, "noise L%d stat %d dev %d", L, s, dev);
+                }
+                CHECK(t.hp == t.maxhp && t.mp == t.maxmp && t.exp == (L - 1) * 100, "L%d hp/mp/exp init", L);
+            }
+        }
+        CHECK(any, "noise actually occurs for mode != 0");
+        printf("imp noise: worst deviation over L2..12 = %d\n", worst);
+        /* party member (mode 0): no noise */
+        memset(&t, 0, sizeof t);
+        t.id = 1;
+        t.race = 0;
+        t.level = 5;
+        t.mode = 0;
+        unit_init_stats(&t);
+        CHECK(t.maxhp == race_w(0, 0x16) + 4 * race_w(0, 0x18) && t.str == race_w(0, 0x1e) + 4 * race_w(0, 0x20),
+              "party level-up is noise-free");
+        printf("hero L5 learned magic:");
+        for (int k = 0; k < 10; k++)
+            printf(" %d", t.magic[k]);
+        printf("\n");
+        t.level = 40;
+        unit_level_up(&t, 0);
+        printf("hero L40 learned magic:");
+        for (int k = 0; k < 10; k++)
+            printf(" %d", t.magic[k]);
+        printf("\n");
+        CHECK(t.magic[0] != 0, "party learns spells by level");
+        /* RACE+0x4e is empty for races 0/34/51 in this data set, so the name copy cannot be asserted. */
+    }
+
+    /* ---- damage ---- */
+    {
+        /* find two adjacent tiles of equal height, hero at A facing +x, imp at B facing -x */
+        int ax = -1, ay = -1;
+        for (int y = 0; y < m->n && ax < 0; y++)
+            for (int x = 0; x + 1 < m->n; x++) {
+                MapCell *c1 = map_cell(m, x, y), *c2 = map_cell(m, x + 1, y);
+                if (c1 && c2 && c1->height == c2->height && c1->attr0 == 0 && c2->attr0 == 0) {
+                    ax = x;
+                    ay = y;
+                    break;
+                }
+            }
+        CHECK(ax >= 0, "found equal-height adjacent tiles");
+        Unit h = *hero, e = *imp;
+        h.x = ax; h.y = ay; h.facing = 1; h.charged = 0;
+        e.x = ax + 1; e.y = ay; e.facing = 2; e.charged = 0;
+        e.hp = e.maxhp = 31; e.state = 0;
+        for (int k = 0; k < 5; k++) { h.buff[k] = 0; e.buff[k] = 0; }
+        /* imp has race stats of an L1 noise-free imp for the numbers in section 12 */
+        e.str = 23; e.def = 18; e.agr = 21; e.maxmp = e.mp = 4; e.wis = 6; e.mgr = 8;
+        int chance_crit = hit_chance(&h, &e, 3, 0), chance_dodge = hit_chance(&e, &h, 3, 0);
+        printf("crit chance %d%% (expect 3), dodge chance %d%% (expect 2)\n", chance_crit, chance_dodge);
+        CHECK(chance_crit == 3 && chance_dodge == 2, "hit chances %d %d", chance_crit, chance_dodge);
+
+        Result r;
+        Unit att, tgt;
+        /* from the front: attacker facing == defender facing ^ 3 -> no facing modifier */
+        int got = 0, got_crit = 0;
+        for (int tries = 0; tries < 4000 && !(got && got_crit); tries++) {
+            if (!attack_until_hit(m, &h, &e, 0, &r, &att, &tgt))
+                break;
+            if (!r.crit && !got) {
+                CHECK(r.value == 15 && tgt.hp == 16, "hero->imp front damage %d hp %d (expect 15 / 16)", r.value, tgt.hp);
+                got = 1;
+            }
+            if (r.crit && !got_crit) {
+                CHECK(r.value == 27, "crit damage %d (expect 27)", r.value);
+                got_crit = 1;
+            }
+        }
+        CHECK(got, "saw a plain hit");
+        /* dash crit pre-set */
+        attack_until_hit(m, &h, &e, 1, &r, &att, &tgt);
+        printf("dash attack: value %d crit %d (expect 27)\n", r.value, r.crit);
+        CHECK(r.crit == 1 && r.value == 27, "dash crit damage %d", r.value);
+        /* three hits in a row and EXP */
+        Unit imp3 = e;
+        Unit *tl[1] = {&imp3};
+        Result rr[3];
+        Unit hh = h;
+        int exp_total = 0, vals[3];
+        for (int k = 0; k < 3; k++) {
+            for (int tries = 0; tries < 2000; tries++) {
+                Unit save_t = imp3, save_h = hh;
+                resolve_action_dash(m, &hh, 0, tl, 1, &rr[k], 0);
+                if (rr[k].hit && !rr[k].crit)
+                    break;
+                imp3 = save_t;
+                hh = save_h;
+            }
+            vals[k] = rr[k].value;
+            exp_total += exp_for_results(&hh, &rr[k], 1);
+        }
+        printf("3 hits: %d %d %d exp %d (expect 15 15 1 / 30), imp state %d hp %d\n", vals[0], vals[1], vals[2], exp_total,
+               imp3.state, imp3.hp);
+        CHECK(vals[0] == 15 && vals[1] == 15 && vals[2] == 1 && imp3.state == 1, "3-hit sequence");
+        CHECK(exp_total == 30, "EXP for 3 hits = %d (expect 7+7+16 = 30)", exp_total);
+        CHECK(battle_lost(&st) == 0 && battle_won(&st) == 0, "stage not won/lost at start");
+        Unit lvl = hh;
+        int gained = unit_gain_exp(&lvl, 100);
+        CHECK(gained == 1 && lvl.level == 2 && lvl.hp == lvl.maxhp && lvl.maxhp >= 34 + race_w(0, 0x18) - 1 && lvl.maxhp <= 34 + race_w(0, 0x18) + 1, "level gain %d -> L%d", gained, lvl.level);
+
+        /* imp -> hero */
+        Unit i2 = e, h2 = h;
+        i2.facing = 2; h2.facing = 1;
+        int okk = attack_until_hit(m, &i2, &h2, 0, &r, &att, &tgt);
+        CHECK(okk && !r.crit && r.value == 6, "imp->hero damage %d (expect 6)", r.value);
+        printf("imp->hero damage %d (expect 6), atk %d def %d\n", r.value, unit_atk(&i2), unit_dfn(&h2));
+        /* behind: +25% and 2x on rolls */
+        i2.facing = 1; h2.facing = 1;
+        for (int tries = 0; tries < 2000; tries++) {
+            tgt = h2;
+            att = i2;
+            Unit *tl2[1] = {&tgt};
+            resolve_action(m, &att, 0, tl2, 1, &r);
+            if (r.hit && !r.crit)
+                break;
+        }
+        printf("imp->hero from behind: %d (6*125/100 = 7)\n", r.value);
+        CHECK(r.value == 7, "behind damage %d", r.value);
+    }
+
+    /* ---- movement on map 01 ---- */
+    {
+        int hx = hero->x, hy = hero->y;
+        Reach rc;
+        reach_build(&rc, m, &st, hero);
+        int cnt = 0, bad = 0;
+        for (int y = 0; y < rc.n; y++)
+            for (int x = 0; x < rc.n; x++) {
+                if (reach_ok(&rc, x, y) && !(x == hx && y == hy)) {
+                    cnt++;
+                    for (int k = 0; k < BATTLE_SLOTS; k++) {
+                        Unit *o = &st.units[k];
+                        if (o->used && o != hero && o->mode != 7 && o->x == x && o->y == y)
+                            bad++;
+                    }
+                }
+            }
+        printf("hero at (%d,%d): %d reachable tiles (excluding own)\n", hx, hy, cnt);
+        CHECK(bad == 0, "no reachable tile occupied (%d)", bad);
+        CHECK(cnt > 0, "some tiles reachable");
+        /* ASCII render around the hero */
+        int x0 = hx - 12, x1 = hx + 12, y0 = hy - 8, y1 = hy + 8;
+        printf("reach grid (@ hero, # enemy/other unit, o chest, digits = remaining budget/4 hex-ish, . blocked, ' ' no cell):\n");
+        for (int y = y0; y <= y1; y++) {
+            printf("  y%2d ", y);
+            for (int x = x0; x <= x1; x++) {
+                char ch = ' ';
+                const MapCell *c = map_cell(m, x, y);
+                if (c) {
+                    int v = x >= 0 && y >= 0 && x < rc.n && y < rc.n ? rc.remain[y * rc.n + x] : -1;
+                    ch = v >= 1 ? (char)('0' + (v > 29 ? 9 : v / 4)) : '.';
+                    if (v >= 1 && reach_ok(&rc, x, y) == 0)
+                        ch = '!';
+                }
+                for (int k = 0; k < BATTLE_SLOTS; k++) {
+                    Unit *o = &st.units[k];
+                    if (o->used && o->x == x && o->y == y)
+                        ch = o == hero ? '@' : (o->mode == 7 ? 'o' : '#');
+                }
+                putchar(ch);
+            }
+            putchar('\n');
+        }
+        /* path check */
+        int px = -1, py = -1, best = 0;
+        for (int y = 0; y < rc.n; y++)
+            for (int x = 0; x < rc.n; x++)
+                if (reach_ok(&rc, x, y) && rc.remain[y * rc.n + x] > 0 && (30 - rc.remain[y * rc.n + x]) > best && !(x == hx && y == hy)) {
+                    best = 30 - rc.remain[y * rc.n + x];
+                    px = x;
+                    py = y;
+                }
+        char dirs[256];
+        int len = px >= 0 ? reach_path(&rc, m, hero, px, py, dirs, sizeof dirs) : -1;
+        int wx = hx, wy = hy;
+        for (int k = 0; k < len; k++) {
+            static const int DXX[4] = {0, 1, -1, 0}, DYY[4] = {1, 0, 0, -1};
+            wx += DXX[(int)dirs[k]];
+            wy += DYY[(int)dirs[k]];
+        }
+        printf("farthest tile (%d,%d) cost %d, path length %d, walks to (%d,%d)\n", px, py, best, len, wx, wy);
+        CHECK(len > 0 && wx == px && wy == py, "path ends at destination");
+        reach_free(&rc);
+
+        /* budget arithmetic from section 12: road (terrain 1) cost 4 -> 7 tiles; terrain 3 cost 6 -> 4 tiles */
+        int c1 = race_w(0, 0x3e + 2 * 1), c3 = race_w(0, 0x3e + 2 * 3);
+        int n1 = 0, n3 = 0;
+        for (int rem = 30 - c1; rem >= 1; rem -= c1)
+            n1++;
+        n1++; /* first step already counted by the initial subtraction */
+        n1 = 0;
+        for (int tot = c1; 30 - tot >= 1; tot += c1)
+            n1++;
+        for (int tot = c3; 30 - tot >= 1; tot += c3)
+            n3++;
+        printf("hero cost terrain1=%d terrain3=%d -> %d road tiles, %d terrain-3 tiles\n", c1, c3, n1, n3);
+        CHECK(n1 == 7 && n3 == 4, "budget tiles %d / %d", n1, n3);
+
+        /* synthetic empty-world check on the real map: walk along a straight stretch of terrain-1 cells */
+        Stage solo;
+        stage_clear(&solo);
+        solo.units[0] = *hero;
+        Reach r2;
+        reach_build(&r2, m, &solo, &solo.units[0]);
+        int c2cnt = 0, max_cost = 0;
+        for (int y = 0; y < r2.n; y++)
+            for (int x = 0; x < r2.n; x++)
+                if (reach_ok(&r2, x, y) && !(x == hx && y == hy)) {
+                    c2cnt++;
+                    if (30 - r2.remain[y * r2.n + x] > max_cost)
+                        max_cost = 30 - r2.remain[y * r2.n + x];
+                }
+        printf("hero alone: %d reachable tiles (max cost %d)\n", c2cnt, max_cost);
+        CHECK(max_cost <= 29, "max cost within budget");
+        reach_free(&r2);
+    }
+
+    /* ---- weapon target lists, hostility ---- */
+    {
+        Unit *tl[MAX_TARGETS];
+        int found = 0;
+        for (int k = 0; k < BATTLE_SLOTS; k++) {
+            Unit *e = &st.units[k];
+            if (!e->used || e->mode == 0 || e->mode == 7)
+                continue;
+            CHECK(units_hostile(hero, e) && units_hostile(e, hero), "hero hostile to enemy id %d", e->id);
+            Unit h = *hero;
+            h.x = e->x - 1;
+            h.y = e->y;
+            h.facing = 1;
+            Stage s2 = st;
+            for (int q = 0; q < BATTLE_SLOTS; q++)
+                if (s2.units[q].used && s2.units[q].mode == 0)
+                    s2.units[q].used = 0;
+            int n = weapon_targets_from(m, &s2, &h, h.x, h.y, tl, MAX_TARGETS);
+            int nh = weapon_hit_list(m, &s2, &h, e->x, e->y, tl, MAX_TARGETS);
+            if (n >= 1 && nh >= 1)
+                found++;
+            break;
+        }
+        CHECK(found == 1, "weapon target list finds adjacent enemy");
+        CHECK(!units_hostile(hero, hero), "unit not hostile to itself");
+    }
+
+    /* ---- spells / items / status ---- */
+    {
+        Unit w = *hero;
+        w.state = 0;
+        w.hp = 10;
+        Unit *tl[1] = {&w};
+        Result r;
+        resolve_action(m, hero, 1000 + 1, tl, 1, &r); /* ITEM 1 = herb */
+        CHECK(r.value < 0 && w.hp > 10, "herb heals (value %d hp %d)", r.value, w.hp);
+        w.state = 2;
+        w.persist = 100;
+        int dmg = status_tick(&w);
+        CHECK(dmg == 34 / 10 + 1 && w.persist == 90, "poison tick %d persist %d", dmg, w.persist);
+        round_reset(&st);
+        CHECK(hero->moved == 0 && hero->acted == 0, "round reset flags");
+    }
+
+    printf("\n%d checks passed, %d failed\n", g_pass, g_fail);
+    map_free(m);
+    return g_fail ? 1 : 0;
+}

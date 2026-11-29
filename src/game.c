@@ -6,132 +6,132 @@
 #include <string.h>
 
 #include "audio.h"
+#include "exe.h"
 #include "text.h"
 #include "video.h"
 
-/* --- dialogue layout (see docs/script-semantics.md; values provisional) --- */
-#define FACE_W 240
-#define FACE_H 192
-#define BOX_H 112
-#define BOX_MARGIN 8
-
 static int g_trace;
 
-static void dlg_clear_page(Dialog *d)
+/* ---------------------------------------------------------------------- */
+/* Dialogue UI (script-semantics.md section 1)                            */
+/* ---------------------------------------------------------------------- */
+
+#define COL_TEXT 0xAAAA99u   /* palette 30 */
+#define COL_NAME 0xDD0033u   /* palette 26 */
+#define COL_SHADOW 0x441111u /* palette 16 */
+
+static SDL_Surface *system_sheet(void)
 {
-    d->nlines = 0;
+    Apd *sys = apd_get("SYSTEM");
+    return sys && sys->nsheets > 0 ? sys->sheets[0] : NULL;
 }
 
-static void dlg_set_face(Dialog *d, int slot, int face_id, const char *letter)
+/* 9-slice frame from SYSTEM.BMP (FS.EXE 0x41598a). x,y = DrawFrame args. */
+static void draw_frame(SDL_Surface *ui, int x, int y, int wcells, int hcells)
 {
-    DlgSlot *s = &d->slot[slot];
-    SDL_FreeSurface(s->face);
-    s->face = NULL;
-    s->face_id = face_id;
-    s->letter = letter && letter[0] ? (char)toupper((unsigned char)letter[0]) : 0;
-    d->active = slot;
-    dlg_clear_page(d);
-    if (face_id <= 0 || !s->letter || s->letter == '*')
+    SDL_Surface *s = system_sheet();
+    if (!s)
         return;
-    char path[64];
-    snprintf(path, sizeof(path), "BMP/FACE%02d%c.BMP", face_id, s->letter);
-    SDL_Surface *raw = video_load_bmp(path);
-    if (!raw)
-        return;
-    int key = raw->format->BitsPerPixel == 8 ? ((const uint8_t *)raw->pixels)[0] : -1;
-    s->face = video_to_argb(raw, key);
-    SDL_FreeSurface(raw);
-}
-
-static void fill_rect_alpha(SDL_Surface *dst, SDL_Rect r, Uint32 argb)
-{
-    /* simple translucent fill (dst is ARGB8888) */
-    Uint8 a = (Uint8)(argb >> 24), cr = (Uint8)(argb >> 16), cg = (Uint8)(argb >> 8), cb = (Uint8)argb;
-    SDL_Rect c;
-    SDL_Rect full = {0, 0, dst->w, dst->h};
-    if (!SDL_IntersectRect(&r, &full, &c))
-        return;
-    for (int y = c.y; y < c.y + c.h; y++) {
-        Uint32 *p = (Uint32 *)((Uint8 *)dst->pixels + y * dst->pitch) + c.x;
-        for (int x = 0; x < c.w; x++) {
-            Uint32 v = p[x];
-            Uint8 r0 = (Uint8)(v >> 16), g0 = (Uint8)(v >> 8), b0 = (Uint8)v;
-            r0 = (Uint8)((r0 * (255 - a) + cr * a) / 255);
-            g0 = (Uint8)((g0 * (255 - a) + cg * a) / 255);
-            b0 = (Uint8)((b0 * (255 - a) + cb * a) / 255);
-            p[x] = 0xFF000000u | ((Uint32)r0 << 16) | ((Uint32)g0 << 8) | b0;
+    SDL_SetColorKey(s, SDL_TRUE, 249);
+    x += 2;
+    y += 2;
+    static const SDL_Rect TL = {0, 0, 16, 16}, T = {16, 0, 16, 16}, TR = {48, 0, 16, 16};
+    static const SDL_Rect L = {0, 24, 16, 16}, F = {16, 16, 16, 16}, R = {48, 16, 16, 16};
+    static const SDL_Rect BL = {0, 40, 16, 24}, B = {24, 40, 16, 24}, BR = {48, 40, 16, 24};
+    for (int row = 0; row < hcells + 2; row++) {
+        for (int col = 0; col < wcells + 2; col++) {
+            const SDL_Rect *src;
+            int last_col = col == wcells + 1, last_row = row == hcells + 1;
+            if (row == 0)
+                src = col == 0 ? &TL : last_col ? &TR : &T;
+            else if (last_row)
+                src = col == 0 ? &BL : last_col ? &BR : &B;
+            else
+                src = col == 0 ? &L : last_col ? &R : &F;
+            SDL_Rect sr = *src;
+            SDL_Rect d = {x + 16 * col, y + 16 * row, 0, 0};
+            SDL_BlitSurface(s, &sr, ui, &d);
         }
     }
 }
 
-static void dlg_draw(const Dialog *d, SDL_Surface *dst)
+static void face_op(Game *g, int top, int face, const char *letter)
 {
-    for (int slot = 0; slot < 2; slot++) {
-        const DlgSlot *s = &d->slot[slot];
-        int has_text = d->active == slot && d->nlines > 0;
-        if (!s->face && !has_text && !(s->face_id > 0))
-            continue;
-        if (s->face_id <= 0 && !has_text)
-            continue;
-        /* top box: face on the left; bottom box: face on the right */
-        SDL_Rect box;
-        box.x = BOX_MARGIN;
-        box.w = SCREEN_W - 2 * BOX_MARGIN;
-        box.h = BOX_H;
-        box.y = slot == 0 ? BOX_MARGIN : SCREEN_H - BOX_H - BOX_MARGIN;
-        fill_rect_alpha(dst, box, 0xA0000820u);
-        int text_x;
-        if (s->face) {
-            SDL_Rect src = {0, 0, s->face->w, s->face->h};
-            SDL_Rect fd;
-            if (slot == 0) {
-                fd.x = box.x;
-                fd.y = 0;
-                text_x = box.x + 160;
-            } else {
-                fd.x = box.x + box.w - s->face->w;
-                fd.y = SCREEN_H - s->face->h;
-                text_x = box.x + 16;
-            }
-            SDL_BlitSurface(s->face, &src, dst, &fd);
-        } else {
-            text_x = box.x + 16;
-        }
-        if (!has_text)
-            continue;
-        TextStyle st = text_style_default();
-        int lh = text_line_height(st.size) + 6;
-        int y = box.y + 14;
-        for (int k = 0; k < d->nlines; k++) {
-            const uint8_t *t = (const uint8_t *)d->lines[k];
-            text_draw(dst, text_x, y, t, (int)strlen(d->lines[k]), &st);
-            y += lh;
-        }
-        if (d->speaker[0]) {
-            TextStyle ss = text_style_default();
-            ss.color = 0xFFD060;
-            text_draw(dst, text_x, box.y - 4, (const uint8_t *)d->speaker, (int)strlen(d->speaker), &ss);
+    SDL_Rect half = {0, top ? 0 : 240, SCREEN_W, 240};
+    SDL_FillRect(g->ui, &half, 0);
+    g->cur_top = top;
+    g->cur_face = face;
+    g->line = 0;
+    if (face == 0)
+        return;
+    draw_frame(g->ui, 8, top ? 0x14 : 0x144, 37, 7);
+    g->text_x_mode = 34;
+    int expr = letter && letter[0] && letter[0] != '*' ? tolower((unsigned char)letter[0]) - 'a' : -1;
+    if (expr >= 0 && (top || face < 30)) {
+        char path[64];
+        snprintf(path, sizeof(path), "BMP/FACE%02d%c.BMP", face, 'A' + expr);
+        SDL_Surface *raw = video_load_bmp(path);
+        if (raw) {
+            SDL_Surface *p = video_to_argb(raw, raw->format->BitsPerPixel == 8 ? 255 : -1);
+            SDL_FreeSurface(raw);
+            SDL_Rect src = {0, 0, p->w, p->h > 16 ? p->h - 16 : p->h}; /* top 176 rows */
+            SDL_Rect d = {top ? 16 : 384, top ? 0 : 304, 0, 0};
+            SDL_BlitSurface(p, &src, g->ui, &d);
+            SDL_FreeSurface(p);
+            g->text_x_mode = 20;
         }
     }
 }
 
-/* ------------------------------------------------------------------------ */
+static void say_op(Game *g, const char *text)
+{
+    int x0 = g->cur_top ? (38 - g->text_x_mode) * 16 : 48;
+    int base = g->cur_top ? 40 : 344;
+    TextStyle st = text_style_default();
+    st.size = 16;
+    st.color = COL_TEXT;
+    st.effect = TEXT_SHADOW;
+    st.effect_color = COL_SHADOW;
+    if (g->cur_face != 0 && g->line == 0) {
+        const char *name = exe_speaker_name(g->cur_face);
+        if (!name && g->have_field) {
+            (void)0; /* ids >= 30: unit names (needs RACE names; later) */
+        }
+        if (name) {
+            TextStyle ns = st;
+            ns.color = COL_NAME;
+            text_draw(g->ui, x0 - 18, base, (const uint8_t *)name, (int)strlen(name), &ns);
+        }
+        g->line++;
+        static const uint8_t bracket[] = {0xA1, 0x76}; /* Big5 「 */
+        text_draw(g->ui, x0 - 18, base + 20 * g->line, bracket, 2, &st);
+    }
+    text_draw(g->ui, x0, base + 20 * g->line, (const uint8_t *)text, (int)strlen(text), &st);
+    g->line++;
+}
+
+/* ---------------------------------------------------------------------- */
 
 int game_init(Game *g, int game_no)
 {
     memset(g, 0, sizeof(*g));
     g->game = game_no;
-    g->brightness = 0;
-    g->fade_target = 0;
-    g->fade_speed = 8;
+    g->gold = 200;
+    g->brightness = g->fade_from = g->fade_to = 0;
+    g->ui = SDL_CreateRGBSurfaceWithFormat(0, SCREEN_W, SCREEN_H, 32, SDL_PIXELFORMAT_ARGB8888);
+    SDL_FillRect(g->ui, NULL, 0);
+    SDL_SetSurfaceBlendMode(g->ui, SDL_BLENDMODE_BLEND);
+    text_set_palette_color(30, COL_TEXT);
+    text_set_palette_color(26, COL_NAME);
+    text_set_palette_color(16, COL_SHADOW);
     g_trace = SDL_getenv("FARLAND_TRACE") != NULL;
+    exe_load();
     return 0;
 }
 
 void game_shutdown(Game *g)
 {
-    for (int k = 0; k < 2; k++)
-        SDL_FreeSurface(g->dlg.slot[k].face);
+    SDL_FreeSurface(g->ui);
     SDL_FreeSurface(g->picture);
     if (g->have_field)
         field_free(&g->field);
@@ -158,6 +158,7 @@ int game_run_event(Game *g, int no, const char *label)
     g->sp = 0;
     g->wait = WAIT_NONE;
     g->finished = 0;
+    g->reset_flag = 0;
     return 0;
 }
 
@@ -181,18 +182,89 @@ static void jump(Game *g, const char *label)
         fprintf(stderr, "game: missing label %s\n", label);
 }
 
-static void ensure_field(Game *g)
+static void start_fade(Game *g, int to, int v, Uint32 now)
 {
-    if (!g->have_field) {
-        memset(&g->field, 0, sizeof(g->field));
-        g->field.script_mode = 1;
+    g->fade_from = g->brightness;
+    g->fade_to = to;
+    g->fade_start = now;
+    g->fade_ms = (Uint32)(v > 0 ? 128 * v : 0);
+    if (!g->fade_ms)
+        g->brightness = to;
+}
+
+static Unit *unit_of(Game *g, int id)
+{
+    return g->have_field ? field_unit(&g->field, id) : NULL;
+}
+
+static void camera_center_world(Game *g, int wx, int wy)
+{
+    g->field.scroll_x = wx - SCREEN_W / 2;
+    g->field.scroll_y = wy - SCREEN_H / 2;
+    map_clamp_scroll(g->field.map, &g->field.scroll_x, &g->field.scroll_y);
+}
+
+static void face_toward(Unit *a, Unit *b, Uint32 now)
+{
+    int dx = a->x - b->x, dy = a->y - b->y;
+    int fc = abs(dx) > abs(dy) ? (dx < 0 ? 2 : 1) : (dy >= 0 ? 0 : 3);
+    unit_set_facing(b, fc, now);
+}
+
+static void sys_op(Game *g, const Inst *in, Uint32 now)
+{
+    const int32_t *a = in->args;
+    Field *f = &g->field;
+    if (g->game != 1)
+        return; /* FS2 table differs: not implemented yet */
+    switch (in->sub) {
+    case 1: /* demote scripted enemy ids >= 100 to 10 */
+        for (int k = 0; k < f->stage.nunits; k++)
+            if (f->stage.units[k].used && f->stage.units[k].id >= 100)
+                f->stage.units[k].id = 10;
+        break;
+    case 3: {
+        Unit *u = unit_of(g, a[0]);
+        if (u)
+            unit_refresh(u, now);
+        break;
+    }
+    case 5: { /* show/hide */
+        Unit *u = unit_of(g, a[0]);
+        if (u)
+            u->hidden = a[1] == 0;
+        break;
+    }
+    case 11: /* black screen */
+        break;
+    case 15: { /* solo scene */
+        for (int k = 0; k < f->stage.nunits; k++) {
+            Unit *u = &f->stage.units[k];
+            if (u->used && u->id != a[0])
+                u->hidden = 1;
+        }
+        break;
+    }
+    case 24: { /* party turns to face unit U */
+        Unit *t = unit_of(g, a[0]);
+        if (!t)
+            break;
+        for (int k = 0; k < f->stage.nunits; k++) {
+            Unit *u = &f->stage.units[k];
+            if (u->used && u->id >= 1 && u->id <= 9 && u != t)
+                face_toward(t, u, now);
+        }
+        break;
+    }
+    default:
+        break;
     }
 }
 
-/* Execute instructions until one blocks. */
+/* Execute instructions until one yields (script-semantics.md section 7). */
 static void run(Game *g, Uint32 now)
 {
-    for (int guard = 0; guard < 10000 && g->wait == WAIT_NONE && !g->finished; guard++) {
+    for (int guard = 0; guard < 20000 && g->wait == WAIT_NONE && !g->finished; guard++) {
         if (g->pc >= g->script->ninsts) {
             g->finished = 1;
             snprintf(g->status, sizeof(g->status), "end of file");
@@ -202,44 +274,33 @@ static void run(Game *g, Uint32 now)
         const int32_t *a = in->args;
         Field *f = &g->field;
         if (g_trace)
-            fprintf(stderr, "[%5u] %04x op %02x sub %d args %d %d %d %s\n", now, in->offset, in->op, in->sub,
+            fprintf(stderr, "[%6u] %04x op %02x sub %d args %d %d %d %s\n", now, in->offset, in->op, in->sub,
                     in->nargs > 0 ? a[0] : 0, in->nargs > 1 ? a[1] : 0, in->nargs > 2 ? a[2] : 0,
                     in->nstrs ? in->strs[0] : "");
         switch (in->op) {
+        case OP_SYS:
+            sys_op(g, in, now);
+            break;
         case OP_WAIT:
-            if (a[0] > 0 && !g->fast) {
-                g->wait = WAIT_TIME;
-                g->wait_until = now + (Uint32)a[0];
-            }
+            g->wait = a[0] > 0 ? WAIT_TIME : WAIT_FRAME;
+            g->wait_until = now + (Uint32)(a[0] > 0 ? a[0] : 0);
             break;
         case OP_FADE_IN:
-            g->fade_target = 256;
-            g->fade_speed = a[0] > 0 ? a[0] : 256;
-            if (a[0] <= 0)
-                g->brightness = 256;
+            start_fade(g, 256, a[0], now);
             break;
         case OP_FADE_OUT:
-            g->fade_target = 0;
-            g->fade_speed = a[0] > 0 ? a[0] : 256;
-            if (a[0] <= 0)
-                g->brightness = 0;
+            start_fade(g, 0, a[0], now);
             break;
         case OP_WAIT_FX:
-            if (g->brightness != g->fade_target && !g->fast)
+            if (g->brightness != g->fade_to)
                 g->wait = WAIT_FX;
-            else
-                g->brightness = g->fade_target;
             break;
         case OP_FACE_TOP:
-        case OP_FACE_BOTTOM: {
-            int slot = in->op == OP_FACE_TOP ? 0 : 1;
-            dlg_set_face(&g->dlg, slot, a[0], in->nstrs ? in->strs[0] : NULL);
-            g->dlg.speaker[0] = 0;
+        case OP_FACE_BOTTOM:
+            face_op(g, in->op == OP_FACE_TOP, a[0], in->nstrs ? in->strs[0] : NULL);
             break;
-        }
         case OP_SAY:
-            if (g->dlg.nlines < DLG_MAX_LINES)
-                g->dlg.lines[g->dlg.nlines++] = in->strs[0];
+            say_op(g, in->strs[0]);
             break;
         case OP_HOURGLASS:
             g->wait = WAIT_CLICK;
@@ -247,12 +308,10 @@ static void run(Game *g, Uint32 now)
             break;
         case OP_WAVE: {
             const char *w = in->strs[0];
-            if (!w[0]) {
-                audio_stop_voice();
-                break;
-            }
+            if (!w[0])
+                break; /* no-op */
             int loop = w[0] == '*';
-            char path[96];
+            char path[128];
             snprintf(path, sizeof(path), "WAVE/%s.WAV", loop ? w + 1 : w);
             for (char *p = path; *p; p++)
                 if (*p == '\\')
@@ -267,16 +326,17 @@ static void run(Game *g, Uint32 now)
             if (a[0] < 0)
                 audio_stop_bgm();
             else
-                audio_play_bgm(a[0], 1);
+                audio_play_bgm(a[0], a[0] != 21);
             break;
         case OP_BGM_STOP:
             audio_stop_bgm();
             break;
         case OP_BGM_FADE:
-            break; /* TODO fade */
+            break; /* TODO: volume fade (0F a b) */
         case OP_LOAD_MAP:
-            ensure_field(g);
             if (!g->have_field) {
+                memset(f, 0, sizeof(*f));
+                f->script_mode = 1;
                 if (field_load(f, a[0], -1) == 0)
                     g->have_field = 1;
             } else {
@@ -288,29 +348,42 @@ static void run(Game *g, Uint32 now)
                 field_load_units(f, a[0]);
             break;
         case OP_CLEAR_SCENE:
-            if (g->have_field) {
-                f->stage.nunits = 0;
-            }
+        case OP_FIELD_UI:
+            if (g->have_field)
+                for (int k = 0; k < f->stage.nunits; k++) {
+                    Unit *u = &f->stage.units[k];
+                    if (!u->used)
+                        continue;
+                    if (!u->is_char) /* script sprites are freed */
+                        u->used = 0;
+                    else
+                        unit_refresh(u, now);
+                }
             break;
         case OP_SPAWN:
             if (g->have_field)
-                field_spawn(f, in->strs[0], a[0], a[1], a[2]);
+                field_spawn(f, in->strs[0], a[0], a[1] > 0 ? a[1] : 0, a[2] > 0 ? a[2] : 0);
             break;
         case OP_PLACE: {
-            Unit *u = g->have_field ? field_unit(f, a[0]) : NULL;
-            if (u) {
-                u->x = a[1];
-                u->y = a[2];
-                u->hidden = 0;
+            /* reuse the last spawned sprite */
+            const char *last = NULL;
+            for (int k = f->stage.nunits - 1; k >= 0 && g->have_field; k--)
+                if (f->stage.units[k].used && !f->stage.units[k].is_char) {
+                    last = f->stage.units[k].sprite;
+                    break;
+                }
+            if (last) {
+                char nm[32];
+                snprintf(nm, sizeof(nm), "%s", last);
+                field_spawn(f, nm, a[0], a[1] > 0 ? a[1] : 0, a[2] > 0 ? a[2] : 0);
             }
             break;
         }
         case OP_TELEPORT: {
-            Unit *u = g->have_field ? field_unit(f, a[0]) : NULL;
+            Unit *u = unit_of(g, a[0]);
             if (u) {
                 u->x = a[1];
                 u->y = a[2];
-                u->hidden = 0;
             }
             break;
         }
@@ -319,87 +392,96 @@ static void run(Game *g, Uint32 now)
                 field_remove(f, a[0]);
             break;
         case OP_ANIM: {
-            Unit *u = g->have_field ? field_unit(f, a[0]) : NULL;
-            if (u) {
-                const char *nm = in->strs[0];
-                int flags = APD_RUN;
-                if (nm[0] == '*') {
-                    nm++;
-                    flags |= APD_LOOP;
-                }
-                char up[32];
-                snprintf(up, sizeof(up), "%s", nm);
-                for (char *p = up; *p; p++)
-                    *p = (char)toupper((unsigned char)*p);
-                /* "f.talk" style names carry their own prefix */
-                if (up[0] && up[1] == '.' && (up[0] == 'F' || up[0] == 'B')) {
-                    int fc = up[0] == 'B' ? (u->facing == 1 || u->facing == 0 ? 3 : u->facing) : u->facing;
-                    (void)fc;
-                    int ai = apd_find_anim(u->apd, up);
-                    if (ai >= 0) {
-                        int fl = (u->facing == 1 || u->facing == 2) ? APD_HFLIP : 0;
-                        apd_play(&u->anim, u->apd, ai, flags | fl, now);
-                        snprintf(u->anim_base, sizeof(u->anim_base), "%s", up + 2);
-                    }
-                } else {
-                    unit_play(u, up, flags, now);
-                }
+            Unit *u = unit_of(g, a[0]);
+            if (!u || !u->apd)
+                break;
+            const char *nm = in->strs[0];
+            int flags = APD_RUN | (a[1] ? APD_HFLIP : 0);
+            if (nm[0] == '*') {
+                nm++;
+                flags |= APD_LOOP;
+            }
+            int ai = apd_find_anim(u->apd, nm);
+            if (ai >= 0) {
+                apd_play(&u->anim, u->apd, ai, flags, now);
+                u->anim_base[0] = 0;
+                u->hidden = 0;
             }
             break;
         }
         case OP_PATH: {
-            Unit *u = g->have_field ? field_unit(f, a[0]) : NULL;
+            Unit *u = unit_of(g, a[0]);
             if (u)
                 unit_start_path(u, in->strs[0], in->strs[1], now);
             break;
         }
         case OP_WAIT_UNIT: {
-            Unit *u = g->have_field ? field_unit(f, a[0]) : NULL;
-            if (u && unit_busy(u)) {
+            Unit *u = unit_of(g, a[0]);
+            if (!u)
+                break;
+            if (unit_busy(u)) {
                 g->wait = WAIT_UNIT;
                 g->wait_unit = a[0];
+                g->pc--; /* re-run when idle: then refresh */
+            } else {
+                unit_refresh(u, now);
             }
             break;
         }
         case OP_FACING: {
-            Unit *u = g->have_field ? field_unit(f, a[0]) : NULL;
+            Unit *u = unit_of(g, a[0]);
             if (u)
                 unit_set_facing(u, a[1], now);
             break;
         }
+        case OP_COPY_POS: { /* 25 A B: B turns to face A */
+            Unit *ua = unit_of(g, a[0]), *ub = unit_of(g, a[1]);
+            if (ua && ub)
+                face_toward(ua, ub, now);
+            break;
+        }
         case OP_SET_VARIANT: {
-            Unit *u = g->have_field ? field_unit(f, a[0]) : NULL;
-            if (u && in->nstrs)
-                unit_set_variant(f, u, in->strs[0][0], now);
+            Unit *u = unit_of(g, a[0]);
+            if (u && in->nstrs) {
+                if (u->is_char)
+                    unit_set_variant(f, u, in->strs[0][0], now);
+                else if (u->race < 0) {
+                    /* script sprite: CHAR_<race>? not known; ignore */
+                }
+            }
             break;
         }
         case OP_SCROLL_TILE:
-            if (g->have_field)
-                field_center_on(f, a[0], a[1]);
+            if (g->have_field) {
+                int wx, wy;
+                map_tile_world(f->map, a[0], a[1], &wx, &wy);
+                camera_center_world(g, wx, wy);
+            }
             break;
         case OP_SCROLL_UNIT: {
-            Unit *u = g->have_field ? field_unit(f, a[0]) : NULL;
-            if (u)
-                field_center_on(f, u->x, u->y);
+            Unit *u = unit_of(g, a[0]);
+            if (u) {
+                int wx, wy;
+                map_tile_world(f->map, u->x, u->y, &wx, &wy);
+                camera_center_world(g, wx, wy);
+            }
             break;
         }
         case OP_CAM_PAN:
             g->pan_dx = a[0];
             g->pan_dy = a[1];
-            g->pan_ticks = (a[0] || a[1]) ? -1 : 0; /* until stopped */
+            g->pan_period = a[4];
+            g->pan_has_target = (a[2] || a[3]) && g->have_field;
+            if (g->pan_has_target)
+                map_tile_world(f->map, a[2], a[3], &g->pan_tx, &g->pan_ty);
+            g->pan_prev_d2 = 0;
             g->pan_last = now;
             break;
         case OP_WAIT_PAN:
-            break;
-        case OP_COPY_POS: {
-            Unit *u = g->have_field ? field_unit(f, a[0]) : NULL;
-            Unit *v = g->have_field ? field_unit(f, a[1]) : NULL;
-            if (u && v) {
-                u->x = v->x;
-                u->y = v->y;
+            if (g->pan_period) {
+                g->wait = WAIT_PAN;
             }
             break;
-        }
         case OP_GOTO:
             jump(g, in->strs[0]);
             break;
@@ -453,6 +535,8 @@ static void run(Game *g, Uint32 now)
                 g->picture = video_to_argb(raw, -1);
                 SDL_SetSurfaceBlendMode(g->picture, SDL_BLENDMODE_NONE);
                 SDL_FreeSurface(raw);
+                g->brightness = 0;
+                start_fade(g, 256, a[0], now);
             }
             break;
         }
@@ -460,24 +544,46 @@ static void run(Game *g, Uint32 now)
             SDL_FreeSurface(g->picture);
             g->picture = NULL;
             break;
-        case OP_FS2_SPEAKER:
-            snprintf(g->dlg.speaker, sizeof(g->dlg.speaker), "%s", in->strs[0]);
+        case OP_16:
+            break; /* add items to party: inventory not implemented yet */
+        case OP_RESET:
+            g->reset_flag = 1;
+            memset(g->vars, 0, sizeof(g->vars));
             break;
         case OP_PLAYER_PHASE:
-            g->finished = 1;
-            snprintf(g->status, sizeof(g->status), "PLAYER_PHASE (battle starts)");
+            /* 0x40daca: refill, reset flags, start the battle */
+            if (g->have_field) {
+                for (int k = 0; k < BATTLE_SLOTS; k++) {
+                    Unit *u = &f->stage.units[k];
+                    if (!u->used)
+                        continue;
+                    u->hp = u->maxhp;
+                    u->mp = (int16_t)(u->maxmp / 2);
+                    if (u->state != ST_HIDDEN)
+                        u->state = 0;
+                    u->moved = u->acted = u->charged = 0;
+                }
+            }
+            if (!g->chain || !g->have_field) {
+                g->finished = 1;
+                snprintf(g->status, sizeof(g->status), "PLAYER_PHASE (battle starts)");
+                return;
+            }
+            g->mode = 1;
+            battle_start(g, now);
             return;
         case OP_END:
         case OP_END24:
-            if (g->sp > 0) {
-                g->pc = g->stack[--g->sp];
-                break;
+            if (g->chain && g->reset_flag) {
+                int next = g->event_no + 1;
+                fprintf(stderr, "event %d complete -> event %d begin\n", g->event_no, next);
+                if (game_run_event(g, next, "begin") == 0)
+                    return;
             }
             g->finished = 1;
-            snprintf(g->status, sizeof(g->status), "END");
+            snprintf(g->status, sizeof(g->status), g->reset_flag ? "END (next event)" : "END");
             return;
         default:
-            /* SYS, FIELD_UI, NOP, sprite offsets, etc.: not needed yet */
             break;
         }
     }
@@ -485,61 +591,94 @@ static void run(Game *g, Uint32 now)
 
 void game_click(Game *g)
 {
-    if (g->wait == WAIT_CLICK) {
+    if (g->wait == WAIT_CLICK)
         g->wait = WAIT_NONE;
-        dlg_clear_page(&g->dlg);
-    }
 }
 
 void game_update(Game *g, Uint32 now)
 {
-    /* fade: speed per 10 ms */
-    static Uint32 last;
-    if (!last)
-        last = now;
-    Uint32 dt = now - last;
-    last = now;
-    int steps = (int)(dt / 10) + 1;
-    for (int k = 0; k < steps; k++) {
-        if (g->brightness < g->fade_target)
-            g->brightness = SDL_min(g->fade_target, g->brightness + g->fade_speed);
-        else if (g->brightness > g->fade_target)
-            g->brightness = SDL_max(g->fade_target, g->brightness - g->fade_speed);
+    /* (1) fade */
+    if (g->brightness != g->fade_to) {
+        Uint32 el = now - g->fade_start;
+        if (!g->fade_ms || el >= g->fade_ms)
+            g->brightness = g->fade_to;
+        else
+            g->brightness = g->fade_from + (int)((long)(g->fade_to - g->fade_from) * (long)el / (long)g->fade_ms);
     }
-    if (g->pan_ticks && g->have_field) {
-        while (now - g->pan_last >= 16) {
+    /* (2) camera pan */
+    if (g->pan_period && g->have_field) {
+        while (g->pan_period && (Sint32)(now - (g->pan_last + (Uint32)g->pan_period)) > 0) {
+            int ox = g->field.scroll_x, oy = g->field.scroll_y;
             g->field.scroll_x += g->pan_dx;
             g->field.scroll_y += g->pan_dy;
-            g->pan_last += 16;
+            map_clamp_scroll(g->field.map, &g->field.scroll_x, &g->field.scroll_y);
+            g->pan_last += (Uint32)g->pan_period;
+            if (g->field.scroll_x == ox && g->field.scroll_y == oy)
+                g->pan_period = 0;
+            else if (g->pan_has_target) {
+                long cx = g->field.scroll_x + SCREEN_W / 2 - g->pan_tx;
+                long cy = g->field.scroll_y + SCREEN_H / 2 - g->pan_ty;
+                long d2 = cx * cx + cy * cy;
+                if (g->pan_prev_d2 && d2 > g->pan_prev_d2)
+                    g->pan_period = 0;
+                g->pan_prev_d2 = d2;
+            }
         }
-        map_clamp_scroll(g->field.map, &g->field.scroll_x, &g->field.scroll_y);
     }
     if (g->have_field)
         field_update(&g->field, now);
 
+    if (g->mode == 1) {
+        battle_update(g, now);
+        if (g->battle.state == BS_DONE) {
+            int won = g->battle.result > 0;
+            fprintf(stderr, "battle %s after %d turns\n", won ? "won" : "lost", g->battle.turn);
+            g->mode = 0;
+            field_hl_clear(&g->field);
+            g->field.cursor_on = 0;
+            g->field.script_mode = 1;
+            if (won)
+                game_run_event(g, g->event_no, "complete");
+            else
+                game_run_event(g, 99, "GAMEOVER");
+        }
+        return;
+    }
+
+    /* (3) Ctrl fast-forward / autoplay */
+    if (g->wait == WAIT_CLICK) {
+        if (g->fast)
+            game_click(g);
+        else if (g->autoplay && now - g->click_since > (Uint32)(audio_voice_playing() ? 2500 : 800))
+            game_click(g);
+    }
+    /* (4) waits */
     switch (g->wait) {
     case WAIT_TIME:
-        if ((Sint32)(now - g->wait_until) >= 0)
+        if (g->fast || (Sint32)(now - g->wait_until) >= 0)
             g->wait = WAIT_NONE;
         break;
+    case WAIT_FRAME:
+        g->wait = WAIT_NONE;
+        break;
     case WAIT_FX:
-        if (g->brightness == g->fade_target)
+        if (g->brightness == g->fade_to)
             g->wait = WAIT_NONE;
         break;
     case WAIT_UNIT: {
-        Unit *u = g->have_field ? field_unit(&g->field, g->wait_unit) : NULL;
+        Unit *u = unit_of(g, g->wait_unit);
         if (!u || !unit_busy(u))
-            g->wait = WAIT_NONE;
+            g->wait = WAIT_NONE; /* the op re-runs and refreshes */
         break;
     }
-    case WAIT_CLICK:
-        if (g->autoplay && now - g->click_since > (Uint32)(audio_voice_playing() ? 3000 : 700))
-            game_click(g);
+    case WAIT_PAN:
+        if (!g->pan_period)
+            g->wait = WAIT_NONE;
         break;
     default:
         break;
     }
-    if (g->script && !g->finished)
+    if (g->script && !g->finished && g->wait == WAIT_NONE)
         run(g, now);
 }
 
@@ -552,5 +691,7 @@ void game_draw(Game *g, SDL_Surface *dst, Uint32 now)
     } else if (g->have_field) {
         field_draw(&g->field, dst, now);
     }
-    dlg_draw(&g->dlg, dst);
+    if (g->mode == 1)
+        battle_draw(g, dst, now);
+    SDL_BlitSurface(g->ui, NULL, dst, NULL);
 }
