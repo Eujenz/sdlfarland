@@ -2,627 +2,118 @@
 
 Binary: `build_soak/farland.exe`, game dir `out/soak_fs`, command per event: `farland.exe out/soak_fs --event N --autoplay --max-ms 360000` with `FARLAND_TRACE=1`, process timeout 400 s, 4 in parallel.
 
-Counts: CRASH=51 (total 51)
+Counts: ok-battle=48, ok-end=3 (total 51)
 
 | event | result | wall (s) | game ms | last op (offset, op, sub, args) |
 |---|---|---|---|---|
-| 01 | CRASH | 0 | - | (no trace lines) |
-| 02 | CRASH | 0 | - | (no trace lines) |
-| 03 | CRASH | 0 | - | (no trace lines) |
-| 04 | CRASH | 0 | - | (no trace lines) |
-| 05 | CRASH | 0 | - | (no trace lines) |
-| 06 | CRASH | 0 | - | (no trace lines) |
-| 07 | CRASH | 0 | - | (no trace lines) |
-| 08 | CRASH | 0 | - | (no trace lines) |
-| 09 | CRASH | 0 | - | (no trace lines) |
-| 10 | CRASH | 0 | - | (no trace lines) |
-| 11 | CRASH | 0 | - | (no trace lines) |
-| 12 | CRASH | 0 | - | (no trace lines) |
-| 13 | CRASH | 0 | - | (no trace lines) |
-| 14 | CRASH | 0 | - | (no trace lines) |
-| 15 | CRASH | 0 | - | (no trace lines) |
-| 16 | CRASH | 0 | - | (no trace lines) |
-| 17 | CRASH | 0 | - | (no trace lines) |
-| 18 | CRASH | 0 | - | (no trace lines) |
-| 19 | CRASH | 0 | - | (no trace lines) |
-| 20 | CRASH | 0 | - | (no trace lines) |
-| 21 | CRASH | 0 | - | (no trace lines) |
-| 22 | CRASH | 0 | - | (no trace lines) |
-| 23 | CRASH | 0 | - | (no trace lines) |
-| 24 | CRASH | 0 | - | (no trace lines) |
-| 25 | CRASH | 0 | - | (no trace lines) |
-| 26 | CRASH | 0 | - | (no trace lines) |
-| 27 | CRASH | 0 | - | (no trace lines) |
-| 28 | CRASH | 0 | - | (no trace lines) |
-| 29 | CRASH | 0 | - | (no trace lines) |
-| 30 | CRASH | 0 | - | (no trace lines) |
-| 31 | CRASH | 0 | - | (no trace lines) |
-| 32 | CRASH | 0 | - | (no trace lines) |
-| 33 | CRASH | 0 | - | (no trace lines) |
-| 34 | CRASH | 0 | - | (no trace lines) |
-| 35 | CRASH | 0 | - | (no trace lines) |
-| 36 | CRASH | 0 | - | (no trace lines) |
-| 37 | CRASH | 0 | - | (no trace lines) |
-| 38 | CRASH | 0 | - | (no trace lines) |
-| 39 | CRASH | 0 | - | (no trace lines) |
-| 40 | CRASH | 0 | - | (no trace lines) |
-| 41 | CRASH | 0 | - | (no trace lines) |
-| 42 | CRASH | 0 | - | (no trace lines) |
-| 43 | CRASH | 0 | - | (no trace lines) |
-| 44 | CRASH | 0 | - | (no trace lines) |
-| 45 | CRASH | 0 | - | (no trace lines) |
-| 46 | CRASH | 0 | - | (no trace lines) |
-| 47 | CRASH | 0 | - | (no trace lines) |
-| 48 | CRASH | 0 | - | (no trace lines) |
-| 49 | CRASH | 0 | - | (no trace lines) |
-| 50 | CRASH | 0 | - | (no trace lines) |
-| 99 | CRASH | 0 | - | (no trace lines) |
+| 01 | ok-battle | 102 | 102117 | `0b40` op 1d sub 0 args 0 0 0 |
+| 02 | ok-battle | 279 | 278261 | `1d98` op 1d sub 0 args 0 0 0 |
+| 03 | ok-battle | 354 | 353159 | `2928` op 1d sub 0 args 0 0 0 |
+| 04 | ok-battle | 61 | 60487 | `05d0` op 1d sub 0 args 0 0 0 |
+| 05 | ok-battle | 163 | 162834 | `1129` op 1d sub 0 args 0 0 0 |
+| 06 | ok-battle | 62 | 62129 | `0812` op 1d sub 0 args 0 0 0 |
+| 07 | ok-battle | 19 | 18387 | `0202` op 1d sub 0 args 0 0 0 |
+| 08 | ok-battle | 36 | 35217 | `0428` op 1d sub 0 args 0 0 0 |
+| 09 | ok-battle | 39 | 38910 | `046e` op 1d sub 0 args 0 0 0 |
+| 10 | ok-battle | 298 | 298126 | `2403` op 1d sub 0 args 0 0 0 |
+| 11 | ok-battle | 132 | 131882 | `0e9e` op 1d sub 0 args 0 0 0 |
+| 12 | ok-battle | 11 | 10274 | `0181` op 1d sub 0 args 0 0 0 |
+| 13 | ok-battle | 108 | 107984 | `0dfb` op 1d sub 0 args 0 0 0 |
+| 14 | ok-battle | 359 | 358853 | `2aa1` op 1d sub 0 args 0 0 0 |
+| 15 | ok-battle | 170 | 169479 | `1068` op 1d sub 0 args 0 0 0 |
+| 16 | ok-battle | 233 | 232364 | `1a5d` op 1d sub 0 args 0 0 0 |
+| 17 | ok-battle | 72 | 71606 | `07b6` op 1d sub 0 args 0 0 0 |
+| 18 | ok-battle | 88 | 87877 | `095d` op 1d sub 0 args 0 0 0 |
+| 19 | ok-battle | 329 | 328400 | `239d` op 1d sub 0 args 0 0 0 |
+| 20 | ok-battle | 15 | 15056 | `0255` op 1d sub 0 args 0 0 0 |
+| 21 | ok-battle | 19 | 19154 | `029f` op 1d sub 0 args 0 0 0 |
+| 22 | ok-battle | 19 | 18812 | `0295` op 1d sub 0 args 0 0 0 |
+| 23 | ok-battle | 105 | 104824 | `0d5e` op 1d sub 0 args 0 0 0 |
+| 24 | ok-battle | 82 | 82187 | `0936` op 1d sub 0 args 0 0 0 |
+| 25 | ok-end | 69 | 68250 | `075e` op ff sub 0 args 0 0 0 |
+| 26 | ok-end | 79 | 79030 | `099e` op ff sub 0 args 0 0 0 |
+| 27 | ok-battle | 41 | 40393 | `0592` op 1d sub 0 args 0 0 0 |
+| 28 | ok-battle | 46 | 46060 | `043f` op 1d sub 0 args 0 0 0 |
+| 29 | ok-battle | 47 | 46568 | `05ed` op 1d sub 0 args 0 0 0 |
+| 30 | ok-battle | 11 | 11082 | `0169` op 1d sub 0 args 0 0 0 |
+| 31 | ok-battle | 2 | 2051 | `0039` op 1d sub 0 args 0 0 0 |
+| 32 | ok-battle | 2 | 2053 | `0036` op 1d sub 0 args 0 0 0 |
+| 33 | ok-battle | 2 | 2051 | `0036` op 1d sub 0 args 0 0 0 |
+| 34 | ok-battle | 2 | 2050 | `0036` op 1d sub 0 args 0 0 0 |
+| 35 | ok-battle | 2 | 2049 | `0036` op 1d sub 0 args 0 0 0 |
+| 36 | ok-battle | 2 | 2056 | `0036` op 1d sub 0 args 0 0 0 |
+| 37 | ok-battle | 2 | 2048 | `0036` op 1d sub 0 args 0 0 0 |
+| 38 | ok-battle | 2 | 2049 | `0036` op 1d sub 0 args 0 0 0 |
+| 39 | ok-battle | 2 | 2056 | `0036` op 1d sub 0 args 0 0 0 |
+| 40 | ok-battle | 2 | 2056 | `0036` op 1d sub 0 args 0 0 0 |
+| 41 | ok-battle | 2 | 2054 | `0036` op 1d sub 0 args 0 0 0 |
+| 42 | ok-battle | 2 | 2050 | `0036` op 1d sub 0 args 0 0 0 |
+| 43 | ok-battle | 2 | 2055 | `0036` op 1d sub 0 args 0 0 0 |
+| 44 | ok-battle | 2 | 2050 | `0036` op 1d sub 0 args 0 0 0 |
+| 45 | ok-battle | 2 | 2049 | `0036` op 1d sub 0 args 0 0 0 |
+| 46 | ok-battle | 2 | 2051 | `0036` op 1d sub 0 args 0 0 0 |
+| 47 | ok-battle | 2 | 2056 | `0036` op 1d sub 0 args 0 0 0 |
+| 48 | ok-battle | 2 | 2053 | `0036` op 1d sub 0 args 0 0 0 |
+| 49 | ok-battle | 2 | 2051 | `0036` op 1d sub 0 args 0 0 0 |
+| 50 | ok-end | 56 | 55534 | `0430` op ff sub 0 args 0 0 0 |
+| 99 | ok-battle | 65 | 64530 | `01b5` op 1d sub 0 args 0 0 0 |
 
 ## Failing events
 
-### event 01: CRASH
-
-- exit code: 3221225781, killed by runner: False, wall: 0 s
-- no trace lines at all; see log tail
-
-Log tail (last 5 trace lines plus status):
-
-```
-```
-
-### event 02: CRASH
-
-- exit code: 3221225781, killed by runner: False, wall: 0 s
-- no trace lines at all; see log tail
-
-Log tail (last 5 trace lines plus status):
-
-```
-```
-
-### event 03: CRASH
-
-- exit code: 3221225781, killed by runner: False, wall: 0 s
-- no trace lines at all; see log tail
-
-Log tail (last 5 trace lines plus status):
-
-```
-```
-
-### event 04: CRASH
-
-- exit code: 3221225781, killed by runner: False, wall: 0 s
-- no trace lines at all; see log tail
-
-Log tail (last 5 trace lines plus status):
-
-```
-```
-
-### event 05: CRASH
-
-- exit code: 3221225781, killed by runner: False, wall: 0 s
-- no trace lines at all; see log tail
-
-Log tail (last 5 trace lines plus status):
-
-```
-```
-
-### event 06: CRASH
-
-- exit code: 3221225781, killed by runner: False, wall: 0 s
-- no trace lines at all; see log tail
-
-Log tail (last 5 trace lines plus status):
-
-```
-```
-
-### event 07: CRASH
-
-- exit code: 3221225781, killed by runner: False, wall: 0 s
-- no trace lines at all; see log tail
-
-Log tail (last 5 trace lines plus status):
-
-```
-```
-
-### event 08: CRASH
-
-- exit code: 3221225781, killed by runner: False, wall: 0 s
-- no trace lines at all; see log tail
-
-Log tail (last 5 trace lines plus status):
-
-```
-```
-
-### event 09: CRASH
-
-- exit code: 3221225781, killed by runner: False, wall: 0 s
-- no trace lines at all; see log tail
-
-Log tail (last 5 trace lines plus status):
-
-```
-```
-
-### event 10: CRASH
-
-- exit code: 3221225781, killed by runner: False, wall: 0 s
-- no trace lines at all; see log tail
-
-Log tail (last 5 trace lines plus status):
-
-```
-```
-
-### event 11: CRASH
-
-- exit code: 3221225781, killed by runner: False, wall: 0 s
-- no trace lines at all; see log tail
-
-Log tail (last 5 trace lines plus status):
-
-```
-```
-
-### event 12: CRASH
-
-- exit code: 3221225781, killed by runner: False, wall: 0 s
-- no trace lines at all; see log tail
-
-Log tail (last 5 trace lines plus status):
-
-```
-```
-
-### event 13: CRASH
-
-- exit code: 3221225781, killed by runner: False, wall: 0 s
-- no trace lines at all; see log tail
-
-Log tail (last 5 trace lines plus status):
-
-```
-```
-
-### event 14: CRASH
-
-- exit code: 3221225781, killed by runner: False, wall: 0 s
-- no trace lines at all; see log tail
-
-Log tail (last 5 trace lines plus status):
-
-```
-```
-
-### event 15: CRASH
-
-- exit code: 3221225781, killed by runner: False, wall: 0 s
-- no trace lines at all; see log tail
-
-Log tail (last 5 trace lines plus status):
-
-```
-```
-
-### event 16: CRASH
-
-- exit code: 3221225781, killed by runner: False, wall: 0 s
-- no trace lines at all; see log tail
-
-Log tail (last 5 trace lines plus status):
-
-```
-```
-
-### event 17: CRASH
-
-- exit code: 3221225781, killed by runner: False, wall: 0 s
-- no trace lines at all; see log tail
-
-Log tail (last 5 trace lines plus status):
-
-```
-```
-
-### event 18: CRASH
-
-- exit code: 3221225781, killed by runner: False, wall: 0 s
-- no trace lines at all; see log tail
-
-Log tail (last 5 trace lines plus status):
-
-```
-```
-
-### event 19: CRASH
-
-- exit code: 3221225781, killed by runner: False, wall: 0 s
-- no trace lines at all; see log tail
-
-Log tail (last 5 trace lines plus status):
-
-```
-```
-
-### event 20: CRASH
-
-- exit code: 3221225781, killed by runner: False, wall: 0 s
-- no trace lines at all; see log tail
-
-Log tail (last 5 trace lines plus status):
-
-```
-```
-
-### event 21: CRASH
-
-- exit code: 3221225781, killed by runner: False, wall: 0 s
-- no trace lines at all; see log tail
-
-Log tail (last 5 trace lines plus status):
-
-```
-```
-
-### event 22: CRASH
-
-- exit code: 3221225781, killed by runner: False, wall: 0 s
-- no trace lines at all; see log tail
-
-Log tail (last 5 trace lines plus status):
-
-```
-```
-
-### event 23: CRASH
-
-- exit code: 3221225781, killed by runner: False, wall: 0 s
-- no trace lines at all; see log tail
-
-Log tail (last 5 trace lines plus status):
-
-```
-```
-
-### event 24: CRASH
-
-- exit code: 3221225781, killed by runner: False, wall: 0 s
-- no trace lines at all; see log tail
-
-Log tail (last 5 trace lines plus status):
-
-```
-```
-
-### event 25: CRASH
-
-- exit code: 3221225781, killed by runner: False, wall: 0 s
-- no trace lines at all; see log tail
-
-Log tail (last 5 trace lines plus status):
-
-```
-```
-
-### event 26: CRASH
-
-- exit code: 3221225781, killed by runner: False, wall: 0 s
-- no trace lines at all; see log tail
-
-Log tail (last 5 trace lines plus status):
-
-```
-```
-
-### event 27: CRASH
-
-- exit code: 3221225781, killed by runner: False, wall: 0 s
-- no trace lines at all; see log tail
-
-Log tail (last 5 trace lines plus status):
-
-```
-```
-
-### event 28: CRASH
-
-- exit code: 3221225781, killed by runner: False, wall: 0 s
-- no trace lines at all; see log tail
-
-Log tail (last 5 trace lines plus status):
-
-```
-```
-
-### event 29: CRASH
-
-- exit code: 3221225781, killed by runner: False, wall: 0 s
-- no trace lines at all; see log tail
-
-Log tail (last 5 trace lines plus status):
-
-```
-```
-
-### event 30: CRASH
-
-- exit code: 3221225781, killed by runner: False, wall: 0 s
-- no trace lines at all; see log tail
-
-Log tail (last 5 trace lines plus status):
-
-```
-```
-
-### event 31: CRASH
-
-- exit code: 3221225781, killed by runner: False, wall: 0 s
-- no trace lines at all; see log tail
-
-Log tail (last 5 trace lines plus status):
-
-```
-```
-
-### event 32: CRASH
-
-- exit code: 3221225781, killed by runner: False, wall: 0 s
-- no trace lines at all; see log tail
-
-Log tail (last 5 trace lines plus status):
-
-```
-```
-
-### event 33: CRASH
-
-- exit code: 3221225781, killed by runner: False, wall: 0 s
-- no trace lines at all; see log tail
-
-Log tail (last 5 trace lines plus status):
-
-```
-```
-
-### event 34: CRASH
-
-- exit code: 3221225781, killed by runner: False, wall: 0 s
-- no trace lines at all; see log tail
-
-Log tail (last 5 trace lines plus status):
-
-```
-```
-
-### event 35: CRASH
-
-- exit code: 3221225781, killed by runner: False, wall: 0 s
-- no trace lines at all; see log tail
-
-Log tail (last 5 trace lines plus status):
-
-```
-```
-
-### event 36: CRASH
-
-- exit code: 3221225781, killed by runner: False, wall: 0 s
-- no trace lines at all; see log tail
-
-Log tail (last 5 trace lines plus status):
-
-```
-```
-
-### event 37: CRASH
-
-- exit code: 3221225781, killed by runner: False, wall: 0 s
-- no trace lines at all; see log tail
-
-Log tail (last 5 trace lines plus status):
-
-```
-```
-
-### event 38: CRASH
-
-- exit code: 3221225781, killed by runner: False, wall: 0 s
-- no trace lines at all; see log tail
-
-Log tail (last 5 trace lines plus status):
-
-```
-```
-
-### event 39: CRASH
-
-- exit code: 3221225781, killed by runner: False, wall: 0 s
-- no trace lines at all; see log tail
-
-Log tail (last 5 trace lines plus status):
-
-```
-```
-
-### event 40: CRASH
-
-- exit code: 3221225781, killed by runner: False, wall: 0 s
-- no trace lines at all; see log tail
-
-Log tail (last 5 trace lines plus status):
-
-```
-```
-
-### event 41: CRASH
-
-- exit code: 3221225781, killed by runner: False, wall: 0 s
-- no trace lines at all; see log tail
-
-Log tail (last 5 trace lines plus status):
-
-```
-```
-
-### event 42: CRASH
-
-- exit code: 3221225781, killed by runner: False, wall: 0 s
-- no trace lines at all; see log tail
-
-Log tail (last 5 trace lines plus status):
-
-```
-```
-
-### event 43: CRASH
-
-- exit code: 3221225781, killed by runner: False, wall: 0 s
-- no trace lines at all; see log tail
-
-Log tail (last 5 trace lines plus status):
-
-```
-```
-
-### event 44: CRASH
-
-- exit code: 3221225781, killed by runner: False, wall: 0 s
-- no trace lines at all; see log tail
-
-Log tail (last 5 trace lines plus status):
-
-```
-```
-
-### event 45: CRASH
-
-- exit code: 3221225781, killed by runner: False, wall: 0 s
-- no trace lines at all; see log tail
-
-Log tail (last 5 trace lines plus status):
-
-```
-```
-
-### event 46: CRASH
-
-- exit code: 3221225781, killed by runner: False, wall: 0 s
-- no trace lines at all; see log tail
-
-Log tail (last 5 trace lines plus status):
-
-```
-```
-
-### event 47: CRASH
-
-- exit code: 3221225781, killed by runner: False, wall: 0 s
-- no trace lines at all; see log tail
-
-Log tail (last 5 trace lines plus status):
-
-```
-```
-
-### event 48: CRASH
-
-- exit code: 3221225781, killed by runner: False, wall: 0 s
-- no trace lines at all; see log tail
-
-Log tail (last 5 trace lines plus status):
-
-```
-```
-
-### event 49: CRASH
-
-- exit code: 3221225781, killed by runner: False, wall: 0 s
-- no trace lines at all; see log tail
-
-Log tail (last 5 trace lines plus status):
-
-```
-```
-
-### event 50: CRASH
-
-- exit code: 3221225781, killed by runner: False, wall: 0 s
-- no trace lines at all; see log tail
-
-Log tail (last 5 trace lines plus status):
-
-```
-```
-
-### event 99: CRASH
-
-- exit code: 3221225781, killed by runner: False, wall: 0 s
-- no trace lines at all; see log tail
-
-Log tail (last 5 trace lines plus status):
-
-```
-```
-
+None.
 ## Screenshots (20 s autoplay, `--shots out/soak/shotNN 5000`)
 
 | event | shots | dir |
 |---|---|---|
-| 01 | 0 | `out/soak/shot01` |
-| 02 | 0 | `out/soak/shot02` |
-| 03 | 0 | `out/soak/shot03` |
-| 04 | 0 | `out/soak/shot04` |
-| 05 | 0 | `out/soak/shot05` |
-| 06 | 0 | `out/soak/shot06` |
-| 07 | 0 | `out/soak/shot07` |
-| 08 | 0 | `out/soak/shot08` |
-| 09 | 0 | `out/soak/shot09` |
-| 10 | 0 | `out/soak/shot10` |
-| 11 | 0 | `out/soak/shot11` |
-| 12 | 0 | `out/soak/shot12` |
-| 13 | 0 | `out/soak/shot13` |
-| 14 | 0 | `out/soak/shot14` |
-| 15 | 0 | `out/soak/shot15` |
-| 16 | 0 | `out/soak/shot16` |
-| 17 | 0 | `out/soak/shot17` |
-| 18 | 0 | `out/soak/shot18` |
-| 19 | 0 | `out/soak/shot19` |
-| 20 | 0 | `out/soak/shot20` |
-| 21 | 0 | `out/soak/shot21` |
-| 22 | 0 | `out/soak/shot22` |
-| 23 | 0 | `out/soak/shot23` |
-| 24 | 0 | `out/soak/shot24` |
-| 25 | 0 | `out/soak/shot25` |
-| 26 | 0 | `out/soak/shot26` |
-| 27 | 0 | `out/soak/shot27` |
-| 28 | 0 | `out/soak/shot28` |
-| 29 | 0 | `out/soak/shot29` |
-| 30 | 0 | `out/soak/shot30` |
-| 31 | 0 | `out/soak/shot31` |
-| 32 | 0 | `out/soak/shot32` |
-| 33 | 0 | `out/soak/shot33` |
-| 34 | 0 | `out/soak/shot34` |
-| 35 | 0 | `out/soak/shot35` |
-| 36 | 0 | `out/soak/shot36` |
-| 37 | 0 | `out/soak/shot37` |
-| 38 | 0 | `out/soak/shot38` |
-| 39 | 0 | `out/soak/shot39` |
-| 40 | 0 | `out/soak/shot40` |
-| 41 | 0 | `out/soak/shot41` |
-| 42 | 0 | `out/soak/shot42` |
-| 43 | 0 | `out/soak/shot43` |
-| 44 | 0 | `out/soak/shot44` |
-| 45 | 0 | `out/soak/shot45` |
-| 46 | 0 | `out/soak/shot46` |
-| 47 | 0 | `out/soak/shot47` |
-| 48 | 0 | `out/soak/shot48` |
-| 49 | 0 | `out/soak/shot49` |
-| 50 | 0 | `out/soak/shot50` |
-| 99 | 0 | `out/soak/shot99` |
+| 01 | 4 | `out/soak/shot01` |
+| 02 | 4 | `out/soak/shot02` |
+| 03 | 4 | `out/soak/shot03` |
+| 04 | 4 | `out/soak/shot04` |
+| 05 | 4 | `out/soak/shot05` |
+| 06 | 4 | `out/soak/shot06` |
+| 07 | 4 | `out/soak/shot07` |
+| 08 | 4 | `out/soak/shot08` |
+| 09 | 5 | `out/soak/shot09` |
+| 10 | 4 | `out/soak/shot10` |
+| 11 | 4 | `out/soak/shot11` |
+| 12 | 3 | `out/soak/shot12` |
+| 13 | 4 | `out/soak/shot13` |
+| 14 | 4 | `out/soak/shot14` |
+| 15 | 4 | `out/soak/shot15` |
+| 16 | 4 | `out/soak/shot16` |
+| 17 | 4 | `out/soak/shot17` |
+| 18 | 4 | `out/soak/shot18` |
+| 19 | 5 | `out/soak/shot19` |
+| 20 | 4 | `out/soak/shot20` |
+| 21 | 4 | `out/soak/shot21` |
+| 22 | 4 | `out/soak/shot22` |
+| 23 | 5 | `out/soak/shot23` |
+| 24 | 4 | `out/soak/shot24` |
+| 25 | 5 | `out/soak/shot25` |
+| 26 | 5 | `out/soak/shot26` |
+| 27 | 4 | `out/soak/shot27` |
+| 28 | 4 | `out/soak/shot28` |
+| 29 | 4 | `out/soak/shot29` |
+| 30 | 3 | `out/soak/shot30` |
+| 31 | 1 | `out/soak/shot31` |
+| 32 | 1 | `out/soak/shot32` |
+| 33 | 1 | `out/soak/shot33` |
+| 34 | 1 | `out/soak/shot34` |
+| 35 | 1 | `out/soak/shot35` |
+| 36 | 1 | `out/soak/shot36` |
+| 37 | 1 | `out/soak/shot37` |
+| 38 | 1 | `out/soak/shot38` |
+| 39 | 1 | `out/soak/shot39` |
+| 40 | 1 | `out/soak/shot40` |
+| 41 | 1 | `out/soak/shot41` |
+| 42 | 1 | `out/soak/shot42` |
+| 43 | 1 | `out/soak/shot43` |
+| 44 | 1 | `out/soak/shot44` |
+| 45 | 1 | `out/soak/shot45` |
+| 46 | 1 | `out/soak/shot46` |
+| 47 | 1 | `out/soak/shot47` |
+| 48 | 1 | `out/soak/shot48` |
+| 49 | 1 | `out/soak/shot49` |
+| 50 | 5 | `out/soak/shot50` |
+| 99 | 4 | `out/soak/shot99` |
 
