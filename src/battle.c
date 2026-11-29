@@ -1837,6 +1837,7 @@ static void auto_party_plan(Game *g, Unit *u, AiPlan *p)
     p->dest_y = u->y;
     p->action = -1;
     p->face = -1;
+    p->target_x = p->target_y = 0;
     reach_free(&b->reach);
     reach_build(&b->reach, f->map, &f->stage, u);
 
@@ -1915,7 +1916,7 @@ static int plan_and_start(Game *g, Unit *u, int who, Uint32 now)
 {
     Battle *b = &g->battle;
     Field *f = &g->field;
-    AiPlan p;
+    AiPlan p = {0};
     if (who == 1) {
         auto_party_plan(g, u, &p);
     } else if (ai_plan(f->map, &f->stage, u, &p) != 0) {
