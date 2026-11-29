@@ -77,5 +77,22 @@
 #define UI_NONE "\xa1" "]" "\xb5" "L" "\xa1" "^" /* （無） */
 #define UI_ROSTER "\xa8" "\xa4" "\xa6" "\xe2" "\xa4" "@" "\xc4" "\xfd" /* 角色一覽 */
 #define UI_SHOP_TITLE "\xaa" "\xab" "\xab" "~" "\xa5" "\xd8" "\xbf" "\xfd" /* 物品目錄 */
+#define UI_OPT_TITLE "\xc0" "\xf4" "\xb9" "\xd2" "\xb3" "]" "\xa9" "w" /* 環境設定 */
+#define UI_OPT_MUSIC "\xa8" "\xcf" "\xa5" "\xce" "\xad" "\xb5" "\xb7" "\xbd" /* 使用音源 */
+#define UI_OPT_MUSIC_OFF "\xb5" "L" "\xad" "\xb5" "\xbc" "\xd6" /* 無音樂 */
+#define UI_OPT_SFX "\xae" "\xc4" "\xaa" "G" "\xad" "\xb5" /* 效果音 */
+#define UI_OPT_VOL_MASTER "\xa5" "D" "\xad" "\xb5" "\xb6" "q" /* 主音量 */
+#define UI_OPT_VOL_BGM "\xad" "\xb5" "\xbc" "\xd6" "\xad" "\xb5" "\xb6" "q" /* 音樂音量 */
+#define UI_OPT_VOL_VOICE "\xbb" "y" "\xad" "\xb5" "\xad" "\xb5" "\xb6" "q" /* 語音音量 */
+#define UI_OPT_VOL_SFX "\xae" "\xc4" "\xaa" "G" "\xad" "\xb5" "\xb6" "q" /* 效果音量 */
+#define UI_OPT_FULLSCREEN "\xa5" "\xfe" "\xb5" "e" "\xad" "\xb1" "\xc5" "\xe3" "\xa5" "\xdc" /* 全畫面顯示 */
+#define UI_OPT_SCALE "\xb5" "\xf8" "\xb5" "\xa1" "\xad" "\xbf" "\xb2" "v" /* 視窗倍率 */
+#define UI_OPT_SWAP "\xb1" "N" "\xa5" "\xaa" "\xc1" "\xe4" "\xa7" "\xef" "\xac" "\xb0" "\xa5" "k" "\xc1" "\xe4" /* 將左鍵改為右鍵 */
+#define UI_OPT_NOZOOM "\xa4" "\xa3" "\xb0" "\xf5" "\xa6" "\xe6" "\xc1" "Y" "\xa9" "\xf1" "\xb3" "B" "\xb2" "z" /* 不執行縮放處理 */
+#define UI_OPT_NOPAL "\xa4" "\xa3" "\xb0" "\xf5" "\xa6" "\xe6" "\xa6" "\xe2" "\xb1" "m" "\xae" "\xc4" "\xaa" "G" /* 不執行色彩效果 */
+#define UI_OPT_NOFX "\xa4" "\xa3" "\xb0" "\xf5" "\xa6" "\xe6" "\xaf" "S" "\xae" "\xed" "\xae" "\xc4" "\xaa" "G" /* 不執行特殊效果 */
+#define UI_OPT_SKIP_FRIEND "\xa4" "\xa3" "\xb0" "\xf5" "\xa6" "\xe6" "\xa7" "\xda" "\xa4" "\xe8" "\xbe" "\xd4" "\xb0" "\xab" "\xae" "\xc4" "\xaa" "G" /* 不執行我方戰鬥效果 */
+#define UI_OPT_SKIP_ENEMY "\xa4" "\xa3" "\xb0" "\xf5" "\xa6" "\xe6" "\xbc" "\xc4" "\xa4" "H" "\xbe" "\xd4" "\xb0" "\xab" "\xae" "\xc4" "\xaa" "G" /* 不執行敵人戰鬥效果 */
+#define UI_OPT_HINT "\xa4" "W" "\xa4" "U" "\xbf" "\xef" "\xbe" "\xdc" "\xa1" "@" "\xa5" "\xaa" "\xa5" "k" "\xbd" "\xd5" "\xbe" "\xe3" "\xa1" "@" "E" "s" "c" "\xa8" "\xfa" "\xae" "\xf8" /* 上下選擇　左右調整　Esc取消 */
 
 #endif

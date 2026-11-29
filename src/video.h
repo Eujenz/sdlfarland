@@ -11,6 +11,8 @@
 
 int video_init(const char *title, int scale);
 void video_shutdown(void);
+void video_set_fullscreen(int on);
+void video_set_scale(int scale);
 
 /* 32-bit ARGB screen surface the game draws into. */
 SDL_Surface *video_screen(void);

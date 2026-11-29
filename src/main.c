@@ -27,11 +27,37 @@
 #include "script.h"
 #include "text.h"
 #include "ui.h"
+#include "config.h"
+#include "options.h"
 #include "video.h"
 
 static int g_quit;
 static const char *g_shot;
 static int g_play, g_autobattle, g_load = -1;
+static Config g_cfg;
+static OptionsScreen *g_opt; /* F11 options screen */
+static int g_cur_bgm_device = -1;
+
+/* Apply settings live (options screen callback and at startup). */
+static void apply_cfg(const Config *c, void *ud)
+{
+    (void)ud;
+    audio_set_master_volume(c->master_volume / 100.f);
+    audio_set_bgm_volume(c->bgm_volume / 100.f);
+    audio_set_voice_volume(c->voice_volume / 100.f);
+    audio_set_sfx_volume(c->sfx ? c->sfx_volume / 100.f : 0.f);
+    video_set_fullscreen(c->fullscreen);
+    video_set_scale(c->window_scale);
+    if (c->music != g_cur_bgm_device) {
+        g_cur_bgm_device = c->music;
+        if (c->music == MUSIC_OFF)
+            audio_stop_bgm();
+        else if (c->music == MUSIC_CD && c->cd_image[0])
+            audio_set_cd_image(c->cd_image);
+        else
+            audio_set_cd_image(NULL);
+    }
+}
 
 static void run_event(int game_no, int event_no, const char *label, int autoplay, const char *shots_dir,
                       int shots_ms, int max_ms)
@@ -67,6 +93,25 @@ static void run_event(int game_no, int event_no, const char *label, int autoplay
         SDL_Event e;
         while (SDL_PollEvent(&e)) {
             Uint32 tnow = SDL_GetTicks();
+            if (g_opt && e.type != SDL_QUIT) {
+                options_event(g_opt, &e);
+                continue;
+            }
+            if (e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_F11 && !g.ui_screen) {
+                g_opt = options_open(&g_cfg, config_default_path(), apply_cfg, NULL);
+                continue;
+            }
+            if (e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_F4 && !g.ui_screen) {
+                g_cfg.fullscreen = !g_cfg.fullscreen;
+                apply_cfg(&g_cfg, NULL);
+                continue;
+            }
+            if (g_cfg.swap_mouse && (e.type == SDL_MOUSEBUTTONDOWN || e.type == SDL_MOUSEBUTTONUP)) {
+                if (e.button.button == SDL_BUTTON_LEFT)
+                    e.button.button = SDL_BUTTON_RIGHT;
+                else if (e.button.button == SDL_BUTTON_RIGHT)
+                    e.button.button = SDL_BUTTON_LEFT;
+            }
             if (g.ui_screen && e.type != SDL_QUIT) {
                 ui_event(g.ui_screen, &g, &e);
                 continue;
@@ -110,8 +155,19 @@ static void run_event(int game_no, int event_no, const char *label, int autoplay
         Uint32 now = SDL_GetTicks();
         const Uint8 *ks = SDL_GetKeyboardState(NULL);
         g.fast = ks[SDL_SCANCODE_LCTRL] || ks[SDL_SCANCODE_RCTRL];
-        game_update(&g, now);
+        if (g_opt) {
+            int r = 0;
+            options_update(g_opt, now);
+            if (options_done(g_opt, &r)) {
+                options_close(g_opt);
+                g_opt = NULL;
+            }
+        } else {
+            game_update(&g, now);
+        }
         game_draw(&g, scr, now);
+        if (g_opt)
+            options_draw(g_opt, scr, now);
         video_present(g.scene ? 256 : g.brightness); /* scenes fade themselves */
         audio_update();
         if (shots_dir && (Sint32)(now - next_shot) >= 0) {
@@ -250,7 +306,7 @@ static void run_stage_viewer(int map_no, int stage_no)
 
 int main(int argc, char **argv)
 {
-    const char *game_dir = ".";
+    const char *game_dir = NULL;
     int stage = -1, units = -1, decode_game = 0;
     int event = -1, autoplay = 0, game_no = 1, shots_ms = 500, max_ms = 0;
     const char *label = "begin", *shots_dir = NULL, *cue = NULL;
@@ -311,6 +367,20 @@ int main(int argc, char **argv)
         else
             game_dir = argv[a];
     }
+    /* settings: farland.cfg next to the exe, auto-detected game dir and CD
+     * image; command-line arguments override */
+    config_load(&g_cfg, config_default_path());
+    if (game_dir)
+        snprintf(g_cfg.game_dir, sizeof(g_cfg.game_dir), "%s", game_dir);
+    if (game_no == 2)
+        g_cfg.game = 2;
+    if (cue) {
+        snprintf(g_cfg.cd_image, sizeof(g_cfg.cd_image), "%s", cue);
+        g_cfg.music = MUSIC_CD;
+    }
+    config_autodetect(&g_cfg);
+    game_no = g_cfg.game;
+    game_dir = g_cfg.game_dir[0] ? g_cfg.game_dir : ".";
     if (res_init(game_dir) != 0) {
         fprintf(stderr, "bad game dir\n");
         return 1;
@@ -339,17 +409,16 @@ int main(int argc, char **argv)
         fprintf(stderr, "SDL_Init: %s\n", SDL_GetError());
         return 1;
     }
-    if (video_init("Farland Saga", 2) != 0) {
+    if (video_init(game_no == 2 ? "Farland Saga 2" : "Farland Saga", g_cfg.window_scale) != 0) {
         fprintf(stderr, "video_init: %s\n", SDL_GetError());
         SDL_Quit();
         return 1;
     }
 
     tables_load(game_no);
-    text_init(NULL);
+    text_init(g_cfg.font[0] ? g_cfg.font : NULL);
     audio_init();
-    if (cue)
-        audio_set_cd_image(cue);
+    apply_cfg(&g_cfg, NULL);
 
     if (event >= 0) {
         run_event(game_no, event, label, autoplay, shots_dir, shots_ms, max_ms);

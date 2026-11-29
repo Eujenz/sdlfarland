@@ -81,6 +81,24 @@ ITEMS = [
     ("UI_NONE", "（無）"),
     ("UI_ROSTER", "角色一覽"),
     ("UI_SHOP_TITLE", "物品目錄"),
+    # --- src/options.c (F11 settings) ---
+    ("UI_OPT_TITLE", "環境設定"),
+    ("UI_OPT_MUSIC", "使用音源"),
+    ("UI_OPT_MUSIC_OFF", "無音樂"),
+    ("UI_OPT_SFX", "效果音"),
+    ("UI_OPT_VOL_MASTER", "主音量"),
+    ("UI_OPT_VOL_BGM", "音樂音量"),
+    ("UI_OPT_VOL_VOICE", "語音音量"),
+    ("UI_OPT_VOL_SFX", "效果音量"),
+    ("UI_OPT_FULLSCREEN", "全畫面顯示"),
+    ("UI_OPT_SCALE", "視窗倍率"),
+    ("UI_OPT_SWAP", "將左鍵改為右鍵"),
+    ("UI_OPT_NOZOOM", "不執行縮放處理"),
+    ("UI_OPT_NOPAL", "不執行色彩效果"),
+    ("UI_OPT_NOFX", "不執行特殊效果"),
+    ("UI_OPT_SKIP_FRIEND", "不執行我方戰鬥效果"),
+    ("UI_OPT_SKIP_ENEMY", "不執行敵人戰鬥效果"),
+    ("UI_OPT_HINT", "上下選擇　左右調整　Esc取消"),
 ]
 
 

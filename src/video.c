@@ -31,6 +31,22 @@ int video_init(const char *title, int scale)
     return 0;
 }
 
+void video_set_fullscreen(int on)
+{
+    if (g_window)
+        SDL_SetWindowFullscreen(g_window, on ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0);
+}
+
+void video_set_scale(int scale)
+{
+    if (!g_window || scale < 1)
+        return;
+    if (SDL_GetWindowFlags(g_window) & SDL_WINDOW_FULLSCREEN_DESKTOP)
+        return;
+    SDL_SetWindowSize(g_window, SCREEN_W * scale, SCREEN_H * scale);
+    SDL_SetWindowPosition(g_window, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
+}
+
 void video_shutdown(void)
 {
     SDL_FreeSurface(g_screen);
