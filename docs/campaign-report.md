@@ -1,112 +1,146 @@
 # Campaign report (FS1 events 1-50, `--campaign`)
 
-Binary `build_soak/farland.exe`; per event: `farland.exe out/camp_fs_N --event N --autoplay --autobattle --max-ms 1400000` with `FARLAND_DEBUG=1`; runner timeout 1500 s; 3 in parallel. PASS = `event N complete -> event N+1 begin` seen (engine killed there).
+Binary `build_soak/farland.exe`; per event: `farland.exe out/camp_fs_N --event N --autoplay --autobattle --max-ms 1400000` with `FARLAND_DEBUG=1`; runner timeout 1500 s; 4 in parallel. PASS = `event N complete -> event N+1 begin` seen (engine killed there).
 
-Counts: END=3, LOST=2, PASS=42, STALEMATE=3 (total 50)
+Counts: END=3, PASS=45, STALEMATE=2 (total 50)
 
 | N | result | battle turns | duration (s) | notes |
 |---|---|---|---|---|
-| 01 | PASS | 10 | 223 | battle won |
-| 02 | PASS | 23 | 524 | battle won |
-| 03 | PASS | 25 | 538 | battle won |
-| 04 | LOST | 10 | 231 | battle lost |
-| 05 | PASS | 28 | 348 | battle won |
-| 06 | PASS | 13 | 252 | battle won |
-| 07 | PASS | 31 | 268 | battle won |
-| 08 | PASS | 15 | 396 | battle won |
-| 09 | PASS | 50 | 346 | battle won |
-| 10 | LOST | 12 | 546 | battle lost |
-| 11 | PASS | 14 | 342 | battle won |
-| 12 | PASS | 20 | 254 | battle won |
-| 13 | PASS | 18 | 411 | battle won |
-| 14 | PASS | 24 | 712 | battle won |
-| 15 | PASS | 6 | 353 | battle won |
-| 16 | PASS | 13 | 506 | battle won |
-| 17 | PASS | 22 | 476 | battle won |
-| 18 | PASS | 18 | 371 | battle won |
-| 19 | PASS | 20 | 603 | battle won |
-| 20 | PASS | 15 | 454 | battle won |
-| 21 | PASS | 15 | 281 | battle won |
-| 22 | PASS | 21 | 335 | battle won |
-| 23 | PASS | 23 | 426 | battle won |
-| 24 | PASS | 34 | 489 | battle won |
+| 01 | PASS | 12 | 272 | battle won |
+| 02 | PASS | 22 | 666 | battle won |
+| 03 | PASS | 14 | 463 | battle won |
+| 04 | PASS | 21 | 415 | battle won |
+| 05 | PASS | 23 | 445 | battle won |
+| 06 | PASS | 16 | 416 | battle won |
+| 07 | PASS | 25 | 474 | battle won |
+| 08 | PASS | 18 | 518 | battle won |
+| 09 | STALEMATE | 60 | 641 | battle lost |
+| 10 | PASS | 29 | 721 | battle won |
+| 11 | PASS | 15 | 472 | battle won |
+| 12 | PASS | 23 | 597 | battle won |
+| 13 | PASS | 49 | 1098 | battle won |
+| 14 | STALEMATE | 60 | 1079 | battle lost |
+| 15 | PASS | 7 | 381 | battle won |
+| 16 | PASS | 14 | 622 | battle won |
+| 17 | PASS | 22 | 697 | battle won |
+| 18 | PASS | 17 | 363 | battle won |
+| 19 | PASS | 11 | 544 | battle won |
+| 20 | PASS | 32 | 585 | battle won |
+| 21 | PASS | 14 | 298 | battle won |
+| 22 | PASS | 24 | 578 | battle won |
+| 23 | PASS | 26 | 649 | battle won |
+| 24 | PASS | 36 | 1037 | battle won |
 | 25 | END | - | 69 | ended without RESET (expected for story-arc end) |
 | 26 | END | - | 239 | ended without RESET (expected for story-arc end) |
-| 27 | PASS | 29 | 555 | battle won |
-| 28 | STALEMATE | 60 | 860 | battle lost |
-| 29 | PASS | 8 | 225 | battle won |
-| 30 | PASS | 2 | 83 | battle won |
-| 31 | PASS | 4 | 96 | battle won |
-| 32 | PASS | 2 | 49 | battle won |
-| 33 | PASS | 4 | 86 | battle won |
-| 34 | PASS | 3 | 59 | battle won |
-| 35 | PASS | 3 | 69 | battle won |
-| 36 | PASS | 4 | 115 | battle won |
-| 37 | PASS | 13 | 244 | battle won |
-| 38 | PASS | 4 | 88 | battle won |
-| 39 | PASS | 57 | 494 | battle won |
-| 40 | PASS | 4 | 87 | battle won |
-| 41 | PASS | 3 | 107 | battle won |
-| 42 | PASS | 8 | 208 | battle won |
-| 43 | PASS | 8 | 153 | battle won |
-| 44 | STALEMATE | 60 | 1124 | battle lost |
-| 45 | PASS | 4 | 107 | battle won |
-| 46 | PASS | 7 | 179 | battle won |
-| 47 | PASS | 5 | 156 | battle won |
-| 48 | STALEMATE | 60 | 404 | battle lost |
-| 49 | PASS | 5 | 116 | battle won |
+| 27 | PASS | 10 | 347 | battle won |
+| 28 | PASS | 32 | 623 | battle won |
+| 29 | PASS | 9 | 298 | battle won |
+| 30 | PASS | 1 | 53 | battle won |
+| 31 | PASS | 1 | 23 | battle won |
+| 32 | PASS | 1 | 25 | battle won |
+| 33 | PASS | 2 | 43 | battle won |
+| 34 | PASS | 1 | 26 | battle won |
+| 35 | PASS | 1 | 25 | battle won |
+| 36 | PASS | 1 | 30 | battle won |
+| 37 | PASS | 2 | 49 | battle won |
+| 38 | PASS | 1 | 36 | battle won |
+| 39 | PASS | 2 | 67 | battle won |
+| 40 | PASS | 1 | 34 | battle won |
+| 41 | PASS | 1 | 20 | battle won |
+| 42 | PASS | 2 | 48 | battle won |
+| 43 | PASS | 2 | 47 | battle won |
+| 44 | PASS | 2 | 63 | battle won |
+| 45 | PASS | 2 | 44 | battle won |
+| 46 | PASS | 3 | 89 | battle won |
+| 47 | PASS | 2 | 49 | battle won |
+| 48 | PASS | 1 | 36 | battle won |
+| 49 | PASS | 3 | 103 | battle won |
 | 50 | END | - | 56 | ended without RESET (expected for story-arc end) |
 
 ## Non-PASS events
 
-### event 04: LOST
+### event 09: STALEMATE
 
-- exit code: 0, runner kill: no, duration: 231 s
-- full log: `out/campaign/ev04.log`
+- exit code: 0, runner kill: no, duration: 641 s
+- full log: `out/campaign/ev09.log`
+- remaining units at stalemate:
+
+```
+  slot 18 id 10 race 19 mode 3 state 0 hp 59 at (11,32) hidden 0
+  slot 22 id 10 race 36 mode 2 state 0 hp 103 at (19,22) hidden 0
+  slot 23 id 10 race 36 mode 2 state 0 hp 103 at (15,27) hidden 0
+  slot 25 id 10 race 48 mode 2 state 0 hp 99 at (16,22) hidden 0
+  slot 26 id 10 race 48 mode 3 state 0 hp 104 at (17,32) hidden 0
+  slot 27 id 10 race 48 mode 3 state 0 hp 98 at (13,32) hidden 0
+  slot 28 id 15 race 55 mode 2 state 0 hp 154 at (7,28) hidden 0
+  party id 1 hp 66 state 0 at (22,15)
+  party id 2 hp 57 state 0 at (18,35)
+  party id 4 hp 74 state 0 at (16,13)
+  party id 6 hp 75 state 0 at (21,37)
+  party id 5 hp 63 state 0 at (23,33)
+  party id 3 hp 48 state 0 at (24,32)
+  party id 8 hp 52 state 0 at (19,13)
+  party id 9 hp 60 state 0 at (18,38)
+```
 
 Log tail (last 15 lines):
 
 ```
-ai unit 4 (mode 0, 24,5 m0 a0 hp2): dest 21,6 nd 4 action -1 -> 45,64
-ai unit 4 (mode 0, 21,6 m1 a0 hp2): dest 21,6 nd 0 action -1 -> 45,64
-ai unit 10 (mode 2, 23,20 m0 a0 hp41): dest 23,20 nd 0 action 0 -> 23,19
-attack: #56 screen 320,240 unit 10 at (23,20) -> (23,19) facing 3 anim B.ATTACK1 CHAR_21B flip 0 dash 0 hits 2 [200ms tag2] [300ms tag2]
-ai unit 10 (mode 2, 23,20 m0 a1 hp41): dest 19,23 nd 7 action -1 -> 0,0
-ai unit 10 (mode 2, 20,8 m0 a0 hp14): dest 20,8 nd 0 action 0 -> 21,6
-attack: #57 screen 320,64 unit 10 at (20,8) -> (21,6) facing 3 anim B.ATTACK1 CHAR_19B flip 0 dash 0 hits 1 [900ms tag1]
-ai unit 10 (mode 2, 20,8 m0 a1 hp14): dest 20,8 nd 0 action -1 -> 0,0
-ai unit 10 (mode 4, 16,17 m0 a0 hp38): dest 17,17 nd 1 action -1 -> 0,0
-ai unit 10 (mode 4, 17,17 m1 a0 hp38): dest 17,17 nd 0 action -1 -> 0,0
-ai unit 10 (mode 2, 21,21 m0 a0 hp28): dest 22,19 nd 3 action 0 -> 23,19
-attack: #58 screen 416,224 unit 10 at (22,19) -> (23,19) facing 1 anim F.ATTACK1 CHAR_18B flip 1 dash 0 hits 1 [200ms tag1]
-battle lost after 10 turns
+  slot 25 id 10 race 48 mode 2 state 0 hp 99 at (16,22) hidden 0
+  slot 26 id 10 race 48 mode 3 state 0 hp 104 at (17,32) hidden 0
+  slot 27 id 10 race 48 mode 3 state 0 hp 98 at (13,32) hidden 0
+  slot 28 id 15 race 55 mode 2 state 0 hp 154 at (7,28) hidden 0
+  party id 1 hp 66 state 0 at (22,15)
+  party id 2 hp 57 state 0 at (18,35)
+  party id 4 hp 74 state 0 at (16,13)
+  party id 6 hp 75 state 0 at (21,37)
+  party id 5 hp 63 state 0 at (23,33)
+  party id 3 hp 48 state 0 at (24,32)
+  party id 8 hp 52 state 0 at (19,13)
+  party id 9 hp 60 state 0 at (18,38)
+battle lost after 61 turns
 audio: MIDI MIDI/BGM14_GS.MID
-event 4 finished: END (230510 ms)
+event 9 finished: END (640895 ms)
 ```
 
-### event 10: LOST
+### event 14: STALEMATE
 
-- exit code: 0, runner kill: no, duration: 546 s
-- full log: `out/campaign/ev10.log`
+- exit code: 0, runner kill: no, duration: 1079 s
+- full log: `out/campaign/ev14.log`
+- remaining units at stalemate:
+
+```
+  slot 23 id 10 race 48 mode 2 state 0 hp 137 at (10,20) hidden 0
+  slot 24 id 10 race 40 mode 2 state 0 hp 152 at (5,19) hidden 0
+  party id 1 hp 86 state 0 at (18,16)
+  party id 2 hp 70 state 0 at (15,21)
+  party id 4 hp 94 state 0 at (14,16)
+  party id 6 hp 93 state 0 at (20,21)
+  party id 5 hp 83 state 0 at (19,22)
+  party id 3 hp 63 state 0 at (17,15)
+  party id 8 hp 72 state 0 at (16,15)
+  party id 9 hp 76 state 0 at (17,16)
+  party id 7 hp 67 state 0 at (18,17)
+```
 
 Log tail (last 15 lines):
 
 ```
-ai unit 10 (mode 2, 22,33 m0 a0 hp88): dest 22,33 nd 0 action -1 -> 0,0
-ai unit 10 (mode 2, 23,43 m0 a0 hp79): dest 23,43 nd 0 action -1 -> 0,0
-ai unit 10 (mode 2, 24,46 m0 a0 hp80): dest 24,46 nd 0 action -1 -> 0,0
-ai unit 99 (mode 2, 22,44 m0 a0 hp103): dest 22,44 nd 0 action -1 -> 0,0
-save slot 31: ok
-ai unit 1 (mode 0, 41,25 m0 a0 hp3): dest 43,25 nd 2 action 0 -> 43,26
-attack: #69 screen 448,272 unit 1 at (43,25) -> (43,26) facing 0 anim F.ATTACK2 CHAR_00B flip 0 dash 0 hits 2 [200ms tag1] [900ms tag1]
-ai unit 10 (mode 2, 41,35 m0 a0 hp62): dest 41,35 nd 0 action -1 -> 0,0
-ai unit 10 (mode 2, 43,32 m0 a0 hp66): dest 43,32 nd 0 action -1 -> 0,0
-ai unit 10 (mode 2, 38,30 m0 a0 hp3): dest 38,30 nd 0 action -1 -> 0,0
-ai unit 10 (mode 2, 43,26 m0 a0 hp1): dest 43,26 nd 0 action 0 -> 43,25
-attack: #70 screen 416,288 unit 10 at (43,26) -> (43,25) facing 3 anim B.ATTACK1 CHAR_58B flip 0 dash 0 hits 1 [2600ms tag1]
-battle lost after 12 turns
+autobattle: stalemate after 60 turns; remaining enemy-side units:
+  slot 23 id 10 race 48 mode 2 state 0 hp 137 at (10,20) hidden 0
+  slot 24 id 10 race 40 mode 2 state 0 hp 152 at (5,19) hidden 0
+  party id 1 hp 86 state 0 at (18,16)
+  party id 2 hp 70 state 0 at (15,21)
+  party id 4 hp 94 state 0 at (14,16)
+  party id 6 hp 93 state 0 at (20,21)
+  party id 5 hp 83 state 0 at (19,22)
+  party id 3 hp 63 state 0 at (17,15)
+  party id 8 hp 72 state 0 at (16,15)
+  party id 9 hp 76 state 0 at (17,16)
+  party id 7 hp 67 state 0 at (18,17)
+battle lost after 61 turns
 audio: MIDI MIDI/BGM14_GS.MID
-event 10 finished: END (545774 ms)
+event 14 finished: END (1078354 ms)
 ```
 
 ### event 25: END
@@ -131,7 +165,7 @@ unit id=26 race=71 at (16,17) CHAR_71A anim=STAND
 unit id=27 race=72 at (16,21) CHAR_72A anim=STAND
 unit id=25 race=66 at (17,19) CHAR_66A anim=STAND
 save slot 30: ok
-event 25 finished: END (68292 ms)
+event 25 finished: END (68241 ms)
 ```
 
 ### event 26: END
@@ -156,143 +190,7 @@ unit id=3 race=4 at (18,23) CHAR_04V anim=SET
 unit id=8 race=14 at (17,20) CHAR_14V anim=SET
 unit id=9 race=16 at (18,19) CHAR_16V anim=SET
 audio: MIDI MIDI/BGM22_GS.MID
-event 26 finished: END (238818 ms)
-```
-
-### event 28: STALEMATE
-
-- exit code: 0, runner kill: no, duration: 860 s
-- full log: `out/campaign/ev28.log`
-- remaining units at stalemate:
-
-```
-  slot 10 id 10 race 57 mode 4 state 0 hp 165 at (29,20) hidden 0
-  slot 11 id 10 race 28 mode 4 state 0 hp 66 at (30,20) hidden 0
-  slot 12 id 10 race 46 mode 4 state 0 hp 100 at (25,21) hidden 0
-  slot 14 id 10 race 42 mode 4 state 0 hp 162 at (30,22) hidden 0
-  slot 15 id 10 race 40 mode 4 state 0 hp 241 at (27,23) hidden 0
-  slot 16 id 10 race 57 mode 2 state 0 hp 156 at (20,27) hidden 0
-  slot 17 id 10 race 57 mode 2 state 0 hp 170 at (28,28) hidden 0
-  slot 18 id 10 race 57 mode 2 state 0 hp 166 at (16,32) hidden 0
-  slot 19 id 10 race 28 mode 2 state 0 hp 136 at (20,35) hidden 0
-  slot 20 id 10 race 28 mode 2 state 0 hp 137 at (26,32) hidden 0
-  slot 21 id 10 race 40 mode 2 state 0 hp 196 at (18,24) hidden 0
-  slot 22 id 10 race 40 mode 2 state 0 hp 239 at (23,27) hidden 0
-  slot 23 id 10 race 46 mode 2 state 0 hp 172 at (24,36) hidden 0
-  party id 1 hp 0 state 1 at (25,20)
-  party id 2 hp 0 state 1 at (20,25)
-  party id 4 hp 25 state 0 at (18,23)
-  party id 6 hp 86 state 0 at (22,21)
-  party id 5 hp 0 state 1 at (21,24)
-  party id 3 hp 69 state 0 at (20,26)
-  party id 8 hp 76 state 0 at (23,20)
-  party id 9 hp 80 state 0 at (30,21)
-  party id 7 hp 74 state 0 at (26,21)
-```
-
-Log tail (last 15 lines):
-
-```
-  slot 21 id 10 race 40 mode 2 state 0 hp 196 at (18,24) hidden 0
-  slot 22 id 10 race 40 mode 2 state 0 hp 239 at (23,27) hidden 0
-  slot 23 id 10 race 46 mode 2 state 0 hp 172 at (24,36) hidden 0
-  party id 1 hp 0 state 1 at (25,20)
-  party id 2 hp 0 state 1 at (20,25)
-  party id 4 hp 25 state 0 at (18,23)
-  party id 6 hp 86 state 0 at (22,21)
-  party id 5 hp 0 state 1 at (21,24)
-  party id 3 hp 69 state 0 at (20,26)
-  party id 8 hp 76 state 0 at (23,20)
-  party id 9 hp 80 state 0 at (30,21)
-  party id 7 hp 74 state 0 at (26,21)
-battle lost after 61 turns
-audio: MIDI MIDI/BGM14_GS.MID
-event 28 finished: END (859457 ms)
-```
-
-### event 44: STALEMATE
-
-- exit code: 0, runner kill: no, duration: 1124 s
-- full log: `out/campaign/ev44.log`
-- remaining units at stalemate:
-
-```
-  slot 10 id 10 race 45 mode 2 state 0 hp 2 at (17,26) hidden 0
-  slot 11 id 10 race 45 mode 2 state 0 hp 164 at (12,17) hidden 0
-  slot 12 id 10 race 45 mode 2 state 0 hp 102 at (12,27) hidden 0
-  slot 13 id 10 race 45 mode 2 state 0 hp 41 at (14,17) hidden 0
-  party id 1 hp 0 state 1 at (17,25)
-  party id 2 hp 36 state 0 at (16,26)
-  party id 4 hp 74 state 0 at (12,26)
-  party id 6 hp 166 state 0 at (17,23)
-  party id 5 hp 17 state 0 at (14,16)
-  party id 3 hp 126 state 0 at (13,17)
-  party id 8 hp 156 state 0 at (15,21)
-  party id 9 hp 0 state 1 at (11,17)
-  party id 7 hp 106 state 0 at (14,18)
-```
-
-Log tail (last 15 lines):
-
-```
-  slot 11 id 10 race 45 mode 2 state 0 hp 164 at (12,17) hidden 0
-  slot 12 id 10 race 45 mode 2 state 0 hp 102 at (12,27) hidden 0
-  slot 13 id 10 race 45 mode 2 state 0 hp 41 at (14,17) hidden 0
-  party id 1 hp 0 state 1 at (17,25)
-  party id 2 hp 36 state 0 at (16,26)
-  party id 4 hp 74 state 0 at (12,26)
-  party id 6 hp 166 state 0 at (17,23)
-  party id 5 hp 17 state 0 at (14,16)
-  party id 3 hp 126 state 0 at (13,17)
-  party id 8 hp 156 state 0 at (15,21)
-  party id 9 hp 0 state 1 at (11,17)
-  party id 7 hp 106 state 0 at (14,18)
-battle lost after 61 turns
-audio: MIDI MIDI/BGM14_GS.MID
-event 44 finished: END (1123937 ms)
-```
-
-### event 48: STALEMATE
-
-- exit code: 0, runner kill: no, duration: 404 s
-- full log: `out/campaign/ev48.log`
-- remaining units at stalemate:
-
-```
-  slot 14 id 10 race 27 mode 2 state 0 hp 115 at (12,19) hidden 0
-  slot 17 id 10 race 41 mode 2 state 0 hp 167 at (13,22) hidden 0
-  slot 18 id 10 race 28 mode 2 state 0 hp 165 at (11,27) hidden 0
-  slot 20 id 10 race 28 mode 2 state 0 hp 176 at (14,17) hidden 0
-  slot 21 id 10 race 46 mode 2 state 0 hp 227 at (16,18) hidden 0
-  party id 1 hp 0 state 1 at (18,21)
-  party id 2 hp 0 state 1 at (15,24)
-  party id 4 hp 0 state 1 at (11,16)
-  party id 6 hp 179 state 0 at (16,21)
-  party id 5 hp 0 state 1 at (11,20)
-  party id 3 hp 0 state 1 at (13,16)
-  party id 8 hp 167 state 0 at (16,19)
-  party id 9 hp 0 state 1 at (13,24)
-  party id 7 hp 0 state 1 at (12,18)
-```
-
-Log tail (last 15 lines):
-
-```
-  slot 18 id 10 race 28 mode 2 state 0 hp 165 at (11,27) hidden 0
-  slot 20 id 10 race 28 mode 2 state 0 hp 176 at (14,17) hidden 0
-  slot 21 id 10 race 46 mode 2 state 0 hp 227 at (16,18) hidden 0
-  party id 1 hp 0 state 1 at (18,21)
-  party id 2 hp 0 state 1 at (15,24)
-  party id 4 hp 0 state 1 at (11,16)
-  party id 6 hp 179 state 0 at (16,21)
-  party id 5 hp 0 state 1 at (11,20)
-  party id 3 hp 0 state 1 at (13,16)
-  party id 8 hp 167 state 0 at (16,19)
-  party id 9 hp 0 state 1 at (13,24)
-  party id 7 hp 0 state 1 at (12,18)
-battle lost after 61 turns
-audio: MIDI MIDI/BGM14_GS.MID
-event 48 finished: END (403711 ms)
+event 26 finished: END (238642 ms)
 ```
 
 ### event 50: END
@@ -317,6 +215,6 @@ unit id=10 race=65 at (18,26) CHAR_65A anim=STAND
 unit id=10 race=65 at (19,21) CHAR_65A anim=STAND
 unit id=12 race=67 at (18,23) CHAR_67V anim=SET
 save slot 30: ok
-event 50 finished: END (55592 ms)
+event 50 finished: END (55675 ms)
 ```
 
