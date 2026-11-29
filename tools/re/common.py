@@ -1,6 +1,8 @@
 import pefile, re, sys, struct
 from capstone import *
-EXE = r"C:\Users\USER\Documents\Farland Saga\gamedata\FS\FS.EXE"
+import os
+# Set FS_EXE to analyse the FS2 executable instead of FS1.
+EXE = os.environ.get("FS_EXE", r"C:\Users\USER\Documents\Farland Saga\gamedata\FS\FS.EXE")
 def load(path=EXE):
     pe = pefile.PE(path)
     return pe
