@@ -1739,7 +1739,7 @@ static int auto_tile_free(Game *g, const Unit *u, int x, int y)
     return !o || o == u || o->mode == 7;
 }
 
-static int g_last_fight_turn; /* turn of the last attack/cast by either side (harness only) */
+static int g_last_fight_turn; /* turn the enemy side last lost meaningful hp (harness only) */
 
 /* BFS distance (in steps) from every tile to the nearest tile from which the party unit could
  * attack; -1 = unreachable. Dead units block movement for good (FS.EXE 0x4372e2 / 0x4374eb do
@@ -1935,8 +1935,21 @@ static int plan_and_start(Game *g, Unit *u, int who, Uint32 now)
         fprintf(stderr, "ai unit %d (mode %d, %d,%d m%d a%d hp%d): dest %d,%d nd %d action %d -> %d,%d\n", u->id,
                 u->mode, u->x, u->y, u->moved, u->acted, u->hp, p.dest_x, p.dest_y, nd, p.action, p.target_x,
                 p.target_y);
-    if (p.action >= 0 && p.action < 1000)
-        g_last_fight_turn = b->turn;
+    if (who == 1) {
+        /* progress = the enemy side's total hp dropped meaningfully; enemy guards that keep casting
+         * at the party, healing and 1-point chip damage must not keep the harness careful forever */
+        static int min_ehp = 1 << 30;
+        int ehp = 0;
+        for (int k = PARTY_SLOTS; k < BATTLE_SLOTS; k++)
+            if (hostile_alive(u, &f->stage.units[k]))
+                ehp += f->stage.units[k].hp;
+        if (ehp > min_ehp || b->turn <= 1)
+            min_ehp = ehp;
+        if (ehp + 10 <= min_ehp) {
+            min_ehp = ehp;
+            g_last_fight_turn = b->turn;
+        }
+    }
     if (p.action < 0 && nd == 0) {
         if (p.face >= 0 && p.face <= 3)
             u->facing = (int16_t)p.face;
