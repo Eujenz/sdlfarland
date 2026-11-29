@@ -202,6 +202,7 @@ static void finish_action(Game *g, Uint32 now)
 /* ---------------------------------------------------------------------- */
 
 static int g_act_seq; /* debug: number of the running attack / cast (FARLAND_ATKSHOTS file names) */
+static int g_spell_used[128]; /* test aid: casts per spell id (FARLAND_SUPPORT rotation) */
 
 static int no_flip_race(int race) { return race == 66 || race == 71 || race == 72; }
 
@@ -421,6 +422,7 @@ static void fx_add(Battle *b, const Apd *e, int anim, int layer, int x, int y, i
 {
     if (b->nfx >= (int)(sizeof(b->fx) / sizeof(b->fx[0])) || anim < 0)
         return;
+    b->fx[b->nfx].screen = 0;
     b->fx[b->nfx].x = x;
     b->fx[b->nfx].y = y;
     b->fx[b->nfx].layer = layer;
@@ -431,6 +433,21 @@ static void fx_add(Battle *b, const Apd *e, int anim, int layer, int x, int y, i
     memset(&b->fx[b->nfx].pl, 0, sizeof(b->fx[0].pl));
     b->fx[b->nfx].pl.anim = -1;
     b->nfx++;
+}
+
+/* scattered screen-space sprite (FS.EXE 0x41be43 rocks, 0x41bd0e stars): random position on the screen */
+static void fx_add_screen(Battle *b, const Apd *e, int anim, int x, int y, int delay)
+{
+    fx_add(b, e, anim, 1, x, y, delay);
+    if (b->nfx > 0 && b->fx[b->nfx - 1].x == x && b->fx[b->nfx - 1].y == y && b->fx[b->nfx - 1].apd == e)
+        b->fx[b->nfx - 1].screen = 1;
+}
+
+static uint32_t fx_rand(int n)
+{
+    static uint32_t s = 12345;
+    s = s * 1103515245u + 12345u;
+    return (s >> 8) % (uint32_t)n; /* presentation only: leaves the game RNG alone */
 }
 
 static int fx_busy(const Battle *b)
@@ -511,6 +528,7 @@ static void act_update(Game *g, Uint32 now)
             int cost = magic_w(b->act.action, 0x16);
             if (cost > 0)
                 u->mp = (int16_t)(u->mp - cost);
+            g_spell_used[b->act.action & 127]++;
         }
         if (b->act.action >= 1000)
             game_inventory_take(g, b->act.action - 1000);
@@ -592,6 +610,7 @@ static void act_update(Game *g, Uint32 now)
              * and then holds CAST<k>B while the effect sprites run; the effects start when the
              * 'A' pose has finished. Items (pseudo spells 67-70, no mask) show no pose. */
             int mid = b->act.action < 1000 ? b->act.action : item_w(b->act.action - 1000, 0x30);
+            field_center_on(f, b->act.tx, b->act.ty); /* 0x41b912: the spell setup scrolls the camera to the cast tile */
             if (b->act.action < 1000 && magic_w(mid, 0x34) != 0) {
                 unit_set_variant(f, u, 'E', now);
                 if (u->variant == 'E') {
@@ -606,25 +625,51 @@ static void act_update(Game *g, Uint32 now)
                     snprintf(b->act.cast_b, sizeof(b->act.cast_b), "CAST%dB", k);
                     b->act.cast_loop = !(mid >= 83 && mid <= 88);
                     b->act.cast_phase = u->anim.anim >= 0 ? 1 : 0;
-                    if (SDL_getenv("FARLAND_DEBUG"))
-                        fprintf(stderr, "cast: #%d unit %d spell %d facing %d anim %s %s flip %d\n", g_act_seq + 1, u->id,
-                                mid, u->facing,
+                    if (SDL_getenv("FARLAND_DEBUG")) {
+                        int sx, sy, tx = -1, ty = -1;
+                        field_unit_screen(f, u, &sx, &sy);
+                        if (b->act.ntargets > 0)
+                            field_unit_screen(f, b->act.targets[0], &tx, &ty);
+                        fprintf(stderr,
+                                "cast: #%d unit %d spell %d facing %d anim %s %s flip %d screen %d,%d target %d,%d nt %d\n",
+                                g_act_seq + 1, u->id, mid, u->facing,
                                 u->anim.anim >= 0 ? u->anim.apd->anims[u->anim.anim].name : "-", u->sprite,
-                                (u->anim.flags & APD_HFLIP) != 0);
+                                (u->anim.flags & APD_HFLIP) != 0, sx, sy, tx, ty, b->act.ntargets);
+                    }
                 }
             }
             b->act.cast_snd = magic_w(mid, 0x2E);
             char id[9];
             magic_anim_id(mid, id);
             Apd *e = id[0] ? apd_get(id) : NULL;
+            if (SDL_getenv("FARLAND_DEBUG")) {
+                fprintf(stderr, "  spell %d effect '%s' %s anims:", mid, id, e ? "" : "(none)");
+                for (int k = 0; e && k < e->nanims && k < 8; k++)
+                    fprintf(stderr, " %s", e->anims[k].name);
+                fprintf(stderr, " snd %d targets %d\n", b->act.cast_snd, b->act.ntargets);
+            }
             if (e) {
                 int fa = apd_find_anim(e, "F.EFFECT");
                 int ba = apd_find_anim(e, "B.EFFECT");
                 if (fa < 0 && ba < 0)
                     fa = apd_find_anim(e, "EFFECT");
-                if (fa < 0 && ba < 0 && e->nanims > 0)
-                    fa = 0;
-                if (mid >= 71 && mid <= 76) {
+                if (fa < 0 && ba < 0 && e->nanims > 0 && !strstr(e->anims[0].name, "RUN"))
+                    fa = 0; /* e.g. 37 / 38: CRASH at the target (the running sprite is not reproduced) */
+                if (mid == 35 || mid == 47) {
+                    /* 35 QUAKE: 30 rocks (rock1..8) at random screen positions (0x41be43);
+                     * 47 ELICIA: 99 stars scattered over the screen (0x41bd0e) */
+                    int n = mid == 35 ? 30 : 99;
+                    for (int i = 0; i < n; i++) {
+                        char an[16];
+                        snprintf(an, sizeof(an), "ROCK%d", (int)fx_rand(8) + 1);
+                        int ai = mid == 35 ? apd_find_anim(e, an) : apd_find_anim(e, "STAR");
+                        if (ai < 0)
+                            continue;
+                        int x = mid == 35 ? (int)fx_rand(640) : 200 + (int)fx_rand(500) - 100;
+                        int y = mid == 35 ? (int)fx_rand(480) : (int)fx_rand(360) + 60;
+                        fx_add_screen(b, e, ai, x, y, (int)fx_rand(mid == 35 ? 900 : 700));
+                    }
+                } else if (mid >= 71 && mid <= 76) {
                     /* breath: a beam along the caster's facing, tiles min..max, 100 ms apart */
                     int lo = magic_w(mid, 0x1e), hi = magic_w(mid, 0x20);
                     static const int DXs[4] = {0, 1, -1, 0}, DYs[4] = {1, 0, 0, -1};
@@ -726,6 +771,8 @@ static void act_update(Game *g, Uint32 now)
     case 4: /* beatNN / afterNN hooks, then deaths and loot */
         if (now - b->act.t < 900)
             break;
+        if (!b->act.hook_idx && b->act.action != 0) /* 0x41d32b: back to the caster once the numbers are shown */
+            field_center_on(f, u->x, u->y);
         if (!b->act.hook_idx)
             for (int k = 0; k < b->act.nres; k++) {
                 Unit *t = b->act.res[k].target;
@@ -769,6 +816,8 @@ static void act_update(Game *g, Uint32 now)
                 snprintf(txt, sizeof(txt), "EXP+%d", e);
                 add_pop(b, u, txt, 0x80FFFF, now);
                 if (unit_gain_exp(u, e) > 0) {
+                    if (SDL_getenv("FARLAND_DEBUG"))
+                        fprintf(stderr, "level up: unit %d now level %d (act #%d)\n", u->id, u->level, g_act_seq);
                     add_pop(b, u, UI_LEVEL_UP, 0xFFFF60, now + 300);
                     audio_play_sfx("WAVE/levelup.WAV");
                     /* variant C: LEVEL_UP, front view only (FS.EXE 0x402f51 state 7) */
@@ -857,20 +906,28 @@ static int auto_best_spell(Game *g, Unit *u, int x, int y, int *out_m, int *out_
         if (m <= 0 || m >= magic_count() || m == 2)
             continue;
         int cost = magic_w(m, 0x16);
-        if (u->mp < (cost < 0 ? -cost : cost) || magic_w(m, 0x30) != 0)
+        int support = SDL_getenv("FARLAND_SUPPORT") != NULL; /* test aid: also cast ally spells, rotate spells */
+        if (u->mp < (cost < 0 ? -cost : cost) || (magic_w(m, 0x30) != 0 && !support))
             continue;
         if (magic_w(m, 0x18) == 0 && magic_w(m, 0x1a) == 0 && magic_w(m, 0x1c) == 0)
             continue;
-        for (int j = PARTY_SLOTS; j < BATTLE_SLOTS; j++) {
+        for (int j = support ? 0 : PARTY_SLOTS; j < BATTLE_SLOTS; j++) {
             const Unit *e = &f->stage.units[j];
-            if (!hostile_alive(u, e) || !spell_castable(f->map, u, m, e->x, e->y))
+            if (support ? (!e->used || e->hp <= 0 || e->mode == 7 || (j >= PARTY_SLOTS && e->mode == 0))
+                        : !hostile_alive(u, e))
+                continue;
+            if (!spell_castable(f->map, u, m, e->x, e->y))
                 continue;
             Unit *t[MAX_TARGETS];
             int nt = spell_hit_list(f->map, &f->stage, u, m, e->x, e->y, t, MAX_TARGETS);
             int score = 0;
             for (int q = 0; q < nt; q++)
-                score += units_hostile(u, t[q]) ? 100 : -150;
+                score += units_hostile(u, t[q]) ? 100 : (support && magic_w(m, 0x30) != 0 ? 100 : -150);
+            if (nt == 0)
+                continue;
             score += 50 - (e->hp / 4 < 50 ? e->hp / 4 : 50);
+            if (support)
+                score -= 60 * g_spell_used[m & 127];
             if (score > best) {
                 best = score;
                 *out_m = m;
@@ -1653,6 +1710,10 @@ void battle_draw(Game *g, SDL_Surface *dst, Uint32 now)
             if (b->fx[k].layer != layer || !b->fx[k].started)
                 continue;
             int wx, wy;
+            if (b->fx[k].screen) {
+                apd_player_draw(&b->fx[k].pl, now, dst, b->fx[k].x, b->fx[k].y);
+                continue;
+            }
             map_tile_world(f->map, b->fx[k].x, b->fx[k].y, &wx, &wy);
             apd_player_draw(&b->fx[k].pl, now, dst, wx - f->scroll_x, wy - f->scroll_y);
             if (layer == 0) {
@@ -1718,7 +1779,7 @@ void battle_draw(Game *g, SDL_Surface *dst, Uint32 now)
         const char *dir = SDL_getenv("FARLAND_ATKSHOTS");
         static int acting_prev, seq, k;
         static Uint32 last;
-        int act = b->state == BS_ACTING && b->act.action >= 0 && b->act.stage >= 3 && b->act.stage <= 4;
+        int act = b->state == BS_ACTING && b->act.action >= 0 && b->act.stage >= 3 && b->act.stage <= 5;
         if (dir && act) {
             if (!acting_prev) {
                 seq = g_act_seq;

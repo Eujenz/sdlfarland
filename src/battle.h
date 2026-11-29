@@ -85,14 +85,15 @@ typedef struct {
     int npops;
     /* spell effect sprites (SPRITE/<MAGIC anim id>.APD), drawn on target tiles */
     struct {
-        int x, y;
+        int x, y;       /* tile, or screen pixels when screen != 0 */
+        int screen;     /* scattered full-screen effects (QUAKE rocks, ELICIA stars) */
         int layer;      /* 0 behind units (B.EFFECT), 1 in front (F.EFFECT) */
         int delay;      /* ms after the effect clock start */
         int started;
         const Apd *apd;
         int anim;
         ApdPlayer pl;
-    } fx[2 * MAX_TARGETS + 8];
+    } fx[128];
     int nfx;
     char msg[96];
     Uint32 msg_until;
