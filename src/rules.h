@@ -31,6 +31,7 @@ int rng(int n); /* 0..n-1 */
 void unit_init_stats(Unit *u);
 /* One level-up (0x4376de). randflag adds -1..+1 noise per stat. */
 void unit_level_up(Unit *u, int randflag);
+void unit_enemy_spells(Unit *u); /* RACE+0x4e spell list -> unit magic[0..3] (ids >= 10) */
 int unit_disabled(const Unit *u); /* state in D = {1,3,4,5,8} */
 int units_hostile(const Unit *a, const Unit *b); /* 0x4373f6 */
 /* Totals including buffs and the 4 equipment slots. */

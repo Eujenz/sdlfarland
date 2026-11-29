@@ -62,7 +62,7 @@ Offsets are inside the record. All words are s16 unless noted. Full table with e
 | 0x3a | **max climb** (height step up allowed) | movement; 3/4/8/99(fliers=unlimited) |
 | 0x3c | **max drop** | movement; 4/6/8/99 |
 | 0x3e + 2*t, t=0..7 | **move cost** on terrain t | movement; 99 = impassable; fliers 90 on t=0 |
-| 0x4e | 8-byte short name | copied to unit +0x38 for ids >= 10 |
+| 0x4e | **4 spell ids (4 words)**, 0 = none (e.g. imp 53, fairy 13/40/53, general 13/53, dragons 71-75 breath) | copied to unit +0x38 (learned list slots 0-3) for ids >= 10; **not a name** (earlier note was wrong) |
 
 ### 2.2 ITEM.DAT (0x38 bytes) - H unless noted
 | off | field | use |
@@ -126,7 +126,7 @@ Labels come from the debug strings of the spell cases (痲痺 paralysis, 沈默 
 | 0x2a | s16 | MP | H |
 | 0x2c | s16 | EXP, starts `(level-1)*100`, cap 9899 | H |
 | 0x2e 0x30 0x32 0x34 0x36 | s16 | STR, DEF, WIS, MGR, AGR (cap 999) | H |
-| 0x38 | u16[10] | learned magic ids (party; rebuilt at every level-up). For ids >= 10 the first 8 bytes are the name copied from RACE+0x4e | H |
+| 0x38 | u16[10] | learned magic ids (party; rebuilt at every level-up). For ids >= 10 the first 4 words are the race spell list copied from RACE+0x4e (the rest stays 0) | H |
 | 0x4c 0x4e 0x50 0x52 0x54 | s16 | temporary buffs STR, DEF, WIS, MGR, AGR (spells; decay by 1 toward 0 each round) | H |
 | 0x56 0x58 0x5a | s16 | temporary element bonuses 0/1/2 (read by damage code; no writer found in battle code) | M |
 | 0x5c | i32 | **moved** flag | H |
@@ -505,6 +505,6 @@ Shape 2 (line): units within min..max of the candidate tile, excluding dead, mod
 | 6 charger | - | 40 | **no** | -(2nd-4) always | /10 |
 
 ### 8.x.8 Open points
-* The exe reads the 10 magic words at +0x38 raw. For units with id >= 10 (all stage-1 enemies) the first 8 bytes of that area hold the name (section 3), so the original walks MAGIC records indexed by Big5 characters. `ai.c` ignores ids outside 1..magic_count()-1: such enemies cast nothing unless the loader fills `Unit.magic[]`. What the exe really does there was not traced.
+* RESOLVED: the first 4 magic words of units with id >= 10 are RACE+0x4e..0x55 (a spell list, not a name); `unit_enemy_spells()` in rules.c fills them in AddUnit and again in battle_start (loaded saves lose them because save.c stores a name there).
 * The status-avoid ids of the "other" row do not all match 7.4: id 50 checks state 2 (poison) although 7.4 lists 50 as petrify (not verified against the MAGIC names).
 * The byte tables were decoded for ids 11..78 (status penalties) and 13..81 (cases); ids outside them are "other / no penalty".

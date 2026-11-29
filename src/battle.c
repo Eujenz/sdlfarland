@@ -50,7 +50,7 @@ static void add_pop(Battle *b, Unit *u, const char *txt, uint32_t col, Uint32 no
 }
 
 /* Damage number with the original NUMBER.APD digits (POP_0..POP_9, 16 px advance). */
-static void add_num_pop(Battle *b, Unit *u, int value, Uint32 now)
+static void add_num_pop(Battle *b, Unit *u, int value, int heal, Uint32 now)
 {
     Apd *num = apd_get("NUMBER");
     char txt[16];
@@ -64,14 +64,25 @@ static void add_num_pop(Battle *b, Unit *u, int value, Uint32 now)
     b->pops[k].u = u;
     b->pops[k].t0 = now;
     int n = (int)strlen(txt);
-    if (n > 5)
-        n = 5;
+    if (n > 3) /* 0x402d4e: at most 3 digits */
+        n = 3;
     for (int i = 0; i < n; i++) {
-        char an[8];
-        snprintf(an, sizeof(an), "POP_%c", txt[i]);
+        char an[12];
+        /* 0x402e04 "%sPOP_%d": damage uses prefix "B_", healing no prefix (0x402d0b) */
+        snprintf(an, sizeof(an), "%sPOP_%c", heal ? "" : "B_", txt[i + (int)strlen(txt) - n]);
         apd_play(&b->pops[k].dig[i], num, apd_find_anim(num, an), APD_RUN, now);
     }
     b->pops[k].ndig = n;
+}
+
+/* Extra sound when the CASTnB pose starts (switch 0x41d628 over spell - 22): spells 22-25 play
+ * magic07.wav (with cast3b), spell 65 plays swing.wav (with cast1b). */
+static void cast_b_sound(int mid)
+{
+    if (mid >= 22 && mid <= 25)
+        audio_play_sfx("WAVE/MAGIC07.WAV");
+    else if (mid == 65)
+        audio_play_sfx("WAVE/SWING.WAV");
 }
 
 /* ASCII anim id of a MAGIC record (8 bytes at 0x22). */
@@ -669,6 +680,19 @@ static void act_update(Game *g, Uint32 now)
                         int y = mid == 35 ? (int)fx_rand(480) : (int)fx_rand(360) + 60;
                         fx_add_screen(b, e, ai, x, y, (int)fx_rand(mid == 35 ? 900 : 700));
                     }
+                } else if (mid == 9 && fa >= 0) {
+                    /* 9 PHOENIX (0x41ba70): 10 columns x 5 rows of F.EFFECT in screen space, a V-shaped
+                     * wave from the right edge: x = 640 - 80 i + 40 |j-2|, y = tile screen y + 60 (j-2),
+                     * start 500 + 100 i + 40 |j-2| ms. The flying "PHOENIX" main sprite (0x41ba0x,
+                     * moved by the 0x41d5b3 runner) is not reproduced. */
+                    int wx, wy;
+                    map_tile_world(f->map, b->act.tx, b->act.ty, &wx, &wy);
+                    int sy0 = wy - f->scroll_y;
+                    for (int i = 0; i < 10; i++)
+                        for (int j = 0; j < 5; j++) {
+                            int cj = abs(j - 2);
+                            fx_add_screen(b, e, fa, 640 - 80 * i + 40 * cj, sy0 + 60 * (j - 2), 500 + 100 * i + 40 * cj);
+                        }
                 } else if (mid >= 71 && mid <= 76) {
                     /* breath: a beam along the caster's facing, tiles min..max, 100 ms apart */
                     int lo = magic_w(mid, 0x1e), hi = magic_w(mid, 0x20);
@@ -723,6 +747,7 @@ static void act_update(Game *g, Uint32 now)
             if (b->act.cast_phase == 1 && u->anim.finished) {
                 bat_play(u, b->act.cast_b, b->act.cast_loop ? (APD_RUN | APD_LOOP) : APD_RUN, -1, now);
                 b->act.cast_phase = 2;
+                cast_b_sound(b->act.action); /* 0x41d655 / 0x41d699, as the B pose starts */
             } else if (b->act.cast_phase == 0) {
                 b->act.cast_phase = 2;
             }
@@ -753,13 +778,13 @@ static void act_update(Game *g, Uint32 now)
                 snprintf(txt, sizeof(txt), "%s", r->value == RES_MISS ? UI_MISS : "!");
                 col = 0x80C0FF;
             } else if (r->value <= 0) {
-                snprintf(txt, sizeof(txt), "%d", -r->value);
-                col = 0x60FF60;
+                add_num_pop(b, r->target, -r->value, 1, now);
+                continue;
             } else {
                 if (r->target->is_char && b->act.action != 0)
                     unit_play(r->target, r->target->hp > 0 ? "S/DAMAGE" : "DOWN_DAMAGE", APD_RUN, now);
                 audio_play_sfx("WAVE/BATTLE01.WAV");
-                add_num_pop(b, r->target, r->value, now);
+                add_num_pop(b, r->target, r->value, 0, now);
                 continue;
             }
             add_pop(b, r->target, txt, col, now);
@@ -1418,6 +1443,8 @@ void battle_start(Game *g, Uint32 now)
             u->used = 0;
             continue;
         }
+        if (u->mode != 0 && u->id >= 10 && !u->magic[0] && !u->magic[1] && !u->magic[2] && !u->magic[3])
+            unit_enemy_spells(u); /* loaded saves lose the list (save.c writes a name there) */
         if (u->is_char)
             unit_set_variant(f, u, 'A', now);
     }
@@ -1732,9 +1759,10 @@ void battle_draw(Game *g, SDL_Surface *dst, Uint32 now)
         int sx, sy;
         field_unit_screen(f, b->pops[k].u, &sx, &sy);
         if (b->pops[k].ndig > 0) {
-            int x0 = sx - 16 * b->pops[k].ndig / 2 + 8;
-            for (int i = 0; i < b->pops[k].ndig; i++)
-                apd_player_draw(&b->pops[k].dig[i], now, dst, x0 + 16 * i, sy - 56);
+            /* 0x402dc8: units digit at x+8, each higher digit 16 px further left */
+            int nd = b->pops[k].ndig;
+            for (int i = 0; i < nd; i++)
+                apd_player_draw(&b->pops[k].dig[i], now, dst, sx + 8 - 16 * (nd - 1 - i), sy - 56);
             continue;
         }
         int rise = (int)(now - b->pops[k].t0) / 30;

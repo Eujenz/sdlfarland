@@ -84,11 +84,7 @@ static void unit_to_disk(const Unit *u, uint8_t *r)
     put16(r + 0x36, u->agr);
     for (int i = 0; i < 10; i++)
         put16(r + 0x38 + 2 * i, u->magic[i]);
-    if (u->id >= 10) { /* first 8 bytes of the magic area hold the short name */
-        size_t l = strlen(u->name);
-        memset(r + 0x38, 0, 8);
-        memcpy(r + 0x38, u->name, l < 8 ? l : 8);
-    }
+    /* +0x38: spell ids as is (enemies: RACE+0x4e spells, not a name) */
     for (int i = 0; i < 5; i++)
         put16(r + 0x4c + 2 * i, u->buff[i]);
     for (int i = 0; i < 3; i++)
@@ -130,12 +126,6 @@ static void unit_from_disk(Unit *u, const uint8_t *r)
     u->agr = get16(r + 0x36);
     for (int i = 0; i < 10; i++)
         u->magic[i] = get16(r + 0x38 + 2 * i);
-    if (u->id >= 10) { /* name stored in the magic area; those words are not spell ids */
-        memcpy(u->name, r + 0x38, 8);
-        u->name[8] = 0;
-        for (int i = 0; i < 4; i++)
-            u->magic[i] = 0;
-    }
     for (int i = 0; i < 5; i++)
         u->buff[i] = get16(r + 0x4c + 2 * i);
     for (int i = 0; i < 3; i++)

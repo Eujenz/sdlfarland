@@ -122,6 +122,19 @@ void unit_level_up(Unit *u, int randflag)
     }
 }
 
+/* AddUnit (0x437f3d) copies RACE+0x4e..0x55 (8 bytes = 4 words) to unit +0x38: for
+ * ids >= 10 these are the race's spell list (e.g. generals 13 + 53, dragons 71..74
+ * breath, fairies 13), NOT a name. unit +0x40..+0x4b stay 0. */
+void unit_enemy_spells(Unit *u)
+{
+    if (u->id < 10 || u->mode == 7 || u->race < 0 || u->race >= race_count())
+        return;
+    memset(u->magic, 0, sizeof(u->magic));
+    for (int k = 0; k < 4; k++)
+        u->magic[k] = (int16_t)race_w(u->race, 0x4e + 2 * k);
+    memset(u->name, 0, sizeof(u->name));
+}
+
 /* 3.1 step 4 (AddUnit stat part) */
 void unit_init_stats(Unit *u)
 {
@@ -144,18 +157,7 @@ void unit_init_stats(Unit *u)
     else if (u->state != 0)
         u->persist = 100;
     u->exp = (int16_t)imin(EXP_CAP, imax(0, (u->level - 1) * 100));
-    if (u->id >= 10) {
-        /* RACE+0x4e: 8-byte short name */
-        char tmp[9];
-        for (int k = 0; k < 8; k++) {
-            /* race_w gives words; read the bytes out of them */
-            int w = race_w(r, 0x4e + (k & ~1));
-            tmp[k] = (char)((k & 1) ? ((w >> 8) & 0xff) : (w & 0xff));
-        }
-        tmp[8] = 0;
-        memset(u->name, 0, sizeof(u->name));
-        memcpy(u->name, tmp, 9);
-    }
+    unit_enemy_spells(u);
 }
 
 /* ---- 5. Movement ------------------------------------------------------------- */
