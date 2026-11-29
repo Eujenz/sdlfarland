@@ -18,6 +18,7 @@
 
 #include "audio.h"
 #include "field.h"
+#include "fs2.h"
 #include "game.h"
 #include "map.h"
 #include "res.h"
@@ -54,6 +55,8 @@ static void run_event(int game_no, int event_no, const char *label, int autoplay
         SDL_Event e;
         while (SDL_PollEvent(&e)) {
             Uint32 tnow = SDL_GetTicks();
+            if (g.game == 2 && fs2_town_active(&g) && fs2_town_event(&g, &e))
+                continue;
             if (e.type == SDL_QUIT)
                 g_quit = 1;
             else if (e.type == SDL_KEYDOWN) {

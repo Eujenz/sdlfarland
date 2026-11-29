@@ -7,6 +7,7 @@
 
 #include "audio.h"
 #include "exe.h"
+#include "fs2.h"
 #include "rules.h"
 #include "save.h"
 #include "text.h"
@@ -220,8 +221,10 @@ static void sys_op(Game *g, const Inst *in, Uint32 now)
 {
     const int32_t *a = in->args;
     Field *f = &g->field;
-    if (g->game != 1)
-        return; /* FS2 table differs: not implemented yet */
+    if (g->game != 1) {
+        fs2_sys(g, in, now); /* FS2 sub-command table differs */
+        return;
+    }
     switch (in->sub) {
     case 1: /* demote scripted enemy ids >= 100 to 10 */
         for (int k = 0; k < f->stage.nunits; k++)
@@ -612,6 +615,8 @@ static void run(Game *g, Uint32 now)
             snprintf(g->status, sizeof(g->status), g->reset_flag ? "END (next event)" : "END");
             return;
         default:
+            if (g->game == 2)
+                fs2_op(g, in, now);
             break;
         }
     }
@@ -783,6 +788,10 @@ void game_update(Game *g, Uint32 now)
     if (g->have_field)
         field_update(&g->field, now);
 
+    if (g->game == 2 && fs2_town_active(g)) {
+        fs2_town_update(g, now);
+        return;
+    }
     if (g->mode == 1) {
         battle_update(g, now);
         if (g->battle.state == BS_DONE) {
@@ -848,5 +857,7 @@ void game_draw(Game *g, SDL_Surface *dst, Uint32 now)
     }
     if (g->mode == 1)
         battle_draw(g, dst, now);
+    if (g->game == 2 && fs2_town_active(g))
+        fs2_town_draw(g, dst, now);
     SDL_BlitSurface(g->ui, NULL, dst, NULL);
 }

@@ -56,6 +56,82 @@ static void click(UiScreen *s, Game *g, int x, int y, int button, int clicks)
     ui_event(s, g, &e);
 }
 
+
+/* minimal PNG writer (stored deflate) so shots can be viewed without extra libraries */
+static unsigned crc_tab[256];
+static unsigned crc32b(unsigned crc, const unsigned char *p, size_t n)
+{
+    if (!crc_tab[1])
+        for (unsigned i = 0; i < 256; i++) {
+            unsigned c = i;
+            for (int k = 0; k < 8; k++)
+                c = c & 1 ? 0xEDB88320u ^ (c >> 1) : c >> 1;
+            crc_tab[i] = c;
+        }
+    crc = ~crc;
+    while (n--)
+        crc = crc_tab[(crc ^ *p++) & 255] ^ (crc >> 8);
+    return ~crc;
+}
+static void be32(unsigned char *p, unsigned v) { p[0] = v >> 24; p[1] = v >> 16; p[2] = v >> 8; p[3] = v; }
+static void chunk(FILE *f, const char *type, const unsigned char *d, unsigned n)
+{
+    unsigned char h[8];
+    be32(h, n);
+    memcpy(h + 4, type, 4);
+    fwrite(h, 1, 8, f);
+    if (n)
+        fwrite(d, 1, n, f);
+    unsigned c = crc32b(0, (const unsigned char *)type, 4);
+    c = crc32b(c, d, n);
+    unsigned char t[4];
+    be32(t, c);
+    fwrite(t, 1, 4, f);
+}
+static void save_png(SDL_Surface *s, const char *path)
+{
+    size_t rawn = (size_t)s->h * (1 + 3 * (size_t)s->w);
+    unsigned char *raw = malloc(rawn), *q = raw;
+    for (int y = 0; y < s->h; y++) {
+        *q++ = 0;
+        const Uint32 *row = (const Uint32 *)((const Uint8 *)s->pixels + (size_t)y * s->pitch);
+        for (int x = 0; x < s->w; x++) {
+            *q++ = (row[x] >> 16) & 255;
+            *q++ = (row[x] >> 8) & 255;
+            *q++ = row[x] & 255;
+        }
+    }
+    size_t nblk = (rawn + 65534) / 65535;
+    unsigned char *z = malloc(rawn + nblk * 5 + 6), *zp = z;
+    *zp++ = 0x78; *zp++ = 1;
+    unsigned a = 1, b = 0;
+    for (size_t i = 0; i < rawn; i++) { a = (a + raw[i]) % 65521; b = (b + a) % 65521; }
+    for (size_t o = 0; o < rawn; o += 65535) {
+        unsigned n = rawn - o > 65535 ? 65535 : (unsigned)(rawn - o);
+        *zp++ = o + n >= rawn;
+        *zp++ = n & 255; *zp++ = n >> 8; *zp++ = ~n & 255; *zp++ = (~n >> 8) & 255;
+        memcpy(zp, raw + o, n);
+        zp += n;
+    }
+    be32(zp, (b << 16) | a);
+    zp += 4;
+    FILE *f = fopen(path, "wb");
+    if (f) {
+        unsigned char ih[13];
+        be32(ih, s->w); be32(ih + 4, s->h);
+        ih[8] = 8; ih[9] = 2; ih[10] = ih[11] = ih[12] = 0;
+        fwrite("PNG
+
+", 1, 8, f);
+        chunk(f, "IHDR", ih, 13);
+        chunk(f, "IDAT", z, (unsigned)(zp - z));
+        chunk(f, "IEND", NULL, 0);
+        fclose(f);
+    }
+    free(raw);
+    free(z);
+}
+
 static void shot(UiScreen *s, Game *g, const char *name)
 {
     SDL_FillRect(scr, NULL, 0xFF204020u); /* stand-in for the game picture */
@@ -167,8 +243,8 @@ int main(int argc, char **argv)
             pl[0]->pack[k] = 99;
     gold0 = g.gold;
     key(s, &g, SDLK_RETURN, 0);
+    click(s, &g, 100, 166, SDL_BUTTON_LEFT, 1); /* first row (disabled): nothing happens */
     shot(s, &g, "shop_who_full");
-    key(s, &g, SDLK_RETURN, 0); /* first row disabled: nothing happens */
     CHECK(g.gold == gold0);
     key(s, &g, SDLK_ESCAPE, 0);
     for (int k = 0; k < 4; k++)
@@ -261,11 +337,8 @@ int main(int argc, char **argv)
     int give_item = 0, gk = 0;
     for (int k = 0; k < 4; k++)
         if (u->pack[k]) { give_item = u->pack[k]; gk = k; break; }
-    key(s, &g, SDLK_DOWN, 0);
-    goto_row(s, &g, 0, 0);
     /* cursor is on row 0 now; move to pack row gk */
-    key(s, &g, SDLK_DOWN, 0); key(s, &g, SDLK_DOWN, 0); key(s, &g, SDLK_DOWN, 0);
-    for (int k = 0; k < gk + 1; k++) key(s, &g, SDLK_DOWN, 0);
+    for (int k = 0; k < 4 + gk; k++) key(s, &g, SDLK_DOWN, 0);
     key(s, &g, SDLK_RETURN, 0);
     key(s, &g, SDLK_DOWN, 0); key(s, &g, SDLK_DOWN, 0);
     key(s, &g, SDLK_RETURN, 0);
