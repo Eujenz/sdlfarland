@@ -1,6 +1,6 @@
 /* Farland Saga engine reimplementation — entry point.
  *
- *   farland <game_dir> [--stage N] [--shot out.bmp]
+ *   farland <game_dir> [--stage N [--units M]] [--shot out.bmp]
  *
  * Without --stage: logo + title screens (milestone 0).
  * With --stage N: map viewer for MAP/STAGEnn.MAP (milestone 1); arrow keys or
@@ -11,6 +11,7 @@
 
 #include <SDL.h>
 
+#include "field.h"
 #include "map.h"
 #include "res.h"
 #include "video.h"
@@ -71,16 +72,13 @@ static void show_image(const char *relpath, int hold_ms)
     }
 }
 
-static void run_stage_viewer(int map_no)
+static void run_stage_viewer(int map_no, int stage_no)
 {
-    Map *m = map_load(map_no);
-    if (!m)
+    Field f;
+    if (field_load(&f, map_no, stage_no) != 0)
         return;
-    fprintf(stderr, "map %02d: %dx%d, %d sheets, %d cells, world box (%d,%d)-(%d,%d)\n", map_no, m->w, m->h,
-            m->nsheets, m->ncells, m->min_x, m->min_y, m->max_x, m->max_y);
-
-    int camx = (m->min_x + m->max_x) / 2 - SCREEN_W / 2;
-    int camy = (m->min_y + m->max_y) / 2 - SCREEN_H / 2;
+    fprintf(stderr, "map %02d: %dx%d, %d sheets, %d cells, world %dx%d, %d units\n", map_no, f.map->w, f.map->h,
+            f.map->nsheets, f.map->ncells, f.map->world_w, f.map->world_h, f.stage.nunits);
     SDL_Surface *scr = video_screen();
     int dragging = 0;
 
@@ -96,42 +94,42 @@ static void run_stage_viewer(int map_no)
             else if (e.type == SDL_MOUSEBUTTONUP && e.button.button == SDL_BUTTON_RIGHT)
                 dragging = 0;
             else if (e.type == SDL_MOUSEMOTION && dragging) {
-                camx -= e.motion.xrel;
-                camy -= e.motion.yrel;
+                f.scroll_x -= e.motion.xrel;
+                f.scroll_y -= e.motion.yrel;
             }
         }
         const Uint8 *ks = SDL_GetKeyboardState(NULL);
         int sp = 8;
-        if (ks[SDL_SCANCODE_LEFT]) camx -= sp;
-        if (ks[SDL_SCANCODE_RIGHT]) camx += sp;
-        if (ks[SDL_SCANCODE_UP]) camy -= sp;
-        if (ks[SDL_SCANCODE_DOWN]) camy += sp;
-        /* clamp so some of the map stays visible */
-        if (camx < m->min_x - SCREEN_W / 2) camx = m->min_x - SCREEN_W / 2;
-        if (camx > m->max_x - SCREEN_W / 2) camx = m->max_x - SCREEN_W / 2;
-        if (camy < m->min_y - SCREEN_H / 2) camy = m->min_y - SCREEN_H / 2;
-        if (camy > m->max_y - SCREEN_H / 2) camy = m->max_y - SCREEN_H / 2;
+        if (ks[SDL_SCANCODE_LEFT]) f.scroll_x -= sp;
+        if (ks[SDL_SCANCODE_RIGHT]) f.scroll_x += sp;
+        if (ks[SDL_SCANCODE_UP]) f.scroll_y -= sp;
+        if (ks[SDL_SCANCODE_DOWN]) f.scroll_y += sp;
+        map_clamp_scroll(f.map, &f.scroll_x, &f.scroll_y);
 
+        Uint32 now = SDL_GetTicks();
+        field_update(&f, now);
         SDL_FillRect(scr, NULL, 0xFF000000);
-        map_draw(m, scr, camx, camy);
+        field_draw(&f, scr, now);
         video_present(256);
         if (g_shot) {
             video_save(g_shot);
             break;
         }
     }
-    map_free(m);
+    field_free(&f);
 }
 
 int main(int argc, char **argv)
 {
     const char *game_dir = ".";
-    int stage = -1;
+    int stage = -1, units = -1;
     for (int a = 1; a < argc; a++) {
         if (strcmp(argv[a], "--shot") == 0 && a + 1 < argc)
             g_shot = argv[++a];
         else if (strcmp(argv[a], "--stage") == 0 && a + 1 < argc)
             stage = atoi(argv[++a]);
+        else if (strcmp(argv[a], "--units") == 0 && a + 1 < argc)
+            units = atoi(argv[++a]);
         else
             game_dir = argv[a];
     }
@@ -150,7 +148,7 @@ int main(int argc, char **argv)
     }
 
     if (stage >= 0) {
-        run_stage_viewer(stage);
+        run_stage_viewer(stage, units >= 0 ? units : stage);
     } else {
         show_image("BMP/TGLLOGO.BMP", 1500);
         if (!g_quit)

@@ -1,8 +1,10 @@
-/* FM2 stage map (MAP/STAGEnn.MAP). See docs/formats/map.md.
+/* FM2 stage map (MAP/STAGEnn.MAP). See docs/formats/map.md and the
+ * "M1 answers" section of docs/engine-exe.md (geometry from FS.EXE 0x4154c8).
  *
- * Cells live on a half-tile lattice (i,j), i+j even, stored as an anti-diagonal
- * scan; a cell's screen anchor in "world pixels" is (16*(i-j), 8*(i+j)).
- * Each cell carries a list of sprite parts cut from the map's tile sheets. */
+ * Tiles have coordinates (x,y), 0 <= x,y < W+H-1; a tile holds a cell iff
+ * |x-y| <= W-1 and W-1 <= x+y <= W+2H-3. World pixel of a tile:
+ *   wx = 32*(x-y) + OX,  wy = 16*(x+y) + OY - 8*height
+ * with OX = -32*(L-T), OY = -16*(L+T) from the header ints (L,T,R,B) at 0x30. */
 #ifndef FARLAND_MAP_H
 #define FARLAND_MAP_H
 
@@ -12,49 +14,53 @@
 #define MAP_MAX_SHEETS 16
 
 typedef struct {
-    uint8_t sheet, flag;
+    uint8_t sheet, flag; /* flag: 0 = drawn behind units on the same diagonal, 1 = in front */
     uint16_t x0, y0, x1, y1;
     int16_t ox, oy;
 } MapPart;
 
 typedef struct {
     int16_t height;
-    uint8_t attr0, attr1, terrain, nparts;
-    int16_t i, j;
+    uint8_t attr0;   /* != 0: move cost 99 */
+    uint8_t attr1;   /* != 0: no entry */
+    uint8_t terrain; /* 0..7 */
+    uint8_t nparts;
+    int16_t x, y;
     MapPart *parts;
 } MapCell;
 
 typedef struct {
     int w, h;
-    int32_t hdr[8]; /* header ints at 0x20..0x3C (meaning partly unknown) */
+    int32_t hdr[8];          /* ints at 0x20..0x3C */
+    int L, T, R, B;          /* = hdr[4..7] */
+    int ox, oy;              /* world offset */
+    int world_w, world_h;    /* pixels */
     int nsheets;
-    SDL_Surface *sheets[MAP_MAX_SHEETS]; /* ARGB with colour key applied */
+    SDL_Surface *sheets[MAP_MAX_SHEETS]; /* ARGB, colour key applied */
+    SDL_Surface *bg;                     /* optional background picture (header +0x10) */
     int ncells;
-    MapCell *cells; /* file (draw) order */
-    MapCell **grid; /* (2W-1) x (2H-1) lookup by lattice (i,j); NULL where i+j odd */
+    MapCell *cells;  /* file order */
+    int n;           /* W+H-1: tile coordinate range */
+    MapCell **grid;  /* n*n, NULL where no cell */
+    MapCell ***diag; /* per x+y: NULL-terminated list of cells */
     MapPart *part_pool;
-    /* world-pixel bounding box of all parts */
-    int min_x, min_y, max_x, max_y;
 } Map;
 
-/* Load MAP/STAGEnn.MAP. Returns NULL on failure. */
 Map *map_load(int map_no);
 void map_free(Map *m);
 
-/* Cell at lattice (i,j) or NULL. */
-MapCell *map_cell(const Map *m, int i, int j);
+MapCell *map_cell(const Map *m, int x, int y);
 
-/* World-pixel anchor of lattice point (i,j). */
-static inline void map_anchor(int i, int j, int *x, int *y)
-{
-    *x = 16 * (i - j);
-    *y = 8 * (i + j);
-}
+/* World pixel (diamond centre) of tile (x,y), including height. */
+void map_tile_world(const Map *m, int x, int y, int *wx, int *wy);
 
-/* Draw one cell's parts with the camera at world (camx,camy) = screen (0,0). */
-void map_draw_cell(const Map *m, const MapCell *c, SDL_Surface *dst, int camx, int camy);
+/* Clamp a camera scroll (top-left of the 640x480 view) to the world. */
+void map_clamp_scroll(const Map *m, int *sx, int *sy);
 
-/* Draw the whole map in file order. */
-void map_draw(const Map *m, SDL_Surface *dst, int camx, int camy);
+/* Callback used to draw sprites interleaved with the map, per diagonal x+y. */
+typedef void (*MapSpriteFn)(void *ud, int diagonal, SDL_Surface *dst, int sx, int sy);
+
+/* Draw background, then for each diagonal t: flag-0 parts, sprites(t), flag-1 parts. */
+void map_draw(const Map *m, SDL_Surface *dst, int sx, int sy, MapSpriteFn fn, void *ud);
 
 #endif

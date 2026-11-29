@@ -53,12 +53,12 @@ Sheets are 8-bit BMPs (mostly 640x464 tile atlases). Transparent colour is a **p
 ## FS2\MAP\LAY.LST
 Shift-JIS text, 9 lines: 進入禁止 (no entry), 空 (sky), 道 (road), 平地 (flat), 草原 (grass), 茂み (thicket), 荒れ地 (wasteland), 浅瀬 (shallows), 床 (floor); ends with 0x1A. Almost surely terrain-class names matching the `terrain` byte (values seen 0..7). Mapping unconfirmed: value 0 coincides with void/water cells, which fits "no entry" at index 0, but value 1 (most common, ordinary ground) would then be "sky", which is odd.
 
-## Open questions for EXE
-1. Meaning of header 0x20-0x3C and whether the loader uses them (animated tiles, camera bounds, start tile).
-2. attr0/attr1/terrain: effect on passability, move cost, defence; LAY.LST index mapping.
-3. Is `height` applied to unit/cursor placement (it is not baked into the art)? `--elev` in render_map is an unverified experiment.
-4. Colour-key rule for map sheets; meaning of part `flag`.
-5. Which lattice points are tactical grid cells; axis orientation of W/H.
+## Open questions (EXE answers in `engine-exe.md` "M1 answers")
+1. RESOLVED: +0x10 = background picture name; +0x20/+0x24 = parallax divisors, +0x28/+0x2C = bg anchor (tiles); +0x30..0x3C = (L,T,R,B) corner cells -> world origin/size and scroll clamp.
+2. attr0 = move cost 99 (water), attr1 = no entry / not selectable (resolved); terrain indexes a table + per-race move cost (partly); LAY.LST mapping unconfirmed.
+3. RESOLVED: height is applied, `wy -= 8*height`, to terrain parts and unit sprites.
+4. RESOLVED: sheet colour key = top-left pixel of the sheet; part `flag` = layer (0 behind / 1 in front of units on the same x+y diagonal).
+5. RESOLVED: every cell is a tile `(a,b)` = unit `(x,y)`; screen `(32(a-b)+OX, 16(a+b)+OY-8h)`. **The Geometry section above (diamond lattice, 16/8 steps) is superseded; use the engine layout.** `tools/render_map.py` still uses the old layout; `tools/m1_debug_units.py` uses the correct one.
 
 ## Cross-check with FS.EXE (docs/engine-exe.md)
 - Loader `LoadMap` 0x414a8e: magic, +4/+8/+0xC and tile-set names at +0x40 (16 bytes each) agree with this document; offset table at 0x40+16*T agrees.

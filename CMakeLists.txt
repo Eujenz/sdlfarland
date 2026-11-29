@@ -15,6 +15,7 @@ add_executable(farland
     src/map.c
     src/apd.c
     src/stage.c
+    src/field.c
     src/audio.c
     src/text.c
 )

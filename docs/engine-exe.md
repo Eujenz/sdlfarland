@@ -352,3 +352,64 @@ against the data files and should be used as checks when those documents appear:
   (loader chain 0x431564..0x4322e7 identified), the options-dialog procs, and turn order / enemy AI (not found).
 * The 0x4074f4 probability expression and the elemental loop in 0x40448a should be re-derived line by line before being
   reimplemented; this document gives the structure only.
+
+## M1 answers
+
+Static analysis of FS1 (`gamedata\FS\FS.EXE`). Confidence: **H** = code read and checked against data/render, **M** = code read, not independently checked, **L** = inferred.
+Verification aid: `tools/m1_debug_units.py MAP STAGE` (writes `out/m1_units_map01.png`, `out/m1_units_map16.png`). Over all 135 (map,stage) pairs found in EVENT scripts
+(except map 88, whose pairing is a script-scan artefact) every one of ~1830 unit tiles is a valid map cell (H).
+
+### Q1. Map geometry, unit tile -> screen, camera
+
+**CORRECTION to `formats/map.md`:** the diamond "anti-diagonal lattice (i,j)" layout with anchor `(16(i-j), 8(i+j))` is wrong. The engine geometry is below (H: stage-1 units land on
+the road/bridge area facing each other; cliffs, terraces and trees line up; see the PNGs).
+
+* Tile coordinates `(x,y)` (STAGE words 4..7, script x/y) are the engine's cache coordinates `(a,b)`, `0 <= a,b < W+H-1` (cache = `(W+H-1)^2` words, 0x45cfa8).
+  A tile holds a cell iff `|x-y| <= W-1  &&  W-1 <= x+y <= W+2H-3` (validity 0x414edb; lookup 0x414221 -> offset table at map+0x40+16T -> `map_base + off`).
+* **File order of cells** (0x414edb, loop 0x414c7d): `for a in 0..W+H-2: for b in max(W-1-a, a-(W-1)) .. min(a+W-1, W+2H-3-a): next cell = tile (a,b)`.
+  Checked: gives N = WH+(W-1)(H-1) on all 140 maps.
+* **Tile -> world pixel** (0x4154c8): `wx = 32*(x-y) + OX`, `wy = 16*(x+y) + OY - 8*height(x,y)`; `height` = the cell's i16 at record +0 (0 if no cell).
+  `OX = -32*(L-T)`, `OY = -16*(L+T)`, `(L,T,R,B)` = the four i32 at map+0x30,+0x34,+0x38,+0x3C (0x419287). Cell `(L,T)` (map01: (0,19), the first cell in the file) is world (0,0).
+  **Height is applied** (-8 px per unit, to terrain parts and to sprites alike; terraces/cliffs only line up with it - H). Screen = world - scroll (0x415528).
+  Parts: `x = wx + ox`, `y = wy + oy` (wy already has -8h). Ground diamond 64x32 centred on the anchor; (x+1,y) = (+32,+16) on screen, (x,y+1) = (-32,+16).
+* **World size**: `Wpx = max(640, 32*((R-B)-(L-T)))`, `Hpx = max(480, 16*((R+B)-(L+T)))` (map01 1216x608; map16 1536x1856). Window is 640x480.
+* **Camera clamp** (0x415395): `scrollX = min(max(cx-320, 0), Wpx-640)`, `scrollY = min(max(cy-240, 0), Hpx-480)`, `(cx,cy)` = world centre wanted. Script op 0x0C/0x0D centre on a tile via 0x4154c8. Small maps are not centred. (H)
+* The R/B rows are the visible limit, not a unit limit; cells beyond (bottom rows) are rim art, clipped (back-buffer chunks only cover `Wpx x Hpx`). Map16 has large empty top area inside the rect (void rows), expected.
+* **Header +0x10 (16 bytes) is not editor junk: it is the file name (kind 1, `map\<name>`) of an optional background picture** (98 of 140 maps). Header ints:
+  `+0x20` = parallax divisor X, `+0x24` = divisor Y (0 = no scroll term), `+0x28/+0x2C` = bg anchor in tile units (x32, x16). Drawn first at
+  `bgx = 32*h28 + 320 - (scrollX+320)/h20`, `bgy = 16*h2C + 240 - (scrollY+240)/h24` (0x4195a2); the map chunk surfaces use colour key 0 on top. (M)
+* Cell record: byte+2 (`attr0`) != 0 => move cost 99 (water/rough); byte+3 (`attr1`) != 0 => "no entry": terrain treated as 0, and the cursor cannot select the cell (0x415582 needs both == 0).
+  byte+4 `terrain` (0..7) indexes table 0x44eb98 = `[0,10,15,20,40,15,20,10]` (defence/avoid-like, L) and RACE.DAT words at `+0x3E + 2*terrain` (per-terrain move cost, M; 0x4372f0).
+* Redraw order / depth sort (0x4357ef, 0x4157db): sprites sorted by key `x+y` ascending (ties: priority word +0x48: shadow 2 < chest body 3 < body 4 < status overlay 5).
+  For `t = a+b` ascending: draw parts with `flag==0` of all cells on diagonal t, then sprites with key t, then parts with `flag==1`.
+  **Part `flag` = layer: 0 = behind units on the same diagonal, 1 = in front of them** (tree/cliff fronts). **Colour key of map sheets = palette index of the sheet's top-left pixel** (0x418fd6 -> 0x40946a;
+  agrees with the old majority rule on 219/223 sheets incl. all FS1; the 4 FS2 mismatches unchecked). (H)
+
+### Q2. Unit -> sprite file
+* Path = `sprite\char_%02d%c.apd` (0x435ee0): number = **the unit's race index itself (STAGE word 1)**, not a RACE.DAT field. Letter (0x4366a8): `'a'` normally; `'v'` while game mode == 4 (event script running) for units with id != 10, id < 30 and race not in {66,71,72};
+  script op 0x07 reloads with any letter. Disk names are upper case (`CHAR_00A.APD`): use case-insensitive lookup. Battle/field view = `a`. All 64 races used by FS1 STAGE files have `CHAR_nnA.APD`. (H)
+* No sprite if race == 68 (0x44) or race > RACE count, or if state (word 8) == 10 and mode (word 9) != 7 (178 of 212 state-10 records = invisible placeholders). (H)
+* Chest = race 69 -> `char_69a.apd` (`F.STAND` sparkle loop, `F.HIDE`). Stage-1 chest is state 0, mode 7 => STAND; state 10 + mode 7 => `HIDE`. Id 1000 is not special in the loader: an ordinary record (stage 1: race 51); ids >= 1000 only pick behaviour callbacks for script-spawned sprites (op 0x13/0x14, name given in script, `sprite\<name>.apd`).
+* Extra sprites per unit: shadow (+0x74) from `sprite\system.apd`, anim `SMALL/MIDDLE/LARGE/HUGE` + `.M` by RACE.DAT word +0x38 (1,2,3,>=4; 0 = none; 62 of 73 races = 3); status overlays (+0x78) `DEAD/POISON/MUTE/SLEEP/CHARM` also from system.apd. (M)
+
+### Q3. Facing and idle anim
+* **STAGE word 3 is not a team: it is the facing code** (unit +6; 0x437477, 0x412e9c, 0x43738d). `0` = +y (screen down-left): `F.` no flip; `1` = +x (down-right): `F.` + hflip;
+  `2` = -x (up-left): `B.` + hflip; `3` = -y (up-right): `B.` no flip; `4` = no facing (behaves like `B.`, no flip). Visually verified: stage-1 party (2) faces the enemies (0/1). (H)
+* Anim = prefix + state name. State (word 8): 0/6/7 -> `STAND`; 1,2,3,8,9 -> `DOWN_DAMAGE`; 4 -> `S/DAMAGE`; 5 -> `A/DAMAGE`; 10 -> `HIDE` (mode 7 only). STAND flags = run|loop (3) | 0x10 if flipped.
+  Literal rule for a unit whose turn is done (+0x5c and +0x60 both 1, which LoadStageUnits sets): mode 0 -> `COMPLETE` (static `P0`), else `STAND`; in script mode 4 named units show `SET`.
+  Op 0x1D ("myturn") clears the flags => `STAND`. **For M1 use `F./B.` + `STAND`.** (M-H)
+* hflip = mirror about the anchor: dest x = `X - (ox+w)` (frame ox,w). Draw pos = tile-diamond centre incl. -8h; frame rect at `(X+ox, Y+oy-h2)`; feet land on the diamond (H).
+
+### Q4. APD script
+* **`Sn` = milliseconds** (`timeGetTime`; 0x4346e0: advance when `now >= lastChange + entryDelay`). Default 200 if no `S`; `S` is sticky until the next `S`. (H)
+* Compiler 0x42dd21: tokens `Sn`, `Pa`, `Pa-b` (inclusive, up or down), `,`, `Mx,y`, `Nn`, `@name` (include another anim), modifiers `A(n)/B(n)/C/D`, `H/V` (blend/flip params in data; not needed for STAND).
+  Every pattern index = an *entry* (pattern, delay = current S). `Mx,y` closes a *step* = entries since the previous `M`; an `M` with no new `P` repeats the previous step's entries; `Nn` pads a step to n entries by cycling.
+* Runtime: within a step the sprite offset moves linearly, `off = committed + elapsed_in_step * (dx,dy)/(sum of entry delays)`; at step end `committed += (dx,dy)` (**M accumulates**, dx negated when hflipped).
+  End of anim: loop flag => restart, offset reset to 0 (unless keep flag 0x40); else stop on last pattern. (M-H)
+* **Loops iff play-flag bit 2.** Flags: 1 run, 2 loop, 0x10 hflip, 0x20 vflip, 0x40 keep offset, 0x80 start stopped. Units pass 3 for STAND (script `*name` also loops). A 1-entry, `M0,0` anim is static.
+* Typical STAND: `S200 / P16-18,17` = patterns 16,17,18,17 at 200 ms, looping. First pattern gets its full delay from the first tick.
+* **Pattern header** (0x431f66): words 0 (h0) and 1 (h1) are read but ignored; **word 2 (h2) = vertical lift, draw y = pos.y - h2**; word 3 = count. File header +4 (declared size) is never read. Frame colour key = frame byte 1 (0xFF for 0DPA/1DPA). (H)
+* Global 0x44e48c != 0 freezes sprite animation (pause toggle, L).
+
+### Q5. Misc
+* Colour key: derived, top-left pixel. Part `flag`: layer. Depth: `x+y` (+priority). All see Q1. FS2 not checked.

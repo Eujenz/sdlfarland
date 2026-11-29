@@ -32,4 +32,8 @@ Observations
   encounters of the same map (e.g. 0A 2 with 0B 2 / 102 / 902), consistent with `battleNN` variants.
 * Party size per stage grows from 3 rows (stage 1) to 9.
 
-Questions for the EXE: meaning of word 3 values vs `side`, word 8, and word 13 (gold vs accessory).
+Answers (EXE; see `engine-exe.md` "M1 answers"):
+* word 3 is the **facing code**, not a team: 0 = +y (F.), 1 = +x (F. + hflip), 2 = -x (B. + hflip), 3 = -y (B.), 4 = none.
+* x,y are engine tile coordinates `(a,b)`, valid iff `|x-y|<=W-1 && W-1<=x+y<=W+2H-3`; screen = `(32(x-y)+OX, 16(x+y)+OY-8h)`.
+* word 1 (race) = sprite number (`char_%02dA.apd`); state 10 without mode 7 = invisible placeholder; race 68 = no sprite. Word 13 still unresolved.
+

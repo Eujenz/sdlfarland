@@ -27,10 +27,25 @@ typedef struct {
     int16_t a, b; /* DELAY: a=n; PATTERN: a=index; MOVE: a=dx, b=dy */
 } ApdOp;
 
+/* Compiled script (FS.EXE compiler 0x42dd21): every pattern is an entry with
+ * the current S delay (ms, default 200); an M line closes a step whose sprite
+ * offset moves linearly by (dx,dy) over the step's total duration. */
+typedef struct {
+    uint16_t pattern;
+    uint16_t delay;
+} ApdEntry;
+
+typedef struct {
+    int first, count; /* range in the anim's entries */
+    int dx, dy;
+    int duration;     /* sum of entry delays */
+} ApdStep;
+
 typedef struct {
     char name[33];
-    int nops;
-    ApdOp *ops;
+    int nentries, nsteps;
+    ApdEntry *entries;
+    ApdStep *steps;
 } ApdAnim;
 
 typedef struct {
@@ -42,7 +57,8 @@ typedef struct {
     ApdPattern *patterns;
     ApdAnim *anims;
     uint16_t *pattern_pool;
-    ApdOp *op_pool;
+    ApdEntry *entry_pool;
+    ApdStep *step_pool;
 } Apd;
 
 /* Load SPRITE/<name>.APD (name without extension). Cached; do not free. */
@@ -51,26 +67,31 @@ void apd_cache_clear(void);
 
 int apd_find_anim(const Apd *a, const char *anim_name);
 
-/* Draw pattern `p` with its origin at screen (x,y). flip mirrors horizontally. */
+/* Draw pattern `p` with its origin at screen (x,y). flip mirrors horizontally
+ * about the origin. The pattern's h2 lift is applied. */
 void apd_draw_pattern(const Apd *a, int p, SDL_Surface *dst, int x, int y, int flip);
 
-/* Playback state of one anim. */
+/* Play flags (FS.EXE): */
+#define APD_RUN 0x01
+#define APD_LOOP 0x02
+#define APD_HFLIP 0x10
+#define APD_KEEP_OFFSET 0x40
+
 typedef struct {
     const Apd *apd;
     int anim;
-    int pc;           /* next op */
-    int pattern;      /* pattern currently shown (-1 none) */
-    int dx, dy;       /* accumulated M offset */
-    int delay;        /* current S value */
-    Uint32 next_tick; /* when to advance */
+    int flags;
+    int step, entry;     /* current step / entry index within the step */
+    Uint32 step_start;   /* time the step started */
+    Uint32 entry_start;  /* time the entry started */
+    int cdx, cdy;        /* committed offset (sum of finished steps) */
     int finished;
 } ApdPlayer;
 
-void apd_play(ApdPlayer *pl, const Apd *a, int anim, Uint32 now);
-void apd_update(ApdPlayer *pl, Uint32 now, int loop);
-void apd_player_draw(const ApdPlayer *pl, SDL_Surface *dst, int x, int y, int flip);
-
-/* Milliseconds per unit of the S command (unit not yet confirmed). */
-extern int g_apd_ms_per_tick;
+void apd_play(ApdPlayer *pl, const Apd *a, int anim, int flags, Uint32 now);
+void apd_update(ApdPlayer *pl, Uint32 now);
+/* Current pattern, or -1. */
+int apd_player_pattern(const ApdPlayer *pl);
+void apd_player_draw(const ApdPlayer *pl, Uint32 now, SDL_Surface *dst, int x, int y);
 
 #endif

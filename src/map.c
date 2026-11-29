@@ -17,32 +17,32 @@ static uint16_t rd16(const uint8_t *p)
     return (uint16_t)(p[0] | (p[1] << 8));
 }
 
-/* The colour key of a map sheet is not stored anywhere in the map; vote on the
- * palette index found at the corners of every rect cut from that sheet. */
-static int guess_sheet_key(const Map *m, int sheet, SDL_Surface *s)
+static int imax(int a, int b) { return a > b ? a : b; }
+static int imin(int a, int b) { return a < b ? a : b; }
+
+static void strip_name(char *name)
 {
-    int votes[256] = {0};
-    const uint8_t *px = s->pixels;
-    for (int c = 0; c < m->ncells; c++) {
-        const MapCell *cell = &m->cells[c];
-        for (int p = 0; p < cell->nparts; p++) {
-            const MapPart *pt = &cell->parts[p];
-            if (pt->sheet != sheet || pt->x1 <= pt->x0 || pt->y1 <= pt->y0)
-                continue;
-            int xs[2] = {pt->x0, pt->x1 - 1}, ys[2] = {pt->y0, pt->y1 - 1};
-            for (int a = 0; a < 2; a++)
-                for (int b = 0; b < 2; b++)
-                    if (xs[a] < s->w && ys[b] < s->h)
-                        votes[px[ys[b] * s->pitch + xs[a]]]++;
-        }
+    size_t n = strlen(name);
+    while (n > 0 && (name[n - 1] == '.' || name[n - 1] == ' '))
+        name[--n] = '\0';
+}
+
+/* Map sheets: colour key = palette index of the top-left pixel (FS.EXE 0x418fd6). */
+static SDL_Surface *load_sheet(const char *name)
+{
+    char bpath[64];
+    snprintf(bpath, sizeof(bpath), "MAP/%s", name);
+    SDL_Surface *raw = video_load_bmp(bpath);
+    if (!raw) {
+        fprintf(stderr, "map: missing sheet %s\n", bpath);
+        return NULL;
     }
-    int best = -1, bestv = 0;
-    for (int k = 0; k < 256; k++)
-        if (votes[k] > bestv) {
-            bestv = votes[k];
-            best = k;
-        }
-    return best;
+    int key = -1;
+    if (raw->format->BitsPerPixel == 8 && raw->w > 0 && raw->h > 0)
+        key = ((const uint8_t *)raw->pixels)[0];
+    SDL_Surface *s = video_to_argb(raw, key);
+    SDL_FreeSurface(raw);
+    return s;
 }
 
 Map *map_load(int map_no)
@@ -63,13 +63,22 @@ Map *map_load(int map_no)
         m->hdr[k] = rd32(buf + 0x20 + 4 * k);
     if (m->w <= 0 || m->h <= 0 || m->w > 512 || m->h > 512 || m->nsheets < 0 || m->nsheets > MAP_MAX_SHEETS)
         goto fail;
+    m->L = m->hdr[4];
+    m->T = m->hdr[5];
+    m->R = m->hdr[6];
+    m->B = m->hdr[7];
+    m->ox = -32 * (m->L - m->T);
+    m->oy = -16 * (m->L + m->T);
+    m->world_w = imax(SCREEN_W, 32 * ((m->R - m->B) - (m->L - m->T)));
+    m->world_h = imax(SCREEN_H, 16 * ((m->R + m->B) - (m->L + m->T)));
 
-    m->ncells = m->w * m->h + (m->w - 1) * (m->h - 1);
+    int W = m->w, H = m->h;
+    m->n = W + H - 1;
+    m->ncells = W * H + (W - 1) * (H - 1);
     size_t tbl = 0x40 + 16 * (size_t)m->nsheets;
     if (tbl + 4 * (size_t)m->ncells > sz)
         goto fail;
 
-    /* count parts first */
     size_t total_parts = 0;
     for (int c = 0; c < m->ncells; c++) {
         uint32_t off = (uint32_t)rd32(buf + tbl + 4 * c);
@@ -79,21 +88,17 @@ Map *map_load(int map_no)
     }
     m->cells = calloc((size_t)m->ncells, sizeof(MapCell));
     m->part_pool = calloc(total_parts ? total_parts : 1, sizeof(MapPart));
-    int gw = 2 * m->w - 1, gh = 2 * m->h - 1;
-    m->grid = calloc((size_t)gw * gh, sizeof(MapCell *));
+    m->grid = calloc((size_t)m->n * m->n, sizeof(MapCell *));
     if (!m->cells || !m->part_pool || !m->grid)
         goto fail;
 
-    m->min_x = m->min_y = 1 << 30;
-    m->max_x = m->max_y = -(1 << 30);
+    /* file order (FS.EXE 0x414c7d) */
     MapPart *pp = m->part_pool;
     int c = 0;
-    int smax = (gw - 1) + (gh - 1);
-    for (int s = 0; s <= smax; s += 2) {
-        int ilo = s - (gh - 1) > 0 ? s - (gh - 1) : 0;
-        int ihi = s < gw - 1 ? s : gw - 1;
-        for (int i = ilo; i <= ihi; i++) {
-            int j = s - i;
+    for (int a = 0; a <= W + H - 2; a++) {
+        int blo = imax(W - 1 - a, a - (W - 1));
+        int bhi = imin(a + W - 1, W + 2 * H - 3 - a);
+        for (int b = blo; b <= bhi; b++) {
             if (c >= m->ncells)
                 goto fail;
             uint32_t off = (uint32_t)rd32(buf + tbl + 4 * c);
@@ -104,13 +109,11 @@ Map *map_load(int map_no)
             cell->attr1 = r[3];
             cell->terrain = r[4];
             cell->nparts = r[5];
-            cell->i = (int16_t)i;
-            cell->j = (int16_t)j;
+            cell->x = (int16_t)a;
+            cell->y = (int16_t)b;
             if (off + 6 + 14u * cell->nparts > sz)
                 goto fail;
             cell->parts = pp;
-            int ax, ay;
-            map_anchor(i, j, &ax, &ay);
             for (int p = 0; p < cell->nparts; p++) {
                 const uint8_t *q = r + 6 + 14 * p;
                 MapPart *pt = pp++;
@@ -122,38 +125,63 @@ Map *map_load(int map_no)
                 pt->y1 = rd16(q + 8);
                 pt->ox = (int16_t)rd16(q + 10);
                 pt->oy = (int16_t)rd16(q + 12);
-                int x0 = ax + pt->ox, y0 = ay + pt->oy;
-                int x1 = x0 + (pt->x1 - pt->x0), y1 = y0 + (pt->y1 - pt->y0);
-                if (x0 < m->min_x) m->min_x = x0;
-                if (y0 < m->min_y) m->min_y = y0;
-                if (x1 > m->max_x) m->max_x = x1;
-                if (y1 > m->max_y) m->max_y = y1;
             }
-            m->grid[j * gw + i] = cell;
+            if (b >= 0 && b < m->n)
+                m->grid[b * m->n + a] = cell;
             c++;
         }
     }
     if (c != m->ncells)
         goto fail;
 
-    /* tile sheets */
+    /* per-diagonal lists for depth-ordered drawing */
+    int nd = 2 * m->n - 1;
+    int *cnt = calloc((size_t)nd, sizeof(int));
+    m->diag = calloc((size_t)nd, sizeof(MapCell **));
+    if (!cnt || !m->diag) {
+        free(cnt);
+        goto fail;
+    }
+    for (int k = 0; k < m->ncells; k++)
+        cnt[m->cells[k].x + m->cells[k].y]++;
+    for (int t = 0; t < nd; t++) {
+        m->diag[t] = calloc((size_t)cnt[t] + 1, sizeof(MapCell *));
+        cnt[t] = 0;
+    }
+    /* within a diagonal draw by increasing x (back to front is irrelevant
+     * on one diagonal; parts never overlap their neighbours' fronts) */
+    for (int k = 0; k < m->ncells; k++) {
+        MapCell *cell = &m->cells[k];
+        int t = cell->x + cell->y;
+        if (m->diag[t])
+            m->diag[t][cnt[t]++] = cell;
+    }
+    free(cnt);
+
     for (int k = 0; k < m->nsheets; k++) {
         char name[17];
         memcpy(name, buf + 0x40 + 16 * k, 16);
         name[16] = '\0';
-        size_t n = strlen(name);
-        while (n > 0 && name[n - 1] == '.')
-            name[--n] = '\0';
-        char bpath[64];
-        snprintf(bpath, sizeof(bpath), "MAP/%s", name);
-        SDL_Surface *raw = video_load_bmp(bpath);
-        if (!raw) {
-            fprintf(stderr, "map: missing sheet %s\n", bpath);
-            continue;
+        strip_name(name);
+        m->sheets[k] = load_sheet(name);
+    }
+
+    /* optional background picture: name at +0x10 */
+    {
+        char name[17];
+        memcpy(name, buf + 0x10, 16);
+        name[16] = '\0';
+        strip_name(name);
+        if (name[0] && strchr(name, '.')) {
+            char bpath[64];
+            snprintf(bpath, sizeof(bpath), "MAP/%s", name);
+            SDL_Surface *raw = video_load_bmp(bpath);
+            if (raw) {
+                m->bg = video_to_argb(raw, -1);
+                SDL_SetSurfaceBlendMode(m->bg, SDL_BLENDMODE_NONE);
+                SDL_FreeSurface(raw);
+            }
         }
-        int key = raw->format->BitsPerPixel == 8 ? guess_sheet_key(m, k, raw) : -1;
-        m->sheets[k] = video_to_argb(raw, key);
-        SDL_FreeSurface(raw);
     }
     free(buf);
     return m;
@@ -171,38 +199,72 @@ void map_free(Map *m)
         return;
     for (int k = 0; k < MAP_MAX_SHEETS; k++)
         SDL_FreeSurface(m->sheets[k]);
+    SDL_FreeSurface(m->bg);
+    if (m->diag)
+        for (int t = 0; t < 2 * m->n - 1; t++)
+            free(m->diag[t]);
+    free(m->diag);
     free(m->cells);
     free(m->part_pool);
     free(m->grid);
     free(m);
 }
 
-MapCell *map_cell(const Map *m, int i, int j)
+MapCell *map_cell(const Map *m, int x, int y)
 {
-    int gw = 2 * m->w - 1, gh = 2 * m->h - 1;
-    if (i < 0 || j < 0 || i >= gw || j >= gh)
+    if (x < 0 || y < 0 || x >= m->n || y >= m->n)
         return NULL;
-    return m->grid[j * gw + i];
+    return m->grid[y * m->n + x];
 }
 
-void map_draw_cell(const Map *m, const MapCell *c, SDL_Surface *dst, int camx, int camy)
+void map_tile_world(const Map *m, int x, int y, int *wx, int *wy)
 {
-    int ax, ay;
-    map_anchor(c->i, c->j, &ax, &ay);
+    const MapCell *c = map_cell(m, x, y);
+    int h = c ? c->height : 0;
+    *wx = 32 * (x - y) + m->ox;
+    *wy = 16 * (x + y) + m->oy - 8 * h;
+}
+
+void map_clamp_scroll(const Map *m, int *sx, int *sy)
+{
+    *sx = imin(imax(*sx, 0), m->world_w - SCREEN_W);
+    *sy = imin(imax(*sy, 0), m->world_h - SCREEN_H);
+}
+
+static void draw_cell_layer(const Map *m, const MapCell *c, int layer, SDL_Surface *dst, int sx, int sy)
+{
+    int wx, wy;
+    map_tile_world(m, c->x, c->y, &wx, &wy);
     for (int p = 0; p < c->nparts; p++) {
         const MapPart *pt = &c->parts[p];
+        if ((pt->flag != 0) != (layer != 0))
+            continue;
         if (pt->sheet >= m->nsheets || !m->sheets[pt->sheet])
             continue;
         SDL_Rect src = {pt->x0, pt->y0, pt->x1 - pt->x0, pt->y1 - pt->y0};
-        SDL_Rect d = {ax + pt->ox - camx, ay + pt->oy - camy, 0, 0};
+        SDL_Rect d = {wx + pt->ox - sx, wy + pt->oy - sy, 0, 0};
         if (d.x >= dst->w || d.y >= dst->h || d.x + src.w <= 0 || d.y + src.h <= 0)
             continue;
         SDL_BlitSurface(m->sheets[pt->sheet], &src, dst, &d);
     }
 }
 
-void map_draw(const Map *m, SDL_Surface *dst, int camx, int camy)
+void map_draw(const Map *m, SDL_Surface *dst, int sx, int sy, MapSpriteFn fn, void *ud)
 {
-    for (int c = 0; c < m->ncells; c++)
-        map_draw_cell(m, &m->cells[c], dst, camx, camy);
+    if (m->bg) {
+        /* parallax background (FS.EXE 0x4195a2) */
+        int dx = m->hdr[0] ? (sx + SCREEN_W / 2) / m->hdr[0] : 0;
+        int dy = m->hdr[1] ? (sy + SCREEN_H / 2) / m->hdr[1] : 0;
+        SDL_Rect d = {32 * m->hdr[2] + SCREEN_W / 2 - dx, 16 * m->hdr[3] + SCREEN_H / 2 - dy, 0, 0};
+        SDL_BlitSurface(m->bg, NULL, dst, &d);
+    }
+    for (int t = 0; t < 2 * m->n - 1; t++) {
+        MapCell **list = m->diag[t];
+        for (int k = 0; list[k]; k++)
+            draw_cell_layer(m, list[k], 0, dst, sx, sy);
+        if (fn)
+            fn(ud, t, dst, sx, sy);
+        for (int k = 0; list[k]; k++)
+            draw_cell_layer(m, list[k], 1, dst, sx, sy);
+    }
 }

@@ -8,8 +8,6 @@
 #include "res.h"
 #include "video.h"
 
-int g_apd_ms_per_tick = 1;
-
 static uint16_t rd16(const uint8_t *p)
 {
     return (uint16_t)(p[0] | (p[1] << 8));
@@ -23,20 +21,28 @@ static void apd_free(Apd *a)
         SDL_FreeSurface(a->sheets[k]);
     free(a->frames);
     free(a->patterns);
-    free(a->anims);
     free(a->pattern_pool);
-    free(a->op_pool);
+    if (a->anims)
+        for (int k = 0; k < a->nanims; k++) {
+            free(a->anims[k].entries);
+            free(a->anims[k].steps);
+        }
+    free(a->anims);
     free(a);
 }
 
-/* Parse one anim's script text into ops. Lines: Sn | Pa[-b][,c[-d]...] | Mx,y */
+/* Parse one anim's script text into ops. Tokens (separated by whitespace or
+ * line breaks; FS2 often puts several on one line):
+ * Sn | Pa[-b][,c[-d]...] | Mx,y   (Nn, @name and modifiers are ignored) */
 static int parse_script(const char *txt, int len, ApdOp *out, int cap)
 {
     int n = 0;
     int i = 0;
     while (i < len) {
+        if (txt[i] == '\0')
+            break;
         int e = i;
-        while (e < len && txt[e] != '\r' && txt[e] != '\n' && txt[e] != '\0')
+        while (e < len && txt[e] != '\r' && txt[e] != '\n' && txt[e] != '\0' && txt[e] != ' ' && txt[e] != '\t')
             e++;
         char line[256];
         int L = e - i < 255 ? e - i : 255;
@@ -78,6 +84,64 @@ static int parse_script(const char *txt, int len, ApdOp *out, int cap)
         }
     }
     return n;
+}
+
+/* Build entries/steps from ops (FS.EXE 0x42dd21 semantics). */
+static int compile_anim(ApdAnim *an, const ApdOp *ops, int nops)
+{
+    int cap_e = 16, cap_s = 4;
+    for (int k = 0; k < nops; k++)
+        cap_e += ops[k].op == APD_OP_PATTERN ? 1 : 0, cap_s++;
+    cap_e *= 2; /* M with no P repeats the previous step */
+    cap_e += 64 * cap_s;
+    an->entries = malloc(sizeof(ApdEntry) * (size_t)cap_e);
+    an->steps = malloc(sizeof(ApdStep) * (size_t)cap_s);
+    if (!an->entries || !an->steps)
+        return -1;
+    int delay = 200, ne = 0, ns = 0, step_first = 0;
+    for (int k = 0; k < nops; k++) {
+        const ApdOp *o = &ops[k];
+        if (o->op == APD_OP_DELAY) {
+            delay = o->a > 0 ? o->a : 200;
+        } else if (o->op == APD_OP_PATTERN) {
+            if (ne < cap_e)
+                an->entries[ne++] = (ApdEntry){(uint16_t)o->a, (uint16_t)delay};
+        } else { /* MOVE closes a step */
+            if (ne == step_first && ns > 0) {
+                const ApdStep *prev = &an->steps[ns - 1];
+                for (int e = 0; e < prev->count && ne < cap_e; e++)
+                    an->entries[ne++] = an->entries[prev->first + e];
+            }
+            if (ns < cap_s) {
+                ApdStep *st = &an->steps[ns++];
+                st->first = step_first;
+                st->count = ne - step_first;
+                st->dx = o->a;
+                st->dy = o->b;
+                st->duration = 0;
+                for (int e = 0; e < st->count; e++)
+                    st->duration += an->entries[st->first + e].delay;
+            }
+            step_first = ne;
+        }
+    }
+    if (ne > step_first && ns < cap_s) {
+        ApdStep *st = &an->steps[ns++];
+        st->first = step_first;
+        st->count = ne - step_first;
+        st->dx = st->dy = 0;
+        st->duration = 0;
+        for (int e = 0; e < st->count; e++)
+            st->duration += an->entries[st->first + e].delay;
+    }
+    /* drop empty steps */
+    int w = 0;
+    for (int k = 0; k < ns; k++)
+        if (an->steps[k].count > 0)
+            an->steps[w++] = an->steps[k];
+    an->nentries = ne;
+    an->nsteps = w;
+    return 0;
 }
 
 static Apd *apd_load(const char *name)
@@ -144,28 +208,24 @@ static Apd *apd_load(const char *name)
     }
     size_t anim_off = off;
     size_t text_off = anim_off + 36u * a->nanims;
-    int total_ops_cap = 0;
-    for (int k = 0; k < a->nanims; k++)
-        total_ops_cap += rd16(buf + anim_off + 36 * k + 34) + 1; /* ops <= bytes */
-    a->op_pool = calloc((size_t)total_ops_cap * 4 + 1, sizeof(ApdOp));
-    if (!a->op_pool)
+    ApdOp *ops = malloc(sizeof(ApdOp) * 4096);
+    if (!ops)
         goto fail;
-    ApdOp *op = a->op_pool;
-    int op_left = total_ops_cap * 4;
     for (int k = 0; k < a->nanims; k++) {
         const uint8_t *q = buf + anim_off + 36 * k;
         ApdAnim *an = &a->anims[k];
         memcpy(an->name, q, 32);
-        an->name[32] = '\0';
-        an->name[strnlen(an->name, 32)] = '\0';
+        an->name[32] = 0;
         int start = rd16(q + 32), len = rd16(q + 34);
         if (text_off + (size_t)start + (size_t)len > sz)
             len = 0;
-        an->ops = op;
-        an->nops = parse_script((const char *)buf + text_off + start, len, op, op_left);
-        op += an->nops;
-        op_left -= an->nops;
+        int nops = parse_script((const char *)buf + text_off + start, len, ops, 4096);
+        if (compile_anim(an, ops, nops) != 0) {
+            free(ops);
+            goto fail;
+        }
     }
+    free(ops);
     for (int k = 0; k < a->nsheets; k++) {
         char *nm = sheet_names[k];
         size_t n = strlen(nm);
@@ -222,6 +282,7 @@ void apd_draw_pattern(const Apd *a, int p, SDL_Surface *dst, int x, int y, int f
     if (!a || p < 0 || p >= a->npatterns)
         return;
     const ApdPattern *pt = &a->patterns[p];
+    y -= (int16_t)pt->h2;
     for (int k = 0; k < pt->count; k++) {
         int fi = pt->frames[k];
         if (fi < 0 || fi >= a->nframes)
@@ -247,62 +308,88 @@ void apd_draw_pattern(const Apd *a, int p, SDL_Surface *dst, int x, int y, int f
     }
 }
 
-/* --- playback ---------------------------------------------------------- */
+/* --- playback (FS.EXE 0x4346e0) ---------------------------------------- */
 
-static void step(ApdPlayer *pl, Uint32 now, int loop)
-{
-    const ApdAnim *an = &pl->apd->anims[pl->anim];
-    int guard = 0;
-    while (guard++ < 1024) {
-        if (pl->pc >= an->nops) {
-            if (!loop || an->nops == 0) {
-                pl->finished = 1;
-                pl->next_tick = 0xFFFFFFFFu;
-                return;
-            }
-            pl->pc = 0;
-            pl->dx = pl->dy = 0;
-        }
-        const ApdOp *o = &an->ops[pl->pc++];
-        if (o->op == APD_OP_DELAY) {
-            pl->delay = o->a;
-        } else if (o->op == APD_OP_MOVE) {
-            pl->dx += o->a;
-            pl->dy += o->b;
-        } else {
-            pl->pattern = o->a;
-            int d = pl->delay > 0 ? pl->delay : 100;
-            pl->next_tick = now + (Uint32)(d * g_apd_ms_per_tick);
-            return;
-        }
-    }
-}
-
-void apd_play(ApdPlayer *pl, const Apd *a, int anim, Uint32 now)
+void apd_play(ApdPlayer *pl, const Apd *a, int anim, int flags, Uint32 now)
 {
     memset(pl, 0, sizeof(*pl));
     pl->apd = a;
-    pl->pattern = -1;
-    pl->delay = 100;
-    if (!a || anim < 0 || anim >= a->nanims) {
+    pl->flags = flags;
+    pl->step_start = pl->entry_start = now;
+    if (!a || anim < 0 || anim >= a->nanims || a->anims[anim].nsteps == 0) {
         pl->finished = 1;
+        pl->anim = -1;
         return;
     }
     pl->anim = anim;
-    step(pl, now, 1);
 }
 
-void apd_update(ApdPlayer *pl, Uint32 now, int loop)
+void apd_update(ApdPlayer *pl, Uint32 now)
 {
-    if (!pl->apd || pl->finished)
+    if (!pl->apd || pl->anim < 0 || pl->finished)
         return;
-    int guard = 0;
-    while (!pl->finished && (Sint32)(now - pl->next_tick) >= 0 && guard++ < 64)
-        step(pl, pl->next_tick, loop);
+    const ApdAnim *an = &pl->apd->anims[pl->anim];
+    for (int guard = 0; guard < 256; guard++) {
+        const ApdStep *st = &an->steps[pl->step];
+        const ApdEntry *en = &an->entries[st->first + pl->entry];
+        if ((Sint32)(now - (pl->entry_start + en->delay)) < 0)
+            return;
+        Uint32 t = pl->entry_start + en->delay;
+        if (pl->entry + 1 < st->count) {
+            pl->entry++;
+            pl->entry_start = t;
+            continue;
+        }
+        /* step finished */
+        int flip = (pl->flags & APD_HFLIP) != 0;
+        pl->cdx += flip ? -st->dx : st->dx;
+        pl->cdy += st->dy;
+        if (pl->step + 1 < an->nsteps) {
+            pl->step++;
+            pl->entry = 0;
+            pl->entry_start = pl->step_start = t;
+            continue;
+        }
+        if (pl->flags & APD_LOOP) {
+            pl->step = pl->entry = 0;
+            pl->entry_start = pl->step_start = t;
+            if (!(pl->flags & APD_KEEP_OFFSET))
+                pl->cdx = pl->cdy = 0;
+            continue;
+        }
+        /* stop on the last pattern; undo the offset commit so it stays put */
+        pl->cdx -= flip ? -st->dx : st->dx;
+        pl->cdy -= st->dy;
+        pl->finished = 1;
+        return;
+    }
 }
 
-void apd_player_draw(const ApdPlayer *pl, SDL_Surface *dst, int x, int y, int flip)
+int apd_player_pattern(const ApdPlayer *pl)
 {
-    if (pl->apd && pl->pattern >= 0)
-        apd_draw_pattern(pl->apd, pl->pattern, dst, x + (flip ? -pl->dx : pl->dx), y + pl->dy, flip);
+    if (!pl->apd || pl->anim < 0)
+        return -1;
+    const ApdAnim *an = &pl->apd->anims[pl->anim];
+    const ApdStep *st = &an->steps[pl->step];
+    return an->entries[st->first + pl->entry].pattern;
+}
+
+void apd_player_draw(const ApdPlayer *pl, Uint32 now, SDL_Surface *dst, int x, int y)
+{
+    int p = apd_player_pattern(pl);
+    if (p < 0)
+        return;
+    const ApdAnim *an = &pl->apd->anims[pl->anim];
+    const ApdStep *st = &an->steps[pl->step];
+    int flip = (pl->flags & APD_HFLIP) != 0;
+    int ox = pl->cdx, oy = pl->cdy;
+    if (st->duration > 0) {
+        Uint32 el = pl->finished ? (Uint32)st->duration : now - pl->step_start;
+        if (el > (Uint32)st->duration)
+            el = (Uint32)st->duration;
+        int dx = flip ? -st->dx : st->dx;
+        ox += (int)((Sint64)dx * (Sint64)el / st->duration);
+        oy += (int)((Sint64)st->dy * (Sint64)el / st->duration);
+    }
+    apd_draw_pattern(pl->apd, p, dst, x + ox, y + oy, flip);
 }
