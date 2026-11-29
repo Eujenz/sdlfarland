@@ -16,6 +16,8 @@ add_executable(farland
     src/apd.c
     src/stage.c
     src/field.c
+    src/script.c
+    src/game.c
     src/audio.c
     src/text.c
 )

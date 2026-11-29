@@ -1,23 +1,95 @@
 /* Farland Saga engine reimplementation — entry point.
  *
- *   farland <game_dir> [--stage N [--units M]] [--shot out.bmp]
+ *   farland <game_dir> [--fs2] [--cd file.cue]
+ *           [--stage N [--units M]] [--shot out.bmp]
+ *           [--event N [--label begin] [--autoplay] [--shots DIR MS] [--max-ms MS]]
  *
- * Without --stage: logo + title screens (milestone 0).
- * With --stage N: map viewer for MAP/STAGEnn.MAP (milestone 1); arrow keys or
- * right-mouse drag scroll. --shot renders one frame to a BMP and exits. */
+ * Without --stage/--event: logo + title screens (milestone 0).
+ * --stage N: map viewer for MAP/STAGEnn.MAP (milestone 1); arrows / right-drag scroll.
+ * --event N: play EVENTnn.DAT from a label (milestone 2). Click/Enter/Space
+ *            advances dialogue; --autoplay advances by itself; --shots saves a
+ *            screenshot every MS milliseconds into DIR (testing). */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 #include <SDL.h>
 
+#include "audio.h"
 #include "field.h"
+#include "game.h"
 #include "map.h"
 #include "res.h"
+#include "script.h"
+#include "text.h"
 #include "video.h"
 
 static int g_quit;
 static const char *g_shot;
+
+static void run_event(int game_no, int event_no, const char *label, int autoplay, const char *shots_dir,
+                      int shots_ms, int max_ms)
+{
+    static Game g;
+    game_init(&g, game_no);
+    g.autoplay = autoplay;
+    if (game_run_event(&g, event_no, label) != 0)
+        return;
+    SDL_Surface *scr = video_screen();
+    Uint32 t0 = SDL_GetTicks(), next_shot = t0;
+    int shot_no = 0;
+    while (!g_quit) {
+        SDL_Event e;
+        while (SDL_PollEvent(&e)) {
+            if (e.type == SDL_QUIT)
+                g_quit = 1;
+            else if (e.type == SDL_KEYDOWN) {
+                SDL_Keycode k = e.key.keysym.sym;
+                if (k == SDLK_ESCAPE)
+                    g_quit = 1;
+                else if (k == SDLK_RETURN || k == SDLK_SPACE || k == SDLK_z)
+                    game_click(&g);
+            } else if (e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT)
+                game_click(&g);
+        }
+        Uint32 now = SDL_GetTicks();
+        const Uint8 *ks = SDL_GetKeyboardState(NULL);
+        g.fast = ks[SDL_SCANCODE_LCTRL] || ks[SDL_SCANCODE_RCTRL];
+        if (g.fast)
+            game_click(&g);
+        game_update(&g, now);
+        game_draw(&g, scr, now);
+        video_present(g.brightness);
+        audio_update();
+        if (shots_dir && (Sint32)(now - next_shot) >= 0) {
+            char path[512];
+            snprintf(path, sizeof(path), "%s/ev_%04d.bmp", shots_dir, shot_no++);
+            /* bake brightness into the saved frame */
+            if (g.brightness < 256) {
+                SDL_Surface *tmp = SDL_ConvertSurface(scr, scr->format, 0);
+                SDL_Surface *black = SDL_CreateRGBSurfaceWithFormat(0, scr->w, scr->h, 32, SDL_PIXELFORMAT_ARGB8888);
+                SDL_FillRect(black, NULL, SDL_MapRGBA(black->format, 0, 0, 0, (Uint8)(255 - SDL_min(255, g.brightness))));
+                SDL_SetSurfaceBlendMode(black, SDL_BLENDMODE_BLEND);
+                SDL_BlitSurface(black, NULL, tmp, NULL);
+                SDL_SaveBMP(tmp, path);
+                SDL_FreeSurface(black);
+                SDL_FreeSurface(tmp);
+            } else {
+                SDL_SaveBMP(scr, path);
+            }
+            next_shot = now + (Uint32)shots_ms;
+        }
+        if (g.finished) {
+            fprintf(stderr, "event %d finished: %s (%u ms)\n", event_no, g.status, now - t0);
+            break;
+        }
+        if (max_ms > 0 && now - t0 > (Uint32)max_ms) {
+            fprintf(stderr, "event %d: time limit at pc=%d wait=%d\n", event_no, g.pc, g.wait);
+            break;
+        }
+    }
+    game_shutdown(&g);
+}
 
 static void pump(void)
 {
@@ -122,20 +194,72 @@ static void run_stage_viewer(int map_no, int stage_no)
 int main(int argc, char **argv)
 {
     const char *game_dir = ".";
-    int stage = -1, units = -1;
+    int stage = -1, units = -1, decode_game = 0;
+    int event = -1, autoplay = 0, game_no = 1, shots_ms = 500, max_ms = 0;
+    const char *label = "begin", *shots_dir = NULL, *cue = NULL;
     for (int a = 1; a < argc; a++) {
+        if (strcmp(argv[a], "--event") == 0 && a + 1 < argc) {
+            event = atoi(argv[++a]);
+            continue;
+        }
+        if (strcmp(argv[a], "--label") == 0 && a + 1 < argc) {
+            label = argv[++a];
+            continue;
+        }
+        if (strcmp(argv[a], "--autoplay") == 0) {
+            autoplay = 1;
+            continue;
+        }
+        if (strcmp(argv[a], "--fs2") == 0) {
+            game_no = 2;
+            continue;
+        }
+        if (strcmp(argv[a], "--cd") == 0 && a + 1 < argc) {
+            cue = argv[++a];
+            continue;
+        }
+        if (strcmp(argv[a], "--max-ms") == 0 && a + 1 < argc) {
+            max_ms = atoi(argv[++a]);
+            continue;
+        }
+        if (strcmp(argv[a], "--shots") == 0 && a + 2 < argc) {
+            shots_dir = argv[++a];
+            shots_ms = atoi(argv[++a]);
+            continue;
+        }
         if (strcmp(argv[a], "--shot") == 0 && a + 1 < argc)
             g_shot = argv[++a];
         else if (strcmp(argv[a], "--stage") == 0 && a + 1 < argc)
             stage = atoi(argv[++a]);
         else if (strcmp(argv[a], "--units") == 0 && a + 1 < argc)
             units = atoi(argv[++a]);
+        else if (strcmp(argv[a], "--decode-all") == 0 && a + 1 < argc)
+            decode_game = atoi(argv[++a]);
         else
             game_dir = argv[a];
     }
     if (res_init(game_dir) != 0) {
         fprintf(stderr, "bad game dir\n");
         return 1;
+    }
+    if (decode_game) {
+        /* test: decode every event script, print instruction counts */
+        int tot = 0, garbage_total = 0;
+        for (int n = 0; n < 100; n++) {
+            Script *s = script_load(n, decode_game);
+            if (!s)
+                continue;
+            tot++;
+            int garbage = 0;
+            for (int i = 0; i < s->ninsts; i++)
+                garbage += s->insts[i].op == OP_GARBAGE;
+            garbage_total += garbage;
+            printf("event%02d insts=%d labels=%d garbage=%d end=0x%x/0x%zx\n", n, s->ninsts, s->nlabels, garbage,
+                   s->ninsts ? s->insts[s->ninsts - 1].offset : 0, s->size);
+            script_free(s);
+        }
+        printf("files=%d garbage=%d\n", tot, garbage_total);
+        return 0;
     }
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_TIMER) != 0) {
         fprintf(stderr, "SDL_Init: %s\n", SDL_GetError());
@@ -147,7 +271,14 @@ int main(int argc, char **argv)
         return 1;
     }
 
-    if (stage >= 0) {
+    text_init(NULL);
+    audio_init();
+    if (cue)
+        audio_set_cd_image(cue);
+
+    if (event >= 0) {
+        run_event(game_no, event, label, autoplay, shots_dir, shots_ms, max_ms);
+    } else if (stage >= 0) {
         run_stage_viewer(stage, units >= 0 ? units : stage);
     } else {
         show_image("BMP/TGLLOGO.BMP", 1500);
@@ -155,6 +286,8 @@ int main(int argc, char **argv)
             show_image("BMP/TITLE.BMP", 3000);
     }
 
+    audio_shutdown();
+    text_shutdown();
     video_shutdown();
     SDL_Quit();
     return 0;

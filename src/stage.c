@@ -41,7 +41,8 @@ int stage_load_units(Stage *st, int stage_no)
         u->mode = rd16s(q + 18);
         for (int e = 0; e < 4; e++)
             u->equip[e] = rd16s(q + 20 + 2 * e);
-        u->alive = u->state != 1;
+        u->used = 1;
+        u->facing = u->side;
     }
     st->nunits = n;
     free(buf);

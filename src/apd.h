@@ -7,6 +7,8 @@
 #include <SDL.h>
 #include <stdint.h>
 
+#define APD_MAX_SHEETS 8
+
 typedef struct {
     uint8_t sheet, key;
     uint16_t x, y, w, h;
@@ -51,7 +53,7 @@ typedef struct {
 typedef struct {
     char name[64];
     int nsheets;
-    SDL_Surface *sheets[2]; /* 8-bit originals; key set per frame at draw time */
+    SDL_Surface *sheets[APD_MAX_SHEETS]; /* 8-bit originals; key set per frame at draw time */
     int nframes, npatterns, nanims;
     ApdFrame *frames;
     ApdPattern *patterns;

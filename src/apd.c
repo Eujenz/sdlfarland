@@ -17,7 +17,7 @@ static void apd_free(Apd *a)
 {
     if (!a)
         return;
-    for (int k = 0; k < 2; k++)
+    for (int k = 0; k < APD_MAX_SHEETS; k++)
         SDL_FreeSurface(a->sheets[k]);
     free(a->frames);
     free(a->patterns);
@@ -162,10 +162,10 @@ static Apd *apd_load(const char *name)
     a->nframes = rd16(buf + 0xA);
     a->npatterns = rd16(buf + 0xC);
     a->nanims = rd16(buf + 0xE);
-    if (a->nsheets < 0 || a->nsheets > 2)
+    if (a->nsheets < 0 || a->nsheets > APD_MAX_SHEETS)
         goto fail;
     size_t off = 0x10;
-    char sheet_names[2][257];
+    char sheet_names[APD_MAX_SHEETS][257];
     for (int k = 0; k < a->nsheets; k++) {
         if (off + 256 > sz)
             goto fail;
