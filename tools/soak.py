@@ -15,11 +15,14 @@ Paths are relative to the port root (the parent of tools/).
 from __future__ import annotations
 
 import argparse
+import collections
 import concurrent.futures as cf
 import os
 import re
+import shutil
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -44,6 +47,21 @@ RE_TRACE = re.compile(r"^\[\s*(\d+)\]\s+([0-9a-fA-F]{4}) op ([0-9a-fA-F]{2}) sub
 RE_TIMELIMIT = re.compile(r"event (\d+): time limit at pc=(-?\d+) wait=(-?\d+)")
 RE_FINISHED = re.compile(r"event (\d+) finished: (.*?) \((\d+) ms\)")
 DECODE_MARKS = ("decode error", "missing label", "cannot load")
+
+# --campaign mode: play each FS1 chapter from begin through battle to complete.
+CAMP_SRC = ROOT.parent / "extracted" / "TGL" / "FS"   # pristine game dir, copied per event
+CAMP_EVENTS = list(range(1, 51))
+CAMP_PAR = 3
+CAMP_TIMEOUT = 1500          # per-process wall-clock limit (s); runner kills the engine
+CAMP_MAX_MS = 1400000
+CAMP_TAIL = 15
+CAMP_LOG_DIR = ROOT / "out" / "campaign"
+CAMP_REPORT = ROOT / "docs" / "campaign-report.md"
+CAMP_NO_TRANSITION_OK = {25, 26, 50}   # these end the story arcs and may END without RESET
+
+RE_TRANSITION = re.compile(r"^event (\d+) complete -> event (\d+) begin\s*$")
+RE_BATTLE_END = re.compile(r"^battle (won|lost) after (\d+) turns")
+RE_STALEMATE = re.compile(r"^autobattle: stalemate after (\d+) turns")
 
 
 def ev_tag(n: int) -> str:
@@ -295,11 +313,195 @@ def load_from_logs(events: list[int]) -> list[dict]:
     return out
 
 
+def run_campaign_one(ev: int) -> dict:
+    """Play event ev (begin -> battle -> complete) and stop at the chapter transition.
+
+    Each event gets its own copy of the game dir (saves are written into it).  stderr is
+    read line by line; the engine is killed as soon as `event N complete -> event N+1 begin`
+    appears (PASS).  A runner-side deadline kills it after CAMP_TIMEOUT seconds.
+    """
+    game_rel = f"out/camp_fs_{ev}"
+    game = ROOT / game_rel
+    if game.exists():
+        shutil.rmtree(game)
+    shutil.copytree(CAMP_SRC, game)
+    CAMP_LOG_DIR.mkdir(parents=True, exist_ok=True)
+    log_path = CAMP_LOG_DIR / f"ev{ev_tag(ev)}.log"
+    cmd = [str(EXE), game_rel, "--event", str(ev), "--autoplay", "--autobattle",
+           "--max-ms", str(CAMP_MAX_MS)]
+    env = os.environ.copy()
+    env["FARLAND_DEBUG"] = "1"
+
+    state = {"kill": None}
+    info = {"transition": None, "battle": None, "stalemate": None, "dump": [],
+            "timelimit": False, "finished": None}
+    tail: collections.deque[str] = collections.deque(maxlen=CAMP_TAIL)
+
+    t0 = time.monotonic()
+    proc = subprocess.Popen(cmd, cwd=str(ROOT), stdout=subprocess.DEVNULL,
+                            stderr=subprocess.PIPE, env=env)
+
+    def on_deadline() -> None:
+        if proc.poll() is None:
+            state["kill"] = "deadline"
+            proc.kill()
+
+    timer = threading.Timer(CAMP_TIMEOUT, on_deadline)
+    timer.daemon = True
+    timer.start()
+    try:
+        with open(log_path, "w", encoding="utf-8", errors="replace", newline="\n") as f:
+            for raw in proc.stderr:
+                line = raw.decode("utf-8", errors="replace").rstrip("\r\n")
+                f.write(line + "\n")
+                tail.append(line)
+                m = RE_TRANSITION.match(line)
+                if m and int(m.group(1)) == ev:
+                    info["transition"] = line
+                    state["kill"] = "transition"
+                    proc.kill()
+                    break
+                m = RE_BATTLE_END.match(line)
+                if m:
+                    info["battle"] = (m.group(1), int(m.group(2)))
+                m = RE_STALEMATE.match(line)
+                if m:
+                    info["stalemate"] = int(m.group(1))
+                elif info["stalemate"] is not None and line.startswith("  "):
+                    info["dump"].append(line)
+                if RE_TIMELIMIT.search(line):
+                    info["timelimit"] = True
+                m = RE_FINISHED.search(line)
+                if m:
+                    info["finished"] = m.group(2).strip()
+    finally:
+        timer.cancel()
+        try:
+            proc.wait(timeout=30)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.wait()
+        proc.stderr.close()
+    wall = time.monotonic() - t0
+    rc = proc.returncode
+
+    if info["transition"]:
+        result = "PASS"
+    elif info["stalemate"] is not None:
+        result = "STALEMATE"
+    elif info["battle"] and info["battle"][0] == "lost":
+        result = "LOST"
+    elif state["kill"] == "deadline" or info["timelimit"]:
+        result = "TIMEOUT"
+    elif rc != 0:
+        result = "CRASH"
+    elif info["finished"] is not None:
+        result = "END" if ev in CAMP_NO_TRANSITION_OK else "NO-TRANSITION"
+    else:
+        result = "OTHER"
+
+    if info["stalemate"] is not None:
+        turns = info["stalemate"]
+    elif info["battle"]:
+        turns = info["battle"][1]
+    else:
+        turns = None
+
+    shutil.rmtree(game, ignore_errors=True)   # ~195 MB per copy; the log is what we keep
+    print(f"ev{ev_tag(ev)}: {result} turns={turns} wall={wall:.0f}s rc={rc}", flush=True)
+    return {"ev": ev, "result": result, "turns": turns, "wall": wall, "rc": rc,
+            "kill": state["kill"], "battle": info["battle"], "finished": info["finished"],
+            "dump": info["dump"], "tail": list(tail), "log": log_path}
+
+
+def run_campaign(events: list[int]) -> list[dict]:
+    results = []
+    with cf.ThreadPoolExecutor(max_workers=CAMP_PAR) as ex:
+        futs = [ex.submit(run_campaign_one, ev) for ev in events]
+        for fut in cf.as_completed(futs):
+            results.append(fut.result())
+    return sorted(results, key=lambda d: d["ev"])
+
+
+def write_campaign_report(results: list[dict]) -> None:
+    CAMP_REPORT.parent.mkdir(parents=True, exist_ok=True)
+    counts: dict[str, int] = {}
+    for r in results:
+        counts[r["result"]] = counts.get(r["result"], 0) + 1
+
+    def note(r: dict) -> str:
+        parts = []
+        if r["battle"]:
+            parts.append(f"battle {r['battle'][0]}")
+        if r["result"] == "END":
+            parts.append("ended without RESET (expected for story-arc end)")
+        if r["result"] == "NO-TRANSITION":
+            parts.append(f"finished `{r['finished']}` without transition")
+        if r["kill"] == "deadline":
+            parts.append(f"killed by runner after {CAMP_TIMEOUT} s")
+        return "; ".join(parts)
+
+    L: list[str] = []
+    L.append("# Campaign report (FS1 events 1-50, `--campaign`)")
+    L.append("")
+    L.append(f"Binary `build_soak/farland.exe`; per event: `farland.exe out/camp_fs_N --event N --autoplay "
+             f"--autobattle --max-ms {CAMP_MAX_MS}` with `FARLAND_DEBUG=1`; runner timeout {CAMP_TIMEOUT} s; "
+             f"{CAMP_PAR} in parallel. PASS = `event N complete -> event N+1 begin` seen (engine killed there).")
+    L.append("")
+    L.append("Counts: " + ", ".join(f"{k}={v}" for k, v in sorted(counts.items())) + f" (total {len(results)})")
+    L.append("")
+    L.append("| N | result | battle turns | duration (s) | notes |")
+    L.append("|---|---|---|---|---|")
+    for r in results:
+        turns = str(r["turns"]) if r["turns"] is not None else "-"
+        L.append(f"| {ev_tag(r['ev'])} | {r['result']} | {turns} | {r['wall']:.0f} | {note(r)} |")
+    L.append("")
+    fails = [r for r in results if r["result"] != "PASS"]
+    L.append("## Non-PASS events")
+    L.append("")
+    if not fails:
+        L.append("None.")
+        L.append("")
+    for r in fails:
+        L.append(f"### event {ev_tag(r['ev'])}: {r['result']}")
+        L.append("")
+        L.append(f"- exit code: {r['rc']}, runner kill: {r['kill'] or 'no'}, duration: {r['wall']:.0f} s")
+        L.append(f"- full log: `out/campaign/ev{ev_tag(r['ev'])}.log`")
+        if r["dump"]:
+            L.append("- remaining units at stalemate:")
+            L.append("")
+            L.append("```")
+            L.extend(r["dump"][:30])
+            L.append("```")
+        L.append("")
+        L.append(f"Log tail (last {CAMP_TAIL} lines):")
+        L.append("")
+        L.append("```")
+        L.extend(r["tail"])
+        L.append("```")
+        L.append("")
+    CAMP_REPORT.write_text("\n".join(L) + "\n", encoding="utf-8")
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--report-only", action="store_true")
+    ap.add_argument("--campaign", action="store_true",
+                    help="play FS1 events 1-50 through battle to the chapter transition")
     ap.add_argument("--events", default="")
     args = ap.parse_args()
+
+    if args.campaign:
+        if not EXE.exists():
+            print(f"missing {EXE}; build it first", file=sys.stderr)
+            return 2
+        evs = [int(x) for x in args.events.split(",") if x.strip()] or CAMP_EVENTS
+        t0 = time.monotonic()
+        results = run_campaign(evs)
+        print(f"campaign done in {time.monotonic() - t0:.0f}s", flush=True)
+        write_campaign_report(results)
+        print(f"wrote {CAMP_REPORT}")
+        return 0
 
     events = [int(x) for x in args.events.split(",") if x.strip()] or EVENTS
     if not EXE.exists():
