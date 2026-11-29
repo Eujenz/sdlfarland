@@ -103,7 +103,7 @@ static void say_op(Game *g, const char *text)
             text_draw(g->ui, x0 - 18, base, (const uint8_t *)name, (int)strlen(name), &ns);
         }
         g->line++;
-        static const uint8_t bracket[] = {0xA1, 0x76}; /* Big5 「 */
+        static const uint8_t bracket[] = {0xA1, 0x75}; /* Big5 「 (FS.EXE string 0x44d348) */
         text_draw(g->ui, x0 - 18, base + 20 * g->line, bracket, 2, &st);
     }
     text_draw(g->ui, x0, base + 20 * g->line, (const uint8_t *)text, (int)strlen(text), &st);

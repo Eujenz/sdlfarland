@@ -88,7 +88,7 @@ Per call, with `line` = current line counter:
 * Text column x0: **top** = `(38 - text_x_mode) * 16` -> **288** with portrait, **64** without; **bottom** = **48** (always). [H]
 * Line y: **top** `40 + 20*line`; **bottom** `344 + 20*line`. Line pitch is **20 px** regardless of font size. [H]
 * If `cur_face != 0` and `line == 0`: first draw the **speaker name** at (x0-18, y) in size 16, palette colour 26, style 1; `line++`; y += 20;
-  then draw the opening bracket `「` (Big5 `A1 76`, string 0x44d348) at (x0-18, y) in colour 30. The text itself starts at (x0, y) on this second line.
+  then draw the opening bracket `「` (Big5 `A1 75`, string 0x44d348) at (x0-18, y) in colour 30. The text itself starts at (x0, y) on this second line.
   Name source: face id 1..29 -> table 0x44e65c (below); id >= 30 -> the unit's own name (`FindUnit(2,id)` -> 0x436c5a). [H]
   Names (id: name): 1 雷龍, 2 拉魯福, 3 卡羚, 4 布萊伊, 5 瑪希亞, 6 發牡, 7 梨安, 8 甌菲莉亞, 9 Ｔ.Ｔ., 10 (none), 11 ？？？, 12 阿維,
   13 凱薩, 14 巴路卡, 15 剛多, 16 露西亞, 17 衛爾納, 18 亨利歐, 19 羅娜, 20 卡斯牧, 21 商店小姐, 22 優葛國王, 23 道拉格, 24 古廉,

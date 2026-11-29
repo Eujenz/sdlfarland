@@ -317,12 +317,104 @@ static void act_update(Game *g, Uint32 now)
 /* AI-driven turns (enemies, and the party with --autobattle)              */
 /* ---------------------------------------------------------------------- */
 
+/* Testing harness only (--autobattle): a simple greedy player for the party.
+ * Attack the weakest hostile reachable this turn; otherwise walk toward the
+ * nearest hostile along walkable ground (BFS over map cells, so rivers are
+ * routed around via bridges). Not part of the original game logic. */
+static void auto_party_plan(Game *g, Unit *u, AiPlan *p)
+{
+    Battle *b = &g->battle;
+    Field *f = &g->field;
+    const Map *m = f->map;
+    int n = m->n;
+    p->dest_x = u->x;
+    p->dest_y = u->y;
+    p->action = -1;
+    p->face = -1;
+    reach_free(&b->reach);
+    reach_build(&b->reach, f->map, &f->stage, u);
+
+    /* 1. attack: best (weakest target, then shortest walk) */
+    if (!u->acted) {
+        int best_hp = 1 << 30, best_d = 1 << 30;
+        Unit *t[MAX_TARGETS];
+        for (int y = 0; y < n; y++)
+            for (int x = 0; x < n; x++) {
+                int here = x == u->x && y == u->y;
+                if (!here && (u->moved || !reach_ok(&b->reach, x, y)))
+                    continue;
+                int nt = weapon_targets_from(f->map, &f->stage, u, x, y, t, MAX_TARGETS);
+                int d = abs(x - u->x) + abs(y - u->y);
+                for (int k = 0; k < nt; k++)
+                    if (t[k]->hp < best_hp || (t[k]->hp == best_hp && d < best_d)) {
+                        best_hp = t[k]->hp;
+                        best_d = d;
+                        p->dest_x = x;
+                        p->dest_y = y;
+                        p->action = 0;
+                        p->target_x = t[k]->x;
+                        p->target_y = t[k]->y;
+                    }
+            }
+        if (p->action == 0)
+            return;
+    }
+    if (u->moved)
+        return;
+
+    /* 2. approach: BFS distance field from all hostiles over walkable cells */
+    int *dist = malloc(sizeof(int) * (size_t)n * n);
+    int *queue = malloc(sizeof(int) * (size_t)n * n);
+    if (!dist || !queue) {
+        free(dist);
+        free(queue);
+        return;
+    }
+    for (int i = 0; i < n * n; i++)
+        dist[i] = -1;
+    int qh = 0, qt = 0;
+    for (int k = PARTY_SLOTS; k < BATTLE_SLOTS; k++) {
+        Unit *e = &f->stage.units[k];
+        if (e->used && e->hp > 0 && e->mode != 7 && units_hostile(u, e) && e->x >= 0 && e->y >= 0 && e->x < n &&
+            e->y < n) {
+            dist[e->y * n + e->x] = 0;
+            queue[qt++] = e->y * n + e->x;
+        }
+    }
+    static const int DX[4] = {0, 1, -1, 0}, DY[4] = {1, 0, 0, -1};
+    while (qh < qt) {
+        int c = queue[qh++], cx = c % n, cy = c / n;
+        for (int d = 0; d < 4; d++) {
+            int nx = cx + DX[d], ny = cy + DY[d];
+            if (nx < 0 || ny < 0 || nx >= n || ny >= n || dist[ny * n + nx] >= 0)
+                continue;
+            const MapCell *mc = map_cell(m, nx, ny);
+            if (!mc || mc->attr0 || mc->attr1)
+                continue;
+            dist[ny * n + nx] = dist[c] + 1;
+            queue[qt++] = ny * n + nx;
+        }
+    }
+    int best = dist[u->y * n + u->x] >= 0 ? dist[u->y * n + u->x] : 1 << 30;
+    for (int y = 0; y < n; y++)
+        for (int x = 0; x < n; x++)
+            if (reach_ok(&b->reach, x, y) && dist[y * n + x] >= 0 && dist[y * n + x] < best) {
+                best = dist[y * n + x];
+                p->dest_x = x;
+                p->dest_y = y;
+            }
+    free(dist);
+    free(queue);
+}
+
 static int plan_and_start(Game *g, Unit *u, int who, Uint32 now)
 {
     Battle *b = &g->battle;
     Field *f = &g->field;
     AiPlan p;
-    if (ai_plan(f->map, &f->stage, u, &p) != 0) {
+    if (who == 1) {
+        auto_party_plan(g, u, &p);
+    } else if (ai_plan(f->map, &f->stage, u, &p) != 0) {
         u->moved = u->acted = 1;
         return 0;
     }
@@ -334,34 +426,6 @@ static int plan_and_start(Game *g, Unit *u, int who, Uint32 now)
         nd = reach_path(&b->reach, f->map, u, p.dest_x, p.dest_y, dirs, 63);
         if (nd < 0)
             nd = 0;
-    }
-    /* testing harness only (--autobattle): a party unit with nothing to do
-     * walks toward the nearest hostile so battles against guards finish */
-    if (who == 1 && p.action < 0 && nd == 0 && !u->moved) {
-        reach_free(&b->reach);
-        reach_build(&b->reach, f->map, &f->stage, u);
-        int bestd = 1 << 30, bx = u->x, by = u->y, n = f->map->n;
-        for (int y = 0; y < n; y++)
-            for (int x = 0; x < n; x++) {
-                if (!reach_ok(&b->reach, x, y))
-                    continue;
-                for (int k = PARTY_SLOTS; k < BATTLE_SLOTS; k++) {
-                    Unit *e = &f->stage.units[k];
-                    if (!e->used || !units_hostile(u, e) || e->hp <= 0)
-                        continue;
-                    int d = abs(e->x - x) + abs(e->y - y);
-                    if (d < bestd) {
-                        bestd = d;
-                        bx = x;
-                        by = y;
-                    }
-                }
-            }
-        if (bx != u->x || by != u->y) {
-            nd = reach_path(&b->reach, f->map, u, bx, by, dirs, 63);
-            if (nd < 0)
-                nd = 0;
-        }
     }
     if (SDL_getenv("FARLAND_DEBUG"))
         fprintf(stderr, "ai unit %d (mode %d, %d,%d m%d a%d hp%d): dest %d,%d nd %d action %d -> %d,%d\n", u->id,
@@ -387,6 +451,12 @@ static void begin_player_phase(Game *g, Uint32 now)
     Battle *b = &g->battle;
     Field *f = &g->field;
     b->turn++;
+    if (b->auto_party && b->turn > 60) {
+        fprintf(stderr, "autobattle: stalemate after 60 turns\n");
+        b->result = -1;
+        b->state = BS_DONE;
+        return;
+    }
     for (int k = 0; k < PARTY_SLOTS; k++)
         if (f->stage.units[k].used)
             status_tick(&f->stage.units[k]);

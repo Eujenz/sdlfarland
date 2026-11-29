@@ -458,7 +458,18 @@ static void shadow_draw(Field *f, const Unit *u, SDL_Surface *dst, int x, int y)
     int ai = apd_find_anim(f->system, names[s]);
     if (ai < 0 || f->system->anims[ai].nentries == 0)
         return;
+    /* The shadow frames in SYSTEM.BMP are solid dark (index 10); the original
+     * blends them so the ground shows through (a light shadow). */
+    SDL_Surface *sheet = f->system->nsheets > 0 ? f->system->sheets[0] : NULL;
+    if (sheet) {
+        SDL_SetSurfaceBlendMode(sheet, SDL_BLENDMODE_BLEND);
+        SDL_SetSurfaceAlphaMod(sheet, 112);
+    }
     apd_draw_pattern(f->system, f->system->anims[ai].entries[0].pattern, dst, x, y, 0);
+    if (sheet) {
+        SDL_SetSurfaceAlphaMod(sheet, 255);
+        SDL_SetSurfaceBlendMode(sheet, SDL_BLENDMODE_NONE);
+    }
 }
 
 /* Sprites with x+y == diagonal: shadows (priority 2) then bodies (4). */
