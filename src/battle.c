@@ -1009,7 +1009,7 @@ void battle_key(Game *g, SDL_Keycode key, Uint32 now)
         cancel(g);
     else if ((key == SDLK_e || key == SDLK_F10) && b->state == BS_PLAYER)
         end_player_phase(g, now);
-    else if (key == SDLK_TAB && b->state == BS_PLAYER) {
+    else if ((key == SDLK_TAB || key == SDLK_F8) && b->state == BS_PLAYER) {
         /* next ready unit */
         for (int k = 0; k < PARTY_SLOTS; k++) {
             Unit *u = &f->stage.units[k];

@@ -695,6 +695,19 @@ void game_inventory_add(Game *g, int item, int count)
 {
     if (item <= 0 || count <= 0)
         return;
+    if (item_w(item, 0x2E) < 3) {
+        /* equipment (class 0-2) goes into the first party unit's pack
+         * (AddItem 0x436a43 via op 16; fails silently when full) */
+        Unit *u = g->have_field ? &g->field.stage.units[0] : NULL;
+        if (u && u->used)
+            for (int n = 0; n < count; n++)
+                for (int k = 0; k < 4; k++)
+                    if (u->pack[k] == 0) {
+                        u->pack[k] = (int16_t)item;
+                        break;
+                    }
+        return;
+    }
     int free_slot = -1;
     for (int k = 0; k < 80; k++) {
         if (g->inv[k].item == item && g->inv[k].count > 0) {

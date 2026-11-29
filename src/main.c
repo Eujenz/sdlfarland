@@ -318,9 +318,19 @@ int main(int argc, char **argv)
     } else if (stage >= 0) {
         run_stage_viewer(stage, units >= 0 ? units : stage);
     } else {
-        show_image("BMP/TGLLOGO.BMP", 1500);
-        if (!g_quit)
-            show_image("BMP/TITLE.BMP", 3000);
+        /* normal play: logo, title, then a new game from EVENT01 `begin`
+         * (the load/new-game slot dialog replaces this step once ui.c lands) */
+        while (!g_quit) {
+            show_image("BMP/TGLLOGO.BMP", 1500);
+            if (!g_quit)
+                show_image("BMP/TITLE.BMP", 2500);
+            if (g_quit)
+                break;
+            g_play = 1;
+            run_event(game_no, game_no == 2 ? 0 : 1, "begin", autoplay, shots_dir, shots_ms, max_ms);
+            if (max_ms > 0)
+                break; /* tests never loop back to the title */
+        }
     }
 
     audio_shutdown();

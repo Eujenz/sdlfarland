@@ -70,8 +70,8 @@ static void unit_to_disk(const Unit *u, uint8_t *r)
     put16(r + 0x12, u->mode);
     for (int i = 0; i < 4; i++)
         put16(r + 0x14 + 2 * i, u->equip[i]);
-    put16(r + 0x1c, u->loot_item);
-    put16(r + 0x1e, u->loot_gold);
+    for (int k = 0; k < 4; k++) /* pack / loot (+0x1c..+0x23) */
+        put16(r + 0x1c + 2 * k, u->pack[k]);
     put16(r + 0x24, u->maxhp);
     put16(r + 0x26, u->hp);
     put16(r + 0x28, u->maxmp);
@@ -116,8 +116,8 @@ static void unit_from_disk(Unit *u, const uint8_t *r)
     u->mode = get16(r + 0x12);
     for (int i = 0; i < 4; i++)
         u->equip[i] = get16(r + 0x14 + 2 * i);
-    u->loot_item = get16(r + 0x1c);
-    u->loot_gold = get16(r + 0x1e);
+    for (int k = 0; k < 4; k++)
+        u->pack[k] = get16(r + 0x1c + 2 * k);
     u->maxhp = get16(r + 0x24);
     u->hp = get16(r + 0x26);
     u->maxmp = get16(r + 0x28);

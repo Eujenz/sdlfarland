@@ -24,7 +24,14 @@ typedef struct {
     int32_t x, y;
     int16_t state, mode;     /* mode: 0 player team, else enemy team / AI class; 7 = object */
     int16_t equip[4];        /* weapon, armour, accessory 1, accessory 2 (ITEM index, 0 = none) */
-    int16_t loot_item, loot_gold;
+    /* +0x1c..+0x23: enemies use the first two words as loot item / loot gold;
+     * party units use all four as the pack (carried, unequipped items) */
+    union {
+        struct {
+            int16_t loot_item, loot_gold;
+        };
+        int16_t pack[4];
+    };
     int16_t maxhp, hp, maxmp, mp, exp;
     int16_t str, def, wis, mgr, agr;
     int16_t magic[10];       /* learned spell ids */
