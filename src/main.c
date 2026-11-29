@@ -26,6 +26,7 @@
 #include "save.h"
 #include "script.h"
 #include "text.h"
+#include "ui.h"
 #include "video.h"
 
 static int g_quit;
@@ -40,7 +41,18 @@ static void run_event(int game_no, int event_no, const char *label, int autoplay
     g.autoplay = autoplay;
     g.chain = g_play;
     g.autobattle = g_autobattle;
-    if (g_load >= 0) {
+    if (event_no < 0) {
+        /* title: TITLE.BMP with the load / new game / quit dialog (system-ui 2.2) */
+        SDL_Surface *raw = video_load_bmp("BMP/TITLE.BMP");
+        if (raw) {
+            g.picture = video_to_argb(raw, -1);
+            SDL_SetSurfaceBlendMode(g.picture, SDL_BLENDMODE_NONE);
+            SDL_FreeSurface(raw);
+        }
+        g.brightness = g.fade_to = 256;
+        g.finished = 1; /* no script until a choice is made */
+        game_open_ui(&g, UIK_TITLE, NULL, 0);
+    } else if (g_load >= 0) {
         if (game_load(&g, g_load) != 0) {
             fprintf(stderr, "cannot load save slot %d\n", g_load);
             return;
@@ -55,8 +67,27 @@ static void run_event(int game_no, int event_no, const char *label, int autoplay
         SDL_Event e;
         while (SDL_PollEvent(&e)) {
             Uint32 tnow = SDL_GetTicks();
+            if (g.ui_screen && e.type != SDL_QUIT) {
+                ui_event(g.ui_screen, &g, &e);
+                continue;
+            }
             if (g.game == 2 && fs2_town_active(&g) && fs2_town_event(&g, &e))
                 continue;
+            if (e.type == SDL_KEYDOWN && g.mode == 1 && g.battle.state == BS_PLAYER) {
+                SDL_Keycode fk = e.key.keysym.sym;
+                if (fk == SDLK_F2) {
+                    game_open_ui(&g, UIK_ROSTER, NULL, 0);
+                    continue;
+                }
+                if (fk == SDLK_F5) {
+                    game_open_ui(&g, UIK_SAVE, NULL, 0);
+                    continue;
+                }
+                if (fk == SDLK_F1) {
+                    game_open_ui(&g, UIK_LOAD, NULL, 0);
+                    continue;
+                }
+            }
             if (e.type == SDL_QUIT)
                 g_quit = 1;
             else if (e.type == SDL_KEYDOWN) {
@@ -101,7 +132,11 @@ static void run_event(int game_no, int event_no, const char *label, int autoplay
             }
             next_shot = now + (Uint32)shots_ms;
         }
-        if (g.finished) {
+        if (g.quit_request) {
+            g_quit = 1;
+            break;
+        }
+        if (g.finished && !g.ui_screen) {
             fprintf(stderr, "event %d finished: %s (%u ms)\n", event_no, g.status, now - t0);
             break;
         }
@@ -330,7 +365,7 @@ int main(int argc, char **argv)
             if (g_quit)
                 break;
             g_play = 1;
-            run_event(game_no, game_no == 2 ? 0 : 1, "begin", autoplay, shots_dir, shots_ms, max_ms);
+            run_event(game_no, autoplay ? (game_no == 2 ? 0 : 1) : -1, "begin", autoplay, shots_dir, shots_ms, max_ms);
             if (max_ms > 0)
                 break; /* tests never loop back to the title */
         }

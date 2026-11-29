@@ -1,6 +1,6 @@
 /* Headless test of src/ui.c (shop, roster, save slots). No window: SDL dummy video driver + a
  * software ARGB surface. Build, from port/ in an MSYS2 UCRT64 shell (PATH=/c/msys64/ucrt64/bin:$PATH):
- *   gcc -std=c99 -Wall -Wextra -Isrc -DSDL_MAIN_HANDLED tests/ui_demo.c src/ui.c src/game.c src/res.c src/video.c src/map.c src/apd.c src/stage.c src/field.c src/script.c src/exe.c src/tables.c src/rules.c src/battle.c src/save.c src/ai.c src/audio.c src/text.c -o out/ui_demo.exe $(pkg-config --cflags --libs sdl2 SDL2_ttf) -lwinmm
+ *   gcc -std=c99 -Wall -Wextra -Isrc -DSDL_MAIN_HANDLED tests/ui_demo.c src/ui.c src/game.c src/res.c src/video.c src/map.c src/apd.c src/stage.c src/field.c src/script.c src/exe.c src/tables.c src/rules.c src/battle.c src/save.c src/ai.c src/audio.c src/text.c src/fs2.c -o out/ui_demo.exe $(pkg-config --cflags --libs sdl2 SDL2_ttf) -lwinmm
  * Run: timeout 60 out/ui_demo.exe [GAME_DIR]
  * Writes out/ui_*.bmp and saves only below out/ui_savetest/. */
 #include <stdio.h>
@@ -120,9 +120,7 @@ static void save_png(SDL_Surface *s, const char *path)
         unsigned char ih[13];
         be32(ih, s->w); be32(ih + 4, s->h);
         ih[8] = 8; ih[9] = 2; ih[10] = ih[11] = ih[12] = 0;
-        fwrite("PNG
-
-", 1, 8, f);
+        fwrite("\x89PNG\r\n\x1a\n", 1, 8, f);
         chunk(f, "IHDR", ih, 13);
         chunk(f, "IDAT", z, (unsigned)(zp - z));
         chunk(f, "IEND", NULL, 0);
@@ -147,6 +145,8 @@ static void shot(UiScreen *s, Game *g, const char *name)
     char p[128];
     snprintf(p, sizeof p, "out/ui_%s.bmp", name);
     SDL_SaveBMP(scr, p);
+    snprintf(p, sizeof p, "out/ui_%s.png", name);
+    save_png(scr, p);
     printf("  wrote %s\n", p);
 }
 
@@ -393,17 +393,27 @@ int main(int argc, char **argv)
     }
     s = ui_slots_open(&g, 0);
     shot(s, &g, "slots_load");
-    key(s, &g, SDLK_PAGEDOWN, 0);
-    key(s, &g, SDLK_PAGEDOWN, 0);
+    /* load reads through res_init's root (the original SAVE dir), so find an empty and a used slot */
+    int empty = -1, used = -1;
+    for (int i = 0; i < SAVE_SLOTS; i++) {
+        char dsc[160];
+        int r = save_slot_info(i, dsc, sizeof dsc);
+        if (r == 0 && empty < 0) empty = i;
+        if (r == 1 && used < 0) used = i;
+    }
+    printf("  first empty slot %d, first used slot %d\n", empty, used);
+    key(s, &g, SDLK_END, 0);
     shot(s, &g, "slots_load_end");
-    key(s, &g, SDLK_RETURN, 0); /* empty slot: refused */
-    CHECK(!ui_done(s, &res));
     key(s, &g, SDLK_HOME, 0);
-    key(s, &g, SDLK_RETURN, 0); /* slot 0 empty, still refused */
-    CHECK(!ui_done(s, &res));
-    key(s, &g, SDLK_DOWN, 0); key(s, &g, SDLK_DOWN, 0);
+    if (empty >= 0) {
+        for (int i = 0; i < empty; i++) key(s, &g, SDLK_DOWN, 0);
+        key(s, &g, SDLK_RETURN, 0); /* empty slot: refused */
+        CHECK(!ui_done(s, &res));
+        key(s, &g, SDLK_HOME, 0);
+    }
+    for (int i = 0; i < used; i++) key(s, &g, SDLK_DOWN, 0);
     key(s, &g, SDLK_RETURN, 0);
-    CHECK(ui_done(s, &res) && res == 2);
+    CHECK(ui_done(s, &res) && res == used);
     ui_close(s);
     s = ui_slots_open(&g, 0);
     click(s, &g, 260 + 60, 425, SDL_BUTTON_LEFT, 1); /* 重新開始 */
@@ -412,6 +422,20 @@ int main(int argc, char **argv)
     s = ui_slots_open(&g, 0);
     key(s, &g, SDLK_ESCAPE, 0);
     CHECK(ui_done(s, &res) && res == -1);
+    ui_close(s);
+
+    /* save -> load round trip: point both roots at the temp dir (SAVE/SAVE02.DAT written above) */
+    res_init("out/ui_savetest");
+    s = ui_slots_open(&g, 0);
+    shot(s, &g, "slots_load_saved");
+    {
+        char dsc[160];
+        CHECK(save_slot_info(2, dsc, sizeof dsc) == 1);
+        printf("  slot 2: %s\n", dsc);
+    }
+    CHECK(s != NULL);
+    key(s, &g, SDLK_RETURN, 0); /* cursor starts on the first used slot = 2 */
+    CHECK(ui_done(s, &res) && res == 2);
     ui_close(s);
 
     printf(g_bad ? "FAILED: %d\n" : "ALL OK\n", g_bad);

@@ -24,6 +24,7 @@ add_executable(farland
     src/battle.c
     src/save.c
     src/fs2.c
+    src/ui.c
     src/ai.c
     src/audio.c
     src/text.c

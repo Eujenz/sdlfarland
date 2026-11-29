@@ -9,7 +9,10 @@
 #include "field.h"
 #include "script.h"
 
-enum { WAIT_NONE, WAIT_TIME, WAIT_FX, WAIT_UNIT, WAIT_CLICK, WAIT_PAN, WAIT_FRAME };
+enum { WAIT_NONE, WAIT_TIME, WAIT_FX, WAIT_UNIT, WAIT_CLICK, WAIT_PAN, WAIT_FRAME, WAIT_UI };
+
+/* modal system screens (ui.c) */
+enum { UIK_SHOP, UIK_ROSTER, UIK_SAVE, UIK_LOAD, UIK_TITLE };
 
 typedef struct Game {
     int game; /* 1 = FS1, 2 = FS2 */
@@ -48,6 +51,9 @@ typedef struct Game {
     int mode;       /* 0 script, 1 battle */
     int resume_battle; /* loaded a battle save: Restart END re-enters the battle */
     int resume_turn;
+    struct UiScreen *ui_screen; /* open modal screen or NULL */
+    int ui_kind;
+    int quit_request; /* title: 取消 */
     int hook_return; /* script was started from battle (battleNN/beatNN): END returns there */
     struct {
         int16_t item, count;
@@ -80,5 +86,10 @@ void game_inventory_take(Game *g, int item);
 /* Save/load in the original SAVE/saveNN.dat format (docs/formats/save.md). */
 int game_save(Game *g, int slot);
 int game_load(Game *g, int slot); /* then runs label Restart of the saved event */
+
+/* Open a modal system screen (UIK_*); shops pass the item list. */
+void game_open_ui(Game *g, int kind, const int *items, int n);
+/* New game: clear units, gold 200, EVENT01 (FS2: event 0) begin. */
+int game_new(Game *g);
 
 #endif

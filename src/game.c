@@ -10,6 +10,7 @@
 #include "fs2.h"
 #include "rules.h"
 #include "save.h"
+#include "ui.h"
 #include "text.h"
 #include "video.h"
 
@@ -553,6 +554,16 @@ static void run(Game *g, Uint32 now)
             SDL_FreeSurface(g->picture);
             g->picture = NULL;
             break;
+        case OP_PARTY_SELECT: { /* 31: really the SHOP (docs/system-ui.md 5.1) */
+            int items[SCRIPT_MAX_ARGS], n = 0;
+            for (int k = 0; k < in->nargs && in->args[k] > 0; k++)
+                items[n++] = in->args[k];
+            if (g->autoplay)
+                break; /* tests skip shopping */
+            game_open_ui(g, UIK_SHOP, items, n);
+            g->wait = WAIT_UI;
+            return;
+        }
         case OP_16: /* 16 item count: add to the party (0x436a43) */
             game_inventory_add(g, a[0], a[1]);
             break;
@@ -755,8 +766,72 @@ void game_inventory_take(Game *g, int item)
         }
 }
 
+void game_open_ui(Game *g, int kind, const int *items, int n)
+{
+    if (g->ui_screen)
+        return;
+    switch (kind) {
+    case UIK_SHOP:
+        g->ui_screen = ui_shop_open(g, items, n);
+        break;
+    case UIK_ROSTER:
+        g->ui_screen = ui_roster_open(g);
+        break;
+    case UIK_SAVE:
+        g->ui_screen = ui_slots_open(g, 1);
+        break;
+    default:
+        g->ui_screen = ui_slots_open(g, 0);
+        break;
+    }
+    g->ui_kind = kind;
+}
+
+int game_new(Game *g)
+{
+    if (g->have_field)
+        field_free(&g->field);
+    memset(&g->field, 0, sizeof(g->field));
+    g->have_field = 0;
+    memset(g->inv, 0, sizeof(g->inv));
+    memset(g->vars, 0, sizeof(g->vars));
+    g->gold = 200;
+    g->mode = 0;
+    g->picture = NULL;
+    return game_run_event(g, g->game == 2 ? 0 : 1, "begin");
+}
+
+static void ui_finished(Game *g, int r)
+{
+    int kind = g->ui_kind;
+    ui_close(g->ui_screen);
+    g->ui_screen = NULL;
+    if (kind == UIK_SHOP && g->wait == WAIT_UI)
+        g->wait = WAIT_NONE;
+    if (kind == UIK_LOAD && r >= 0)
+        game_load(g, r);
+    if (kind == UIK_TITLE) {
+        SDL_FreeSurface(g->picture);
+        g->picture = NULL;
+        if (r >= 0) {
+            if (game_load(g, r) != 0)
+                game_new(g);
+        } else if (r == -2)
+            game_new(g);
+        else
+            g->quit_request = 1;
+    }
+}
+
 void game_update(Game *g, Uint32 now)
 {
+    if (g->ui_screen) {
+        int r = 0;
+        ui_update(g->ui_screen, g, now);
+        if (ui_done(g->ui_screen, &r))
+            ui_finished(g, r);
+        return; /* modal: the game is paused */
+    }
     /* (1) fade */
     if (g->brightness != g->fade_to) {
         Uint32 el = now - g->fade_start;
@@ -860,4 +935,6 @@ void game_draw(Game *g, SDL_Surface *dst, Uint32 now)
     if (g->game == 2 && fs2_town_active(g))
         fs2_town_draw(g, dst, now);
     SDL_BlitSurface(g->ui, NULL, dst, NULL);
+    if (g->ui_screen)
+        ui_draw(g->ui_screen, g, dst, now);
 }

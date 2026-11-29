@@ -210,11 +210,27 @@ static void draw_frame(SDL_Surface *ui, int x, int y, int wcells, int hcells)
     }
 }
 
-/* Frame whose outer box is about (x,y,w,h); content should start 20 px inside. */
-static void panel(SDL_Surface *d, int x, int y, int w, int h)
+/* Frame whose outer box is about (x,y,w,h); content should start 20 px inside. The frame's fill
+ * is a colour-key checkerboard, so a dark underlay (alpha `a`, 255 for popups) keeps text legible. */
+static void panel_a(SDL_Surface *d, int x, int y, int w, int h, int a)
 {
     int wc = (w + 15) / 16 - 2, hc = (h - 8 + 15) / 16 - 2;
-    draw_frame(d, x - 2, y - 2, wc < 1 ? 1 : wc, hc < 1 ? 1 : hc);
+    if (wc < 1)
+        wc = 1;
+    if (hc < 1)
+        hc = 1;
+    fill_alpha(d, mkr(x + 6, y + 6, (wc + 2) * 16 - 12, (hc + 2) * 16 + 8 - 12), 0x000058u, a);
+    draw_frame(d, x - 2, y - 2, wc, hc);
+}
+
+static void panel(SDL_Surface *d, int x, int y, int w, int h)
+{
+    panel_a(d, x, y, w, h, 170);
+}
+
+static void popup_panel(SDL_Surface *d, int x, int y, int w, int h)
+{
+    panel_a(d, x, y, w, h, 255);
 }
 
 static void button(UiScreen *s, SDL_Surface *d, SDL_Rect r, const char *label, int enabled)
@@ -403,7 +419,7 @@ static void menu_start_cursor(Menu *m)
 
 static void holdings_box(UiScreen *s, SDL_Surface *d, const Unit *u, int x, int y)
 {
-    panel(d, x, y, 250, 250);
+    popup_panel(d, x, y, 250, 250);
     T(d, x + 20, y + 18, COL_GOLD, UI_CURRENT_HOLD);
     int ly = y + 44;
     if (!u)
@@ -427,7 +443,7 @@ static void menu_draw(UiScreen *s, SDL_Surface *d)
 {
     Menu *m = &s->menu;
     SDL_Rect b = menu_box(m);
-    panel(d, b.x, b.y, b.w, b.h);
+    popup_panel(d, b.x, b.y, b.w, b.h);
     T(d, b.x + 20, b.y + 18, COL_GOLD, m->title);
     for (int i = 0; i < m->n; i++) {
         SDL_Rect r = menu_row(m, i);
@@ -504,7 +520,7 @@ static void qty_set(Qty *q, int n)
 static void qty_draw(UiScreen *s, Game *g, SDL_Surface *d)
 {
     Qty *q = &s->qty;
-    panel(d, QTY_X, QTY_Y, 300, 214);
+    popup_panel(d, QTY_X, QTY_Y, 300, 214);
     T(d, QTY_X + 22, QTY_Y + 20, COL_GOLD, q->mode ? UI_SELL_HOW_MANY : UI_HOW_MANY);
     T(d, QTY_X + 22, QTY_Y + 50, COL_TEXT, item_name(q->item));
     T(d, QTY_X + 22, QTY_Y + 86, COL_TEXT, UI_QTY);
@@ -1114,10 +1130,17 @@ static void stats_draw(UiScreen *s, Game *g, SDL_Surface *d, const Unit *u)
         tx = R_CX + 120;
     int y = R_CY;
     T(d, tx, y, COL_GOLD, uname(u));
+    {
+        char lv[32];
+        snprintf(lv, sizeof lv, "%s %d", UI_LV, u->level);
+        Tr(d, 606, y, COL_TEXT, lv);
+    }
     y += 24;
-    T(d, tx, y, COL_TEXT, race_name(u->race));
-    Tf(d, tx + 120, y, COL_TEXT, "%s %d", UI_LV, u->level);
-    y += 26;
+    if (strcmp(race_name(u->race), uname(u)) != 0) {
+        T(d, tx, y, COL_TEXT, race_name(u->race));
+        y += 4;
+    }
+    y += 22;
     T(d, tx, y, COL_GOLD, UI_LBL_HP);
     Tf(d, tx + 64, y, COL_TEXT, "%3d/%3d", u->hp, u->maxhp);
     y += 22;
@@ -1489,7 +1512,7 @@ void ui_draw(UiScreen *s, Game *g, SDL_Surface *dst, Uint32 now)
         menu_draw(s, dst);
     if (s->msg[0] && (Sint32)(now - s->msg_until) < 0) {
         int w = tw(s->msg) + 40;
-        panel(dst, (640 - w) / 2, 214, w, 52);
+        popup_panel(dst, (640 - w) / 2, 214, w, 52);
         T(dst, (640 - w) / 2 + 20, 232, COL_WARN, s->msg);
     }
 }
