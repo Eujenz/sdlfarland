@@ -1,5 +1,6 @@
 #include "battle.h"
 
+#include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -7,6 +8,7 @@
 #include "ai.h"
 #include "audio.h"
 #include "game.h"
+#include "res.h"
 #include "text.h"
 #include "ui_strings.h"
 #include "video.h"
@@ -88,14 +90,6 @@ static void magic_anim_id(int m, char *out)
         }
 }
 
-static int fx_busy(const Battle *b)
-{
-    for (int k = 0; k < b->nfx; k++)
-        if (!b->fx[k].pl.finished && b->fx[k].pl.anim >= 0)
-            return 1;
-    return 0;
-}
-
 static Unit *first_party(Stage *st)
 {
     for (int k = 0; k < PARTY_SLOTS; k++)
@@ -157,6 +151,8 @@ static void start_action(Game *g, Unit *u, const char *dirs, int ndirs, int acti
     memcpy(b->act.dirs, dirs, (size_t)ndirs);
     b->act.ndirs = ndirs;
     b->act.action = action;
+    b->act.ox = u->x;
+    b->act.oy = u->y;
     b->act.tx = tx;
     b->act.ty = ty;
     b->act.from_ai = from_ai;
@@ -198,6 +194,251 @@ static void finish_action(Game *g, Uint32 now)
     }
     b->state = BS_PLAYER;
     g->field.cursor_on = !b->auto_party;
+}
+
+/* ---------------------------------------------------------------------- */
+/* attack / cast presentation (FS.EXE 0x4244a4 + 0x437477 name/flip, 0x4274ef  */
+/* ATTACKn, 0x427116 reactions, 0x41b6c0 + 0x41d5b3 casts)                     */
+/* ---------------------------------------------------------------------- */
+
+static int g_act_seq; /* debug: number of the running attack / cast (FARLAND_ATKSHOTS file names) */
+
+static int no_flip_race(int race) { return race == 66 || race == 71 || race == 72; }
+
+/* Play `base` on the unit's current sprite the way the exe builds the name: "B."
+ * when the facing code is 2 or 3, else "F."; hflip for facing 1 and 2 (not for
+ * races 66/71/72). `facing` < 0 uses the unit's own. Returns 1 if the anim exists. */
+static int bat_play(Unit *u, const char *base, int flags, int facing, Uint32 now)
+{
+    if (!u->apd)
+        return 0;
+    if (facing < 0)
+        facing = u->facing;
+    char name[48];
+    snprintf(name, sizeof(name), "%s%s", (facing == 2 || facing == 3) ? "B." : "F.", base);
+    int ai = apd_find_anim(u->apd, name);
+    int prefixed = ai >= 0;
+    if (ai < 0)
+        ai = apd_find_anim(u->apd, base);
+    if (ai < 0)
+        return 0;
+    if (prefixed && (facing == 1 || facing == 2) && !no_flip_race(u->race))
+        flags |= APD_HFLIP;
+    snprintf(u->anim_base, sizeof(u->anim_base), "%s", base);
+    apd_play(&u->anim, u->apd, ai, flags, now);
+    return 1;
+}
+
+static uint16_t rd16(const uint8_t *p) { return (uint16_t)(p[0] | (p[1] << 8)); }
+
+static int ieq(const char *a, const char *b, int n)
+{
+    for (int i = 0; i < n; i++) {
+        if (tolower((unsigned char)a[i]) != tolower((unsigned char)b[i]))
+            return 0;
+        if (!a[i])
+            return 1;
+    }
+    return 1;
+}
+
+/* Raw script text of one anim of an APD (header layout as apd.c). */
+static int apd_anim_text(const uint8_t *buf, size_t sz, const char *anim, const char **txt, int *len)
+{
+    if (sz < 16 || buf[1] != 'D')
+        return -1;
+    int slots = buf[0] == '3' ? 256 : 32, psize = 8 + 2 * slots;
+    int ns = rd16(buf + 8), nf = rd16(buf + 10), np = rd16(buf + 12), na = rd16(buf + 14);
+    size_t off = 0x10 + 256u * (size_t)ns + 20u * (size_t)nf + (size_t)psize * (size_t)np;
+    size_t text = off + 36u * (size_t)na;
+    if (text > sz)
+        return -1;
+    for (int k = 0; k < na; k++) {
+        const uint8_t *q = buf + off + 36 * k;
+        if (!ieq((const char *)q, anim, 32) || strlen(anim) != strnlen((const char *)q, 32))
+            continue;
+        size_t st = rd16(q + 32), l = rd16(q + 34);
+        if (text + st + l > sz)
+            return -1;
+        *txt = (const char *)buf + text + st;
+        *len = (int)l;
+        return 0;
+    }
+    return -1;
+}
+
+/* Impact frames of an anim: entries carrying a modifier A/B/C/D (tag 1..4) in the
+ * script ("P22-A(10)24": FS.EXE compiler 0x42dd21 stores the tag per entry, the
+ * attack code 0x432f24 lists them). t = start time (ms) of the tagged entry. */
+typedef struct {
+    int n, t[16], tag[16];
+} HitList;
+
+static void script_hits(const uint8_t *buf, size_t sz, const char *txt, int len, HitList *h, int *t, int *delay,
+                        int depth)
+{
+    int i = 0;
+    while (i < len && txt[i]) {
+        while (i < len && (unsigned char)txt[i] <= ' ')
+            i++;
+        int s = i;
+        while (i < len && (unsigned char)txt[i] > ' ')
+            i++;
+        if (i == s)
+            break;
+        char tok[256];
+        int L = i - s < 255 ? i - s : 255;
+        memcpy(tok, txt + s, (size_t)L);
+        tok[L] = 0;
+        char c = (char)toupper((unsigned char)tok[0]);
+        if (c == 'S') {
+            *delay = atoi(tok + 1) > 0 ? atoi(tok + 1) : 200;
+        } else if (c == '@' && depth < 4) {
+            char nm[40];
+            int k = 0;
+            while (tok[1 + k] && tok[1 + k] != ',' && k < 39) {
+                nm[k] = tok[1 + k];
+                k++;
+            }
+            nm[k] = 0;
+            const char *t2;
+            int l2;
+            if (apd_anim_text(buf, sz, nm, &t2, &l2) == 0)
+                script_hits(buf, sz, t2, l2, h, t, delay, depth + 1);
+        } else if (c == 'P') {
+            const char *p = tok + 1;
+            int prev = -1, range = 0, tag = 0;
+            while (*p) {
+                if (*p == ',') {
+                    range = 0;
+                    p++;
+                } else if (*p == '-') {
+                    range = 1;
+                    p++;
+                } else if (*p >= 'A' && *p <= 'D') {
+                    tag = *p - 'A' + 1;
+                    p++;
+                    if (*p == '(') {
+                        while (*p && *p != ')')
+                            p++;
+                        if (*p)
+                            p++;
+                    }
+                } else if (*p >= '0' && *p <= '9') {
+                    int n = atoi(p);
+                    while (*p >= '0' && *p <= '9')
+                        p++;
+                    int from = range && prev >= 0 ? (n >= prev ? prev + 1 : prev - 1) : n;
+                    int step = from <= n ? 1 : -1;
+                    for (int k = from;; k += step) {
+                        if (k == n && tag && h->n < 16) {
+                            h->t[h->n] = *t;
+                            h->tag[h->n] = tag;
+                            h->n++;
+                        }
+                        *t += *delay;
+                        if (k == n)
+                            break;
+                    }
+                    prev = n;
+                    range = 0;
+                    tag = 0;
+                } else {
+                    p++;
+                }
+            }
+        }
+    }
+}
+
+/* Impact list of the anim `base` (with the unit's F./B. prefix) on the unit's sprite;
+ * returns the anim's total length in ms. */
+static int anim_hits(const Unit *u, const char *base, HitList *h)
+{
+    memset(h, 0, sizeof(*h));
+    char path[64], name[48];
+    snprintf(path, sizeof(path), "SPRITE/%s.APD", u->sprite);
+    snprintf(name, sizeof(name), "%s%s", (u->facing == 2 || u->facing == 3) ? "B." : "F.", base);
+    size_t sz = 0;
+    uint8_t *buf = res_load(path, &sz);
+    if (!buf)
+        return 0;
+    const char *txt;
+    int len, t = 0, delay = 200;
+    if (apd_anim_text(buf, sz, name, &txt, &len) != 0 && apd_anim_text(buf, sz, base, &txt, &len) != 0) {
+        free(buf);
+        return 0;
+    }
+    script_hits(buf, sz, txt, len, h, &t, &delay, 0);
+    free(buf);
+    return t;
+}
+
+/* Target reaction (FS.EXE 0x427116): a miss/dodge shows DEFENSE; a hit shows the
+ * anim chosen by the impact tag (A/B/C/D = 1..4) and by whether the target faces
+ * the same way as the attacker (table 0x44dffc: the first two swap). The target
+ * never turns. */
+static void bat_react(Unit *t, const Unit *att, int tag, int hit, Uint32 now)
+{
+    static const char *tbl[2][5] = {{"DEFENSE", "UP_DAMAGE", "MIDDLE_DAMAGE", "DOWN_DAMAGE", "UP_DAMAGE"},
+                                    {"DEFENSE", "MIDDLE_DAMAGE", "UP_DAMAGE", "DOWN_DAMAGE", "UP_DAMAGE"}};
+    if (!t->is_char || !t->apd)
+        return;
+    const char *nm = "DEFENSE";
+    if (hit)
+        nm = tbl[t->facing == att->facing][tag >= 1 && tag <= 4 ? tag : 1];
+    if (!bat_play(t, nm, APD_RUN, -1, now))
+        bat_play(t, hit ? "S/DAMAGE" : "DEFENSE", APD_RUN, -1, now);
+}
+
+static int result_is_hit(const Result *r) { return r->value > 0 && r->value < RES_STATUS; }
+
+/* Cast pose family per spell (jump tables 0x41d403 / 0x421146): 3 for 22-25 and 51,
+ * 2 for 31 37 38 60 63 64, else 1. */
+static int cast_kind(int mid)
+{
+    if ((mid >= 22 && mid <= 25) || mid == 51)
+        return 3;
+    if (mid == 31 || mid == 37 || mid == 38 || mid == 60 || mid == 63 || mid == 64)
+        return 2;
+    return 1;
+}
+
+/* Ripple order of an affected tile around the cast tile (table 0x44da40, 25 diamond
+ * cells ordered by distance). */
+static int ripple_index(int dx, int dy)
+{
+    static const int8_t T[25][2] = {{0, 0},  {-1, 0}, {0, -1}, {1, 0},  {0, 1},  {-1, 1}, {-2, 0}, {-1, -1}, {0, -2},
+                                    {1, -1}, {2, 0},  {1, 1},  {0, 2},  {-1, 2}, {-2, 1}, {-3, 0}, {-2, -1}, {-1, -2},
+                                    {0, -3}, {1, -2}, {2, -1}, {3, 0},  {2, 1},  {1, 2},  {0, 3}};
+    for (int k = 0; k < 25; k++)
+        if (T[k][0] == dx && T[k][1] == dy)
+            return k;
+    return 0;
+}
+
+static void fx_add(Battle *b, const Apd *e, int anim, int layer, int x, int y, int delay)
+{
+    if (b->nfx >= (int)(sizeof(b->fx) / sizeof(b->fx[0])) || anim < 0)
+        return;
+    b->fx[b->nfx].x = x;
+    b->fx[b->nfx].y = y;
+    b->fx[b->nfx].layer = layer;
+    b->fx[b->nfx].delay = delay;
+    b->fx[b->nfx].started = 0;
+    b->fx[b->nfx].apd = e;
+    b->fx[b->nfx].anim = anim;
+    memset(&b->fx[b->nfx].pl, 0, sizeof(b->fx[0].pl));
+    b->fx[b->nfx].pl.anim = -1;
+    b->nfx++;
+}
+
+static int fx_busy(const Battle *b)
+{
+    for (int k = 0; k < b->nfx; k++)
+        if (!b->fx[k].started || (!b->fx[k].pl.finished && b->fx[k].pl.anim >= 0))
+            return 1;
+    return 0;
 }
 
 static void act_update(Game *g, Uint32 now)
@@ -273,63 +514,190 @@ static void act_update(Game *g, Uint32 now)
         }
         if (b->act.action >= 1000)
             game_inventory_take(g, b->act.action - 1000);
-        b->act.nres = resolve_action(f->map, u, b->act.action, t, b->act.ntargets, b->act.res);
+        /* dash attack (docs/battle.md 6.2): a party unit that ran >= 3 steps in a straight line
+         * that starts in its facing direction (height steps <= 2; bows only when the target is
+         * adjacent to the end tile) crits every target. */
+        b->act.dash = 0;
+        if (b->act.action == 0 && u->mode == 0 && !u->charged && b->act.ntargets > 0 && b->act.ndirs >= 3 &&
+            b->act.dirs[0] == u->facing) {
+            int ok = 1;
+            int cx = b->act.ox, cy = b->act.oy;
+            const MapCell *pc = map_cell(f->map, cx, cy);
+            int ph = pc ? pc->height : 0;
+            for (int k = 0; k < b->act.ndirs && ok; k++) {
+                int d = b->act.dirs[k] & 3;
+                if (b->act.dirs[k] != b->act.dirs[0])
+                    ok = 0;
+                cx += d == 1 ? 1 : d == 2 ? -1 : 0;
+                cy += d == 0 ? 1 : d == 3 ? -1 : 0;
+                const MapCell *c = map_cell(f->map, cx, cy);
+                int h = c ? c->height : 0;
+                if (abs(h - ph) > 2)
+                    ok = 0;
+                ph = h;
+            }
+            if (ok && item_w(u->equip[0], 0x32) == 3 && abs(cx - t[0]->x) + abs(cy - t[0]->y) != 1)
+                ok = 0;
+            b->act.dash = ok;
+        }
+        b->act.nres = resolve_action_dash(f->map, u, b->act.action, t, b->act.ntargets, b->act.res, b->act.dash);
         u->acted = 1;
-        /* attack animation (battle sprite B / E): ATTACK<group+1>, group =
-         * weapon ITEM +0x30 (docs/battle-fx.md, guess), fallback ATTACK1 */
         b->nfx = 0;
+        b->act.cast_phase = 0;
+        b->act.fx_t0 = 0;
+        b->act.cast_snd = 0;
+        b->act.hit_n = b->act.hit_i = 0;
         if (b->act.action == 0) {
+            /* ATTACK<n> on the battle sprite (CHAR_xxB), FS.EXE 0x4295e4: n = weapon ITEM +0x30
+             * (0 -> 1), 6 for a charged unit; the impact frames come from the A/B/C/D tags */
             unit_set_variant(f, u, 'B', now);
+            int n = item_w(u->equip[0], 0x30);
+            n = n < 1 ? 1 : n > 5 ? 5 : n;
+            if (u->charged == 1)
+                n = 6;
             char an[16];
-            int grp = item_w(u->equip[0], 0x30);
-            snprintf(an, sizeof(an), "ATTACK%d", grp >= 0 && grp <= 5 ? grp + 1 : 1);
+            snprintf(an, sizeof(an), "ATTACK%d", n);
             u->anim.anim = -1;
-            unit_play(u, an, APD_RUN, now);
-            if (u->anim.anim < 0)
-                unit_play(u, "ATTACK1", APD_RUN, now);
+            if (!bat_play(u, an, APD_RUN, -1, now)) {
+                snprintf(an, sizeof(an), "ATTACK1");
+                bat_play(u, an, APD_RUN, -1, now);
+            }
+            HitList hl;
+            anim_hits(u, an, &hl);
+            b->act.hit_n = hl.n;
+            for (int k = 0; k < hl.n; k++) {
+                b->act.hit_t[k] = hl.t[k];
+                b->act.hit_tag[k] = hl.tag[k];
+            }
+            if (hl.n == 0) {
+                b->act.hit_n = 1;
+                b->act.hit_t[0] = 300;
+                b->act.hit_tag[0] = 1;
+            }
             audio_play_sfx("WAVE/SWING.WAV");
-            if (SDL_getenv("FARLAND_DEBUG"))
-                fprintf(stderr, "attack: unit %d at (%d,%d) -> (%d,%d) facing %d anim %s %s flip %d\n", u->id, u->x,
-                        u->y, b->act.tx, b->act.ty, u->facing,
+            if (SDL_getenv("FARLAND_DEBUG")) {
+                int sx, sy;
+                field_unit_screen(f, u, &sx, &sy);
+                fprintf(stderr,
+                        "attack: #%d screen %d,%d unit %d at (%d,%d) -> (%d,%d) facing %d anim %s %s flip %d dash %d hits %d",
+                        g_act_seq + 1, sx, sy, u->id, u->x, u->y, b->act.tx, b->act.ty, u->facing,
                         u->anim.anim >= 0 ? u->anim.apd->anims[u->anim.anim].name : "-", u->sprite,
-                        (u->anim.flags & APD_HFLIP) != 0);
+                        (u->anim.flags & APD_HFLIP) != 0, b->act.dash, b->act.hit_n);
+                for (int k = 0; k < b->act.hit_n; k++)
+                    fprintf(stderr, " [%dms tag%d]", b->act.hit_t[k], b->act.hit_tag[k]);
+                fprintf(stderr, "\n");
+            }
         } else {
-            unit_set_variant(f, u, 'E', now);
-            unit_play(u, "CAST1A", APD_RUN, now);
-            if (b->act.action < 1000) {
-                int snd = magic_w(b->act.action, 0x2E);
-                if (snd > 0) {
-                    char path[32];
-                    snprintf(path, sizeof(path), "WAVE/MAGIC%02d.WAV", snd);
-                    audio_play_sfx(path);
+            /* spells (FS.EXE 0x41b6c0): a caster with a learner mask shows CAST<k>A once (CHAR_xxE)
+             * and then holds CAST<k>B while the effect sprites run; the effects start when the
+             * 'A' pose has finished. Items (pseudo spells 67-70, no mask) show no pose. */
+            int mid = b->act.action < 1000 ? b->act.action : item_w(b->act.action - 1000, 0x30);
+            if (b->act.action < 1000 && magic_w(mid, 0x34) != 0) {
+                unit_set_variant(f, u, 'E', now);
+                if (u->variant == 'E') {
+                    int k = cast_kind(mid);
+                    char an[16];
+                    snprintf(an, sizeof(an), "CAST%dA", k);
+                    if (!bat_play(u, an, APD_RUN, -1, now) && k != 1) {
+                        k = 1;
+                        snprintf(an, sizeof(an), "CAST1A");
+                        bat_play(u, an, APD_RUN, -1, now);
+                    }
+                    snprintf(b->act.cast_b, sizeof(b->act.cast_b), "CAST%dB", k);
+                    b->act.cast_loop = !(mid >= 83 && mid <= 88);
+                    b->act.cast_phase = u->anim.anim >= 0 ? 1 : 0;
+                    if (SDL_getenv("FARLAND_DEBUG"))
+                        fprintf(stderr, "cast: #%d unit %d spell %d facing %d anim %s %s flip %d\n", g_act_seq + 1, u->id,
+                                mid, u->facing,
+                                u->anim.anim >= 0 ? u->anim.apd->anims[u->anim.anim].name : "-", u->sprite,
+                                (u->anim.flags & APD_HFLIP) != 0);
                 }
-                char id[9];
-                magic_anim_id(b->act.action, id);
-                Apd *e = id[0] ? apd_get(id) : NULL;
-                if (e) {
-                    int ai = apd_find_anim(e, "F.EFFECT");
-                    if (ai < 0)
-                        ai = apd_find_anim(e, "EFFECT");
-                    if (ai < 0 && e->nanims > 0)
-                        ai = 0;
+            }
+            b->act.cast_snd = magic_w(mid, 0x2E);
+            char id[9];
+            magic_anim_id(mid, id);
+            Apd *e = id[0] ? apd_get(id) : NULL;
+            if (e) {
+                int fa = apd_find_anim(e, "F.EFFECT");
+                int ba = apd_find_anim(e, "B.EFFECT");
+                if (fa < 0 && ba < 0)
+                    fa = apd_find_anim(e, "EFFECT");
+                if (fa < 0 && ba < 0 && e->nanims > 0)
+                    fa = 0;
+                if (mid >= 71 && mid <= 76) {
+                    /* breath: a beam along the caster's facing, tiles min..max, 100 ms apart */
+                    int lo = magic_w(mid, 0x1e), hi = magic_w(mid, 0x20);
+                    static const int DXs[4] = {0, 1, -1, 0}, DYs[4] = {1, 0, 0, -1};
+                    int d = dir_between(u->x, u->y, b->act.tx, b->act.ty);
+                    for (int i = 1; i <= hi; i++) {
+                        int x = u->x + DXs[d] * i, y = u->y + DYs[d] * i;
+                        const MapCell *c = map_cell(f->map, x, y);
+                        if (i < lo || !c || c->attr0 || c->attr1)
+                            continue;
+                        fx_add(b, e, fa, 1, x, y, (i - lo) * 100 + 1);
+                    }
+                } else {
                     int nt = b->act.ntargets > 0 ? b->act.ntargets : 1;
-                    for (int k = 0; k < nt && b->nfx < MAX_TARGETS; k++) {
+                    for (int k = 0; k < nt; k++) {
                         int x = b->act.ntargets > 0 ? b->act.targets[k]->x : b->act.tx;
                         int y = b->act.ntargets > 0 ? b->act.targets[k]->y : b->act.ty;
-                        b->fx[b->nfx].x = x;
-                        b->fx[b->nfx].y = y;
-                        apd_play(&b->fx[b->nfx].pl, e, ai, APD_RUN, now);
-                        b->nfx++;
+                        int dl = 200 + (mid == 30 ? 300 : 150) * ripple_index(x - b->act.tx, y - b->act.ty);
+                        if (mid == 65)
+                            dl = 100 + 200 * (abs(x - u->x) + abs(y - u->y));
+                        if (ba >= 0)
+                            fx_add(b, e, ba, 0, x, y, dl);
+                        if (fa >= 0)
+                            fx_add(b, e, fa, 1, x, y, dl);
                     }
                 }
             }
         }
         b->act.t = now;
         b->act.stage = 3;
+        g_act_seq++;
         break;
     }
-    case 3: /* wait for the swing / spell effect, then show results */
-        if (!((u->anim.finished && !fx_busy(b)) || now - b->act.t > 3500))
+    case 3: { /* wait for the swing / spell effect, then show results */
+        int done;
+        if (b->act.action == 0) {
+            /* impact frames: each one makes every target react (hit variant by tag, DEFENSE on a miss) */
+            while (b->act.hit_i < b->act.hit_n && (Sint32)(now - b->act.t) >= b->act.hit_t[b->act.hit_i]) {
+                for (int k = 0; k < b->act.nres; k++) {
+                    Result *r = &b->act.res[k];
+                    if (r->value != RES_MISS && (r->value >= RES_STATUS || r->value <= 0))
+                        continue;
+                    bat_react(r->target, u, b->act.hit_tag[b->act.hit_i], result_is_hit(r), now);
+                }
+                b->act.hit_i++;
+            }
+            /* a sprite without an ATTACK anim stays on its idle loop: just wait a moment */
+            int running = u->anim.anim >= 0 && !(u->anim.flags & APD_LOOP);
+            done = ((running ? u->anim.finished : now - b->act.t >= 600) && b->act.hit_i >= b->act.hit_n) ||
+                   now - b->act.t > 3500;
+        } else {
+            if (b->act.cast_phase == 1 && u->anim.finished) {
+                bat_play(u, b->act.cast_b, b->act.cast_loop ? (APD_RUN | APD_LOOP) : APD_RUN, -1, now);
+                b->act.cast_phase = 2;
+            } else if (b->act.cast_phase == 0) {
+                b->act.cast_phase = 2;
+            }
+            if (b->act.cast_phase == 2 && !b->act.fx_t0) {
+                b->act.fx_t0 = now ? now : 1;
+                if (b->act.cast_snd > 0) {
+                    char path[32];
+                    snprintf(path, sizeof(path), "WAVE/MAGIC%02d.WAV", b->act.cast_snd);
+                    audio_play_sfx(path);
+                }
+            }
+            if (b->act.fx_t0)
+                for (int k = 0; k < b->nfx; k++)
+                    if (!b->fx[k].started && (Sint32)(now - b->act.fx_t0) >= b->fx[k].delay) {
+                        b->fx[k].started = 1;
+                        apd_play(&b->fx[k].pl, b->fx[k].apd, b->fx[k].anim, APD_RUN, now);
+                    }
+            done = (b->act.fx_t0 && now - b->act.fx_t0 >= 500 && !fx_busy(b)) || now - b->act.t > 7000;
+        }
+        if (!done)
             break;
         b->nfx = 0;
         for (int k = 0; k < b->act.nres; k++) {
@@ -343,7 +711,7 @@ static void act_update(Game *g, Uint32 now)
                 snprintf(txt, sizeof(txt), "%d", -r->value);
                 col = 0x60FF60;
             } else {
-                if (r->target->is_char)
+                if (r->target->is_char && b->act.action != 0)
                     unit_play(r->target, r->target->hp > 0 ? "S/DAMAGE" : "DOWN_DAMAGE", APD_RUN, now);
                 audio_play_sfx("WAVE/BATTLE01.WAV");
                 add_num_pop(b, r->target, r->value, now);
@@ -354,9 +722,16 @@ static void act_update(Game *g, Uint32 now)
         b->act.t = now;
         b->act.stage = 4;
         break;
+    }
     case 4: /* beatNN / afterNN hooks, then deaths and loot */
         if (now - b->act.t < 900)
             break;
+        if (!b->act.hook_idx)
+            for (int k = 0; k < b->act.nres; k++) {
+                Unit *t = b->act.res[k].target;
+                if (t->hp > 0 && t->is_char && t->variant == 'A' && !t->moving)
+                    unit_refresh(t, now);
+            }
         while (b->act.hook_idx < b->act.nres) {
             Unit *t = b->act.res[b->act.hook_idx++].target;
             if (t->mode == 0 || t->id == 10 || t->mode == 7)
@@ -396,9 +771,24 @@ static void act_update(Game *g, Uint32 now)
                 if (unit_gain_exp(u, e) > 0) {
                     add_pop(b, u, UI_LEVEL_UP, 0xFFFF60, now + 300);
                     audio_play_sfx("WAVE/levelup.WAV");
+                    /* variant C: LEVEL_UP, front view only (FS.EXE 0x402f51 state 7) */
+                    unit_set_variant(f, u, 'C', now);
+                    if (u->variant == 'C' && bat_play(u, "LEVEL_UP", APD_RUN, 0, now)) {
+                        b->act.levelup = 1;
+                        b->act.t = now;
+                        b->act.stage = 5;
+                        break;
+                    }
+                    unit_set_variant(f, u, 'A', now);
                 }
             }
         }
+        b->act.stage = 6;
+        break;
+    case 5: /* level-up pose */
+        if (!u->anim.finished && now - b->act.t < 2500)
+            break;
+        unit_set_variant(f, u, 'A', now);
         b->act.stage = 6;
         break;
     case 6: { /* pickups next to the acting party unit */
@@ -438,10 +828,72 @@ static void act_update(Game *g, Uint32 now)
 /* AI-driven turns (enemies, and the party with --autobattle)              */
 /* ---------------------------------------------------------------------- */
 
-/* Testing harness only (--autobattle): a simple greedy player for the party.
- * Attack the weakest hostile reachable this turn; otherwise walk toward the
- * nearest hostile along walkable ground (BFS over map cells, so rivers are
- * routed around via bridges). Not part of the original game logic. */
+/* Testing harness only (--autobattle): a simple greedy player for the party. Not part
+ * of the original game logic.
+ *  1. weapon attack on the weakest hostile reachable this turn;
+ *  2. otherwise an offensive spell (side 0, has power) from any reachable tile;
+ *  3. otherwise walk toward a tile from which a weapon attack (melee or bow) works, over
+ *     walkable ground; dead units block movement for good (FS.EXE 0x4372e2 / FindUnit
+ *     0x4374eb do not look at the state), so those tiles are neither goals nor passable;
+ *     if no weapon tile exists, tiles in spell range are goals, then plain adjacency. */
+
+static int hostile_alive(const Unit *u, const Unit *e)
+{
+    return e->used && e->hp > 0 && e->mode != 7 && e->state != ST_HIDDEN && units_hostile(u, e);
+}
+
+/* Best offensive spell for `u` from `x,y`. Returns the score (> 0 if usable). */
+static int auto_best_spell(Game *g, Unit *u, int x, int y, int *out_m, int *out_tx, int *out_ty)
+{
+    Field *f = &g->field;
+    int best = 0;
+    int ox = u->x, oy = u->y;
+    if (u->state == ST_SILENCE)
+        return 0;
+    u->x = x;
+    u->y = y;
+    for (int k = 0; k < 10; k++) {
+        int m = u->magic[k];
+        if (m <= 0 || m >= magic_count() || m == 2)
+            continue;
+        int cost = magic_w(m, 0x16);
+        if (u->mp < (cost < 0 ? -cost : cost) || magic_w(m, 0x30) != 0)
+            continue;
+        if (magic_w(m, 0x18) == 0 && magic_w(m, 0x1a) == 0 && magic_w(m, 0x1c) == 0)
+            continue;
+        for (int j = PARTY_SLOTS; j < BATTLE_SLOTS; j++) {
+            const Unit *e = &f->stage.units[j];
+            if (!hostile_alive(u, e) || !spell_castable(f->map, u, m, e->x, e->y))
+                continue;
+            Unit *t[MAX_TARGETS];
+            int nt = spell_hit_list(f->map, &f->stage, u, m, e->x, e->y, t, MAX_TARGETS);
+            int score = 0;
+            for (int q = 0; q < nt; q++)
+                score += units_hostile(u, t[q]) ? 100 : -150;
+            score += 50 - (e->hp / 4 < 50 ? e->hp / 4 : 50);
+            if (score > best) {
+                best = score;
+                *out_m = m;
+                *out_tx = e->x;
+                *out_ty = e->y;
+            }
+        }
+    }
+    u->x = ox;
+    u->y = oy;
+    return best;
+}
+
+static int auto_tile_free(Game *g, const Unit *u, int x, int y)
+{
+    Field *f = &g->field;
+    const MapCell *c = map_cell(f->map, x, y);
+    if (!c || c->attr0 || c->attr1)
+        return 0;
+    Unit *o = unit_at(&f->stage, x, y);
+    return !o || o == u || o->mode == 7;
+}
+
 static void auto_party_plan(Game *g, Unit *u, AiPlan *p)
 {
     Battle *b = &g->battle;
@@ -455,7 +907,7 @@ static void auto_party_plan(Game *g, Unit *u, AiPlan *p)
     reach_free(&b->reach);
     reach_build(&b->reach, f->map, &f->stage, u);
 
-    /* 1. attack: best (weakest target, then shortest walk) */
+    /* 1. weapon: best (weakest target, then shortest walk) */
     if (!u->acted) {
         int best_hp = 1 << 30, best_d = 1 << 30;
         Unit *t[MAX_TARGETS];
@@ -477,13 +929,41 @@ static void auto_party_plan(Game *g, Unit *u, AiPlan *p)
                         p->target_y = t[k]->y;
                     }
             }
+        if (p->action == 0 && !SDL_getenv("FARLAND_PREFER_SPELL")) /* env: test aid, casts before swinging */
+            return;
+        /* 2. spell from any reachable tile (prefer standing still) */
+        int bs = 0, bm = 0, btx = 0, bty = 0, bx = u->x, by = u->y;
+        for (int y = 0; y < n; y++)
+            for (int x = 0; x < n; x++) {
+                int here = x == u->x && y == u->y;
+                if (!here && (u->moved || !reach_ok(&b->reach, x, y)))
+                    continue;
+                int mm = 0, tx = 0, ty = 0;
+                int s = auto_best_spell(g, u, x, y, &mm, &tx, &ty);
+                if (s > 0 && (s > bs || (s == bs && here))) {
+                    bs = s;
+                    bm = mm;
+                    btx = tx;
+                    bty = ty;
+                    bx = x;
+                    by = y;
+                }
+            }
+        if (bs > 0) {
+            p->dest_x = bx;
+            p->dest_y = by;
+            p->action = bm;
+            p->target_x = btx;
+            p->target_y = bty;
+            return;
+        }
         if (p->action == 0)
             return;
     }
     if (u->moved)
         return;
 
-    /* 2. approach: BFS distance field from all hostiles over walkable cells */
+    /* 3. approach: BFS distance field from the goal tiles over walkable cells */
     int *dist = malloc(sizeof(int) * (size_t)n * n);
     int *queue = malloc(sizeof(int) * (size_t)n * n);
     if (!dist || !queue) {
@@ -496,25 +976,45 @@ static void auto_party_plan(Game *g, Unit *u, AiPlan *p)
     int qh = 0, qt = 0;
     static const int DX[4] = {0, 1, -1, 0}, DY[4] = {1, 0, 0, -1};
     int climb = race_w(u->race, 0x3a), drop = race_w(u->race, 0x3c);
-    /* goals: walkable tiles next to a hostile with |dh| <= 4 (melee reach) */
-    for (int k = PARTY_SLOTS; k < BATTLE_SLOTS; k++) {
-        Unit *e = &f->stage.units[k];
-        if (!(e->used && e->hp > 0 && e->mode != 7 && units_hostile(u, e)))
-            continue;
-        const MapCell *ec = map_cell(m, e->x, e->y);
-        for (int d = 0; d < 4; d++) {
-            int gx = e->x + DX[d], gy = e->y + DY[d];
-            const MapCell *gc = map_cell(m, gx, gy);
-            if (!gc || gc->attr0 || gc->attr1 || !ec || abs(gc->height - ec->height) > 4)
+    /* goals, pass A: tiles from which the weapon reaches a hostile */
+    Unit *tt[MAX_TARGETS];
+    for (int y = 0; y < n; y++)
+        for (int x = 0; x < n; x++)
+            if (auto_tile_free(g, u, x, y) && weapon_targets_from(f->map, &f->stage, u, x, y, tt, MAX_TARGETS) > 0) {
+                dist[y * n + x] = 0;
+                queue[qt++] = y * n + x;
+            }
+    /* pass B: tiles from which an offensive spell reaches a hostile */
+    if (qt == 0)
+        for (int y = 0; y < n; y++)
+            for (int x = 0; x < n; x++) {
+                int mm, tx, ty;
+                if (auto_tile_free(g, u, x, y) && auto_best_spell(g, u, x, y, &mm, &tx, &ty) > 0) {
+                    dist[y * n + x] = 0;
+                    queue[qt++] = y * n + x;
+                }
+            }
+    /* pass C: plain adjacency to a hostile with |dh| <= 4 */
+    if (qt == 0)
+        for (int k = PARTY_SLOTS; k < BATTLE_SLOTS; k++) {
+            Unit *e = &f->stage.units[k];
+            if (!hostile_alive(u, e))
                 continue;
-            if (dist[gy * n + gx] < 0) {
-                dist[gy * n + gx] = 0;
-                queue[qt++] = gy * n + gx;
+            const MapCell *ec = map_cell(m, e->x, e->y);
+            for (int d = 0; d < 4; d++) {
+                int gx = e->x + DX[d], gy = e->y + DY[d];
+                const MapCell *gc = map_cell(m, gx, gy);
+                if (!gc || gc->attr0 || gc->attr1 || !ec || abs(gc->height - ec->height) > 4 ||
+                    !auto_tile_free(g, u, gx, gy))
+                    continue;
+                if (dist[gy * n + gx] < 0) {
+                    dist[gy * n + gx] = 0;
+                    queue[qt++] = gy * n + gx;
+                }
             }
         }
-    }
-    /* backwards BFS: predecessor a of b is valid if the step a->b respects
-     * the race's climb/drop limits */
+    /* backwards BFS: predecessor a of b is valid if the step a->b respects the race's
+     * climb/drop limits; dead units' tiles are impassable */
     while (qh < qt) {
         int c = queue[qh++], cx = c % n, cy = c / n;
         const MapCell *bc = map_cell(m, cx, cy);
@@ -525,6 +1025,9 @@ static void auto_party_plan(Game *g, Unit *u, AiPlan *p)
             const MapCell *mc = map_cell(m, nx, ny);
             if (!mc || mc->attr0 || mc->attr1 || !bc)
                 continue;
+            Unit *o = unit_at(&f->stage, nx, ny);
+            if (o && o != u && o->mode != 7 && o->state == ST_DEAD)
+                continue;
             int dh = bc->height - mc->height; /* climbing from a=mc to b=bc */
             if (dh > climb || -dh > drop)
                 continue;
@@ -532,7 +1035,8 @@ static void auto_party_plan(Game *g, Unit *u, AiPlan *p)
             queue[qt++] = ny * n + nx;
         }
     }
-    int best = dist[u->y * n + u->x] >= 0 ? dist[u->y * n + u->x] : 1 << 30;
+    int cur = dist[u->y * n + u->x] >= 0 ? dist[u->y * n + u->x] : 1 << 30;
+    int best = cur;
     for (int y = 0; y < n; y++)
         for (int x = 0; x < n; x++)
             if (reach_ok(&b->reach, x, y) && dist[y * n + x] >= 0 && dist[y * n + x] < best) {
@@ -1142,12 +1646,24 @@ void battle_draw(Game *g, SDL_Surface *dst, Uint32 now)
 {
     Battle *b = &g->battle;
     Field *f = &g->field;
-    /* spell effects */
-    for (int k = 0; k < b->nfx; k++) {
-        int wx, wy;
-        map_tile_world(f->map, b->fx[k].x, b->fx[k].y, &wx, &wy);
-        apd_player_draw(&b->fx[k].pl, now, dst, wx - f->scroll_x, wy - f->scroll_y);
-    }
+    /* spell effects: B.EFFECT layers sit behind the units (the unit on that tile is drawn
+     * again over them), F.EFFECT layers in front (FS.EXE sprite layers 3 / 5) */
+    for (int layer = 0; layer < 2; layer++)
+        for (int k = 0; k < b->nfx; k++) {
+            if (b->fx[k].layer != layer || !b->fx[k].started)
+                continue;
+            int wx, wy;
+            map_tile_world(f->map, b->fx[k].x, b->fx[k].y, &wx, &wy);
+            apd_player_draw(&b->fx[k].pl, now, dst, wx - f->scroll_x, wy - f->scroll_y);
+            if (layer == 0) {
+                Unit *tu = unit_at(&f->stage, b->fx[k].x, b->fx[k].y);
+                if (tu && tu->is_char && tu->apd && !tu->hidden) {
+                    int sx, sy;
+                    field_unit_screen(f, tu, &sx, &sy);
+                    apd_player_draw(&tu->anim, now, dst, sx, sy);
+                }
+            }
+        }
     /* floating numbers */
     for (int k = 0; k < b->npops; k++) {
         if ((Sint32)(now - b->pops[k].t0) < 0 || !b->pops[k].u->used)
@@ -1196,6 +1712,27 @@ void battle_draw(Game *g, SDL_Surface *dst, Uint32 now)
     if (b->msg[0] && (Sint32)(b->msg_until - now) > 0) {
         draw_box(dst, 200, 200, 240, 40);
         draw_text(dst, 220, 210, b->msg, 0xFFFF80);
+    }
+    /* debug aid: FARLAND_ATKSHOTS=<dir> saves a frame every 100 ms while an attack / cast plays */
+    {
+        const char *dir = SDL_getenv("FARLAND_ATKSHOTS");
+        static int acting_prev, seq, k;
+        static Uint32 last;
+        int act = b->state == BS_ACTING && b->act.action >= 0 && b->act.stage >= 3 && b->act.stage <= 4;
+        if (dir && act) {
+            if (!acting_prev) {
+                seq = g_act_seq;
+                k = 0;
+                last = now - 100;
+            }
+            if (now - last >= 100) {
+                char path[256];
+                snprintf(path, sizeof(path), "%s/a%03d_%02d.bmp", dir, seq, k++);
+                SDL_SaveBMP(dst, path);
+                last = now;
+            }
+        }
+        acting_prev = act;
     }
     /* gold / turn corner */
     char top[48];

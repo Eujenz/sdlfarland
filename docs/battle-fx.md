@@ -268,3 +268,26 @@ The bitfield at 0x34 (learner mask) and the range/area fields are confirmed in t
 
 - `python tools/fx_report.py` prints sections 1-4 as Markdown. It reads `gamedata\FS` and writes nothing.
 - Read-only: nothing under `gamedata` or `src` was changed.
+
+---
+
+## 7. Attack and cast presentation, traced from FS.EXE (FS1)
+
+Entry points: `Execute` 0x403f3a (weapon: `0x4254ae(unit, path, targets, n, dash)`; spell/item: `0x41b6c0(unit, targets, n, action)`), actor sequencer 0x4254ae..0x42a000, spell effects 0x41b6c0 (setup) and 0x41d5b3 (per-frame runner). **Confidence H unless noted.**
+
+### 7.1 Facing, anim name, sprite variant
+- The unit turns before the action in `Targets` 0x401440: `facing = dir(unit -> target tile)` (0x43738d, dominant axis, ties go to y) if the tile differs from the unit's. This is the only place the facing changes; the attack code reads it from unit +6. Diagonal and non-adjacent targets (bows, spells) use the same function.
+- Name builder 0x4244a4 / 0x437477: prefix `B.` if facing is 2 or 3, else `F.`; hflip (0x10) if facing is 1 or 2, **except races 66, 71, 72** (never flipped).
+- Attack: sprite `CHAR_xxB`, anim `ATTACK<n>` (0x4295e4): `n` = ITEM +0x30 of the weapon (0 -> 1, so groups 0 and 1 both play ATTACK1, group k plays ATTACKk), **6 if the unit's charged flag (+0x64, spell 63) is 1**. Bows: ATTACK1 or ATTACK2 (flat arc vs blocked arc, 0x429731) plus a "Missile" sprite. A crit or charged attack adds three afterimage actors (0x4268ad, `DASH_ATTACK1`); the straight-line run of 6.2 uses `DASH_ATTACK1A/1B` (0x42912d). The old guess "ATTACK = group + 1" was wrong.
+- Spell: sprite `CHAR_xxE` for every spell with a learner mask (MAGIC +0x34 != 0, i.e. all but 0 and 66-70, so items show no pose). Pose `CAST<k>A` once, then `CAST<k>B` (loop, flags 3; spells 83-88 flags 1) while the effects run. k = 3 for spells 22-25 and 51, 2 for 31 37 38 60 63 64, else 1 (tables 0x41d403 / 0x421146; CHAR_xxE of some races has no CAST3 or CAST2: fall back to CAST1). Spell 65 plays the SWING sound with CAST1B, 22-25 MAGIC07.
+- The effect clock starts when the `A` pose has finished (0x41d7ab); the sound `magic%02d` and the effect sprites start then.
+
+### 7.2 Targets
+- The target never turns. Reaction anim (0x427116, table 0x44dffc): miss -> `DEFENSE`; hit -> by the impact tag of the attacker's ATTACK anim: tag A/B/C/D = 1..4 -> `UP_DAMAGE`, `MIDDLE_DAMAGE`, `DOWN_DAMAGE`, `UP_DAMAGE`; the first two swap when target facing == attacker facing (hit from behind).
+- Impact tags: in the APD script a modifier `A(n)`..`D(n)` before a pattern number (`P22-A(10)24`, `PA(10)14`) tags that entry (compiler 0x42dd21: flags A=2 B=4 C=8 D=0x10 -> tag 1..4, `(n)` is a second parameter, `-` = range). 0x432f24 lists the tagged entries; each one is a hit event (ATTACK5 has four). The target reacts when the tagged entry starts, damage is split over the events. `apd.c` ignores these modifiers; battle.c re-reads the script text (`anim_hits`).
+- Death: state 1 shows `DOWN_DAMAGE` (state anim table, Q3); level-up: sprite `CHAR_xxC`, `F.LEVEL_UP`, front view whatever the facing.
+
+### 7.3 Spell effect sprites (`SPRITE/<MAGIC +0x22>.APD`)
+- Default (most spells, 0x41cda6): for every affected tile in the area, **two** sprites at the tile: `F.EFFECT` in the front layer (type 5) and `B.EFFECT` in the back layer (type 3) when the APD has it; the sprites are **not** flipped or chosen by the caster's facing. Start delay inside the effect clock: `200 + 150 * ripple index` ms (index = position of (dx, dy) from the cast tile in the 25-cell diamond table 0x44da40: (0,0) (-1,0) (0,-1) (1,0) (0,1) ...; spell 30: 300 ms steps; spell 65: `100 + 200 * distance`).
+- Breaths 71-76: a beam along the **caster's facing**: `F.EFFECT` on tiles r = MAGIC+0x1e .. +0x20 ahead of the caster, 100 ms apart.
+- 37 vulture / 38 ostrich (`F.RUN` moving sprite, hflip when the caster faces 1 or 2, starts off-screen), 62 shout (effect1-4 / f.effect3 / b.effect3 chosen by direction), 77 bowling, 60 slasher: moving or direction-dependent sprites, not reproduced.

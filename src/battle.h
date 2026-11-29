@@ -56,6 +56,18 @@ typedef struct {
         int ntargets;
         int hook_done; /* battleNN checked */
         int hook_idx;  /* next result for beatNN/afterNN */
+        int ox, oy;    /* tile the unit started the action from (dash test) */
+        int dash;      /* straight run of >= 3 steps into the target: crit (docs/battle.md 6.2) */
+        /* attack presentation: tagged impact frames of the ATTACKn anim (A/B/C/D modifiers) */
+        int hit_n, hit_i;
+        int hit_t[16], hit_tag[16];
+        /* cast presentation: CASTnA once, then CASTnB held while the effects play */
+        int cast_phase;     /* 0 no cast pose, 1 'A' pose playing, 2 effects running */
+        int cast_loop;
+        char cast_b[8];
+        int cast_snd;
+        Uint32 fx_t0;       /* effect clock start */
+        int levelup;        /* LEVEL_UP anim playing */
     } act;
     int enemy_slot;
     Unit *ai_unit;      /* unit whose step is running (re-run rule) */
@@ -74,8 +86,13 @@ typedef struct {
     /* spell effect sprites (SPRITE/<MAGIC anim id>.APD), drawn on target tiles */
     struct {
         int x, y;
+        int layer;      /* 0 behind units (B.EFFECT), 1 in front (F.EFFECT) */
+        int delay;      /* ms after the effect clock start */
+        int started;
+        const Apd *apd;
+        int anim;
         ApdPlayer pl;
-    } fx[MAX_TARGETS];
+    } fx[2 * MAX_TARGETS + 8];
     int nfx;
     char msg[96];
     Uint32 msg_until;
