@@ -213,8 +213,8 @@ Example (EVENT01 `begin`): `ff2d ff03 08 ff09 ff23 ff0a 33 ff0b 33 ff0e 01 ff13 
 | 0x01 | 40c717 | I ms | wait `ms` (deadline = tick + ms; ms is 0x80+int32 for >127) |
 | 0x02 | 40c734 | I v | palette/screen level for main layer (0x4087e6(0,0xa,0xec,v,v!=0)) (inferred: fade) |
 | 0x03 | 40c772 | I v | same for second palette set at 0x46d680 |
-| 0x04 | 40c7b3 | I face [L] | portrait + dialogue box on the **top** (flag 0x454298=1). face=0 hides; else L = expression letter + NUL (`face%02d%c.bmp`, 0x43879b); ids >= 30 are unit portraits via 0x4374eb |
-| 0x05 | 40c94f | I face [L] | same, box at the **bottom** |
+| 0x04 | 40c7b3 | I face [H, script-semantics 1.2] | portrait + dialogue box on the **top** (flag 0x454298=1). face=0 hides; else L = expression letter + NUL (`face%02d%c.bmp`, 0x43879b); ids >= 30 are unit portraits via 0x4374eb |
+| 0x05 | 40c94f | I face [H, script-semantics 1.2] | same, box at the **bottom** |
 | 0x06 | 40cb04 | S text | **say**: draws Big5 text in the box, waits for click/key (0x4542a4 = line counter; name line from table 0x44e65c or unit). Inline codes see section 6 |
 | 0x07 | 40ce83 | U L | set unit's graphic variant letter (0x436722), reload sprite (falls into 0x21 body) |
 | 0x08 | 40cfc2 | U S I | play named animation `S` on unit (flags: 1, +0x10 if I!=0, +2 if name starts with `*`); `close/open/walk/stand...` live in the APD |
@@ -224,7 +224,7 @@ Example (EVENT01 `begin`): `ff2d ff03 08 ff09 ff23 ff0a 33 ff0b 33 ff0e 01 ff13 
 | 0x0C | 40d1a4 | I x I y | scroll camera to tile (0x4154c8 tile->pixel, 0x415395 set scroll) |
 | 0x0D | 40d217 | U | scroll camera to unit |
 | 0x0E | 40d28b | I bgm | play BGM (0x41606e) (+ 0x42c74c(0,1)) |
-| 0x0F | 40d2be | I a I b | BGM fade/volume (0x42c74c(a,b)); b stored 0x453e6c |
+| 0x0F | 40d2be | I a I b | BGM fade (0x42c74c(a,b): linear, interval a/50 ms, 32 steps (device 0) / 20 steps (device 1) / none (device 2); see script-semantics 6.5); b stored 0x453e6c, used by 0x1B |
 | 0x10 | 40d2fe | S | play WAV `wave\S.wav`; `*` prefix = loop (0x409df0) |
 | 0x11 | 40d397 | U | wait until unit idle (animation + move finished); else rewind |
 | 0x12 | 40d43a | I dx I dy I x I y I dur | timed camera pan (offset, target tile, duration ms) |
@@ -236,7 +236,7 @@ Example (EVENT01 `begin`): `ff2d ff03 08 ff09 ff23 ff0a 33 ff0b 33 ff0e 01 ff13 
 | 0x18 | 40d7f1 | I ms | timed hourglass: input blocked until tick+ms (SetTimer 0x190 600 ms), wait cursor |
 | 0x19 | 40d85f | U S S | set unit action `S` and **movement path string** of `n/e/s/w` (e.g. `walk\0nnnsssnnnsss\0`); lower-cased with CharLowerBuffA; path planner 0x41284c/0x4130c6 |
 | 0x1A | 40da0c | U | no-op |
-| 0x1B | 40da32 | - | wait for music idle (0x42c913), then stop BGM |
+| 0x1B | 40da32 | - | wait while a fade runs (0x42c913), then if last 0F target == 0: stop BGM and reset volume |
 | 0x1C | 40da73 | U I x I y | teleport unit to tile (x,y) (0x4384bf redraw) |
 | 0x1D | 40daca | - | **player-phase start** ("myturn"): scroll to first unit, play wave `myturn`, banner 0x41abaa, per-unit reset (HP:=maxHP, MP:=maxMP/2 unless state 0xA) |
 | 0x1E | 40dc4d | - | reset all units/sprites, clear variables a-z, set flag 0x4542f4 |

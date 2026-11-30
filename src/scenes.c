@@ -21,7 +21,9 @@
 #define SW 640
 #define SH 480
 #define STEP_MS 10      /* simulation quantum */
-#define FX_STEP_MS 33   /* particle effect update period (one main-loop frame, assumed 30 Hz) */
+#define FX_FRAME_NUM 50 /* frame k ends at t0 + k*50/3 ms (60 Hz) */
+#define FX_FRAME_DEN 3
+/* particle update period: one main-loop frame = one DDraw Flip(DDFLIP_WAIT) = one 60 Hz vsync (0x40934e) */
 #define NLAYER 4
 #define NSPR 8
 #define MAXFRAMES 40
@@ -101,7 +103,7 @@ struct Scene {
     int npart, ptypes, fx_on, fx_respawn;
     float fx_speed;
     int fx_rect[4], fx_bounds[4];
-    Uint32 fx_last;
+    Uint32 fx_last, fx_t0, fx_n;
     const Apd *apd;
     unsigned rng;
 
@@ -466,7 +468,8 @@ static void fx_spawn(Scene *s, int l, int t, int r, int b, int types, int count,
     s->npart = count > MAXPART ? MAXPART : count;
     s->fx_speed = speed;
     s->fx_on = 1;
-    s->fx_last = now;
+    s->fx_last = s->fx_t0 = now;
+    s->fx_n = 0;
     for (i = 0; i < s->npart; i++) {
         Part *p = &s->part[i];
         memset(p, 0, sizeof *p);
@@ -481,8 +484,9 @@ static void fx_spawn(Scene *s, int l, int t, int r, int b, int types, int count,
 static void fx_update(Scene *s, Uint32 now)
 {
     int i;
-    while (s->fx_on && now >= s->fx_last + FX_STEP_MS) {
-        s->fx_last += FX_STEP_MS;
+    while (s->fx_on && now >= s->fx_t0 + (s->fx_n + 1) * FX_FRAME_NUM / FX_FRAME_DEN) {
+        s->fx_n++;
+        s->fx_last = s->fx_t0 + s->fx_n * FX_FRAME_NUM / FX_FRAME_DEN;
         for (i = 0; i < s->npart; i++) {
             Part *p = &s->part[i];
             int inside;

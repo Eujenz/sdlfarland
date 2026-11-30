@@ -51,6 +51,8 @@ int  audio_bgm_playing(void);
 /* Volumes 0.0 .. 1.0 (master applies to everything incl. MIDI). */
 void audio_set_master_volume(float v);
 void audio_set_bgm_volume(float v);
+/* Script BGM fade level 0..1 (op 0F), multiplied into the MIDI volume only (the original's CD back end has no fade). */
+void audio_set_bgm_fade(float v);
 void audio_set_voice_volume(float v);
 void audio_set_sfx_volume(float v);
 

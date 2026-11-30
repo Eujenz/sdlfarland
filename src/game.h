@@ -27,6 +27,11 @@ typedef struct Game {
     int flag_eq, flag_lt;
     int gold;
     int bgm; /* current BGM number (saved) */
+    /* BGM fade (op 0F, FS.EXE 0x42c74c): 32 equal steps, one per max(a/50,10) ms; bgm_fade_b = last target (0x453e6c) */
+    int bgm_fade_on, bgm_fade_b;
+    Uint32 sys_stamp; /* FS1 SYS 44 timeGetTime stamp (0x453e78) */
+    Uint32 bgm_fade_t0, bgm_fade_iv;
+    float bgm_fade_from, bgm_fade_to, bgm_fade_cur;
 
     int wait;
     Uint32 wait_until;

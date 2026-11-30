@@ -237,6 +237,8 @@ static void start_fade(Game *g, int to, int v, Uint32 now)
         palfx_set_all(0xa, 0xec, to ? palfx_op_master() : palfx_op_scale(0, 0, 0), v, now);
         return;
     }
+    if (to) /* FADE_IN = master palette 0xa..0xf5: ends every SYS grade (0x40a53f) */
+        palfx_set_all(0xa, 0xec, palfx_op_master(), 0, now);
     g->fade_from = g->brightness;
     g->fade_to = to;
     g->fade_start = now;
@@ -264,6 +266,35 @@ static void face_toward(Unit *a, Unit *b, Uint32 now)
     unit_set_facing(b, fc, now);
 }
 
+/* FS1 palette grades (FS.EXE 0x40fb30 cases 4 / 8 / 9 / 23 / 26 / 35-41): 0x43de63(start, count, pct, speed) and the
+ * 0x4087e6(buf, start, count, speed) palette fades, expressed on the shared-palette emulation (palfx.h) */
+static void fs1_grade_range(int start, int count, int pct, int speed, Uint32 now)
+{
+    palfx_set_all(start, count, palfx_op_scale(pct, pct, pct), speed, now);
+}
+
+/* SYS 9: entries 0x20..0xd0 graded, then 0x4087e6(buf + 0x10, 0x10, 0xe0): 0x10..0x20 and 0xd0..0xf0 are rewritten
+ * from the master palette in the same call */
+static void fs1_grade_scene(PalOp op, int speed, Uint32 now)
+{
+    PalOp ops[0xe0];
+    for (int i = 0; i < 0xe0; i++) {
+        int idx = 0x10 + i;
+        ops[i] = idx >= 0x20 && idx < 0xd0 ? op : palfx_op_master();
+    }
+    palfx_set(0x10, 0xe0, ops, speed, now);
+}
+
+static void fs1_sweat(Game *g, Unit *u, Uint32 now) /* SYS 33 (0x4108c7): F./B.SWEAT of SYSTEM.APD over the unit */
+{
+    Apd *sys = g->have_field ? g->field.system : NULL;
+    int ai = sys ? apd_find_anim(sys, (u->facing == 0 || u->facing == 1) ? "F.SWEAT" : "B.SWEAT") : -1;
+    if (ai < 0)
+        return;
+    apd_play(&u->fx_sweat_pl, sys, ai, APD_RUN, now);
+    u->fx_sweat = 1;
+}
+
 static void sys_op(Game *g, const Inst *in, Uint32 now)
 {
     const int32_t *a = in->args;
@@ -278,12 +309,83 @@ static void sys_op(Game *g, const Inst *in, Uint32 now)
             if (f->stage.units[k].used && f->stage.units[k].id >= 100)
                 f->stage.units[k].id = 10;
         break;
+    case 2: { /* U: frees the unit's ground-shadow sprite (+0x74, 0x40fba2) */
+        Unit *u = unit_of(g, a[0]);
+        if (u)
+            u->no_shadow = 1;
+        break;
+    }
     case 3: {
         Unit *u = unit_of(g, a[0]);
         if (u)
             unit_refresh(u, now);
         break;
     }
+    case 4: /* 0x40fc2f: map 0x20..0x90 dims to 60 % over 16 * 128 ms, WAVE magic04 */
+        fs1_grade_range(0x20, 0x70, 60, 16, now);
+        audio_play_sfx("WAVE/magic04.WAV");
+        break;
+    case 8: /* 0x40fda3: UI palette 0x10..0x20 back to the master colours at once */
+        palfx_set_all(0x10, 0x10, palfx_op_master(), 0, now);
+        break;
+    case 9: /* I: 0x20..0xd0 R x1.2 (clamped), G / B x0.8 over I * 128 ms (0x40fdba; = FS2 SYS 25) */
+        fs1_grade_scene(palfx_op_scale(120, 80, 80), a[0], now);
+        break;
+    case 23: /* 0x4104f2: 0x10..0xf0 jump to white (the 0x46d280 table) */
+        palfx_set_all(0x10, 0xe0, palfx_op_white(), 0, now);
+        break;
+    case 26: /* I pct, I speed: characters 0x90..0xd0 to pct % (0x410620) */
+        fs1_grade_range(0x90, 0x40, a[0], a[1], now);
+        break;
+    case 28: { /* I: characters 0x90..0xd0 night grade (R / G x0.6, B x0.9), rest from the master, speed I (0x41066f) */
+        PalOp ops[0xe0];
+        for (int i = 0; i < 0xe0; i++)
+            ops[i] = 0x10 + i >= 0x90 && 0x10 + i < 0xd0 ? palfx_op_scale(60, 60, 90) : palfx_op_master();
+        palfx_set(0x10, 0xe0, ops, a[0], now);
+        break;
+    }
+    case 34: /* I (palette part of 0x4109d4): 0x20..0xd0 dusk grade at speed I; the lamp unit 16 sprite part is not drawn */
+        fs1_grade_scene(palfx_op_dusk(), a[0], now);
+        break;
+    case 49: /* I: 0x20..0xd0 night grade (R / G x0.6, B x0.9) at speed I (0x41113f; = FS2 SYS 49) */
+        fs1_grade_scene(palfx_op_scale(60, 60, 90), a[0], now);
+        break;
+    case 53: /* 0x411385: effect entries 0xe0..0xf0 night grade, immediate */
+        palfx_set_all(0xe0, 0x10, palfx_op_scale(60, 60, 90), 0, now);
+        break;
+    case 33: { /* U: sweat drop (0x4108c7) */
+        Unit *u = unit_of(g, a[0]);
+        if (u)
+            fs1_sweat(g, u, now);
+        break;
+    }
+    case 35: /* 0x410bc8: generic units 0xd0..0xf0 dusk (B x0.6, G x0.8, R + B'/2), immediate */
+        palfx_set_all(0xd0, 0x20, palfx_op_dusk(), 0, now);
+        break;
+    case 36: /* 0x410d1e: generic units R x1.2, G / B x0.8, immediate */
+        palfx_set_all(0xd0, 0x20, palfx_op_scale(120, 80, 80), 0, now);
+        break;
+    case 37: /* 0x410e11: generic units R / G x0.6, B x0.9, immediate */
+        palfx_set_all(0xd0, 0x20, palfx_op_scale(60, 60, 90), 0, now);
+        break;
+    case 38: /* 0x410ec9: map 0x20..0x90 fades to black at speed 8 (the 0x46d680 table) */
+        palfx_set_all(0x20, 0x70, palfx_op_scale(0, 0, 0), 8, now);
+        break;
+    case 39: /* I: characters 0x90..0xd0 back to the master palette at speed I (0x410ee3) */
+        palfx_set_all(0x90, 0x40, palfx_op_master(), a[0], now);
+        break;
+    case 41: /* I: 0x10..0xf0 fade to white at speed I (0x410f20) */
+        palfx_set_all(0x10, 0xe0, palfx_op_white(), a[0], now);
+        break;
+    case 44: /* 0x410fff: timeGetTime stamp */
+        g->sys_stamp = now;
+        break;
+    case 45: /* I: yield until I seconds after the SYS 44 stamp (0x41100f rewinds the script by 3 bytes) */
+        if (now - g->sys_stamp < (Uint32)a[0] * 1000u && !g->fast) {
+            g->pc--;
+            g->wait = WAIT_FRAME;
+        }
+        break;
     case 5: { /* show/hide */
         Unit *u = unit_of(g, a[0]);
         if (u)
@@ -354,7 +456,7 @@ static void run(Game *g, Uint32 now)
             start_fade(g, 0, a[0], now);
             break;
         case OP_WAIT_FX:
-            if (g->game == 2 ? palfx_busy() : g->brightness != g->fade_to)
+            if (g->game == 2 ? palfx_busy() : (g->brightness != g->fade_to || palfx_busy()))
                 g->wait = WAIT_FX;
             break;
         case OP_FACE_TOP:
@@ -390,12 +492,36 @@ static void run(Game *g, Uint32 now)
                 audio_stop_bgm();
             else
                 audio_play_bgm(a[0], a[0] != 21);
+            g->bgm_fade_on = 0; /* 0x42c74c(0,1): full volume at once */
+            g->bgm_fade_cur = 1.f;
+            audio_set_bgm_fade(1.f);
             break;
-        case OP_BGM_STOP:
-            audio_stop_bgm();
+        case OP_BGM_STOP: /* 0x40da32: yield while a fade runs; idle and last target 0 -> stop + full volume */
+            if (g->bgm_fade_on) {
+                g->pc--;
+                g->wait = WAIT_FRAME;
+            } else if (g->bgm_fade_b == 0) {
+                audio_stop_bgm();
+                g->bgm_fade_cur = 1.f;
+                audio_set_bgm_fade(1.f);
+            }
             break;
-        case OP_BGM_FADE:
-            break; /* TODO: volume fade (0F a b) */
+        case OP_BGM_FADE: { /* 0x42c74c(a, b): b 0 = to silence, else to full */
+            float to = a[1] ? 1.f : 0.f;
+            g->bgm_fade_b = a[1];
+            if (a[0] <= 0 || g->fast) {
+                g->bgm_fade_on = 0;
+                g->bgm_fade_cur = to;
+                audio_set_bgm_fade(to);
+            } else {
+                g->bgm_fade_from = g->bgm_fade_cur;
+                g->bgm_fade_to = to;
+                g->bgm_fade_iv = (Uint32)(a[0] / 50 < 10 ? 10 : a[0] / 50);
+                g->bgm_fade_t0 = now;
+                g->bgm_fade_on = 1;
+            }
+            break;
+        }
         case OP_LOAD_MAP:
             g->blank = 0; /* the map is drawn into the buffer a SYS 21 / 24 / 30 fill covered */
             if (!g->have_field) {
@@ -972,8 +1098,7 @@ void game_update(Game *g, Uint32 now)
         return; /* modal: the game is paused */
     }
     /* (1) fade */
-    if (g->game == 2)
-        palfx_tick(now);
+    palfx_tick(now);
     if (g->brightness != g->fade_to) {
         Uint32 el = now - g->fade_start;
         if (!g->fade_ms || el >= g->fade_ms)
@@ -1027,6 +1152,18 @@ void game_update(Game *g, Uint32 now)
         return;
     }
 
+    /* BGM fade timer (WM_TIMER ticks every bgm_fade_iv ms, 1/32 of the range each) */
+    if (g->bgm_fade_on) {
+        Uint32 k = (now - g->bgm_fade_t0) / g->bgm_fade_iv;
+        if (g->fast || k >= 32) {
+            g->bgm_fade_on = 0;
+            g->bgm_fade_cur = g->bgm_fade_to;
+        } else {
+            g->bgm_fade_cur = g->bgm_fade_from + (g->bgm_fade_to - g->bgm_fade_from) * (float)k / 32.f;
+        }
+        audio_set_bgm_fade(g->bgm_fade_cur);
+    }
+
     /* (3) Ctrl fast-forward / autoplay */
     if (g->wait == WAIT_CLICK) {
         if (g->fast)
@@ -1044,7 +1181,7 @@ void game_update(Game *g, Uint32 now)
         g->wait = WAIT_NONE;
         break;
     case WAIT_FX:
-        if (g->game == 2 ? !palfx_busy() : g->brightness == g->fade_to)
+        if (g->game == 2 ? !palfx_busy() : (g->brightness == g->fade_to && !palfx_busy()))
             g->wait = WAIT_NONE;
         break;
     case WAIT_UNIT: {
@@ -1110,8 +1247,7 @@ void game_draw(Game *g, SDL_Surface *dst, Uint32 now)
         scene_draw(g->scene, dst, now - g->scene_t0);
         return;
     }
-    if (g->game == 2)
-        palfx_tick(now);
+    palfx_tick(now);
     SDL_FillRect(dst, NULL, 0xFF000000);
     if (g->blank) {
         /* SYS 21 / 24 / 30: the screen was filled with one palette entry (0x408fd3), shown through its current value */

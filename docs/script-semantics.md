@@ -102,8 +102,16 @@ Per call, with `line` = current line counter:
   (the name call resets them to 16/30 at the start of each page). EVENT01 uses `[S24]啊－－－！？[S16]」`. [H]
 * Font: GDI `CreateFont`, height = size (default 16), weight 700, charset CHINESEBIG5, face "中黑體" (Big5 a4a4 b6c2 c5e9); fall back to any bold CJK font.
   Glyphs are drawn white into a temp surface then recoloured to palette index `c` (default **30**; runtime colour measured from an original screenshot = RGB(252,252,252) white; the BMP palettes hold other values at 16/26/30); **name colour 26 = (252,220,152) light gold**; shadow 16 = (16,16,16);
-  style 1 adds a **drop shadow in palette index 16 = (68,17,17)** offset about (+2,+2) px (copies at +2/+1, +1/+2, +2/+2, +2/+3, +3/+2) under the glyph
-  at about (+1,+1). Palette values read from SYSTEM.BMP / FACE*.BMP (identical shared palette, indices 10..63). Exact shadow pixel pattern [M], colours [H].
+  style 1 (the default, `0x43d623(size, colour, style)` sets size / colour index / style globals 0x44efc4/c8, 0x463358) draws a **4-neighbour outline** in palette index 16
+  (SYSTEM.BMP index 0x4a, ~ RGB(16..18,16..18,16..18)), not a drop shadow. [H, resolved: 0x43d654..0x43dc45] The glyph function renders the string with `TextOutA` (white, transparent background, no
+  anti-aliasing on the 8-bit surface) at (0, h+3) of a temp surface of (w+3) x 2(h+3) pixels filled with the colour key 0xfe, then (styles 1 and 3) blits the text block
+  with the colour key at (2,2), (2,1), (1,2), (2,3), (3,2) into the top half (0x43d907..0x43d9b6), moves the whole top half by (-1,-1) (blit of rect (1,1,w,h) to (0,0)),
+  recolours every non-key pixel of the top half with the shadow index (16; style 2 uses 0xf8) and of the bottom half with the text index, blits the bottom half (the glyphs) at (1,1) over the top half,
+  and finally the top half to the destination (x, y). Net result relative to the glyph: copies in the shadow colour at (0,-1), (-1,0), (0,+1), (+1,0) (and (0,0) under the glyph) - a one pixel
+  cross-shaped outline. Style 3 = style 1 with an italic font (CreateFont italic flag = `style == 3`), font weight 700 (0x2bc), CHINESEBIG5 charset (0x88).
+  Palette values read from SYSTEM.BMP (UI text entries 0x10..0x1f = SYSTEM.BMP indices 0x4a..0x59: 16 -> idx 0x4a, 26 -> 0x54 (255,221,153), 30 -> 0x58 (252,252,252)). Port: `text.c` `TEXT_SHADOW` draws exactly these four copies. [H]
+  **Colour index 30 never changes by itself**: it is a normal shared-palette entry (0x10..0x20 UI bank); only palette operations change it (FADE_OUT/IN, SYS 8 restores 0x10..0x1f, SYS 23/41 white flashes
+  touch 0x10..0xef). No code writes entry 30 individually (the only writers of single entries are the PICTURE / FACE palette loaders, which relocate image indices 0xa.. into 0x20.. / 0x90.. / 0x10.., never 0x1e from another image). [M]
 * In picture mode (op 32 active) the UI surface is blitted onto the picture at the end of every SAY and presented immediately. [H]
 
 ### 1.5 HOURGLASS (18): `I ms` (always 0 in data; handler 0x40d7f1)
@@ -277,10 +285,14 @@ over the picture). Data: `title 1` (128 ms), `gameover 16` (2 s), `vis_19a 0/4/8
 ### 6.5 BGM 0E `I n` / BGM_FADE 0F `I a, I b` / BGM_STOP 1B [M/H]
 * 0E: `n < 0` stops; else plays `MIDI\BGM%02d.MID` (the engine actually asks for the `_GS.MID` pair; CD back end: track n+2, looping except n == 21) and **sets volume to full at once**
   (0x42c74c(0,1)). No fade-in. [H]
-* 0F `a b`: `a` = fade parameter in ms, `b` = target: **0 = fade to silence, non-zero = fade to full**. Timer interval = a/50 ms, volume stepped in about 20..32 steps
-  (MIDI stream back end: 20 steps of 50/1000; aux-volume back end: 32 steps), so the audible fade lasts roughly **0.4..0.64 x a ms**
-  (EVENT01: `0F 10 0` = near-instant, `0F 2000 0` = about 0.8-1.3 s). `a == 0`: immediate. The last `b` is remembered. [M]
-* 1B: yields while a music fade is in progress; when idle, **if the last fade target b == 0** stops the music and resets volume to full; otherwise does nothing. [H]
+* 0F `a b` (handler 0x40d2be, `b` kept in 0x453e6c, then `0x42c74c(a, b)`; `a` = fade time parameter in ms, `b` = target: **0 = silence, non-zero = full**). Resolved ramp [H, 0x42c74c / timer 0x42b18c / 0x42b641]:
+  `a == 0`: volume set at once. Otherwise a Windows timer (`SetTimer`, interval **a/50 ms**, i.e. >= 10 ms) steps a **linear** volume ramp:
+  MusicDevice 0 (MCI + `auxSetVolume`, 16-bit volume 0..max 0x44e3c4): step = ceil(distance/32) per tick, so the target is reached after **~32 ticks = 0.64 x a ms**;
+  MusicDevice 1 (own `midiStream` player, per-channel CC7 scaled by 0..1000): step 50 per tick = **20 ticks = 0.4 x a ms**;
+  MusicDevice 2 (cdaudio): **no fade at all** (0x42c74c returns without doing anything, 0x42c913 stays "idle"). Windows timers have ~15.6 ms resolution, so a = 2000 gives 0.8 s .. 1.3 s as measured. Port: `game.c` OP_BGM_FADE
+  (32 equal steps, interval max(a/50,10) ms, MIDI path only through `audio_set_bgm_fade`; the CD image path ignores it like device 2); `a == 0` or fast-forward = immediate.
+* 0E also resets the volume to full (0x42c74c(0,1)) and cancels a running fade.
+* 1B (0x40da32): yields (rewinds the script pointer by 2 bytes, i.e. re-runs the op) while a fade is in progress (0x42c913 = fade step counter != 0); when idle, **if the last 0F target `b` (0x453e6c, initially 0, never reset) is 0** it stops the music (`PlayBGM(-1)`) and resets the volume to full (0x42c74c(0,1)); with a non-zero last target it does nothing. [H] Port: OP_BGM_STOP.
 * Music and WAV run independently of script waits.
 
 ### 6.6 01 WAIT `I ms` (0x40c717) [H]
@@ -301,27 +313,53 @@ Dispatcher 0x40fb30 (n = 1..55, table 0x41157f). Sub-commands present in FS1 EVE
 | n | args | behaviour | where | conf |
 |---|---|---|---|---|
 | 1 | - | every **enemy-slot** unit (slots 0x463d18..) with id >= 100 gets id := 10 (demote scripted ids such as 1000 to the generic soldier id) | EV01 (before 1D) | H |
-| 2 | U | frees the unit's shadow sprite (+0x74): unit has no shadow afterwards | EV02 x5 | H |
+| 2 | U | frees the unit's ground-shadow sprite (+0x74, 0x40fba2): the unit has no shadow afterwards (port: `Unit.no_shadow`) | EV02 x5, EV06, EV15 | H |
 | 3 | U I | unit turn flags (+0x60 and +0x5c) := I, reload sprite; I=0 = "ready" (idle `STAND`), non-zero = "done" (`SET`/`COMPLETE`) | EV02 | H |
-| 4 | - | plays WAVE `magic04` and dims palette 0x20..0x8F to 60% over 16*128 ms (async) | EV02 | M |
+| 4 | - | plays WAVE `magic04` and dims palette 0x20..0x8F to 60% over 16*128 ms (async) = `0x43de63(0x20,0x70,60,16)` | EV02 | H |
 | **5** | **U I** | **show/hide unit: I=0 hide, I=1 show** (body, effect and shadow sprites; visible flag 0x433c31). A later PATH/ANIM on that unit shows it again | EV01..05 (54 total) | H |
 | 6 | - | purge enemy-slot units that are generic (id 10) or scripted (id > 30), except state-1 (defeated) records | EV02..04 | M |
 | 7 | - | (not in EV01-05) player units: flags 0, reload, sprite flags 0x80 | - | M |
-| 8 | - | restore palette entries 0x10..0x1F to the master palette instantly (undo of dimming) | EV03..05 | M |
-| 9 | I | night/dusk tint: palette entries 0x20..0xCF recoloured (B x1.2 capped 255, R,G x0.8), then 0x10..0xEF cross-faded to the result with level I (duration 128*I ms, async); `SYS 9 16` = 2.05 s | EV04, EV05 | M |
+| 8 | - | restore palette entries 0x10..0x1F to the master palette instantly (`0x4087e6(NULL,0x10,0x10,0,0)`) | EV03..05, EV10, EV13, EV19 (19x) | H |
+| 9 | I | scene tint: palette entries 0x20..0xCF recoloured **R x1.2 (capped 255), G,B x0.8** (the doc used to say B x1.2: `0x408455` swaps the PALETTEENTRY to B,G,R order, byte +2 is R), 0x10..0x1F and 0xD0..0xEF from the master, cross-faded with speed I (duration 128*I ms, async); `SYS 9 16` = 2.05 s; = FS2 SYS 25 | EV04, EV05, EV11 | H |
 | 11 | - | clear the back buffer to colour 0 and present (instant black screen) | EV02, EV03 | H |
 | 15 | U | "solo scene": all units are set to tile (15,24), facing 2 and **hidden except unit U**; screen redrawn | EV03 | M |
 | 24 | U | every player-slot unit (ids 1..9, != U) **turns to face unit U** (same direction formula as op 25) and reloads | EV03 | H |
-| 26 | I pct, I level | dim palette 0x90..0xCF to `pct`% (50) over `level` (16 -> 2048 ms), async | EV05 | M |
+| 26 | I pct, I speed | `0x43de63(0x90, 0x40, pct, speed)`: characters palette 0x90..0xCF to `pct`% (50), fade speed `speed` (16 -> 2048 ms), async | EV05 | H |
 | 33 | U | spawns the `F./B.SWEAT` anim from SYSTEM.APD (sweat drop) over the unit (also `sweat` shows `S50 P72 .. P73-80`) | other files | M |
-| 35 | - | portrait-palette tint (R x0.6, G x0.8, B += R/2), instant, applies to bank 0x20..0x3F copied to 0xD0.. | other files | L |
-| 36 | - | portrait-palette night tint (B x1.2, R,G x0.8), instant; used right after FACE ops in night scenes (EV04 x5, EV05 x11) | EV04, EV05 | L |
-| 37 | - | portrait-palette warm tint (R x0.9, G,B x0.6) | other files | L |
-| 45 | I | timed barrier: yield until `I` seconds have passed since the last `SYS 44` (stores timeGetTime) | other files | M |
+| 35 | - | **generic-unit palette** 0xD0..0xEF (not portraits): B x0.6, G x0.8 (cap 255), R += B'/2 (cap 255), instant (0x410bc8) = FS2 `palfx_op_dusk`; used for dusk scenes | EV19, EV20, EV23 (52x) | H |
+| 36 | - | generic-unit palette 0xD0..0xEF: R x1.2 (cap), G,B x0.8, instant (0x410d1e); used right after FACE ops in the night scenes | EV04, EV05, EV11 (26x) | H |
+| 37 | - | generic-unit palette 0xD0..0xEF: R,G x0.6, B x0.9, instant (0x410e11) | EV16, EV26 (28x) | H |
+| 44 / 45 | - / I | 44: stores `timeGetTime` (0x453e78). 45: yield (script pointer -= 3 bytes) until `I` seconds have passed since the last SYS 44 (0x41100f) | EV26 (21x) | H |
 
-SYS 35/36/37 only recolour the portrait palette bank for mood; they can be ignored in a first version (portraits keep their BMP colours).
-Unlisted sub-commands (10, 12-14, 16-23, 25, 27-32, 34, 38-55) are visual effects, shop/time-of-day clerk anims (13: `sale1`/`sale2`), music/save/registry hooks
-(47, 55) etc. They do not occur in EVENT01..05; see `engine-exe.md` 5.1 for addresses.
+Implemented in the port (`game.c` sys_op, FS1): 1, 2, 3, 4, 5, 6, 8, 9, 11 (no visible effect: always right after FADE_OUT), 15, 23, 24, 26, 28, 33, 34 (palette part), 35, 36, 37, 38, 39, 41, 44, 45, 49, 53.
+The palette sub-commands are expressed with the shared-palette emulation (`palfx.h`); **FADE_IN (02) restores the master palette 0xa..0xf5 (0x40a53f), which also ends every grade**, FADE_OUT keeps it.
+Further sub-commands used by the FS1 scripts (all decoded from 0x40fb30, table 0x41157f; effects only, no state the rest of the game depends on unless noted) - **not implemented** (presentation / sprite effects, see list):
+
+| n | decoded behaviour (handler) | where |
+|---|---|---|
+| 7 | player units: flags 0, reload, sprite flags 0x80 (0x40fd3f) | - |
+| 10 | clears 0x453e74, decrements counter 0x4542a4 (0x40febe) | EV06 x2 |
+| 12 | runs one `0x40a320(1)` pass (enemy-phase driver, battle.md 8) (0x40fef9) | EV99 x3 |
+| 13 | shop clerk: `GetLocalTime`, picks anim `sale1` / `sale2` for the clerk unit by hour (0x40ff08) | EV99 |
+| 14 | calls `0x437f1c(unit)` (reload) for every record of the 0x463840.. table (0x40fffb) | EV99 |
+| 16 / 17 | unit 9: place at tile (a0,a1) via `0x415528`, show, move effect `0x434357` over 200 ms (0x41013d / 0x4101cc) | EV06 x4 each |
+| 18 / 19 | spell-cast flash sprites (anim names `cast1a` / `cast1b`) on the unit (0x41024a / 0x4102d7) | EV07, EV16 |
+| 20 / 27 / 29 / 50 | unit 9 / 9 / 7 / 7 reloads / state tweaks: 20 reload unit 9, 27 look-up only, 29 `0x4376de(unit 7)` x2, 50 sets unit 7 state word +2 := 0xf | EV08, EV06, EV16, EV26 |
+| 21 / 22 | anim `event` on unit 0xf / effect on unit 0xe: show + dither-in (0x4103e5 / 0x410466) | EV09 |
+| 25 | white flash 0x10..0xef, characters 0x90..0xcf dimmed (`0x43de63(0x90,0x40,0x14,..)`), WAVE `magic04` (0x4105c1) | EV14 x2 |
+| 28 / 49 / 52 / 53 / 54 | night grades: 28 = characters 0x90..0xcf R,G x0.6 B x0.9 at speed I (implemented); 49 = 0x20..0xcf same (implemented); 53 = 0xe0..0xef same, instant (implemented); 52 = night grade of 0x90..0xdf (+ `0x4460a0`); 54 = 0xd0..0xdf darker (60/30/30 %) | EV16, EV50 |
+| 30 | `0x4084c8`/`0x4083ac` on 0x70..0x8f then restores 0xa..0xf5 palette (0x4107a9) | EV99 |
+| 31 / 34 | unit 16 lamp sprite on / off (0x4107f3; 34 additionally dusk-grades the scene, palette part implemented) | EV19..EV26 |
+| 32 | `0x436722(unit, 0x61)` + reload (0x410869) | EV13, EV20, EV21 |
+| 40 | stores a0 in 0x46d274 (0x410f09) | EV25 x15 |
+| 42 | black fill + restore of the UI palette, `0x438251(0)` (0x410f49) | EV25, EV50 |
+| 43 | looks up units 0x1a and 0x1b (0x410fac) | EV25 |
+| 46 | `0x4369cd(unit)` condition test (EQ) | EV19, EV27 |
+| 47 / 55 | save-slot / `CompleteFlag` registry write + palette reset + `PostMessage` to the main window (0x41107c / 0x4114fe, 55 = the ending bookkeeping incl. the credits cursor loop) | EV26, EV50 |
+| 48 | `0x43de63(0, 0x3c, 0xd0, 0x20)`: generic units dimmed (0x411114) | EV26 |
+| 51 | calls `0x43e614(string, 0)` on the next string operand and skips it (0x411227) | EV19, EV27 |
+
+Open: the sprite / lamp sub-commands above do not change any rule state; their exact on-screen look (anchor tiles, dither timings) was not reproduced.
 
 ## 9. Flow: labels, chapter changes, battle hooks
 
@@ -371,9 +409,10 @@ by a `battleNN` script. `begin` scripts end with `FF`, `battleNN` scripts end wi
 6. `19 1 walk ssss`, `19 2 walk ssss` (1.6 s), `01 1000`, `12 -2 1 0 0 10` (camera drifts about (-200,+100) px/s), `03 8` fade out (1024 ms) + `09`, `11 1`, `11 2`, `12 0 0 0 0 0` (cancel), `0D 4` camera on unit 4, `19 1 walk e`, `11 1`, `19 1 walk sssssssss` (9 tiles, 3.6 s), `19 2 walk sssssss` (2.8 s), `02 8` fade in + `09`, ...
 7. Second scene: `0F 10 0` + `03 8`, waits, `1B` (stops BGM after the fade), `16 1 6`, `16 7 2` items, `0A 1`/`0B 1` map 1 / STAGE001, `0E 2`, `07 1000 d` (unit 1000 sprite `CHAR_51D`), `08 1000 eventb 1`, `13 char_02f 1001 28 19`, `14 1002 29 19`, ... `SYS 1`, `1D`, `FF`.
 
-## 11. Open items (not resolved)
-* Exact glyph-shadow pixel pattern and whether text colour index 30 is further modified at run time (palette fades touch indices 10..245). [M]
-* BGM fade ramp shape/duration (depends on `MusicDevice`). [M]
-* SYS 35/36/37/45/15/9 only read at summary level; semantics of the unlisted sub-commands. [M/L]
-* `battleNNa` label naming rule. [L]
-* FS2 differences (different SYS numbering, extra ops 37-3F) were not examined.
+## 11. Open items (resolved)
+* Glyph-shadow pattern and colour index 30: **resolved**, see 1.4 (4-neighbour outline from 0x43d654; entry 30 only changes through palette operations). Port: `text.c`.
+* BGM fade ramp: **resolved**, see 6.5 (linear, 32 steps (aux volume) / 20 steps (midiStream) of interval a/50 ms; none for the CD back end). Port: OP_BGM_FADE / OP_BGM_STOP now implemented (they were a TODO / unconditional stop).
+* FS1 SYS 35/36/37/45/15/9 and the palette family: **resolved** (section 8; the old 'portrait palette' reading of 35-37 was wrong, they grade the generic-unit bank 0xD0..0xEF). The remaining unlisted sub-commands are decoded above; the ones not implemented are pure effects.
+* `battleNNa` labels: **resolved, no engine rule**. The engine only builds `battle%02d` (0x403ee8, also the unrelated WAVE file name `battle%02d` at 0x425842) and looks up the literal labels `battle15` (0x41d769), `battle08` (0x41e130), `battle13` (0x41f230). Labels such as `battle09a`, `battle14a`, `battle99a` are ordinary
+  in-script jump targets (`IF_EQ_GOTO 1 "battle09a"` / `IF_LT_GOTO` inside `battle09` / `battle99`, EVENT02..11, 13); the trailing `a` is only the authors' naming for the second branch.
+* FS2 differences: examined in `docs/fs2.md` (different SYS numbering, extra ops 37-3F).

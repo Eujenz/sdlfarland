@@ -103,12 +103,23 @@ Order L0. V_050_BG (id 0, 640x728, remapped to 32..239) scrolled y 248 -> 48 ove
 Black screen; STAFFLST.TXT on L1: 24 px, 50 bytes/line, pitch 28, x 128, 120000 ms, scroll distance = normal distance - 360 (so the last lines stay), text entries 244/245 fade in c=10 (1280 ms).
 When the scroll ends wait 2000 ms, then the sequence ends.
 
-## 3. Unknown / approximated
-* Frame clock: the original runs sprites/motions on the real main-loop frame (period unknown); the port uses a 10 ms simulation step (fine for the 80..300 ms delays) and 33 ms for particles.
-* Particle movement: decoded (`dx = (int)(5.0 * (6 - type) * speed)` px per frame, `dy = dx/4 - rand(dx/4)`, respawn at a random spawn-rect point when leaving the bounds,
-  initial delay rand(200) in steps of 30); the APD playback uses the existing `apd_*` player. Their palette entries (0xe0..0xf5) are drawn in true colour scaled by the fade.
-* Music length: g0/g5 poll the MIDI player. The port uses `audio_bgm_playing()`; tests can pretend a length with `scene_set_assumed_bgm_length`.
-* The static Windows colours 0..9 / 246..255 are assumed (only matter for pictures that use those indices).
+## 3. Formerly unknown / approximated (all resolved or bounded)
+* **Frame clock** [H, resolved]: the main loop (0x421d55..) has no Sleep and no frame limiter (the only gate is the Pause key, 0x45de74); every iteration calls the mode handler (mode 8 = 0x442fbb ->
+  group handler -> `0x441df2` draw -> `0x441cfb` -> present `0x40934e`). In full-screen mode (the normal case: the windowed mode is only offered on a 256-colour desktop) the present is
+  `IDirectDraw::Flip(DDFLIP_WAIT)` (`call [ecx+0x2c]` with flags 1), so **one frame = one vertical retrace (60 Hz at 640x480x8 -> 16.67 ms)**. Sprites and motions are time based
+  (`0x4433d2`: `timeGetTime() - start`, delays 80..300 ms), so their frame clock is irrelevant beyond the 16.7 ms quantisation (the port's 10 ms simulation step is within that).
+  **Particles are not time based**: `0x443b3d` moves every particle once per main-loop frame, so the particle step is 16.67 ms (the port used 33 ms before: they now move twice as fast, as on a 60 Hz original). Port: `FX_FRAME_NUM/DEN` = 50/3 ms.
+  (In windowed mode `Blt` does not wait, the original would run unthrottled; not modelled.)
+* Particle movement: decoded (`dx = (int)(((rand(100) / 100 + 0.5) * 10.0) * (6 - type) * speed)`, the `rand(100)/100` is the integer quotient = 0, so `5.0 * (6 - type) * speed` px per frame; `dy = dx/4 - rand(dx/4)`, respawn at a random
+  spawn-rect point when outside the bounds, initial delay rand(200) in steps of 30). Their palette entries (0xe0..0xef: the sheet `V_16_FF` is loaded by `0x4401b5(layer, "v_16_ff", 0xe0, 0x10)` with its palette relocated to 0xe0..0xef)
+  are part of the managed range 10..245 and therefore fade with everything else; the port draws the sheet in true colour and scales it by the fade ratio of the whole palette. Identical for fades to / from black (all four scenes that use particles);
+  differs only if a cross-fade staged another picture's palette over 0xe0..0xef while particles are alive (the V_* backdrops carry black there: 105 of 126 BMPs), which would make the original's particles go dark - not reproduced. [M]
+* **Music length** [bounded]: g0 / g5 call `0x44292b` = `0x42c955` = the flag word 0x45e2d8 ("a BGM is playing", set when the device opened the file, cleared by the MCI notify / stream end callback). The original therefore waits for the **real end
+  of the MIDI file on the user's MIDI device** (MusicDevice 0 / 1; the CD back end ends with the track). The play time of a Standard MIDI File is fixed by its tempo map, only the device latency varies, so the port's `audio_bgm_playing()` (own playback of
+  the same SMF) matches to within a fraction of a second; `scene_set_assumed_bgm_length` is only for headless runs with no device. Cannot be determined more exactly without the Windows MIDI device (latency, a CD image has the Red Book track length).
+* **Static Windows colours 0..9 / 246..255** [H, resolved]: `0x4099ef..0x409a4c` saves `GetSystemPaletteEntries(hdc, 0, 256, 0x450ed0)` and marks entries 10..245 as game-owned (byte +3 = 1); the DirectDraw palette is created from that
+  table (flags 0x44) so 0..9 and 246..255 are the 20 static colours of the running Windows (default scheme: 000000, 800000, 008000, 808000, 000080, 800080, 008080, C0C0C0, C0DCC0, A6CAF0 / FFFBF0, A0A0A4, 808080, FF0000, 00FF00, FFFF00, 0000FF, FF00FF, 00FFFF, FFFFFF);
+  the port's `sysp` table is exactly the default scheme (so the colour key 249 = FF0000). The only machine dependence is a user-modified system palette.
 
 ## 4. API
 ```c

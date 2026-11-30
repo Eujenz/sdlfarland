@@ -49,6 +49,7 @@ static Chan g_sfx[MAX_SFX];
 static unsigned g_sfx_next;
 
 static float g_master = 1, g_bgmv = 1, g_voicev = 1, g_sfxv = 1;
+static float g_fade = 1; /* script BGM fade level (0F), MIDI back end only */
 
 /* CD */
 static int   g_ntracks;
@@ -506,7 +507,7 @@ static int mci(const char *cmd)
 
 static void midi_apply_volume(void)
 {
-    DWORD w = (DWORD)(g_bgmv * g_master * 65535.f);
+    DWORD w = (DWORD)(g_bgmv * g_master * g_fade * 65535.f);
     midiOutSetVolume(NULL, (w & 0xFFFF) | (w << 16));
 }
 
@@ -585,7 +586,7 @@ static int g_mix_open;
 
 static void midi_apply_volume(void)
 {
-    Mix_VolumeMusic((int)(g_bgmv * g_master * MIX_MAX_VOLUME));
+    Mix_VolumeMusic((int)(g_bgmv * g_master * g_fade * MIX_MAX_VOLUME));
 }
 
 static void midi_stop(void)
@@ -869,5 +870,7 @@ void audio_update(void)
 static float clamp01(float v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
 void audio_set_master_volume(float v) { g_master = clamp01(v); if (g_midi_playing) midi_apply_volume(); }
 void audio_set_bgm_volume(float v) { g_bgmv = clamp01(v); if (g_midi_playing) midi_apply_volume(); }
+/* FS.EXE 0x42c74c: the MIDI back ends (MusicDevice 0/1) fade the volume; the CD-audio back end (2) ignores it. */
+void audio_set_bgm_fade(float v) { g_fade = clamp01(v); if (g_midi_playing) midi_apply_volume(); }
 void audio_set_voice_volume(float v) { g_voicev = clamp01(v); }
 void audio_set_sfx_volume(float v) { g_sfxv = clamp01(v); }

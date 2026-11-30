@@ -61,14 +61,16 @@ int text_decode_game(const uint8_t *s, int len, uint32_t *out, int cap)
     return n;
 }
 
-/* ---------- palette (GUESS) ---------- */
+/* ---------- palette ---------- */
 
 uint32_t text_palette_color(int idx)
 {
     if (idx == 0) idx = 30;
     if (idx < 0 || idx > 255) return 0xFFFFFF;
     if (palette_set[idx]) return palette[idx];
-    if (idx == 205) return 0xFFC840; /* guess: highlighted names in EVENT08 */
+    /* 205 = shared-palette entry 0xcd = image index 0x47 of the character range 0x90..0xd0 (PALSPEC_CHAR 0xa -> 0x90): the same
+     * colour in SYSTEM.BMP and 260 of the 271 character / effect sheets, RGB(143,228,109) (EVENT08's [C205] names) */
+    if (idx == 205) return 0x8FE46D;
     return 0xFFFFFF;
 }
 void text_set_palette_color(int idx, uint32_t rgb)
@@ -296,7 +298,12 @@ int text_draw(SDL_Surface *dst, int x, int y, const uint8_t *s, int len, const T
         i += decode_one(s, i, len, &cp);
         if (st.effect == TEXT_SHADOW) {
             const Glyph *g = get_glyph(st.size, 0, cp);
-            blit_mask(dst, pen + 1, y + 1, g, st.effect_color);
+            /* FS.EXE 0x43d654 style 1: the shadow-colour copies are blitted at (2,2) (2,1) (1,2) (2,3) (3,2) and then
+             * the whole block is moved by (-1,-1) before the glyph is laid over it at (1,1): a 4-neighbour outline
+             * (offsets (0,-1) (-1,0) (0,1) (1,0) around the glyph), not a drop shadow. */
+            blit_mask(dst, pen, y - 1, g, st.effect_color);
+            blit_mask(dst, pen - 1, y, g, st.effect_color);
+            blit_mask(dst, pen, y + 1, g, st.effect_color);
             blit_mask(dst, pen + 1, y, g, st.effect_color);
         } else if (st.effect == TEXT_OUTLINE) {
             blit_mask(dst, pen, y, get_glyph(st.size, 1, cp), st.effect_color);
