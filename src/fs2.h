@@ -6,6 +6,7 @@
 
 #include <SDL.h>
 
+#include "save.h"
 #include "script.h"
 
 struct Game;
@@ -24,6 +25,10 @@ void fs2_town_draw(struct Game *g, SDL_Surface *dst, Uint32 now);
 /* Exact FS2 SYS argument shape for sub 1..57 (I int, U unit id int, S string), NULL if unknown.
  * script.c can use it instead of its boundary heuristic (docs/fs2.md section 2). */
 const char *fs2_sys_shape(int sub);
+
+/* Save/load: town block, title, hub-vs-battle stage (FS2 header layout in save.c). */
+void fs2_save_state(struct Game *g, SaveGame *s);
+void fs2_load_state(struct Game *g, const SaveGame *s);
 /* Speaker name shown above a portrait (FS2 table 0x45fb0c; face 14 = name set by op 3D; face >= 30 = that unit's name), or NULL. */
 const char *fs2_speaker_name(struct Game *g, int face_id);
 
