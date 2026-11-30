@@ -18,6 +18,8 @@
 #define HDR_SIZE 0x194
 #define REC_SIZE 0x7c
 #define FILE_SIZE (HDR_SIZE + SAVE_NUM_UNITS * REC_SIZE)
+#define HDR2_SIZE 0x1d4
+#define FILE2_SIZE (HDR2_SIZE + SAVE_NUM_UNITS * REC_SIZE + SAVE_FS2_TOWN)
 
 static char g_root[1024];
 
@@ -158,9 +160,44 @@ int save_write(int slot, const SaveGame *s)
 {
     if (!slot_ok(slot) || !s || !g_root[0])
         return -1;
-    uint8_t *buf = calloc(1, FILE_SIZE);
+    size_t fsize = s->fs2 ? FILE2_SIZE : FILE_SIZE;
+    uint8_t *buf = calloc(1, fsize);
     if (!buf)
         return -1;
+    if (s->fs2) {
+        /* FS2 FS.EXE 0x444417: +0 size, +4 episode, +6 title, +0x26 stage, +0x28 Flag[] (i16), +0x5a time,
+         * +0x6a bgm, +0x6c gold, +0x70 inventory (80 x 4 + 4), then 50 units, then the town block */
+        uint8_t *h = buf;
+        put32(h, HDR2_SIZE);
+        put16(h + 4, s->event);
+        memcpy(h + 6, s->title, 0x1f);
+        put16(h + 0x26, s->stage);
+        for (int i = 0; i < SAVE_NUM_VARS; i++)
+            put16(h + 0x28 + 2 * i, s->vars[i]);
+        time_t t2 = time(NULL);
+        struct tm *l2 = localtime(&t2);
+        if (l2) {
+            put16(h + 0x5a, l2->tm_year + 1900);
+            put16(h + 0x5c, l2->tm_mon + 1);
+            put16(h + 0x5e, l2->tm_wday);
+            put16(h + 0x60, l2->tm_mday);
+            put16(h + 0x62, l2->tm_hour);
+            put16(h + 0x64, l2->tm_min);
+            put16(h + 0x66, l2->tm_sec);
+        }
+        put16(h + 0x6a, s->bgm);
+        put32(h + 0x6c, s->gold);
+        for (int i = 0; i < SAVE_INV_SLOTS; i++) {
+            put16(h + 0x70 + 4 * i, s->inv_item[i]);
+            put16(h + 0x72 + 4 * i, s->inv_count[i]);
+        }
+        put16(h + 0x1b0, s->turn);
+        for (int i = 0; i < SAVE_NUM_UNITS; i++)
+            unit_to_disk(&s->units[i], buf + HDR2_SIZE + REC_SIZE * i);
+        memcpy(buf + HDR2_SIZE + SAVE_NUM_UNITS * REC_SIZE, s->town, SAVE_FS2_TOWN);
+        put32(buf + HDR2_SIZE + SAVE_NUM_UNITS * REC_SIZE, SAVE_FS2_TOWN);
+        goto write_file;
+    }
     put32(buf, HDR_SIZE);
     put16(buf + 4, s->event);
     put16(buf + 6, s->turn);
@@ -188,12 +225,13 @@ int save_write(int slot, const SaveGame *s)
     for (int i = 0; i < SAVE_NUM_UNITS; i++)
         unit_to_disk(&s->units[i], buf + HDR_SIZE + REC_SIZE * i);
 
+write_file:;
     char path[1300], dir[1300];
     snprintf(dir, sizeof dir, "%sSAVE", g_root);
     MKDIR(dir);
     slot_path(slot, path, sizeof path);
     FILE *f = fopen(path, "wb");
-    int ok = f && fwrite(buf, 1, FILE_SIZE, f) == FILE_SIZE;
+    int ok = f && fwrite(buf, 1, fsize, f) == fsize;
     if (f && fclose(f) != 0)
         ok = 0;
     free(buf);
@@ -224,6 +262,34 @@ int save_read(int slot, SaveGame *s)
     uint8_t *b = load_slot(slot, &n, &hdr);
     if (!b)
         return -1;
+    if (hdr >= HDR2_SIZE) { /* FS2 layout */
+        const uint8_t *h = b;
+        memset(s, 0, sizeof(*s));
+        s->fs2 = 1;
+        s->event = get16u(h + 4);
+        memcpy(s->title, h + 6, 0x1f);
+        s->stage = get16(h + 0x26);
+        for (int i = 0; i < SAVE_NUM_VARS; i++)
+            s->vars[i] = get16(h + 0x28 + 2 * i);
+        for (int i = 0; i < 8; i++)
+            s->time[i] = get16u(h + 0x5a + 2 * i);
+        s->bgm = get16(h + 0x6a);
+        s->gold = get32(h + 0x6c);
+        for (int i = 0; i < SAVE_INV_SLOTS; i++) {
+            s->inv_item[i] = get16(h + 0x70 + 4 * i);
+            s->inv_count[i] = get16(h + 0x72 + 4 * i);
+        }
+        s->turn = get16u(h + 0x1b0);
+        for (int i = 0; i < SAVE_NUM_UNITS; i++)
+            unit_from_disk(&s->units[i], b + hdr + REC_SIZE * i);
+        size_t to = (size_t)hdr + SAVE_NUM_UNITS * REC_SIZE;
+        if (n >= to + 4) {
+            size_t k = n - to < SAVE_FS2_TOWN ? n - to : SAVE_FS2_TOWN;
+            memcpy(s->town, b + to, k);
+        }
+        free(b);
+        return 0;
+    }
     /* the original copies `hdr` bytes into a 0x194 buffer; shorter headers leave zeros */
     uint8_t h[HDR_SIZE] = {0};
     memcpy(h, b, hdr < HDR_SIZE ? hdr : HDR_SIZE);
@@ -257,6 +323,15 @@ int save_slot_info(int slot, char *desc, int cap)
     if (!b) {
         snprintf(desc, (size_t)cap, "%2d:   <empty>", slot + 1);
         return 0;
+    }
+    if (hdr >= HDR2_SIZE) {
+        char t[0x20];
+        memcpy(t, b + 6, 0x1f);
+        t[0x1f] = 0;
+        snprintf(desc, (size_t)cap, "%2d: Stage%2d  %s  %2d/%2d %2d:%02d", slot + 1, get16u(b + 4), t, get16u(b + 0x5c),
+                 get16u(b + 0x60), get16u(b + 0x62), get16u(b + 0x64));
+        free(b);
+        return 1;
     }
     int ev = get16u(b + 4), turn = get16u(b + 6) + 1;
     if (turn > 999)

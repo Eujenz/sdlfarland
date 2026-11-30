@@ -151,14 +151,30 @@ loads its own images.
 * Implemented SYS: 1, 3, 4, 5, 6 (via `Flag[0]`), 7, 8, 9, 10, 15, 16, 34, 37, 38, 44, 52. The other subs are
   sprite/palette effects without flow impact and are ignored. Ops 36, 37, 3A, 3B, 3C, 3D, 3E, 3F implemented.
   Op 0x31 (shop) is handled by `game.c`.
-* Episode number for the hub = `g->vars[0]`; hence loading a save works without extra state.
+* Episode number for the hub = `g->vars[0]`.
+* **Save / load (FS2 layout, `src/save.c`)**: SaveGame 0x444417 / LoadGame 0x4445e2 write header 0x1d4 = `+0` size,
+  `+4` episode (0x46f184), `+6` Episode title string (0x481100, 0x20), `+0x26` i16 stage 0x45e6d4 (battle stage in
+  progress, **-1 in the town hub**), `+0x28` Flag[] as i16 (0x481140, 100 entries), `+0x5a` SYSTEMTIME, `+0x6a` BGM,
+  `+0x6c` gold, `+0x70` inventory (0x4752c0, 0x144), `+0x1b4` string (0x4810c0); then 50 x 0x7c units (0x477360) and the
+  **town block** 0x45fce8 (size dword 0xb4; `+4` all-names toggle 0x45fcec, `+0x58` the 16 SYS 4 enable dwords
+  0x45fd40, `+0xa8` night 0x45fd90, `+0xac` lamp 0x45fd94, `+0xb0` dark 0x45fd98). Load runs `RunEvent(stage < 0 ? 0 :
+  episode, "restart")` (0x444809..0x444826): EVENT00 `restart` = FADE_OUT, goto `town` -> op 36 hub. The port keeps the
+  battle turn in the first two bytes of the (unused) inventory tail `+0x1b0`, since the original header has no turn;
+  files with the old 0x194 header (FS1 layout, older port builds) still load as battle saves.
+* **Right-click popup** (0x43d8bb): menu resource 0x67 sub-menu 6 (the town name popup) = `移動(&M)` > list of the
+  enabled locations (id = location index, text = name 0x45fdc4), `顯示可去的場所` (0x9c63, all-names toggle), `人物一覽
+  F2` (0x9c4a, roster), `全畫面顯示 F4` (0x9c43), `系統` > `讀取 F1` (0x9c5c: LoadGame(-1)), `儲存 F5` (0x9c5d: town block
+  size := 0xb4, SaveGame(-1), then wave `find` + "已儲存"), `環境設定 F11` (0x9c4c, dialog 0x6d), `結束遊戲`
+  (0x9c44). Choosing a location posts WM_COMMAND n like a left click. (The debug-only `選擇BGM` item 0x6b is not ported.)
 * **Test-only autoplay** (`--autoplay`): the town picks a location itself after 0.9 s: among enabled locations whose
   label is defined by the episode's event file (else by event 0), least clicked first, lowest index on ties (outfield
   is index 0 so the story battle runs first once enabled). SYS 8 answers yes, messages auto-close after 1.2 s, episode
   title after 1.5 s. Battles need `--autobattle`.
-* Test aid: env `FS2_SHOW_NAMES=1` shows all name balloons from the start (screenshots).
+* Test aids (env): `FS2_TEST_SAVE=N` saves slot N once in the hub (`FS2_TEST_CLICKS=k` waits for k location visits,
+  `FS2_TEST_QUIT=1` exits afterwards); `FS2_TEST_MENU=1|2` opens the right-click popup with the move / system submenu and
+  prints the party units and town state; `FS2_SHOW_NAMES=1` shows all name balloons from the start (screenshots).
 * Tested (build_fs2, `--event 0 --autoplay --autobattle`, 570 s): opening, hub, inn/guild scenes, job accepted,
   outfield battle won (8 turns), `complete` scene reached. Events 1-3 started directly reach the hub within 75 s.
   (Started directly, Flag[0] is 0, so the hub falls back to event 0's labels.)
-* Not done: sprite/palette SYS effects, right-click location menu, whole-map toggle, quick-save `find`, FS2 title
+* Not done: sprite/palette SYS effects, whole-map toggle, FS2 title
   differences (the title screen is the FS1 one; `TITLE.BMP` + save dialog), speaker names in `say_op` (needs the one-line hook below).

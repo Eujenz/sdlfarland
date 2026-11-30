@@ -13,6 +13,7 @@
 #define SAVE_NUM_VARS 25       /* script variables a..y: the exe saves only 0x32 bytes of 0x46d240 */
 #define SAVE_INV_SLOTS 80      /* inventory entries at 0x462c98 */
 #define SAVE_MAX_COUNT 99
+#define SAVE_FS2_TOWN 180      /* FS2 town block 0x45fce8, written after the unit table */
 #define SAVE_NUM_UNITS 50      /* BATTLE_SLOTS */
 
 typedef struct {
@@ -25,6 +26,13 @@ typedef struct {
     int16_t inv_item[SAVE_INV_SLOTS];   /* ITEM index, 0 = free entry */
     int16_t inv_count[SAVE_INV_SLOTS];  /* 1..99 */
     uint8_t blob_tail[4];      /* 4 unused bytes after the inventory, kept raw */
+    /* FS2 layout (header 0x1d4, FS2 FS.EXE SaveGame 0x444417 / LoadGame 0x4445e2); `fs2` is set by save_read when
+     * the file has it, and save_write produces it when set. The episode number is `event`; `turn` has no field in
+     * the original header and is kept in the first two bytes of blob_tail. */
+    int fs2;
+    int16_t stage;             /* 0x45e6d4: battle stage in progress, -1 = none (town hub): load runs EVENT00 `restart` */
+    char title[0x20];          /* header +6: the Episode title string (0x481100), Big5 */
+    uint8_t town[SAVE_FS2_TOWN]; /* town block 0x45fce8 (size dword, show-all, enabled[16] at +0x58, night/lamp/dark) */
     Unit units[SAVE_NUM_UNITS]; /* only the on-disk fields are meaningful; see save.c */
 } SaveGame;
 

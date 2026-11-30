@@ -11,6 +11,7 @@
 #include "exe.h"
 #include "game.h"
 #include "rules.h"
+#include "save.h"
 #include "text.h"
 #include "ui.h"
 #include "ui_strings.h"
@@ -72,6 +73,10 @@ static struct {
     int confirm_result;
     SDL_Cursor *hand;
     int hot_loaded;
+    int menu;                  /* right-click popup open */
+    int menu_sub;              /* open submenu: 0 none, 1 move (locations), 2 system */
+    int menu_x, menu_y;        /* popup origin = cursor position when opened */
+    int menu_hot;              /* highlighted row, -1 none */
 } S = {.phase = 1, .hover = -1};
 
 /* Hotspot rectangles, recovered from the exe table 0x45fda0 (stride 0x28): left, top, right, bottom of
@@ -577,6 +582,10 @@ static int hit_hover(int x, int y)
     return first;
 }
 
+static void menu_open(int x, int y);
+static int menu_event(Game *g, const SDL_Event *e);
+static void draw_menu_list(SDL_Surface *dst, int which);
+
 #define BTN_W 64
 #define BTN_H 24
 
@@ -600,6 +609,8 @@ int fs2_town_event(Game *g, const SDL_Event *e)
     Uint32 now = SDL_GetTicks();
     switch (S.mode) {
     case M_TOWN:
+        if (S.menu && menu_event(g, e))
+            return 1;
         if (e->type == SDL_MOUSEMOTION) {
             S.hover = hit_hover(e->motion.x, e->motion.y);
             set_cursor(S.hover >= 0);
@@ -612,6 +623,8 @@ int fs2_town_event(Game *g, const SDL_Event *e)
                     town_trigger(g, h);
                 else
                     S.show_all = !S.show_all; /* click on empty ground: all names (WM 0x9c63) */
+            } else if (e->button.button == SDL_BUTTON_RIGHT) {
+                menu_open(e->button.x, e->button.y); /* 0x43d8bb */
             }
             return 1;
         }
@@ -673,7 +686,37 @@ void fs2_town_update(Game *g, Uint32 now)
             if (S.anim_b == 2 || S.anim_b == 4)
                 S.anim_b++;
         }
-        if (g->autoplay && now - S.t0 > 900) {
+        {
+            /* test-only hooks (env): FS2_TEST_SAVE=N saves slot N once in the hub (and quits with FS2_TEST_QUIT);
+             * FS2_TEST_MENU=1/2 opens the right-click popup with the move / system submenu */
+            static int save_done, menu_done;
+            const char *ts = SDL_getenv("FS2_TEST_SAVE"), *tm = SDL_getenv("FS2_TEST_MENU");
+            int nclk = 0;
+            for (int i = 0; i < 16; i++)
+                nclk += S.clicks[i];
+            const char *tc = SDL_getenv("FS2_TEST_CLICKS");
+            if (ts && !save_done && now - S.t0 > 400 && nclk >= (tc ? atoi(tc) : 0)) {
+                save_done = 1;
+                int r = game_save(g, atoi(ts));
+                fprintf(stderr, "[fs2] test save slot %s: %d (episode %d)\n", ts, r, g->vars[0]);
+                if (SDL_getenv("FS2_TEST_QUIT"))
+                    g->quit_request = 1;
+            }
+            if (tm && !menu_done && now - S.t0 > 400) {
+                menu_done = 1;
+                for (int k = 0; k < 4; k++) {
+                    const Unit *u = &g->field.stage.units[k];
+                    fprintf(stderr, "[fs2] test unit slot %d: used=%d id=%d race=%d lv=%d xy=%d,%d hp=%d\n", k, u->used, u->id, u->race,
+                            u->level, u->x, u->y, u->hp);
+                }
+                fprintf(stderr, "[fs2] test state: Flag[0]=%d Flag[1]=%d gold=%d enabled=%d%d%d phase=%d\n", g->vars[0], g->vars[1],
+                        g->gold, S.enabled[0], S.enabled[1], S.enabled[2], S.phase);
+                menu_open(420, 150);
+                S.menu_sub = atoi(tm);
+                S.menu_hot = 0;
+            }
+        }
+        if (g->autoplay && !S.menu && now - S.t0 > 900) {
             int pick = autoplay_pick(g);
             if (pick >= 0) {
                 fprintf(stderr, "[fs2] autoplay (test-only): town location %d '%s'\n", pick, S.hot[pick].event_label);
@@ -760,6 +803,294 @@ static void draw_town(SDL_Surface *dst)
     }
 }
 
+/* ------------------------------------------------------------------------ */
+/* Right-click popup (FS2 FS.EXE 0x43d8bb, menu resource 0x67 sub-menu 6; commands 0x43d6a0)          */
+/* ------------------------------------------------------------------------ */
+
+enum { MC_GOTO = 100, MC_MOVE = 200, MC_NAMES, MC_ROSTER, MC_FULL, MC_SYSTEM, MC_LOAD, MC_SAVE, MC_OPT, MC_QUIT };
+
+typedef struct {
+    char label[48];
+    const char *key; /* shortcut text or NULL */
+    int cmd;
+} MItem;
+
+#define MENU_ROW 22
+#define MENU_W 180
+
+/* Fill `it` for list `which` (0 top, 1 move, 2 system); returns the count. */
+static int menu_items(int which, MItem *it)
+{
+    int n = 0;
+#define ADD(txt, k, c) \
+    do { \
+        snprintf(it[n].label, sizeof(it[n].label), "%s", txt); \
+        it[n].key = k; \
+        it[n].cmd = c; \
+        n++; \
+    } while (0)
+    if (which == 0) {
+        ADD("\xb2\xbe\xb0\xca", ">", MC_MOVE);                                           /* move: location list */
+        ADD("\xc5\xe3\xa5\xdc\xa5\x69\xa5\x68\xaa\xba\xb3\xf5\xa9\xd2", NULL, MC_NAMES); /* show reachable places */
+        ADD("\xa4\x48\xaa\xab\xa4\x40\xc4\xfd", "F2", MC_ROSTER);                         /* roster */
+        ADD("\xa5\xfe\xb5\x65\xad\xb1\xc5\xe3\xa5\xdc", "F4", MC_FULL);                   /* full screen */
+        ADD("\xa8\x74\xb2\xce", ">", MC_SYSTEM);                                         /* system */
+    } else if (which == 1) {
+        for (int i = 0; i < S.nhot && n < 16; i++)
+            if (S.enabled[i])
+                ADD(S.hot[i].name[0] ? S.hot[i].name : S.hot[i].event_label, NULL, MC_GOTO + i);
+    } else {
+        ADD("\xc5\xaa\xa8\xfa", "F1", MC_LOAD);                   /* load */
+        ADD("\xc0\x78\xa6\x73", "F5", MC_SAVE);                   /* save */
+        ADD("\xc0\xf4\xb9\xd2\xb3\x5d\xa9\x77", "F11", MC_OPT);   /* options */
+        ADD("\xb5\xb2\xa7\xf4\xb9\x43\xc0\xb8", NULL, MC_QUIT);   /* quit */
+    }
+#undef ADD
+    return n;
+}
+
+static SDL_Rect menu_rect(int which)
+{
+    MItem it[16];
+    int n = menu_items(which, it);
+    SDL_Rect r = {S.menu_x, S.menu_y, MENU_W, n * MENU_ROW + 8};
+    if (r.x + r.w > SCREEN_W)
+        r.x = SCREEN_W - r.w;
+    if (r.y + r.h > SCREEN_H)
+        r.y = SCREEN_H - r.h;
+    if (which) { /* beside the parent row */
+        SDL_Rect p = menu_rect(0);
+        r.x = p.x + p.w - 4;
+        r.y = p.y + 4 + (which == 1 ? 0 : 4) * MENU_ROW;
+        if (r.x + r.w > SCREEN_W)
+            r.x = p.x - r.w + 4;
+        if (r.y + r.h > SCREEN_H)
+            r.y = SCREEN_H - r.h;
+    }
+    if (r.x < 0)
+        r.x = 0;
+    if (r.y < 0)
+        r.y = 0;
+    return r;
+}
+
+static void menu_open(int x, int y)
+{
+    S.menu = 1;
+    S.menu_sub = 0;
+    S.menu_x = x;
+    S.menu_y = y;
+    S.menu_hot = -1;
+    S.hover = -1;
+    set_cursor(0);
+}
+
+/* Row under (x,y) in list `which`, -1 when outside */
+static int menu_row_at(int which, int x, int y)
+{
+    SDL_Rect r = menu_rect(which);
+    MItem it[16];
+    int n = menu_items(which, it);
+    if (x < r.x || x >= r.x + r.w || y < r.y + 4 || y >= r.y + 4 + n * MENU_ROW)
+        return -1;
+    return (y - r.y - 4) / MENU_ROW;
+}
+
+static void push_key(SDL_Keycode k)
+{
+    SDL_Event ev;
+    memset(&ev, 0, sizeof(ev));
+    ev.type = SDL_KEYDOWN;
+    ev.key.state = SDL_PRESSED;
+    ev.key.keysym.sym = k;
+    SDL_PushEvent(&ev);
+}
+
+/* WM_COMMAND of the town window (0x43d6a0 switch) */
+static void menu_exec(Game *g, int cmd)
+{
+    S.menu = 0;
+    S.menu_sub = 0;
+    if (cmd >= MC_GOTO && cmd < MC_GOTO + 16) {
+        town_trigger(g, cmd - MC_GOTO);
+        return;
+    }
+    switch (cmd) {
+    case MC_NAMES: /* 0x9c63 */
+        S.show_all = !S.show_all;
+        break;
+    case MC_ROSTER: /* 0x9c4a */
+        game_open_ui(g, UIK_ROSTER, NULL, 0);
+        break;
+    case MC_FULL: /* 0x9c43: left to the default window proc (F4) */
+        push_key(SDLK_F4);
+        break;
+    case MC_LOAD: /* 0x9c5c */
+        game_open_ui(g, UIK_LOAD, NULL, 0);
+        break;
+    case MC_SAVE: /* 0x9c5d */
+        game_open_ui(g, UIK_SAVE, NULL, 0);
+        break;
+    case MC_OPT: /* 0x9c4c: options dialog (F11) */
+        push_key(SDLK_F11);
+        break;
+    case MC_QUIT: { /* 0x9c44 */
+        SDL_Event ev;
+        memset(&ev, 0, sizeof(ev));
+        ev.type = SDL_QUIT;
+        SDL_PushEvent(&ev);
+        break;
+    }
+    default:
+        break;
+    }
+}
+
+/* returns 1 when the event was consumed by the popup */
+static int menu_event(Game *g, const SDL_Event *e)
+{
+    MItem it[16];
+    if (e->type == SDL_MOUSEMOTION) {
+        int x = e->motion.x, y = e->motion.y;
+        int r = S.menu_sub ? menu_row_at(S.menu_sub, x, y) : -1;
+        if (r >= 0) {
+            S.menu_hot = r;
+            return 1;
+        }
+        int t = menu_row_at(0, x, y);
+        if (t >= 0) {
+            menu_items(0, it);
+            S.menu_sub = it[t].cmd == MC_MOVE ? 1 : it[t].cmd == MC_SYSTEM ? 2 : 0;
+            S.menu_hot = S.menu_sub ? -1 : t;
+        } else if (!S.menu_sub) {
+            S.menu_hot = -1;
+        }
+        return 1;
+    }
+    if (e->type == SDL_MOUSEBUTTONDOWN) {
+        int x = e->button.x, y = e->button.y;
+        if (e->button.button == SDL_BUTTON_LEFT) {
+            if (S.menu_sub) {
+                int r = menu_row_at(S.menu_sub, x, y);
+                if (r >= 0) {
+                    menu_items(S.menu_sub, it);
+                    menu_exec(g, it[r].cmd);
+                    return 1;
+                }
+            }
+            int t = menu_row_at(0, x, y);
+            if (t >= 0) {
+                menu_items(0, it);
+                if (it[t].cmd == MC_MOVE || it[t].cmd == MC_SYSTEM)
+                    S.menu_sub = it[t].cmd == MC_MOVE ? 1 : 2;
+                else
+                    menu_exec(g, it[t].cmd);
+                return 1;
+            }
+        }
+        S.menu = 0; /* click outside / right click closes */
+        S.menu_sub = 0;
+        return 1;
+    }
+    if (e->type == SDL_KEYDOWN) {
+        if (e->key.keysym.sym == SDLK_ESCAPE) {
+            S.menu = 0;
+            S.menu_sub = 0;
+            return 1;
+        }
+        S.menu = 0; /* a shortcut key closes the popup and then acts */
+        S.menu_sub = 0;
+        return 0;
+    }
+    return e->type == SDL_MOUSEBUTTONUP;
+}
+
+static void draw_menu_list(SDL_Surface *dst, int which)
+{
+    MItem it[16];
+    int n = menu_items(which, it);
+    SDL_Rect r = menu_rect(which);
+    draw_box(dst, r);
+    for (int i = 0; i < n; i++) {
+        int hot;
+        if (which == 0)
+            hot = S.menu_sub ? (S.menu_sub == 1 ? i == 0 : i == 4) : i == S.menu_hot;
+        else
+            hot = which == S.menu_sub && i == S.menu_hot;
+        SDL_Rect row = {r.x + 5, r.y + 4 + i * MENU_ROW, r.w - 10, MENU_ROW};
+        if (hot)
+            SDL_FillRect(dst, &row, 0xFF4A5090u);
+        TextStyle st = text_style_default();
+        st.size = 16;
+        st.color = 0xFCFCFC;
+        st.effect = TEXT_SHADOW;
+        st.effect_color = 0x101010u;
+        text_draw(dst, row.x + 4, row.y + 3, (const uint8_t *)it[i].label, (int)strlen(it[i].label), &st);
+        if (it[i].key) {
+            int w = text_measure((const uint8_t *)it[i].key, (int)strlen(it[i].key), &st, NULL);
+            text_draw(dst, row.x + row.w - w - 4, row.y + 3, (const uint8_t *)it[i].key, (int)strlen(it[i].key), &st);
+        }
+    }
+}
+
+/* ------------------------------------------------------------------------ */
+/* Save / load state (SaveGame 0x444417 / LoadGame 0x4445e2)                */
+/* ------------------------------------------------------------------------ */
+
+/* offsets in the town block 0x45fce8 (first dword = its size 0xb4) */
+#define TOWN_SHOW 0x04    /* 0x45fcec: all-names toggle */
+#define TOWN_ENABLED 0x58 /* 0x45fd40: SYS 4 flags, 16 dwords */
+#define TOWN_NIGHT 0xa8   /* 0x45fd90 */
+#define TOWN_LAMP 0xac    /* 0x45fd94 */
+#define TOWN_DARK 0xb0    /* 0x45fd98 */
+
+static void put32le(uint8_t *p, int v)
+{
+    p[0] = (uint8_t)v;
+    p[1] = (uint8_t)(v >> 8);
+    p[2] = (uint8_t)(v >> 16);
+    p[3] = (uint8_t)(v >> 24);
+}
+
+static int get32le(const uint8_t *p)
+{
+    return (int)((uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24));
+}
+
+void fs2_save_state(Game *g, SaveGame *s)
+{
+    s->fs2 = 1;
+    snprintf(s->title, sizeof(s->title), "%s", S.title);
+    memset(s->town, 0, sizeof(s->town));
+    put32le(s->town, SAVE_FS2_TOWN);
+    put32le(s->town + TOWN_SHOW, S.show_all);
+    for (int i = 0; i < 16; i++)
+        put32le(s->town + TOWN_ENABLED + 4 * i, S.enabled[i]);
+    put32le(s->town + TOWN_NIGHT, S.phase == 2);
+    put32le(s->town + TOWN_LAMP, S.lamp);
+    put32le(s->town + TOWN_DARK, S.phase == 3);
+    if (S.mode != M_NONE) {
+        /* town hub: episode number (0x46f184, Flag[0] here) and no battle stage (0x45e6d4 = -1) */
+        s->event = (uint16_t)g->vars[0];
+        s->stage = -1;
+    } else {
+        s->stage = (int16_t)g->event_no;
+    }
+}
+
+/* Restores the town block; the caller then runs the `restart` label (EVENT00 for the hub). */
+void fs2_load_state(Game *g, const SaveGame *s)
+{
+    leave_town(g);
+    S.menu = S.menu_sub = 0;
+    snprintf(S.title, sizeof(S.title), "%s", s->title);
+    S.show_all = get32le(s->town + TOWN_SHOW) != 0;
+    for (int i = 0; i < 16; i++)
+        S.enabled[i] = get32le(s->town + TOWN_ENABLED + 4 * i) != 0;
+    S.phase = get32le(s->town + TOWN_DARK) ? 3 : get32le(s->town + TOWN_NIGHT) ? 2 : 1;
+    S.lamp = get32le(s->town + TOWN_LAMP) != 0;
+}
+
 void fs2_town_draw(Game *g, SDL_Surface *dst, Uint32 now)
 {
     (void)now;
@@ -767,6 +1098,11 @@ void fs2_town_draw(Game *g, SDL_Surface *dst, Uint32 now)
     switch (S.mode) {
     case M_TOWN:
         draw_town(dst);
+        if (S.menu) {
+            draw_menu_list(dst, 0);
+            if (S.menu_sub)
+                draw_menu_list(dst, S.menu_sub);
+        }
         break;
     case M_MSG: {
         TextStyle st = text_style_default();

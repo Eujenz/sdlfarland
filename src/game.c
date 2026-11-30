@@ -697,6 +697,8 @@ int game_save(Game *g, int slot)
     if (g->have_field)
         for (int k = 0; k < 50; k++)
             s.units[k] = g->field.stage.units[k];
+    if (g->game == 2)
+        fs2_save_state(g, &s); /* FS2 header: episode, stage / hub marker, town block */
     int r = save_write(slot, &s);
     if (SDL_getenv("FARLAND_DEBUG"))
         fprintf(stderr, "save slot %d: %s\n", slot, r == 0 ? "ok" : "failed");
@@ -718,9 +720,13 @@ int game_load(Game *g, int slot)
         g->inv[k].count = s.inv_count[k];
     }
     g->battle.turn = s.turn + 1;
+    /* FS2 town-hub save (stage -1): back to the hub through EVENT00 `restart` -> `town` (0x4447f4..0x444826) */
+    int hub = g->game == 2 && s.fs2 && s.stage < 0;
+    if (g->game == 2 && s.fs2)
+        fs2_load_state(g, &s);
     /* slots 30/31 and saves made during the player phase resume the battle
      * after the Restart script (FS.EXE: LoadGame returns to the field UI) */
-    g->resume_battle = 1;
+    g->resume_battle = !hub;
     g->resume_turn = s.turn;
     /* units: restored into the table; sprites are rebuilt by the scene the
      * Restart script loads (LOAD_MAP / CLEAR_SCENE refresh them) */
@@ -738,7 +744,10 @@ int game_load(Game *g, int slot)
         u->moving = 0;
         u->is_char = u->used && u->race >= 0 && u->race != 68;
     }
-    if (game_run_event(g, s.event, "Restart") != 0 && game_run_event(g, s.event, "begin") != 0)
+    if (hub) {
+        if (game_run_event(g, 0, "Restart") != 0)
+            return -1;
+    } else if (game_run_event(g, s.event, "Restart") != 0 && game_run_event(g, s.event, "begin") != 0)
         return -1;
     if (s.bgm > 0)
         audio_play_bgm(s.bgm, 1);
