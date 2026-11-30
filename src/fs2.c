@@ -59,6 +59,8 @@ static struct {
     int hover;                 /* first hovered enabled location or -1 */
     int show_all;              /* click on empty ground toggles all name balloons */
     int clicks[16];            /* autoplay round-robin */
+    uint64_t tried[4096];      /* autoplay: (state signature, location) keys already visited */
+    int ntried;
     int nhot;
     Hot hot[NHOT];
     SDL_Surface *img[5];       /* Town(off+0..4) */
@@ -416,13 +418,44 @@ static void town_trigger(Game *g, int idx)
     }
 }
 
-/* Test-only: --autoplay picks a location itself. Preference: an enabled location whose label the episode's
- * own event defines (story scripts), least-clicked first, lowest index (outfield) on ties; otherwise any
- * enabled location the generic hub (event 0) defines. */
+/* Test-only: story-state signature = Flag[] (except Flag[1], the time of day every town entry rewrites) plus the
+ * enabled-location mask. A location visit that changes nothing leaves it unchanged. */
+static uint64_t town_signature(const Game *g)
+{
+    uint64_t h = 1469598103934665603ull;
+    for (int i = 0; i < 26; i++) {
+        if (i == 1)
+            continue;
+        h = (h ^ (uint16_t)g->vars[i]) * 1099511628211ull;
+    }
+    for (int i = 0; i < 16; i++)
+        h = (h ^ (uint64_t)(S.enabled[i] != 0)) * 1099511628211ull;
+    return h;
+}
+
+static int tried_has(uint64_t key)
+{
+    for (int i = 0; i < S.ntried; i++)
+        if (S.tried[i] == key)
+            return 1;
+    return 0;
+}
+
+void fs2_preset_chain_start(void)
+{
+    /* every episode's last scene runs `SYS 4 1 1` (inn on); a run started directly at episode N>=2 needs it too */
+    S.enabled[1] = 1;
+}
+
+/* Test-only: --autoplay picks a location itself. Candidates: enabled locations whose label the episode's own
+ * event defines (story scripts), else the generic hub (event 0). Locations not yet visited in the current story
+ * state come first (a visit that changed state starts a fresh round; one that changed nothing is not repeated
+ * until the others were tried). Ties: least clicked, lowest index (outfield). */
 static int autoplay_pick(Game *g)
 {
     int best = -1, best_score = 1 << 30;
     int stage = g->vars[0];
+    uint64_t sig = town_signature(g);
     for (int tier = 0; tier < 2 && best < 0; tier++) {
         Script *sc = script_load(tier == 0 ? stage : 0, 2);
         if (!sc)
@@ -430,7 +463,7 @@ static int autoplay_pick(Game *g)
         for (int i = 0; i < S.nhot; i++) {
             if (!S.enabled[i] || script_find_label(sc, S.hot[i].event_label) < 0)
                 continue;
-            int score = S.clicks[i] * 16 + i;
+            int score = (tried_has(sig * 31u + (uint64_t)i) ? 1 << 20 : 0) + S.clicks[i] * 16 + i;
             if (score < best_score) {
                 best_score = score;
                 best = i;
@@ -438,6 +471,8 @@ static int autoplay_pick(Game *g)
         }
         script_free(sc);
     }
+    if (best >= 0 && S.ntried < 4096)
+        S.tried[S.ntried++] = sig * 31u + (uint64_t)best;
     return best;
 }
 
