@@ -15,6 +15,12 @@ int tables_load(int game);  /* 0 on success */
  * (FS.EXE compares id==10 / id==8, docs/defeat-occupancy.md). */
 int tables_game(void);
 int generic_id(void);
+/* races that keep their normal sprite in script mode (no V variant): FS1 66/71/72 (0x4366a8),
+ * FS2 0x17/0x48/0x49 (0x43e311) */
+static inline int script_plain_race(int race)
+{
+    return tables_game() == 2 ? (race == 0x17 || race == 0x48 || race == 0x49) : (race == 66 || race == 71 || race == 72);
+}
 int race_count(void);
 int item_count(void);
 int magic_count(void);

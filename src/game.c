@@ -366,7 +366,7 @@ static void run(Game *g, Uint32 now)
                         Unit *u = &f->stage.units[k];
                         if (!u->used || !u->is_char)
                             continue;
-                        int v = u->id != generic_id() && u->id < 30 && u->race != 66 && u->race != 71 && u->race != 72;
+                        int v = u->id != generic_id() && u->id < 30 && !script_plain_race(u->race);
                         unit_set_variant(f, u, v ? 'V' : 'A', now);
                     }
                 }

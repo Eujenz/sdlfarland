@@ -141,7 +141,7 @@ static void unit_setup(Field *f, Unit *u, Uint32 now)
     u->is_char = 1;
     u->hidden = 0; /* (re)loaded units are visible (party slots keep old flags) */
     char letter = 'A';
-    if (f->script_mode && u->id != generic_id() && u->id < 30 && u->race != 66 && u->race != 71 && u->race != 72)
+    if (f->script_mode && u->id != generic_id() && u->id < 30 && !script_plain_race(u->race))
         letter = 'V';
     load_char_sprite(u, letter);
     if (!u->apd)
