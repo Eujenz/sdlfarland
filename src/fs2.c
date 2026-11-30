@@ -70,7 +70,6 @@ static struct {
     Uint32 stamp;              /* SYS 27 timeGetTime stamp (0x465e90) */
     int stamp_set;
     int complete;              /* registry CompleteFlag */
-    int bgm_sel;               /* BGM chooser position */
     char speaker[48];          /* op 3D */
     char title[64];            /* op 3B */
     char msg[256];             /* modal text (Big5 bytes) */
@@ -1224,17 +1223,8 @@ static void menu_exec(Game *g, int cmd)
     case MC_SAVE: /* 0x9c5d */
         game_open_ui(g, UIK_SAVE, NULL, 0);
         break;
-    case MC_BGM: { /* 0x6b: BGM chooser (dialog 0xa0: list box of the 25 names 0x45e8a8, a selection plays at once);
-                    * here each click plays the next entry and shows its name */
-        S.bgm_sel = (S.bgm_sel + 1) % 25;
-        if (S.bgm_sel)
-            audio_play_bgm(S.bgm_sel, 1);
-        else
-            audio_stop_bgm();
-        exe_load();
-        const char *nm = exe_string_table(0x45e8a8, S.bgm_sel);
-        snprintf(S.msg, sizeof(S.msg), "%s", nm ? nm : "");
-        modal(g, M_MSG, SDL_GetTicks());
+    case MC_BGM: { /* 0x6b: BGM chooser (dialog 0xa0: list box of the 25 names 0x45e8a8, a selection plays at once) */
+        game_open_ui(g, UIK_BGM, NULL, 0);
         break;
     }
     case MC_OPT: /* 0x9c4c: options dialog (F11) */
@@ -1412,7 +1402,7 @@ static int test_seq_run_token(Game *g, const char *t)
             const char *n;
             int cmd;
         } cmds[] = {{"load", MC_LOAD}, {"save", MC_SAVE}, {"roster", MC_ROSTER}, {"full", MC_FULL},
-                    {"names", MC_NAMES}, {"opt", MC_OPT}, {"quit", MC_QUIT}};
+                    {"names", MC_NAMES}, {"opt", MC_OPT}, {"quit", MC_QUIT}, {"bgm", MC_BGM}};
         int cmd = -1;
         for (size_t i = 0; i < sizeof cmds / sizeof *cmds; i++)
             if (!strcmp(t + 3, cmds[i].n))

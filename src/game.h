@@ -12,7 +12,7 @@
 enum { WAIT_NONE, WAIT_TIME, WAIT_FX, WAIT_UNIT, WAIT_CLICK, WAIT_PAN, WAIT_FRAME, WAIT_UI, WAIT_SCENE };
 
 /* modal system screens (ui.c) */
-enum { UIK_SHOP, UIK_ROSTER, UIK_SAVE, UIK_LOAD, UIK_TITLE };
+enum { UIK_SHOP, UIK_ROSTER, UIK_SAVE, UIK_LOAD, UIK_TITLE, UIK_BGM, UIK_EPISODE };
 
 typedef struct Game {
     int game; /* 1 = FS1, 2 = FS2 */
@@ -108,5 +108,8 @@ int game_load(Game *g, int slot); /* then runs label Restart of the saved event 
 void game_open_ui(Game *g, int kind, const int *items, int n);
 /* New game: clear units, gold 200, EVENT01 (FS2: event 0) begin. */
 int game_new(Game *g);
+/* FS2 episode chooser result (Shift at start, CompleteFlag): like game_new but runs EVENT<ep> label `fraud`
+ * (RunEvent(ep, "fraud") 0x429a37: loads the party, Flag[0] := ep-1, then jumps to `begin`). */
+int game_start_episode(Game *g, int ep);
 
 #endif

@@ -39,6 +39,7 @@ static int g_ffwd; /* test aid: --ffwd N fast-forwards (like Ctrl) while the scr
 static Config g_cfg;
 static OptionsScreen *g_opt; /* F11 options screen */
 static int g_cur_bgm_device = -1;
+static int g_shift_start; /* Shift held at launch (0x4298e7 GetAsyncKeyState(VK_SHIFT)); consumed by the first title */
 
 /* Apply settings live (options screen callback and at startup). */
 static void apply_cfg(const Config *c, void *ud)
@@ -80,7 +81,11 @@ static void run_event(int game_no, int event_no, const char *label, int autoplay
         g.brightness = g.fade_to = 256;
         palfx_reset(0); /* the title picture is shown as it is */
         g.finished = 1; /* no script until a choice is made */
-        game_open_ui(&g, UIK_TITLE, NULL, 0);
+        /* FS2 with CompleteFlag set and Shift held at start: the episode chooser (dialog 0x7c) comes first; OK starts that
+         * episode (RunEvent(N, "fraud")), Cancel goes on to the title */
+        int ep_menu = game_no == 2 && g_shift_start && save_complete_flag(0);
+        g_shift_start = 0;
+        game_open_ui(&g, ep_menu ? UIK_EPISODE : UIK_TITLE, NULL, 0);
     } else if (g_load >= 0) {
         if (game_load(&g, g_load) != 0) {
             fprintf(stderr, "cannot load save slot %d\n", g_load);
@@ -106,8 +111,23 @@ static void run_event(int game_no, int event_no, const char *label, int autoplay
     SDL_Surface *scr = video_screen();
     Uint32 t0 = SDL_GetTicks(), next_shot = t0;
     int shot_no = 0;
+    int test_ep_done = 0; /* test aid FS2_TEST_EP=N: after 1.5 s in the episode chooser press Down N-1 times, then Enter */
     while (!g_quit) {
         SDL_Event e;
+        if (!test_ep_done && g.ui_screen && g.ui_kind == UIK_EPISODE && SDL_getenv("FS2_TEST_EP") &&
+            SDL_GetTicks() - t0 > 1500) {
+            test_ep_done = 1;
+            for (int i = 0; i < atoi(SDL_getenv("FS2_TEST_EP")) - 1; i++) {
+                SDL_Event k = {0};
+                k.type = SDL_KEYDOWN;
+                k.key.keysym.sym = SDLK_DOWN;
+                SDL_PushEvent(&k);
+            }
+            SDL_Event k = {0};
+            k.type = SDL_KEYDOWN;
+            k.key.keysym.sym = SDLK_RETURN;
+            SDL_PushEvent(&k);
+        }
         while (SDL_PollEvent(&e)) {
             Uint32 tnow = SDL_GetTicks();
             if (g_opt && e.type != SDL_QUIT) {
@@ -457,6 +477,8 @@ int main(int argc, char **argv)
     else
         audio_init();
     apply_cfg(&g_cfg, NULL);
+    SDL_PumpEvents();
+    g_shift_start = (SDL_GetModState() & KMOD_SHIFT) != 0 || SDL_getenv("FS2_TEST_SHIFT") != NULL; /* test aid FS2_TEST_SHIFT */
 
     if (event >= 0) {
         run_event(game_no, event, label, autoplay, shots_dir, shots_ms, max_ms);
@@ -472,7 +494,7 @@ int main(int argc, char **argv)
             if (g_quit)
                 break;
             g_play = 1;
-            run_event(game_no, autoplay ? (game_no == 2 ? 0 : 1) : -1, "begin", autoplay, shots_dir, shots_ms, max_ms);
+            run_event(game_no, (autoplay && !g_shift_start) ? (game_no == 2 ? 0 : 1) : -1, "begin", autoplay, shots_dir, shots_ms, max_ms);
             if (max_ms > 0)
                 break; /* tests never loop back to the title */
         }

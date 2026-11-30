@@ -195,7 +195,7 @@ loads its own images.
 * **Title**: the FS2 title is the same shape as FS1: `TITLE.BMP` (0x429962) then LoadGame(-1) with the slot dialog
   (cancel quits, "new game" = -2: zero the town block, gold 200, `RunEvent(0, "begin")`). The port's title already
   does this; the missing piece was the town block reset on new game (`fs2_new_game`). The `ForcedStage` /
-  `CompleteFlag` registry keys (0x4298ad) and `RunEvent(ep, "fraud")` are debug/registry paths, not ported.
+  `ForcedStage` registry value is a debug path, not ported; `CompleteFlag` + Shift (episode chooser) is, see SYS 55.
 * **Speaker names** (op 3D, `fs2_speaker_name`, `game.c say_op`) are implemented (face 14 = name from op 3D, 1..29 = table
   0x45fb0c, >= 30 = unit name).
 * Test aid `FS2_TEST_SEQ=tok,tok,...` (one token per 700 ms, starts when the hub is up, suppresses the autoplay
@@ -250,9 +250,21 @@ loads its own images.
     animation is not overridden by idle). No visible effect; the port's script ANIM already wins, so nothing is done.
     19 / 21 are in event98 only (never reached); 27 / 28 = the timed wait; 32 = enemy-phase test; 51 = save; 55 = CompleteFlag.
     **CompleteFlag** (0x43d968 / 0x41fe6b / 0x4298d1): the registry value shows a "select BGM" item in the right-click popup
-    (dialog 0xa0: a list box of the 25 BGM names 0x45e8a8, a selection plays at once) and lets Shift at start open an
-    episode chooser (dialog 0x7c). Port: the flag is the file `SAVE/COMPLETE.FLG`; the popup item cycles through the
-    names (a click plays the next track); the Shift episode chooser is not ported.
+    and lets Shift at start open an episode chooser. Port: the flag is the file `SAVE/COMPLETE.FLG`; both dialogs are
+    `ui.c` list screens (`ui_list_open`, same look / keys / mouse as the slot list):
+    * **select BGM** (item command 0x6b, dialog 0xa0, proc 0x41d03c): list box 0x44d of the 25 names 0x45e8a8; the
+      initial selection is the current BGM (0x45e6d8 = `g->bgm`, nothing selected when -1); each selection change plays
+      that track at once and stores it as the current BGM (0x41d206, so it is what the next save writes at +0x6a); OK
+      keeps it, Cancel / Esc restores the BGM that was playing when the dialog opened.
+    * **episode chooser** (0x4298e7: `GetAsyncKeyState(VK_SHIFT)` once at start, after the 0x9c colour-depth dialog, only when
+      CompleteFlag is set; dialog 0x7c, proc 0x4291e2): list box 0x41b of the 17 titles 0x45f1ac (`NN:title`), item 0
+      selected; OK / double click returns NN (first two characters), Cancel returns 0, closing the window quits. NN > 0
+      sets 0x46f184 (the same variable as the `ForcedStage` registry value) and the title / load dialog is skipped:
+      0x429a37 runs `RunEvent(NN, "fraud")` = label `fraud` of EVENT<NN> (FADE_OUT, load map / units of that episode,
+      Flag[0] := NN-1, town location 1 enabled, `GOTO begin`, whose `Flag[0] += 1` gives NN). Cancel continues to the
+      normal title. Initial gold is 200 (static data 0x46018c). Port: `game_start_episode` (= `game_new` with
+      `fraud`), Shift sampled at launch in `main.c` (test aid `FS2_TEST_SHIFT=1`, `FS2_TEST_EP=N` picks entry N after
+      1.5 s; `FS2_TEST_SEQ` token `mi:bgm` clicks the popup item).
   * Entering the town and starting a battle reset the palette state (the Town / battle images carry their own palette).
   * Seen running (autoplay with `--ffwd N` = fast-forward while pc < N, `FS2_TRACE_SYS=1` prints each SYS with its ms,
     `FS2_TRACE_PAL=1` each palette call, `FS2_SHOT_FROM=ms` skips earlier `--shots` frames): 49 / 50 (EVENT13 complete: the

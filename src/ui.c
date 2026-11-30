@@ -8,6 +8,7 @@
 
 #include "apd.h"
 #include "audio.h"
+#include "exe.h"
 #include "game.h"
 #include "res.h"
 #include "rules.h"
@@ -27,7 +28,7 @@
 #define SHOP_ROWS 10
 #define MAX_SHOP_ITEMS 64
 
-enum { K_SHOP, K_ROSTER, K_SLOTS };
+enum { K_SHOP, K_ROSTER, K_SLOTS, K_LIST };
 enum { MT_NONE, MT_WHO, MT_LEAVE, MT_EQ_PACK, MT_EQ_WORN, MT_GIVE };
 enum { TAB_STATS, TAB_EQUIP, TAB_SKILL, TAB_ITEM };
 
@@ -71,6 +72,9 @@ struct UiScreen {
     int mode, nslots;
     char desc[SAVE_SLOTS][128];
     int filled[SAVE_SLOTS];
+    /* list dialogs (BGM / episode) */
+    int lorig; /* BGM at open (restored by Cancel) */
+    char lname[25][48];
 };
 
 /* ---------------------------------------------------------------------- */
@@ -812,7 +816,7 @@ UiScreen *ui_roster_open(Game *g)
 
 static void refresh(UiScreen *s, Game *g)
 {
-    if (s->kind == K_SHOP || s->kind == K_SLOTS) {
+    if (s->kind == K_SHOP || s->kind == K_SLOTS || s->kind == K_LIST) {
         if (s->kind == K_SHOP)
             s->np = party_list(g, s->party);
         return;
@@ -1428,6 +1432,159 @@ static void slots_draw(UiScreen *s, SDL_Surface *d)
 }
 
 /* ---------------------------------------------------------------------- */
+/* BGM chooser (dialog 0xa0) / episode chooser (dialog 0x7c)               */
+/* ---------------------------------------------------------------------- */
+
+/* Both original dialogs are a single-selection list box (id 0x44d / 0x41b) with OK and Cancel.
+ * BGM (proc 0x41d03c): the 25 names of table 0x45e8a8, initial selection = the current BGM (0x45e6d8), every selection
+ * change plays that track at once (0x41d206 also stores it as the current BGM, which is what the save writes at
+ * +0x6a), OK keeps it, Cancel / Esc restores the BGM that was playing when the dialog opened.
+ * Episode (proc 0x4291e2): the 17 titles of table 0x45f1ac ("NN:title"), item 0 selected at first, OK / double
+ * click returns the number NN parsed from the first two characters, Cancel returns 0. */
+#define LS_VIS 13
+#define LS_BGM_N 25
+#define LS_EP_N 17
+#define LS_BGM_TABLE 0x45e8a8u
+#define LS_EP_TABLE 0x45f1acu
+
+static void list_play(Game *g, int i)
+{
+    g->bgm = i; /* 0x45e6d8 */
+    if (i < 0)
+        audio_stop_bgm();
+    else
+        audio_play_bgm(i, i != 21);
+}
+
+static void list_select(UiScreen *s, Game *g, int i)
+{
+    if (i < 0)
+        i = 0;
+    if (i >= s->nslots)
+        i = s->nslots - 1;
+    int changed = i != s->cur;
+    s->cur = i;
+    if (s->cur < s->top)
+        s->top = s->cur;
+    if (s->cur >= s->top + LS_VIS)
+        s->top = s->cur - LS_VIS + 1;
+    if (changed && s->mode == 0) /* LBN_SELCHANGE */
+        list_play(g, s->cur);
+}
+
+UiScreen *ui_list_open(Game *g, int episode)
+{
+    UiScreen *s = screen_new(K_LIST);
+    if (!s)
+        return NULL;
+    s->mode = episode ? 1 : 0;
+    s->nslots = episode ? LS_EP_N : LS_BGM_N;
+    exe_load();
+    for (int i = 0; i < s->nslots; i++) {
+        const char *nm = exe_string_table(episode ? LS_EP_TABLE : LS_BGM_TABLE, i);
+        if (nm && nm[0])
+            snprintf(s->lname[i], sizeof s->lname[i], "%s", nm);
+        else
+            snprintf(s->lname[i], sizeof s->lname[i], "%02d", episode ? i + 1 : i);
+    }
+    if (episode)
+        s->cur = 0;
+    else {
+        s->lorig = g->bgm;
+        s->cur = g->bgm >= 0 && g->bgm < LS_BGM_N ? g->bgm : -1; /* -1: nothing selected */
+        if (s->cur >= LS_VIS)
+            s->top = s->cur - LS_VIS + 1;
+    }
+    return s;
+}
+
+static void list_finish(UiScreen *s, Game *g, int ok)
+{
+    s->done = 1;
+    if (s->mode == 0) { /* BGM: Cancel puts the opening track back */
+        if (!ok && g->bgm != s->lorig)
+            list_play(g, s->lorig);
+        s->result = ok;
+    } else if (ok && s->cur >= 0) {
+        s->result = atoi(s->lname[s->cur]); /* "NN:..." */
+    } else
+        s->result = 0;
+}
+
+static void list_event(UiScreen *s, Game *g, const SDL_Event *e)
+{
+    if (e->type == SDL_KEYDOWN) {
+        SDL_Keycode k = e->key.keysym.sym;
+        int c = s->cur;
+        if (k == SDLK_UP)
+            list_select(s, g, c < 0 ? 0 : c - 1);
+        else if (k == SDLK_DOWN)
+            list_select(s, g, c + 1);
+        else if (k == SDLK_PAGEUP)
+            list_select(s, g, c - LS_VIS);
+        else if (k == SDLK_PAGEDOWN)
+            list_select(s, g, c + LS_VIS);
+        else if (k == SDLK_HOME)
+            list_select(s, g, 0);
+        else if (k == SDLK_END)
+            list_select(s, g, s->nslots - 1);
+        else if (k == SDLK_RETURN || k == SDLK_KP_ENTER || k == SDLK_z)
+            list_finish(s, g, 1);
+        else if (k == SDLK_ESCAPE || k == SDLK_x)
+            list_finish(s, g, 0);
+    } else if (e->type == SDL_MOUSEWHEEL) {
+        s->top -= e->wheel.y > 0 ? 1 : -1;
+        if (s->top > s->nslots - LS_VIS)
+            s->top = s->nslots - LS_VIS;
+        if (s->top < 0)
+            s->top = 0;
+    } else if (e->type == SDL_MOUSEBUTTONDOWN) {
+        int x = e->button.x, y = e->button.y;
+        if (e->button.button == SDL_BUTTON_RIGHT) {
+            list_finish(s, g, 0);
+            return;
+        }
+        if (e->button.button != SDL_BUTTON_LEFT)
+            return;
+        for (int i = 0; i < LS_VIS && s->top + i < s->nslots; i++) {
+            SDL_Rect r = sl_row(i);
+            if (inr(&r, x, y)) {
+                list_select(s, g, s->top + i);
+                if (e->button.clicks >= 2 && s->mode == 1) /* LBN_DBLCLK acts as OK */
+                    list_finish(s, g, 1);
+            }
+        }
+        SDL_Rect ok = sl_btn(s, 0), ca = sl_btn(s, 1);
+        if (inr(&ok, x, y))
+            list_finish(s, g, 1);
+        else if (inr(&ca, x, y))
+            list_finish(s, g, 0);
+    }
+}
+
+static void list_draw(UiScreen *s, SDL_Surface *d)
+{
+    panel(d, 24, 16, 592, 384);
+    /* title: "select stage" (Big5) for the episode list, "select BGM" for the BGM list */
+    T(d, 44, 30, COL_GOLD, s->mode ? "\xbf\xef\xbe\xdc\xc3\xf6\xa5\x64" : "\xbf\xef\xbe\xdc" "BGM");
+    for (int i = 0; i < LS_VIS && s->top + i < s->nslots; i++) {
+        int k = s->top + i;
+        SDL_Rect r = sl_row(i);
+        if (k == s->cur)
+            row_cursor(d, r);
+        T(d, r.x + 6, r.y + 3, COL_TEXT, s->lname[k]);
+    }
+    if (s->nslots > LS_VIS) {
+        int th = 312 * LS_VIS / s->nslots;
+        int ty = 58 + (312 - th) * s->top / (s->nslots - LS_VIS);
+        fill_alpha(d, mkr(598, 58, 4, 312), 0x000000u, 120);
+        fill_alpha(d, mkr(598, ty, 4, th), 0xB8C0E8u, 220);
+    }
+    button(s, d, sl_btn(s, 0), UI_OK, 1);
+    button(s, d, sl_btn(s, 1), UI_CANCEL, 1);
+}
+
+/* ---------------------------------------------------------------------- */
 /* public API                                                              */
 /* ---------------------------------------------------------------------- */
 
@@ -1487,6 +1644,7 @@ int ui_event(UiScreen *s, Game *g, const SDL_Event *e)
     switch (s->kind) {
     case K_SHOP: shop_event(s, g, e); break;
     case K_ROSTER: roster_event(s, g, e); roster_clamp(s, g); break;
+    case K_LIST: list_event(s, g, e); break;
     default: slots_event(s, g, e); break;
     }
     return 1;
@@ -1512,6 +1670,7 @@ void ui_draw(UiScreen *s, Game *g, SDL_Surface *dst, Uint32 now)
     switch (s->kind) {
     case K_SHOP: shop_draw(s, g, dst); break;
     case K_ROSTER: roster_draw(s, g, dst); break;
+    case K_LIST: list_draw(s, dst); break;
     default: slots_draw(s, dst); break;
     }
     if (s->qty.active)

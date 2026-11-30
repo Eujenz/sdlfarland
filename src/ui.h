@@ -30,6 +30,11 @@ UiScreen *ui_roster_open(struct Game *g);
  * caller reads the result and calls game_load(). */
 UiScreen *ui_slots_open(struct Game *g, int mode);
 
+/* FS2 BGM chooser (episode = 0, dialog 0xa0) and episode chooser (episode = 1, dialog 0x7c). BGM: result 1 = OK,
+ * 0 = cancel; picking a track plays it and sets g->bgm at once, cancel restores the opening track. Episode: result =
+ * the episode number 1..17, 0 = cancel. */
+UiScreen *ui_list_open(struct Game *g, int episode);
+
 /* Returns 1 if the event was consumed (all keyboard and mouse events are, while open). */
 int  ui_event(UiScreen *s, struct Game *g, const SDL_Event *e);
 void ui_update(UiScreen *s, struct Game *g, Uint32 now);

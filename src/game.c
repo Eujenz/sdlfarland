@@ -889,6 +889,12 @@ void game_open_ui(Game *g, int kind, const int *items, int n)
     case UIK_SAVE:
         g->ui_screen = ui_slots_open(g, 1);
         break;
+    case UIK_BGM:
+        g->ui_screen = ui_list_open(g, 0);
+        break;
+    case UIK_EPISODE:
+        g->ui_screen = ui_list_open(g, 1);
+        break;
     default:
         g->ui_screen = ui_slots_open(g, 0);
         break;
@@ -896,7 +902,7 @@ void game_open_ui(Game *g, int kind, const int *items, int n)
     g->ui_kind = kind;
 }
 
-int game_new(Game *g)
+static int new_run(Game *g, int ev, const char *label)
 {
     if (g->have_field)
         field_free(&g->field);
@@ -909,7 +915,17 @@ int game_new(Game *g)
     g->picture = NULL;
     if (g->game == 2)
         fs2_new_game(g);
-    return game_run_event(g, g->game == 2 ? 0 : 1, "begin");
+    return game_run_event(g, ev, label);
+}
+
+int game_new(Game *g)
+{
+    return new_run(g, g->game == 2 ? 0 : 1, "begin");
+}
+
+int game_start_episode(Game *g, int ep)
+{
+    return new_run(g, ep, "fraud");
 }
 
 static void ui_finished(Game *g, int r)
@@ -921,6 +937,16 @@ static void ui_finished(Game *g, int r)
         g->wait = WAIT_NONE;
     if (kind == UIK_LOAD && r >= 0)
         game_load(g, r);
+    if (kind == UIK_EPISODE) {
+        /* 0x429920: > 0 starts that episode (no title / load dialog), 0 = Cancel falls through to the title */
+        if (r > 0) {
+            SDL_FreeSurface(g->picture);
+            g->picture = NULL;
+            if (game_start_episode(g, r) != 0)
+                g->quit_request = 1;
+        } else
+            game_open_ui(g, UIK_TITLE, NULL, 0);
+    }
     if (kind == UIK_TITLE) {
         SDL_FreeSurface(g->picture);
         g->picture = NULL;
