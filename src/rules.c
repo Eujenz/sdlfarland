@@ -73,7 +73,7 @@ int unit_disabled(const Unit *u)
 {
     int s = u->state;
     /* state 9 (a scripted unit that has not been revealed yet, see SYS 15) is in the exe's set too:
-     * 0x402bb1, 0x403201 (defeat count), 0x403273 (victory count), 0x406e34 */
+     * 0x402bb1, 0x403273 (victory count), 0x406e34; NOT the defeat count 0x403112, see battle_lost */
     return s == 1 || s == 3 || s == 4 || s == 5 || s == 8 || s == 9;
 }
 
@@ -1019,7 +1019,9 @@ int battle_lost(const Stage *st)
 {
     for (int k = 0; k < PARTY_SLOTS && k < st->nunits; k++) {
         const Unit *u = &st->units[k];
-        if (slot_live(u) && !unit_disabled(u))
+        /* 0x403112..0x403191 counts states outside {1,3,4,5,8} only: state 9 (an unrevealed scripted
+         * party unit) is NOT excluded here, unlike the victory count at 0x4031a3 and unit_disabled() */
+        if (slot_live(u) && u->state != 1 && u->state != 3 && u->state != 4 && u->state != 5 && u->state != 8)
             return 0;
     }
     return 1;
