@@ -410,7 +410,7 @@ Level cap 99 (exp cap 9899); stat cap 999; HP/MP cap 999.
 * Player phase: **right-click a unit** builds a popup (0x4186b0): "`<name>的行動 (HP:cur/max)`" (command 0x66, greyed if both flags are set), "`<name>的魔法/特技 (MP:cur/max)`" submenu with entries `%s<TAB>MP:%d` (ids 0x1388 + magic id, greyed if MP < cost or the unit is disabled/silenced), "使用道具(&U)" submenu `%s<TAB>%3d個` (ids 0x1770 + item id; inventory items with count > 0), "偵錯模式(&D)" when the debug flag is on.
 * 0x66 = move/attack: shows the reach, state 1; left-click on a reachable tile moves there (the unit is virtually moved, range recomputed from there); clicking a highlighted enemy attacks (path + attack in one `Execute(0)`). 0x68 = choose facing / wait (state 2, arrows `TURN_EAST/WEST/SOUTH/NORTH`). 0x69 = confirm/execute. 0x1388+m = cast spell m (state 3), 0x1770+i = use item i (state 4).
 * Menu bar: 地圖 > 角色一覽 (unit list F2), 整體地圖 (F3), 回合結束 (F10), 全畫面 (F4), 過關條件 (victory condition text, table 0x44e56c indexed by event number); 系統 > load/save/options/quit.
-* Cursor / overlays (SYSTEM.APD anims present in the file): `CURSOR`, `MOVE`, `ATTACK`, `ENEMY`, `FRIEND`, `WAIT`, `TURN_*`, status overlays `DEAD POISON MUTE SLEEP CHARM`, size shadows `SMALL MIDDLE LARGE HUGE` (+`.M`), `F./B.SWEAT`. `0x40131d(x,y)` picks the cursor style under the mouse: -1 invalid tile, `ENEMY` for hostile marks, `FRIEND` for ally marks. Which anim paints the move/attack tiles was not traced (L).
+* Cursor / overlays (SYSTEM.APD anims present in the file): `CURSOR`, `MOVE`, `ATTACK`, `ENEMY`, `FRIEND`, `WAIT`, `TURN_*`, status overlays `DEAD POISON MUTE SLEEP CHARM`, size shadows `SMALL MIDDLE LARGE HUGE` (+`.M`), `F./B.SWEAT`. `0x40131d(x,y)` picks the cursor style under the mouse: -1 invalid tile, `ENEMY` for hostile marks, `FRIEND` for ally marks. The tile highlights and the cursor are traced, see "Battle overlays and battle palette" below.
 * Floating numbers: APD "Number" with frames `POP_<digit>`; text popups `hp_up! mp_up! str_up! def_up! wis_up! mgr_up! agr_up! miss! well`.
 * Unit info dialogs (resources 107/144/145, procs 0x43addb/0x43c7cf) show `L%d`, `%3d/%3d` HP/MP and `%3d(%c%2d)` stat with equipment bonus; renderer 0x438a1b.
 
@@ -433,7 +433,6 @@ Imp (race 34 醜小鬼, L1, mode 2): HP 31 MP 4 STR 23 DEF 18 WIS 6 MGR 8 AGR 21
 * Meaning of the unit word +0x6c..., ITEM +0x32 on consumables, ITEM +0x36 mask, MAGIC +0x2a/+0x2c (zero), states 9.
 * Where unit +0x64 is cleared besides the number popup, how Wait sets the acted flag, the exact weapon-status application (+0x68).
 * FS2: MAGIC record is 0x40 bytes, offsets above are for FS1 only; FS2 AI/damage was not compared.
-* Which APD animation draws the move/attack tile highlights.
 
 ## 8.x AI transcription (0x40a320 / 0x40a4a3 / 0x40a800, 0x40bf95, tables 0x40beb0..0x40bf51) - H
 Read instruction by instruction; implemented in `src/ai.c`. This corrects section 8 in three places: the approach term depends on the *danger count being 0* (not on weapon reach), a silenced unit casts nothing at all, and a spell chosen for another tile only moves the unit (8.x.6).
@@ -527,3 +526,34 @@ Shape 2 (line): units within min..max of the candidate tile, excluding dead, mod
 When SYS 46 revives a hook target because the acting unit was not U, it records (target, U) in `Game.req_tgt/req_killer` (test aid only, reset in `battle_start`). In `--autobattle` planning (`auto_att_value`), party units other than U get zero value for hitting that target (weapon and spell), while U gets +300 and so prioritises and walks toward it; a fallen U is revived by the long-fight aid even if its id is above 9. The first kill attempt by a wrong unit still triggers one revive, which is how the pair is learned.
 
 Planning details: required killers act last in the party phase (others wound, killer finishes); non-killers get -60 for tiles adjacent to the boss so they do not wall it in; non-killers never land a blow that would leave the boss within the killer's damage. Verified (turbo, 900 s): EV12 won=13 lost=0, EV13 won=12 lost=0, EV16 won=2 lost=0, no stalemates (before: ev12 5/1, ev13 3/1 stalemate on the beat22 boss of the EV14 battle, killer unit 2).
+
+## Battle overlays and battle palette (FS.EXE and FS1.EXE share all of it; FS2 addresses, FS1 in brackets)
+
+* **Tile highlights** are not blended: the map redraw (0x41b51a, pass flag 2 = the ground layer of the cell, before the
+  sprites of its diagonal) asks `0x4013f8(x,y)` for a pattern and draws it with the colour key at the tile centre
+  (-8 x height). The answer comes from the 21x21 range grid (0x46290c, cell = {u16 reach value, u16 mark}): mark 1 -> anim
+  `ENEMY` (pattern 20, reds), mark 2 -> `FRIEND` (pattern 19, blues); an unmarked reachable cell is `FRIEND` too (own tile
+  or empty tile; occupied tiles give none). Marks: weapon reach marks the tiles of attackable hostile units (1); a spell
+  marks every tile of its range, 2 when MAGIC+0x30 == 1 (allies) else 1 (0x4025e6 / 0x4026eb). The grid is built per
+  player phase 1/3/4 and freed (0x4013d2) for the facing phase.
+* The patterns are plain frames of SYSTEM.BMP, already **stippled** (every other pixel, colour key 249): frame 19 (move)
+  uses indices 0x5a..0x61, frame 20 (attack) 0x62..0x69 (8 shades each). No blending, no dither code: the ground shows
+  through the gaps.
+* **Cursor** (the mouse tile): a sprite of the SYSTEM sheet, pattern 0 (`CURSOR`, indices 0x50 0x52 0x53 and 0x0a, a
+  stippled blue/white diamond), plus pattern 1 (thin outline) drawn over the finished frame at the same place (0x422510).
+* **Palette cycle** (0x41b873 [0x414986], called at the end of every map redraw): in phases 1, 2, 3, 4 and 7 and at least
+  60 ms after the last step, the 16 colours of 0x481060 (the sheet's 0x5a..0x69 relocated to 0xd0..0xdf, see 0x44017b)
+  rotate by one entry inside each group of 8 (entry i := old entry i-1, entry 0 := old entry 7) and are written with
+  `0x408df0(buf, 0xd0, 0x10, 0, 0)`. The result is marching colour bands on the highlight stipple.
+* **Facing phase (state 2)** (0x41f353 [0x4180ff]): `0x44602e(0x20, 0x70, 80 %, speed 0)` dims the map entries
+  0x20..0x90 (units 0x90..0xd0 and the UI keep their colours); leaving it (0x41dae5 after the facing is chosen, 0x41f4ed)
+  restores 100 %. No other palette change belongs to the player phases. The battle start (0x41ff7e) itself touches no
+  palette; battle weather (0x421302.. random lightning flash: 0x408df0 with a flash palette, then a 2 ms/step fade back
+  to the master, only in mode word 0x47020c == 1 and phase 0) is a separate map feature and is not ported.
+* Port: `Field.hl` kinds `HL_FRIEND` / `HL_ENEMY` (field.h) are drawn with the `FRIEND` / `ENEMY` anims of SYSTEM.APD
+  (field.c `draw_hl_tile`); the cursor is `CURSOR` + pattern 1; `apd_hl_cycle` (apd.c) rotates the sheet's 0x5a..0x69
+  master colours (every >= 60 ms of drawn highlights, `Field.hl_phase`), graded through palfx in FS2; `battle_update`
+  dims `palfx_set_all(0x20, 0x70, 80 %)` while `BS_FACING`. FS1 now also runs the palette model (palfx_on = 1, identity
+  state, `palfx_reset(0)` at start) so that its facing phase dims like the original. Test aid:
+  `FARLAND_SHOW_RANGE=1|2|3|100+spell` shows reach / facing / weapon targets / spell range for the first party unit at the
+  start of each player phase (screenshots in `out/ovl_shots/`).

@@ -56,7 +56,9 @@ typedef struct {
     char name[64];
     int nsheets;
     SDL_Surface *sheets[APD_MAX_SHEETS]; /* 8-bit originals; key set per frame at draw time */
-    PalSurf ps[APD_MAX_SHEETS];          /* FS2: palette of the sheets as graded by palfx */
+    PalSurf ps[APD_MAX_SHEETS];          /* palette of the sheets as graded by palfx */
+    SDL_Color cyc_base[16];              /* SYSTEM.APD: master colours of the cycled entries 0x5a..0x69 */
+    int cyc_init, cyc_phase;
     int nframes, npatterns, nanims;
     ApdFrame *frames;
     ApdPattern *patterns;
@@ -78,6 +80,11 @@ void apd_draw_pattern(const Apd *a, int p, SDL_Surface *dst, int x, int y, int f
 
 /* FS2: grade the sheets for the shared-palette range `sp` (the sprite class) at the current palette state. */
 void apd_regrade(Apd *a, const PalSpec *sp);
+/* SYSTEM.APD tile highlights: the original rotates the 16 palette entries 0x5a..0x69 of the sheet (two groups of 8:
+ * the "move" blues and the "attack" reds) one step every >= 60 ms while a battle phase 1/2/3/4/7 is shown
+ * (FS.EXE 0x41b873 / FS1 0x414986). Sets the rotation to `phase` steps (entry i shows the colour of entry i-phase
+ * of its group). */
+void apd_hl_cycle(Apd *a, int phase);
 /* Dissolve level 0..8 (0x43c70e): 0 = normal, 8 = nothing; 1..7 skip the pixels whose bit is set in the 4x4 word
  * table 0x45fac0 (mask byte = (word >> (col + 4 * row)) & 1, counted from the top-left of each frame). */
 void apd_draw_pattern_lvl(const Apd *a, int p, SDL_Surface *dst, int x, int y, int flip, int level);

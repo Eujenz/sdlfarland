@@ -302,14 +302,14 @@ void field_hl_clear(Field *f)
         memset(f->hl, 0, n * sizeof(uint32_t));
 }
 
-void field_hl_set(Field *f, int x, int y, uint32_t argb)
+void field_hl_set(Field *f, int x, int y, uint32_t kind)
 {
     if (!f->map)
         return;
     if (!f->hl)
         field_hl_clear(f);
     if (x >= 0 && y >= 0 && x < f->map->n && y < f->map->n)
-        f->hl[y * f->map->n + x] = argb;
+        f->hl[y * f->map->n + x] = kind;
 }
 
 int field_pick_tile(Field *f, int sx, int sy, int *ox, int *oy)
@@ -344,33 +344,26 @@ void field_unit_screen(Field *f, const Unit *u, int *sx, int *sy)
     *sy = wy - f->scroll_y + oy;
 }
 
-/* translucent diamond on tile (x,y) */
-static void draw_hl_tile(Field *f, SDL_Surface *dst, int x, int y, uint32_t argb, int sx, int sy)
+/* Highlight / cursor tile marker: SYSTEM.APD patterns drawn with the colour key (FS.EXE 0x41b830: the anim named
+ * ENEMY / FRIEND, 0x43cd09 draws its patterns at the tile centre incl. -8h). The frames are already stippled
+ * (every other pixel), so the ground shows through without any blending. */
+static void draw_sys_anim(Field *f, SDL_Surface *dst, const char *name, int x, int y, int sx, int sy)
 {
+    if (!f->system)
+        return;
+    int ai = apd_find_anim(f->system, name);
+    if (ai < 0)
+        return;
     int cx, cy;
     map_tile_world(f->map, x, y, &cx, &cy);
-    cx -= sx;
-    cy -= sy;
-    Uint8 a = (Uint8)(argb >> 24), r = (Uint8)(argb >> 16), g = (Uint8)(argb >> 8), b = (Uint8)argb;
-    for (int dy = -15; dy <= 15; dy++) {
-        int py = cy + dy;
-        if (py < 0 || py >= dst->h)
-            continue;
-        int half = (16 - abs(dy)) * 2 - 1;
-        Uint32 *row = (Uint32 *)((Uint8 *)dst->pixels + py * dst->pitch);
-        for (int dx = -half; dx <= half; dx++) {
-            int px = cx + dx;
-            if (px < 0 || px >= dst->w)
-                continue;
-            Uint32 v = row[px];
-            int edge = (abs(dx) >= half - 1) || abs(dy) >= 15;
-            Uint8 aa = edge ? 230 : a;
-            Uint8 r0 = (Uint8)(((v >> 16) & 255) * (255 - aa) / 255 + r * aa / 255);
-            Uint8 g0 = (Uint8)(((v >> 8) & 255) * (255 - aa) / 255 + g * aa / 255);
-            Uint8 b0 = (Uint8)((v & 255) * (255 - aa) / 255 + b * aa / 255);
-            row[px] = 0xFF000000u | ((Uint32)r0 << 16) | ((Uint32)g0 << 8) | b0;
-        }
-    }
+    const ApdAnim *an = &f->system->anims[ai];
+    for (int k = 0; k < an->nentries; k++)
+        apd_draw_pattern(f->system, an->entries[k].pattern, dst, cx - sx, cy - sy, 0);
+}
+
+static void draw_hl_tile(Field *f, SDL_Surface *dst, int x, int y, uint32_t kind, int sx, int sy)
+{
+    draw_sys_anim(f, dst, kind == HL_ENEMY ? "ENEMY" : "FRIEND", x, y, sx, sy);
 }
 
 void field_center_on(Field *f, int x, int y)
@@ -541,7 +534,7 @@ static void draw_sprites(void *ud, int diagonal, SDL_Surface *dst, int sx, int s
             if (f->hl && f->hl[y * n + x])
                 draw_hl_tile(f, dst, x, y, f->hl[y * n + x], sx, sy);
             if (f->cursor_on && f->cursor_x == x && f->cursor_y == y)
-                draw_hl_tile(f, dst, x, y, 0x60FFFFFFu, sx, sy);
+                draw_sys_anim(f, dst, "CURSOR", x, y, sx, sy);
         }
     }
     /* passes: 0 shadows, 1 bodies; SYS 33 priority 1 bodies are drawn first (pass 2 below), priority 5 last */
@@ -593,5 +586,18 @@ void field_draw(Field *f, SDL_Surface *dst, Uint32 now)
         return;
     DrawCtx c = {f, now};
     map_regrade(f->map);
+    if (f->system && (f->hl || f->cursor_on) && (Sint32)(now - f->hl_last) >= 60) {
+        /* 0x41b873: one rotation step of the highlight colours when >= 60 ms passed since the last one */
+        f->hl_last = now;
+        f->hl_phase = (f->hl_phase + 1) & 7;
+        apd_hl_cycle(f->system, f->hl_phase);
+    }
     map_draw(f->map, dst, f->scroll_x, f->scroll_y, draw_sprites, &c);
+    if (f->cursor_on && f->system && f->cursor_x >= 0 && f->cursor_y >= 0 && f->cursor_x < f->map->n &&
+        f->cursor_y < f->map->n) {
+        /* 0x422510: pattern 1 (the thin diamond outline) is drawn over the finished frame at the cursor tile */
+        int cx, cy;
+        map_tile_world(f->map, f->cursor_x, f->cursor_y, &cx, &cy);
+        apd_draw_pattern(f->system, 1, dst, cx - f->scroll_x, cy - f->scroll_y, 0);
+    }
 }

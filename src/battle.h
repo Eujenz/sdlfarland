@@ -38,6 +38,7 @@ typedef struct {
 
 typedef struct {
     int state;
+    int dimmed; /* the map palette range 0x20..0x90 is at 80 % (facing choice, phase 2) */
     int turn;
     int auto_party; /* testing: party is AI-controlled */
     Unit *sel;
