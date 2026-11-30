@@ -929,7 +929,9 @@ void game_update(Game *g, Uint32 now)
             if (won)
                 game_run_event(g, g->event_no, "complete");
             else
-                game_run_event(g, 99, "GAMEOVER");
+                /* FS1 0x40c0f0(0x63, "GAMEOVER"); FS2 0x403214 pushes event 0 (EVENT00 `gameover:`,
+                 * labels compared with lstrcmpiA; FS2's EVENT99 is the town hub and has no such label) */
+                game_run_event(g, g->game == 2 ? 0 : 99, "GAMEOVER");
         }
         return;
     }

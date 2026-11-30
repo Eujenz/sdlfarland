@@ -72,9 +72,10 @@ int unit_agr(const Unit *u) { return u->agr + u->buff[4] + equip_sum(u, 0x22, 15
 int unit_disabled(const Unit *u)
 {
     int s = u->state;
-    /* state 9 (a scripted unit that has not been revealed yet, see SYS 15) is in the exe's set too:
-     * 0x402bb1, 0x403273 (victory count), 0x406e34; NOT the defeat count 0x403112, see battle_lost */
-    return s == 1 || s == 3 || s == 4 || s == 5 || s == 8 || s == 9;
+    /* FS1 D = {1,3,4,5,8}; FS1's exe never compares +0x10 with 9. FS2 adds state 9 (a scripted unit
+     * not revealed yet, see SYS 15) wherever D is tested: 0x402bb1 (AI), 0x4031fe (defeat count),
+     * 0x406e34 (dodge gate); the FS2 victory count skips it too (0x403273, battle_won). */
+    return s == 1 || s == 3 || s == 4 || s == 5 || s == 8 || (s == ST_9 && tables_game() == 2);
 }
 
 /* 0x4373f6 */
@@ -1007,9 +1008,12 @@ void round_reset(Stage *st)
 
 int battle_won(const Stage *st)
 {
+    /* FS2 0x403223..0x403291 (FS1 0x4031a3): enemy slots with id != 0, HP > 0, mode not 1/7; FS2
+     * also skips state 9 (0x403273), so unrevealed scripted units never block the victory */
+    int fs2 = tables_game() == 2;
     for (int k = PARTY_SLOTS; k < BATTLE_SLOTS && k < st->nunits; k++) {
         const Unit *u = &st->units[k];
-        if (slot_live(u) && u->hp > 0 && u->mode != 1 && u->mode != 7 && u->state != ST_9)
+        if (slot_live(u) && u->hp > 0 && u->mode != 1 && u->mode != 7 && !(fs2 && u->state == ST_9))
             return 0;
     }
     return 1;
@@ -1019,9 +1023,10 @@ int battle_lost(const Stage *st)
 {
     for (int k = 0; k < PARTY_SLOTS && k < st->nunits; k++) {
         const Unit *u = &st->units[k];
-        /* 0x403112..0x403191 counts states outside {1,3,4,5,8} only: state 9 (an unrevealed scripted
-         * party unit) is NOT excluded here, unlike the victory count at 0x4031a3 and unit_disabled() */
-        if (slot_live(u) && u->state != 1 && u->state != 3 && u->state != 4 && u->state != 5 && u->state != 8)
+        /* FS2 0x403181..0x40320e (GAMEOVER pushed at 0x403214; FS1 0x403112..0x403191): party slots
+         * with id != 0 whose state is not in D. FS2's D includes state 9 (0x4031fe), so a party whose
+         * only survivors are unrevealed (state 9) units has lost. */
+        if (slot_live(u) && !unit_disabled(u))
             return 0;
     }
     return 1;

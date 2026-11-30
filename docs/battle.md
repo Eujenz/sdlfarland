@@ -100,9 +100,19 @@ Offsets are inside the record. All words are s16 unless noted. Full table with e
 Records 67-70 are "pseudo spells" used only for item animations; 71-89 are monster abilities (learn level 0).
 
 ### 2.4 Unit states (word +0x10) - H
-`0` normal, `1` dead (HP 0), `2` poison, `3` sleep, `4` petrified, `5` frozen, `6` silence, `7` charm, `8` paralysis, `9` (used by data, no battle effect found), `10` hidden placeholder/chest.
+`0` normal, `1` dead (HP 0), `2` poison, `3` sleep, `4` petrified, `5` frozen, `6` silence, `7` charm, `8` paralysis, `9` (FS2 only: scripted unit not revealed yet), `10` hidden placeholder/chest.
 Labels come from the debug strings of the spell cases (痲痺 paralysis, 沈默 silence, 昏睡 sleep, 結凍 frozen, 中毒 poison, 石化 petrify, 出神 charm).
-"Disabled" set D = {1, 3, 4, 5, 8} (FS2 adds 9 = scripted unit not yet revealed; FS2 PLAYER_PHASE keeps state 9, SYS 15 show sets it to 0): cannot act, cannot be selected as active, exerts no zone of control, is hit x3.
+"Disabled" set D = {1, 3, 4, 5, 8}: cannot act, cannot be selected as active, exerts no zone of control, is hit x3. **FS2 adds 9** (FS1's exe has no compare of +0x10 with 9 anywhere).
+
+#### FS2 state 9 (verified against the real FS2 exe, `gamedata/FS2/FS.EXE`, 425984 bytes) - H
+State 9 is never written as a constant; it comes from unit records (LOAD_UNITS: EVENT16's three id-8 units at (0,0), EVENT03 map-26 party units 1 and 3 at (0,0)). Every place FS2 tests D also tests 9 (about 60 `cmp reg, 9` after `mov reg16, [unit+0x10]`):
+* **Defeat** (0x403181..0x40320e, inside 0x40313d state 8): party slots 0x477360..0x477838 (slots 0..9), id != 0, state not in {1,4,5,3,8,**9**} (0x4031b8 / c6 / d4 / e2 / f0 / **0x4031fe**). Count 0 -> `push "GAMEOVER"` (0x403214), `push 0`, `call 0x410460`: label `GAMEOVER` of **EVENT00** (lstrcmpiA match on EVENT00's `gameover:`; FS2's EVENT99 is the town hub, no such label).
+* **Victory** (0x403223..0x403291): slots 0x477838..0x478b98 (10..49), id != 0, `(s16)HP > 0` (0x403254), mode != 1, **state != 9 (0x403273)**, mode != 7. Count 0 -> `COMPLETE` of the current event ([0x46f184]). No position / visibility test: (0,0) units are excluded only through state 9.
+* AI target gate 0x402b6b..0x402bbd and dodge gate 0x406dd5..0x406e37 test the same 6 states.
+* **Op 0x1D PLAYER_PHASE** (0x41200e, entry 0x1D of the op table 0x4130a4): all used slots HP := maxHP, MP := maxMP/2; then `HP == 0 || state == 1` -> HP 1, state 0; **`state != 9` -> state 0** (0x4120f4), i.e. state 9 survives; the camera loop 0x41216d starts at slot 0 and skips state-9 units.
+* **SYS 15 U I** (0x41395c, entry 14 of the SYS table 0x414d66, index = sub-op - 1): `state == 9 && mode != 1 && I != 0` -> **state := 0** (0x4139ac) and the sprite is rebuilt (0x43e311).
+
+Note: an earlier analysis (commit b5f8baf) quoted "defeat 0x403112..0x403191, GAMEOVER at 0x403197, victory 0x4031a3 without state" - those are **FS1** addresses: `extracted/TGL/FS2/FS.EXE` had been overwritten (2026-11-30 12:20) with a text disassembly of the FS1 exe, so that analysis read FS1 code. Consequence for EVENT03 battle18 (map 26, Eru alone vs units 4/18/19, units 1 and 3 hidden in state 9): if unit 2 falls, the original goes to GAMEOVER - that is a genuine loss, not a false one.
 
 ## 3. Runtime unit (0x7c bytes, 50 slots at 0x463840..0x465078)
 
@@ -187,8 +197,8 @@ State machine in 0x41b484, variable 0x45cfdc (0x45be2c = "state to go to when th
 There is **no team field**. `0x4373f6(a, b)` (hostile?): false if a==b, or either has `mode == 7` or `state == 1`; otherwise `(a.mode != 0) != (b.mode != 0)` XOR `(a.state == 7)` (the test applies to a only). So the player team = `mode 0` (always in slots 0-9, all player-controlled), everything else is the enemy team. **Charm (state 7) flips the charmed unit's alliances**; a charmed party unit is then moved by the enemy AI (it is hostile to slot 0), a charmed enemy is skipped by the enemy phase. There are no AI-controlled allies. `mode 1` units are on the enemy team, can be attacked, never act and do not count for victory.
 
 ### 4.2 Victory / defeat - H (all in 0x402f51 state 8, run after every action)
-* Defeat: count party units (slots 0..9, id != 0) whose state is not in D. If 0: open label **`GAMEOVER` of EVENT99** (`0x40c0f0(0x63, "GAMEOVER")`).
-* Victory: count units in slots 10..49 with id != 0, HP > 0, `mode != 1`, `mode != 7`. If 0: open label **`COMPLETE` of the current EVENT** (`0x45cf8c`). (Menu "強制過關" jumps straight to it.)
+* Defeat: count party units (slots 0..9, id != 0) whose state is not in D. If 0: open label **`GAMEOVER` of EVENT99** (`0x40c0f0(0x63, "GAMEOVER")`). FS2: D includes 9, label `GAMEOVER` of EVENT00 (2.4).
+* Victory: count units in slots 10..49 with id != 0, HP > 0, `mode != 1`, `mode != 7` (FS2 also `state != 9`). If 0: open label **`COMPLETE` of the current EVENT** (`0x45cf8c`). (Menu "強制過關" jumps straight to it.)
 * Other script hooks (labels of the current EVENT file, looked up with `lstrcmpi`):
   * `battleNN` - before an attack: for each target in the list that is hostile to the attacker, where neither unit has id 10 and at least one is `mode 0`, NN = id of the non-party one. If the label exists it runs (script mode 4, END resumes `Execute(-1)`), otherwise the attack proceeds (0x403e21).
   * `beatNN` - after an action, for each target with `mode != 0`, id != 10, whose state is 1 (killed). NN = target id.
