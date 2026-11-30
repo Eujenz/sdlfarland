@@ -37,3 +37,21 @@ The one loss is event 3's second battle: unit 2 fights alone while units 1 and 3
 | 8 | 16 | 0 | 17 | 1 | 0 |
 
 No crashes, no game over. Losses: starts 0-3 all hit the event 3 solo battle (known, harness weakness). Starts 14 and 16 hit the event 16 story battle, which cannot be won in the port: after 60 turns the only enemies left are three race-66 units at (0,0) (one state 0 with 1 hp, two in state 9) - under investigation.
+
+### Re-run after the SYS 46 fix (9f12d48) and the required-killer harness (37f3995)
+
+Event 16 was not a victory-check bug: SYS 46 revived the wrong unit (the first generic unit instead of the hook target 0x4810a4), which brought back a hidden unit at (0,0). Fixed; bosses that only one unit may finish (EV16 beat25, EV14 beat22: unit 2) are handled by the harness.
+
+| start | won | lost | start | won | lost |
+|---|---|---|---|---|---|
+| 0 | 8 | 1 | 9 | 15 | 0 |
+| 1 | 9 | 1 | 10 | 14 | 0 |
+| 2 | 10 | 1 | 11 | 14 | 0 |
+| 3 | 10 | 1 | 12 | 13 | 0 |
+| 4 | 10 | 0 | 13 | 12 | 0 |
+| 5 | 9 | 0 | 14 | 9 | 0 |
+| 6 | 8 | 0 | 15 | 9 | 0 |
+| 7 | 11 | 0 | 16 | 2 | 0 |
+| 8 | 14 | 0 | 17 | 1 | 0 |
+
+No crashes, no stalemates, no game over; 188 won. The only losses are the event 3 solo battle (known).
