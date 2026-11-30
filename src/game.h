@@ -58,6 +58,7 @@ typedef struct Game {
     int ui_kind;
     int quit_request; /* title: 取消 */
     int hook_return; /* script was started from battle (battleNN/beatNN): END returns there */
+    Unit *hook_target; /* FS2 [0x4810a4]: the unit the running beatNN/afterNN hook is about (SYS 41/42/46 act on it) */
     struct {
         int16_t item, count;
     } inv[80]; /* party inventory (0x462c98) */
