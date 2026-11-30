@@ -63,3 +63,7 @@ All 18 FS2 start events (60 virtual min) and all 50 FS1 events (30 virtual min):
 ### Re-run after the BGM / episode choosers (93df703) and SYSTEM.APD battle overlays (f6b2db0)
 
 FS2, all 18 start events (60 virtual min): identical to the previous run. FS1, all 50 events (30 virtual min): 329 won, 0 lost, 0 crashes, 0 stalemates, the same as before the palette work. 6 runs in parallel, every data copy checked.
+
+### Re-run after the APD anim fix, battle weather and FS1 SYS completion (4c4f360), all runs offscreen
+
+FS2, 18 start events (60 virtual min): 175 won; the only losses are still the 4 runs hitting the event 3 solo battle. FS1, 50 events (30 virtual min): 312 won, 0 lost, 0 crashes, 0 stalemates. Win counts are a little lower than before because anim lengths, BGM fades and weather change the timing, so slightly less is played within the time limit; no new loss, stall or crash.
