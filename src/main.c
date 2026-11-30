@@ -17,6 +17,7 @@
 #include <SDL.h>
 
 #include "audio.h"
+#include "clock.h"
 #include "field.h"
 #include "fs2.h"
 #include "game.h"
@@ -187,6 +188,7 @@ static void run_event(int game_no, int event_no, const char *label, int autoplay
             options_draw(g_opt, scr, now);
         video_present(g.scene ? 256 : g.brightness); /* scenes fade themselves */
         audio_update();
+        farland_clock_advance(FARLAND_TURBO_STEP_MS); /* turbo: one fixed frame per iteration */
         if (shots_dir && (Sint32)(now - next_shot) >= 0) {
             char path[512];
             snprintf(path, sizeof(path), "%s/ev_%04d.bmp", shots_dir, shot_no++);
@@ -223,6 +225,7 @@ static void run_event(int game_no, int event_no, const char *label, int autoplay
 
 static void pump(void)
 {
+    farland_clock_advance(FARLAND_TURBO_STEP_MS);
     SDL_Event e;
     while (SDL_PollEvent(&e)) {
         if (e.type == SDL_QUIT)
@@ -313,6 +316,7 @@ static void run_stage_viewer(int map_no, int stage_no)
         SDL_FillRect(scr, NULL, 0xFF000000);
         field_draw(&f, scr, now);
         video_present(256);
+        farland_clock_advance(FARLAND_TURBO_STEP_MS);
         if (g_shot) {
             video_save(g_shot);
             break;
@@ -325,7 +329,7 @@ int main(int argc, char **argv)
 {
     const char *game_dir = NULL;
     int stage = -1, units = -1, decode_game = 0;
-    int event = -1, autoplay = 0, game_no = 1, shots_ms = 500, max_ms = 0;
+    int turbo = 0, event = -1, autoplay = 0, game_no = 1, shots_ms = 500, max_ms = 0;
     const char *label = "begin", *shots_dir = NULL, *cue = NULL;
     for (int a = 1; a < argc; a++) {
         if (strcmp(argv[a], "--event") == 0 && a + 1 < argc) {
@@ -338,6 +342,10 @@ int main(int argc, char **argv)
         }
         if (strcmp(argv[a], "--ffwd") == 0 && a + 1 < argc) {
             g_ffwd = atoi(argv[++a]);
+            continue;
+        }
+        if (strcmp(argv[a], "--turbo") == 0) {
+            turbo = 1;
             continue;
         }
         if (strcmp(argv[a], "--autoplay") == 0) {
@@ -427,6 +435,7 @@ int main(int argc, char **argv)
         printf("files=%d garbage=%d\n", tot, garbage_total);
         return 0;
     }
+    farland_turbo_init(turbo);
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_TIMER) != 0) {
         fprintf(stderr, "SDL_Init: %s\n", SDL_GetError());
         return 1;
@@ -439,7 +448,10 @@ int main(int argc, char **argv)
 
     tables_load(game_no);
     text_init(g_cfg.font[0] ? g_cfg.font : NULL);
-    audio_init();
+    if (farland_turbo)
+        audio_init_offline(); /* silent; mixer position follows the virtual clock (audio_update) */
+    else
+        audio_init();
     apply_cfg(&g_cfg, NULL);
 
     if (event >= 0) {

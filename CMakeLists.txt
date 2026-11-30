@@ -49,8 +49,15 @@ add_executable(farland
     src/ai.c
     src/audio.c
     src/text.c
+    src/clock.c
 )
 target_include_directories(farland PRIVATE src)
+# virtual clock for the test-only --turbo mode: every source sees SDL_GetTicks() as farland_ticks()
+if(MSVC)
+    target_compile_options(farland PRIVATE /FIclock.h)
+else()
+    target_compile_options(farland PRIVATE -include clock.h)
+endif()
 target_link_libraries(farland PRIVATE PkgConfig::SDL2 PkgConfig::SDL2_TTF)
 if(_audio STREQUAL "mixer")
     pkg_check_modules(SDL2_MIXER REQUIRED IMPORTED_TARGET SDL2_mixer)

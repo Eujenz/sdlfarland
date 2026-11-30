@@ -671,6 +671,127 @@ static int midi_play(int bgm_no, int loop)
 static void midi_tick(void) {}
 #endif
 
+/* ---------- turbo: silent MIDI with the real song length, on the virtual clock ---------- */
+static Uint32 g_vmidi_end, g_vmidi_len;
+
+static uint32_t be32(const uint8_t *p) { return (uint32_t)p[0] << 24 | p[1] << 16 | p[2] << 8 | p[3]; }
+
+/* Standard MIDI File duration in ms (tempo map aware); 0 if unparsable. */
+static Uint32 smf_duration_ms(const uint8_t *d, size_t sz)
+{
+    if (sz < 14 || memcmp(d, "MThd", 4))
+        return 0;
+    int ntrk = (d[10] << 8) | d[11];
+    int div = (d[12] << 8) | d[13];
+    if (div <= 0 || (div & 0x8000))
+        return 0;
+    enum { MAXT = 4096 };
+    static uint32_t tt[MAXT], tv[MAXT]; /* tempo change tick / usec per quarter */
+    int nt = 0;
+    uint32_t endtick = 0;
+    size_t p = 8 + be32(d + 4);
+    for (int t = 0; t < ntrk && p + 8 <= sz; t++) {
+        uint32_t len = be32(d + p + 4);
+        const uint8_t *q = d + p + 8, *e = q + (p + 8 + len <= sz ? len : sz - p - 8);
+        uint32_t tick = 0;
+        int run = 0;
+        while (q < e) {
+            uint32_t dt = 0;
+            while (q < e) {
+                uint8_t b = *q++;
+                dt = dt << 7 | (b & 0x7f);
+                if (!(b & 0x80))
+                    break;
+            }
+            tick += dt;
+            if (q >= e)
+                break;
+            int st = *q;
+            if (st & 0x80)
+                q++;
+            else
+                st = run;
+            if (st == 0xFF) {
+                if (q + 1 > e)
+                    break;
+                int ty = *q++;
+                uint32_t l = 0;
+                while (q < e) {
+                    uint8_t b = *q++;
+                    l = l << 7 | (b & 0x7f);
+                    if (!(b & 0x80))
+                        break;
+                }
+                if (ty == 0x51 && l == 3 && q + 3 <= e && nt < MAXT) {
+                    tt[nt] = tick;
+                    tv[nt++] = (uint32_t)q[0] << 16 | q[1] << 8 | q[2];
+                }
+                q += l;
+                if (ty == 0x2F)
+                    break;
+            } else if (st == 0xF0 || st == 0xF7) {
+                uint32_t l = 0;
+                while (q < e) {
+                    uint8_t b = *q++;
+                    l = l << 7 | (b & 0x7f);
+                    if (!(b & 0x80))
+                        break;
+                }
+                q += l;
+            } else {
+                run = st;
+                q += ((st & 0xF0) == 0xC0 || (st & 0xF0) == 0xD0) ? 1 : 2;
+            }
+        }
+        if (tick > endtick)
+            endtick = tick;
+        p += 8 + len;
+    }
+    /* integrate: sort tempo changes by tick (insertion sort; few entries) */
+    for (int i = 1; i < nt; i++) {
+        uint32_t a = tt[i], b = tv[i];
+        int j = i - 1;
+        for (; j >= 0 && tt[j] > a; j--) {
+            tt[j + 1] = tt[j];
+            tv[j + 1] = tv[j];
+        }
+        tt[j + 1] = a;
+        tv[j + 1] = b;
+    }
+    double us = 0, cur = 500000;
+    uint32_t last = 0;
+    for (int i = 0; i < nt && tt[i] < endtick; i++) {
+        us += (double)(tt[i] - last) * cur / div;
+        last = tt[i];
+        cur = tv[i];
+    }
+    us += (double)(endtick - last) * cur / div;
+    return (Uint32)(us / 1000);
+}
+
+static int vmidi_play(int bgm_no, int loop)
+{
+    char rel[64];
+    size_t sz = 0;
+    snprintf(rel, sizeof(rel), "MIDI/BGM%02d_GS.MID", bgm_no);
+    uint8_t *d = res_load(rel, &sz);
+    if (!d) {
+        snprintf(rel, sizeof(rel), "MIDI/BGM%02d.MID", bgm_no);
+        d = res_load(rel, &sz);
+    }
+    if (!d) {
+        fprintf(stderr, "audio: no MIDI for bgm %d\n", bgm_no);
+        return -1;
+    }
+    g_vmidi_len = smf_duration_ms(d, sz);
+    free(d);
+    g_vmidi_end = farland_ticks() + g_vmidi_len;
+    g_midi_playing = 1;
+    g_midi_loop = loop;
+    fprintf(stderr, "audio: MIDI %s\n", rel);
+    return 0;
+}
+
 /* ---------- BGM ---------- */
 int audio_play_bgm(int bgm_no, int loop)
 {
@@ -691,6 +812,8 @@ int audio_play_bgm(int bgm_no, int loop)
         SDL_UnlockMutex(g_lock);
         return 0;
     }
+    if (farland_turbo)
+        return vmidi_play(bgm_no, loop);
     if (g_offline)
         return -1;
     return midi_play(bgm_no, loop);
@@ -713,8 +836,34 @@ int audio_bgm_playing(void)
 
 void audio_update(void)
 {
-    if (g_inited)
-        midi_tick();
+    if (!g_inited)
+        return;
+    if (farland_turbo) {
+        /* no device: advance voice/sfx/CD by the virtual time elapsed since the last call, so "is it still
+         * playing" waits last as long as in real time */
+        static Uint32 last;
+        static unsigned rem; /* leftover sample-ms */
+        Uint32 now = farland_ticks();
+        Uint32 ms = now - last;
+        last = now;
+        unsigned long long fr = (unsigned long long)ms * OUT_RATE + rem;
+        rem = (unsigned)(fr % 1000);
+        int frames = (int)(fr / 1000);
+        static int16_t sink[1024 * 2];
+        while (frames > 0) {
+            int n = frames > 1024 ? 1024 : frames;
+            audio_render(sink, n);
+            frames -= n;
+        }
+        if (g_midi_playing && now >= g_vmidi_end) {
+            if (g_midi_loop && g_vmidi_len)
+                g_vmidi_end = now + g_vmidi_len;
+            else
+                g_midi_playing = 0;
+        }
+        return;
+    }
+    midi_tick();
 }
 
 static float clamp01(float v) { return v < 0 ? 0 : v > 1 ? 1 : v; }

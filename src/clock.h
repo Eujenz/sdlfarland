@@ -1,0 +1,19 @@
+/* Virtual clock (test-only TURBO mode).  Force-included into every game source by CMake, so existing
+ * SDL_GetTicks() call sites read farland_ticks() without any edits.  In normal mode this is the real
+ * SDL tick counter; in turbo mode (--turbo / FARLAND_TURBO=1) time only moves when the main loop calls
+ * farland_clock_advance(), one fixed step per frame, so games run as fast as the CPU allows while the
+ * game logic sees exactly the frame deltas of a real-time run. */
+#ifndef FARLAND_CLOCK_H
+#define FARLAND_CLOCK_H
+#include <SDL.h>
+
+extern int farland_turbo; /* 1 = fixed-step virtual time */
+#define FARLAND_TURBO_STEP_MS 16
+#define FARLAND_TURBO_PRESENT_EVERY 16 /* present one frame in K */
+
+Uint32 farland_ticks(void);
+void farland_clock_advance(Uint32 ms);
+void farland_turbo_init(int flag); /* flag from the command line; FARLAND_TURBO=1 in the env also enables */
+
+#define SDL_GetTicks farland_ticks
+#endif

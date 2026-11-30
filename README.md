@@ -70,7 +70,18 @@ farland.exe <原版安裝資料夾，例如 TGL/FS> [--cd FS_Music.CUE] [--fs2]
 --stage N                   地圖瀏覽器
 --shots DIR MS --max-ms MS  定時截圖、時間上限
 --decode-all 1|2            解碼全部劇情檔（驗證）
+--turbo (或 FARLAND_TURBO=1) 加速測試：固定步進虛擬時鐘
 ```
+
+#### Turbo 加速模式（僅測試用）
+
+`--turbo` 讓長時間 soak（一話 FS2 約 30 分鐘）以數倍到十倍速跑完，且不改變遊戲行為：
+
+- `src/clock.c/h`：虛擬時鐘。CMake 以 `-include clock.h` 對所有遊戲原始碼強制引入並 `#define SDL_GetTicks farland_ticks`，呼叫處不需修改。一般模式下 `farland_ticks()` 即真實 `SDL_GetTicks()`；turbo 時主迴圈每圈固定前進 16 ms（接近 60 Hz 的每幀 dt）。`--max-ms`、`--shots` 計的是虛擬時間。
+- 不使用 vsync，每 16 圈才實際 present 一次（`video_present`）；遊戲邏輯與繪圖運算照常每圈執行。
+- 音訊：turbo 不開裝置（`audio_init_offline`），`audio_update()` 依虛擬時間推進語音/音效/CD 混音位置，因此「語音是否仍在播放」的等待與真實時間等長；MIDI 以靜音模擬，解析 SMF 取得實際曲長，依虛擬時鐘結束或循環（`audio_bgm_playing`）。
+- 亂數：RNG 以固定種子起算（與一般模式相同），戰鬥/劇情序列可重現。
+- 已知差異：真實時間下每幀 dt 隨機器負載與 vsync（約 16.7 ms）浮動，turbo 固定 16 ms，因此 `--max-ms` 截止點的 pc 可能與即時跑略有不同；事件、戰鬥勝敗順序一致。
 
 ## 結構
 

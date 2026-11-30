@@ -2,6 +2,7 @@
 
 #include <stdlib.h>
 
+#include "clock.h"
 #include "res.h"
 
 static SDL_Window *g_window;
@@ -17,7 +18,9 @@ int video_init(const char *title, int scale)
                                 SCREEN_W * scale, SCREEN_H * scale, SDL_WINDOW_RESIZABLE);
     if (!g_window)
         return -1;
-    g_renderer = SDL_CreateRenderer(g_window, -1, SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC);
+    /* turbo (test) mode: no vsync wait */
+    g_renderer = SDL_CreateRenderer(g_window, -1,
+                                    SDL_RENDERER_ACCELERATED | (farland_turbo ? 0 : SDL_RENDERER_PRESENTVSYNC));
     if (!g_renderer)
         g_renderer = SDL_CreateRenderer(g_window, -1, 0);
     if (!g_renderer)
@@ -104,6 +107,12 @@ SDL_Surface *video_to_argb(SDL_Surface *src, int key)
 
 void video_present(int brightness)
 {
+    if (farland_turbo) {
+        /* render one frame in K: GPU work is the slow part and nobody watches the screen */
+        static unsigned n;
+        if (n++ % FARLAND_TURBO_PRESENT_EVERY)
+            return;
+    }
     if (brightness < 0)
         brightness = 0;
     if (brightness > 256)
