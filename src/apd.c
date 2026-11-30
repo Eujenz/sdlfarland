@@ -31,12 +31,33 @@ static void apd_free(Apd *a)
     free(a);
 }
 
-/* Parse one anim's script text into ops. Tokens (separated by whitespace or
- * line breaks; FS2 often puts several on one line):
- * Sn | Pa[-b][,c[-d]...] | Mx,y   (Nn, @name and modifiers are ignored) */
-static int parse_script(const char *txt, int len, ApdOp *out, int cap)
+/* Anim directory of the file being loaded (for '@name' includes, FS.EXE 0x42eb58: the included anim's script is
+ * compiled in place; the lookup only finds anims that come later in the file). */
+typedef struct {
+    const uint8_t *buf;
+    size_t text_off, anim_off;
+    int nanims;
+} ApdSrc;
+
+static int src_find(const ApdSrc *sc, const char *nm, int nlen, const char **txt, int *len)
 {
-    int n = 0;
+    for (int k = 0; k < sc->nanims; k++) {
+        const uint8_t *q = sc->buf + sc->anim_off + 36 * (size_t)k;
+        if (strncmp((const char *)q, nm, 32) == 0 && strlen(nm) == (size_t)nlen && q[nlen] == 0) {
+            *txt = (const char *)sc->buf + sc->text_off + rd16(q + 32);
+            *len = (int)rd16(q + 34);
+            return k;
+        }
+    }
+    return -1;
+}
+
+/* Parse one anim's script text into ops. Tokens (separated by whitespace or line breaks; FS2 often puts several on
+ * one line): Sn | Pa[-b][,c[-d]...] | Mx,y | Nn | @name. Pattern lists may carry modifiers in front of a number
+ * (A(n) B(n) C D H V, "(n)": tags and second parameters, 0x42dd21) which do not change the pattern list. */
+static int parse_script(const ApdSrc *sc, const char *txt, int len, ApdOp *out, int cap, int n, int depth, int *delay,
+                        int *pending)
+{
     int i = 0;
     while (i < len) {
         if (txt[i] == '\0')
@@ -53,33 +74,74 @@ static int parse_script(const char *txt, int len, ApdOp *out, int cap)
             continue;
         char c = (char)toupper((unsigned char)line[0]);
         if (c == 'S') {
+            int d = atoi(line + 1);
+            *delay = d > 0 ? d : 200;
             if (n < cap)
                 out[n++] = (ApdOp){APD_OP_DELAY, (int16_t)atoi(line + 1), 0};
+        } else if (c == 'N') {
+            if (n < cap)
+                out[n++] = (ApdOp){APD_OP_PAD, (int16_t)atoi(line + 1), 0};
+        } else if (c == '@') {
+            if (depth < 4 && sc) {
+                char nm[40];
+                int k = 0;
+                while (line[1 + k] && line[1 + k] != ',' && k < 39) {
+                    nm[k] = line[1 + k];
+                    k++;
+                }
+                nm[k] = 0;
+                const char *t2;
+                int l2;
+                if (k > 0 && src_find(sc, nm, k, &t2, &l2) >= 0) {
+                    int d2 = 200, p2 = 0;
+                    n = parse_script(sc, t2, l2, out, cap, n, depth + 1, &d2, &p2);
+                    if (p2 > 0 && n < cap) /* an included script ends its last step */
+                        out[n++] = (ApdOp){APD_OP_MOVE, 0, 0};
+                    if (n < cap)
+                        out[n++] = (ApdOp){APD_OP_DELAY, (int16_t)*delay, 0};
+                }
+            }
         } else if (c == 'M') {
             int dx = 0, dy = 0;
             sscanf(line + 1, "%d,%d", &dx, &dy);
             if (n < cap)
                 out[n++] = (ApdOp){APD_OP_MOVE, (int16_t)dx, (int16_t)dy};
+            *pending = 0;
         } else if (c == 'P') {
-            char *p = line + 1;
+            const char *p = line + 1;
+            long prev = -1;
+            int range = 0;
             while (*p) {
-                char *end;
-                long a0 = strtol(p, &end, 10);
-                if (end == p)
-                    break;
-                long a1 = a0;
-                p = end;
-                if (*p == '-') {
-                    a1 = strtol(p + 1, &end, 10);
-                    p = end;
-                }
-                for (long k = a0; a0 <= a1 ? k <= a1 : k >= a1; k += (a0 <= a1 ? 1 : -1))
-                    if (n < cap)
-                        out[n++] = (ApdOp){APD_OP_PATTERN, (int16_t)k, 0};
-                if (*p == ',')
+                if (*p == ',') {
+                    range = 0;
                     p++;
-                else
-                    break;
+                } else if (*p == '-') {
+                    range = 1;
+                    p++;
+                } else if ((*p >= '0' && *p <= '9')) {
+                    char *end;
+                    long v = strtol(p, &end, 10);
+                    p = end;
+                    long from = range && prev >= 0 ? (v >= prev ? prev + 1 : prev - 1) : v;
+                    int stp = from <= v ? 1 : -1;
+                    for (long k = from;; k += stp) {
+                        if (n < cap) {
+                            out[n++] = (ApdOp){APD_OP_PATTERN, (int16_t)k, 0};
+                            (*pending)++;
+                        }
+                        if (k == v)
+                            break;
+                    }
+                    prev = v;
+                    range = 0;
+                } else if (*p == '(') { /* "(n)" second parameter */
+                    while (*p && *p != ')')
+                        p++;
+                    if (*p)
+                        p++;
+                } else {
+                    p++; /* modifier letters A B C D H V */
+                }
             }
         }
     }
@@ -98,10 +160,12 @@ static int compile_anim(ApdAnim *an, const ApdOp *ops, int nops)
     an->steps = malloc(sizeof(ApdStep) * (size_t)cap_s);
     if (!an->entries || !an->steps)
         return -1;
-    int delay = 200, ne = 0, ns = 0, step_first = 0;
+    int delay = 200, ne = 0, ns = 0, step_first = 0, padn = 0;
     for (int k = 0; k < nops; k++) {
         const ApdOp *o = &ops[k];
-        if (o->op == APD_OP_DELAY) {
+        if (o->op == APD_OP_PAD) {
+            padn = o->a;
+        } else if (o->op == APD_OP_DELAY) {
             delay = o->a > 0 ? o->a : 200;
         } else if (o->op == APD_OP_PATTERN) {
             if (ne < cap_e)
@@ -112,6 +176,10 @@ static int compile_anim(ApdAnim *an, const ApdOp *ops, int nops)
                 for (int e = 0; e < prev->count && ne < cap_e; e++)
                     an->entries[ne++] = an->entries[prev->first + e];
             }
+            /* Nn: pad the step to n entries by cycling its entries (0x42e350) */
+            for (int c0 = ne - step_first, j = 0; c0 > 0 && ne - step_first < padn && ne < cap_e; j++)
+                an->entries[ne++] = an->entries[step_first + j % c0];
+            padn = 0;
             if (ns < cap_s) {
                 ApdStep *st = &an->steps[ns++];
                 st->first = step_first;
@@ -125,6 +193,8 @@ static int compile_anim(ApdAnim *an, const ApdOp *ops, int nops)
             step_first = ne;
         }
     }
+    for (int c0 = ne - step_first, j = 0; c0 > 0 && ne - step_first < padn && ne < cap_e; j++)
+        an->entries[ne++] = an->entries[step_first + j % c0];
     if (ne > step_first && ns < cap_s) {
         ApdStep *st = &an->steps[ns++];
         st->first = step_first;
@@ -219,7 +289,9 @@ static Apd *apd_load(const char *name)
         int start = rd16(q + 32), len = rd16(q + 34);
         if (text_off + (size_t)start + (size_t)len > sz)
             len = 0;
-        int nops = parse_script((const char *)buf + text_off + start, len, ops, 4096);
+        ApdSrc sc = {buf, text_off, anim_off, a->nanims};
+        int dl = 200, pend = 0;
+        int nops = parse_script(&sc, (const char *)buf + text_off + start, len, ops, 4096, 0, 0, &dl, &pend);
         if (compile_anim(an, ops, nops) != 0) {
             free(ops);
             goto fail;

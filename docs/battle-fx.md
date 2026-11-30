@@ -139,8 +139,7 @@ That is: a 30 ms first step, a hop up 16 px over two 4-frame sub-steps, then bac
 ### 2.2 Composing a multi-digit number
 
 - A digit cell is **16 px wide** for every digit (all 10 digit blocks use the same 16 px cell, confirmed from the frame rects). So the advance between digits is 16 px (likely).
-- The anchor is centred per digit (`ox = -8`). For an `n`-digit number, the natural composition is to draw digit `i` (left to right) at `x = pos.x + (i - (n-1)/2) * 16`, which centres the whole number on `pos.x` (guess; the engine code that places the digits was not traced).
-- Digit order, sign and any `+`/`-` glyph: no sign or minus glyph was found in the `POP_*` anims. A separate sprite or a colour change would be needed for those (guess).
+- **Confirmed (FS1 0x402cf6..0x402edd, H):** the value is `v = result value`; `v > 0` (damage) uses the anim prefix string at 0x44d0d0 (`B_`, i.e. `B_POP_d`), `v <= 0` (heal) negates it and uses the empty prefix (`POP_d`). At most 3 digits, least significant first: digit `i` is at screen x + 8 - 16 i (so the number is right-aligned on the unit, not centred), y = unit screen y - 0x40 (0x415528 + 0x402dc8); higher digits are skipped once the remaining quotient is 0. There is **no sign or minus glyph**: damage versus heal is only the `B_` prefix anims. The port (`add_num_pop`) does exactly this.
 - Each digit is played with its own `POP_d` anim, so digits in one number may hop at the same time (likely).
 
 ### 2.3 Popup texts
@@ -189,7 +188,7 @@ Reading the table:
 - **Level-up**: variant C (`LEVEL_UP`, front facing only).
 - **Damage**: variant A (`*_DAMAGE`, `S/DAMAGE`, `A/DAMAGE`).
 - **Defense**: variant A (`DEFENSE`). The `F./B.` pairs are the usual facing pairs.
-- **Death**: `DEAD` in CHAR_00A (`F.DEAD`, `B.DEAD`) and in variant Z for CHAR_34 and CHAR_51. CHAR_02 and CHAR_06 have **no** `DEAD` anim; death for those races is probably handled by a damage anim (guess).
+- **Death**: `DEAD` in CHAR_00A (`F.DEAD`, `B.DEAD`) and in variant Z for CHAR_34 and CHAR_51. CHAR_02 and CHAR_06 have **no** `DEAD` anim; confirmed (0x4244a4 state anim table, section 7.2): a dead unit (state 1) plays `DOWN_DAMAGE` and stays on its last pattern (H).
 
 ### 3.2 ATTACK1..ATTACK6 and weapon classes
 
@@ -205,9 +204,9 @@ Reading the table:
 | 4 | 7 | 0: 7 |
 | 5 | 5 | 0: 3, 2 arc: 2 |
 
-- **Likely (guess)**: `ATTACKn` is the weapon attack group `n-1` (0..5 -> ATTACK1..ATTACK6). The table also shows that group and weapon class are not one-to-one: group 0 holds both melee and bow items. The same group therefore may have a different motion depending on the weapon.
-- **Bows**: the bow pose is `BOW` in variant V, present only in CHAR_00V and CHAR_02V. This is consistent with bow users having a separate anim (likely). CHAR_06 has no BOW anim, so a bow user of that race would have to use something else (guess).
-- **Arc and line weapons** (classes 1 and 2) have no dedicated anim name. Their attacks may be shown by the same ATTACK group with a different effect script (guess).
+- **Confirmed (FS1 0x4295e4, H; see 7.1):** `ATTACKn` has `n = ITEM+0x30` (0 -> 1, so groups 0 and 1 both play ATTACK1; group k plays ATTACKk), 6 for a charged unit (+0x64 == 1); weapon class 3 (bow) takes ATTACK1 / 2 from 0x429731 (flat or blocked arc). The old guess "n = group + 1" was wrong. Group and class are not one-to-one (group 0 holds melee and bow items).
+- **Bows**: `BOW` (variant V) is only the dialogue pose; in battle a bow user plays ATTACK1 / ATTACK2 on CHAR_xxB (0x429731) plus a missile sprite (confirmed, see 7.1).
+- **Arc and line weapons** (classes 1 and 2) have no dedicated presentation: 0x4295e4 only tests class 3 (bow); every other class plays ATTACK<group> (confirmed, H). The class only changes the target area.
 
 ---
 
@@ -257,9 +256,9 @@ The bitfield at 0x34 (learner mask) and the range/area fields are confirmed in t
 ## 5. Open questions
 
 1. Which sound plays for melee swings (`SWING.WAV`) and bow shots: needs the battle code path that calls the sound, not traced here.
-2. Whether `ATTACKn` is selected by the weapon's 0x30 group (guess), and what the arc and line weapons play.
-3. Whether the digit composition (16 px advance, centred) matches the engine; the placement code was not traced.
-4. Death for CHAR_02 and CHAR_06 (no `DEAD` anim).
+2. RESOLVED: `ATTACKn` = weapon group (0 -> 1), 6 when charged; arc / line weapons play the same ATTACK<group>.
+3. RESOLVED: right-aligned, 16 px advance, units digit at x + 8 (0x402dc8).
+4. RESOLVED: `DOWN_DAMAGE` (state anim).
 5. Meaning of the `S.` prefix in CHAR_51A and CHAR_51B.
 6. Which RACE.DAT entries use each CHAR_xx sprite set.
 7. The 8 unused frames in each digit block (`16d+8 .. 16d+15`).

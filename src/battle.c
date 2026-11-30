@@ -293,12 +293,39 @@ static int apd_anim_text(const uint8_t *buf, size_t sz, const char *anim, const 
  * script ("P22-A(10)24": FS.EXE compiler 0x42dd21 stores the tag per entry, the
  * attack code 0x432f24 lists them). t = start time (ms) of the tagged entry. */
 typedef struct {
-    int n, t[16], tag[16];
+    int n, t[32], tag[32];
 } HitList;
+
+/* the step being collected: entries (tag, delay); M closes it, Nn pads it by cycling (0x42e350) */
+typedef struct {
+    int n, tag[256], delay[256], pad;
+} HStep;
+
+static void hstep_flush(HitList *h, HStep *st, int *t)
+{
+    int c0 = st->n;
+    for (int j = 0; c0 > 0 && st->n < st->pad && st->n < 256; j++) {
+        st->tag[st->n] = st->tag[j % c0];
+        st->delay[st->n] = st->delay[j % c0];
+        st->n++;
+    }
+    for (int k = 0; k < st->n; k++) {
+        if (st->tag[k] && h->n < 32) {
+            h->t[h->n] = *t;
+            h->tag[h->n] = st->tag[k];
+            h->n++;
+        }
+        *t += st->delay[k];
+    }
+}
 
 static void script_hits(const uint8_t *buf, size_t sz, const char *txt, int len, HitList *h, int *t, int *delay,
                         int depth)
 {
+    HStep st, last;
+    int have_last = 0;
+    st.n = 0;
+    st.pad = 0;
     int i = 0;
     while (i < len && txt[i]) {
         while (i < len && (unsigned char)txt[i] <= ' ')
@@ -315,6 +342,19 @@ static void script_hits(const uint8_t *buf, size_t sz, const char *txt, int len,
         char c = (char)toupper((unsigned char)tok[0]);
         if (c == 'S') {
             *delay = atoi(tok + 1) > 0 ? atoi(tok + 1) : 200;
+        } else if (c == 'N') {
+            st.pad = atoi(tok + 1);
+        } else if (c == 'M') {
+            if (st.n == 0 && have_last) { /* an M without entries repeats the previous step (0x42e350) */
+                int pd = st.pad;
+                st = last;
+                st.pad = pd;
+            }
+            hstep_flush(h, &st, t);
+            last = st;
+            have_last = 1;
+            st.n = 0;
+            st.pad = 0;
         } else if (c == '@' && depth < 4) {
             char nm[40];
             int k = 0;
@@ -325,8 +365,11 @@ static void script_hits(const uint8_t *buf, size_t sz, const char *txt, int len,
             nm[k] = 0;
             const char *t2;
             int l2;
-            if (apd_anim_text(buf, sz, nm, &t2, &l2) == 0)
-                script_hits(buf, sz, t2, l2, h, t, delay, depth + 1);
+            if (apd_anim_text(buf, sz, nm, &t2, &l2) == 0) {
+                int d2 = 200, keep = *delay;
+                script_hits(buf, sz, t2, l2, h, t, &d2, depth + 1);
+                *delay = keep;
+            }
         } else if (c == 'P') {
             const char *p = tok + 1;
             int prev = -1, range = 0, tag = 0;
@@ -346,6 +389,11 @@ static void script_hits(const uint8_t *buf, size_t sz, const char *txt, int len,
                         if (*p)
                             p++;
                     }
+                } else if (*p == '(') {
+                    while (*p && *p != ')')
+                        p++;
+                    if (*p)
+                        p++;
                 } else if (*p >= '0' && *p <= '9') {
                     int n = atoi(p);
                     while (*p >= '0' && *p <= '9')
@@ -353,12 +401,11 @@ static void script_hits(const uint8_t *buf, size_t sz, const char *txt, int len,
                     int from = range && prev >= 0 ? (n >= prev ? prev + 1 : prev - 1) : n;
                     int step = from <= n ? 1 : -1;
                     for (int k = from;; k += step) {
-                        if (k == n && tag && h->n < 16) {
-                            h->t[h->n] = *t;
-                            h->tag[h->n] = tag;
-                            h->n++;
+                        if (st.n < 256) {
+                            st.tag[st.n] = k == n ? tag : 0;
+                            st.delay[st.n] = *delay;
+                            st.n++;
                         }
-                        *t += *delay;
                         if (k == n)
                             break;
                     }
@@ -371,6 +418,7 @@ static void script_hits(const uint8_t *buf, size_t sz, const char *txt, int len,
             }
         }
     }
+    hstep_flush(h, &st, t); /* an included script ends its last step */
 }
 
 /* Impact list of the anim `base` (with the unit's F./B. prefix) on the unit's sprite;
@@ -3332,6 +3380,13 @@ void battle_draw(Game *g, SDL_Surface *dst, Uint32 now)
                 seq = g_act_seq;
                 k = 0;
                 last = now - 100;
+            }
+            if (SDL_getenv("FARLAND_ATKOFF") && b->act.u && b->act.u->anim.anim >= 0) { /* test aid */
+                int ox, oy;
+                apd_player_offset(&b->act.u->anim, now, &ox, &oy);
+                fprintf(stderr, "atkoff #%d unit %d %s step %d off %d,%d fin %d t=%d\n", g_act_seq, b->act.u->id,
+                        b->act.u->apd->anims[b->act.u->anim.anim].name, b->act.u->anim.step, ox, oy,
+                        b->act.u->anim.finished, (int)(now - b->act.t));
             }
             if (now - last >= 100) {
                 char path[256];
