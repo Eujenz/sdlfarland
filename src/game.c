@@ -155,11 +155,13 @@ int game_init(Game *g, int game_no)
     g->game = game_no;
     g->gold = 200;
     g->brightness = g->fade_from = g->fade_to = 0;
-    palfx_on = game_no == 2;
-    if (palfx_on) {
+    palfx_on = 1; /* both games: the facing phase dims the map palette (FS1 0x4180ff), FS2 also fades */
+    if (game_no == 2) {
         /* FS2: the fades are palette operations (palfx.h); the screen starts black as brightness 0 did */
         g->brightness = g->fade_from = g->fade_to = 256;
         palfx_reset(1);
+    } else {
+        palfx_reset(0); /* FS1 never fades through the palette: every entry shows its master colour */
     }
     g->ui = SDL_CreateRGBSurfaceWithFormat(0, SCREEN_W, SCREEN_H, 32, SDL_PIXELFORMAT_ARGB8888);
     SDL_FillRect(g->ui, NULL, 0);

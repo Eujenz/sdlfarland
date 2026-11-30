@@ -12,14 +12,21 @@ typedef struct {
     int scroll_x, scroll_y;
     int script_mode; /* use 'v' sprite variants for named units */
     Apd *system;     /* SPRITE/SYSTEM.APD: shadows, status overlays, cursor */
-    /* battle overlays: per-tile highlight colour (0 none, ARGB otherwise) */
+    /* battle overlays: per-tile highlight kind (HL_*, 0 none) */
     uint32_t *hl;     /* map->n * map->n */
     int cursor_x, cursor_y, cursor_on;
+    int hl_phase;     /* colour rotation of the highlight palette entries (apd_hl_cycle) */
+    Uint32 hl_last;   /* time of the last rotation step */
 } Field;
+
+/* Highlight kinds = the SYSTEM.APD anim drawn on the tile (FS.EXE 0x4013f8): the stippled diamond "ENEMY" (pattern 20,
+ * reds: attackable hostile tile / hostile spell range) or "FRIEND" (pattern 19, blues: reachable tile / allied spell
+ * range). The colours come from the palette entries 0x5a..0x69 which the original cycles (apd_hl_cycle). */
+enum { HL_NONE = 0, HL_FRIEND = 1, HL_ENEMY = 2 };
 
 /* Highlights (battle range display). */
 void field_hl_clear(Field *f);
-void field_hl_set(Field *f, int x, int y, uint32_t argb);
+void field_hl_set(Field *f, int x, int y, uint32_t kind);
 /* Tile under screen point (sx,sy); returns 0 if none. */
 int field_pick_tile(Field *f, int sx, int sy, int *x, int *y);
 /* Screen position of a unit's feet (incl. walk offset). */

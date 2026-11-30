@@ -259,6 +259,9 @@ loads its own images.
     lighthouse scene fades in graded), 53 (EVENT16 begin: the map washes to half white, units and UI at 40 %, then
     FADE_IN 4 eases back), 22 (EVENT15 begin: white-out), 25 (EVENT07 roof_fall: warm fade-in from black), 7 (EVENT01
     gohome), 45 (EVENT12 church_day), 38 (EVENT10 details), 14 (EVENT17 begin: dithered fade-in). Screenshots: `out/fx_shots2/`.
-    Nothing is approximate any more except: the battle overlays (tile highlights, cursor) are alpha-blended in 32-bit and
-    not part of the palette model (the palette state is reset to the master during battles), and the sprites of
-    ids >= 4000 / the faces share the character range assumption from the loaders listed above.
+    The battle overlays are now the original's: the tile highlights and the cursor are SYSTEM.APD stipple patterns whose
+    colours are palette entries 0x5a..0x69 (dest 0xd0..0xdf) rotated by the engine, and the facing phase dims the map range
+    to 80 % (docs/battle.md "Battle overlays and battle palette"). The palette state is still reset to the master at battle
+    start (the map load calls 0x408df0 with speed 0, 0x4299f0 / 0x4280fd). Nothing is approximate any more except: the
+    sprites of ids >= 4000 / the faces share the character range assumption from the loaders listed above, and the map
+    weather (rain / lightning flash palette effects of battle maps, 0x46e324, 0x421302..0x4221xx) is not ported.

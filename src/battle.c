@@ -14,9 +14,11 @@
 #include "ui_strings.h"
 #include "video.h"
 
-#define HL_MOVE 0x603060FFu
-#define HL_TARGET 0x70FF3030u
-#define HL_CAST 0x5060FF60u
+/* SYSTEM.APD tile markers (field.h): FRIEND = reachable tile / allied spell target tile, ENEMY = hostile target or
+ * hostile spell range tile (FS.EXE 0x4013f8; the spell side word MAGIC+0x30 == 1 marks the range FRIEND) */
+#define HL_MOVE HL_FRIEND
+#define HL_TARGET HL_ENEMY
+#define HL_CAST HL_FRIEND
 
 static Unit *unit_at(Stage *st, int x, int y)
 {
@@ -176,6 +178,7 @@ static void start_action(Game *g, Unit *u, const char *dirs, int ndirs, int acti
 }
 
 static void open_menu(Game *g, Unit *u);
+static void begin_targeting(Game *g, int action);
 
 static void finish_action(Game *g, Uint32 now)
 {
@@ -2517,6 +2520,25 @@ static void begin_player_phase(Game *g, Uint32 now)
     }
     b->state = BS_PLAYER;
     f->cursor_on = !b->auto_party;
+    /* test aid: FARLAND_SHOW_RANGE=1 move/attack reach, 2 facing, 3 weapon targets, >=100 spell (value-100) targets,
+     * shown for the first party unit at the start of each player phase (screenshots of the overlays) */
+    if (p && SDL_getenv("FARLAND_SHOW_RANGE")) {
+        int v = atoi(SDL_getenv("FARLAND_SHOW_RANGE"));
+        b->sel = p;
+        b->sel_ox = p->x;
+        b->sel_oy = p->y;
+        if (v == 1) {
+            show_range(g, p);
+            b->state = BS_RANGE;
+        } else if (v == 2) {
+            f->cursor_on = 0;
+            b->state = BS_FACING;
+        } else if (v == 3) {
+            begin_targeting(g, 0);
+        } else if (v >= 100) {
+            begin_targeting(g, v - 100);
+        }
+    }
     game_save(g, 31); /* per-turn autosave */
     char m[48];
     snprintf(m, sizeof(m), UI_TURN_FMT, b->turn);
@@ -2685,7 +2707,7 @@ static void begin_targeting(Game *g, int action)
         for (int y = 0; y < n; y++)
             for (int x = 0; x < n; x++)
                 if (spell_castable(f->map, u, action, x, y))
-                    field_hl_set(f, x, y, HL_CAST);
+                    field_hl_set(f, x, y, magic_w(action, 0x30) == 1 ? HL_FRIEND : HL_ENEMY);
     }
     f->cursor_on = 1;
     f->cursor_x = u->x;
@@ -3071,6 +3093,12 @@ void battle_update(Game *g, Uint32 now)
 {
     Battle *b = &g->battle;
     Field *f = &g->field;
+    /* Phase 2 (choose the facing, FS.EXE 0x41f353 / FS1 0x4180ff): the map palette entries 0x20..0x90 drop to 80 %
+     * at once (units 0x90..0xd0 and the UI stay); leaving the phase (0x41dae5 / 0x41f4ed) restores 100 %. */
+    if (palfx_on && (b->state == BS_FACING) != b->dimmed) {
+        b->dimmed = b->state == BS_FACING;
+        palfx_set_all(0x20, 0x70, b->dimmed ? palfx_op_scale(80, 80, 80) : palfx_op_master(), 0, now);
+    }
     /* expire pops */
     int w = 0;
     for (int k = 0; k < b->npops; k++)

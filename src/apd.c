@@ -293,6 +293,31 @@ void apd_regrade(Apd *a, const PalSpec *sp)
         }
 }
 
+void apd_hl_cycle(Apd *a, int phase)
+{
+    enum { FIRST = 0x5a, N = 16 };
+    if (!a || a->nsheets < 1 || !a->sheets[0] || a->ps[0].n < FIRST + N)
+        return;
+    PalSurf *ps = &a->ps[0];
+    if (!a->cyc_init) {
+        memcpy(a->cyc_base, ps->orig + FIRST, sizeof(a->cyc_base));
+        a->cyc_init = 1;
+        a->cyc_phase = 0;
+    }
+    phase &= 7;
+    if (phase == a->cyc_phase)
+        return;
+    a->cyc_phase = phase;
+    SDL_Color rot[N];
+    for (int i = 0; i < N; i++)
+        rot[i] = a->cyc_base[(i & 8) | ((i - phase) & 7)];
+    memcpy(ps->orig + FIRST, rot, sizeof(rot));
+    if (palfx_on)
+        ps->serial = 0; /* the next apd_regrade grades the rotated master colours */
+    else
+        SDL_SetPaletteColors(a->sheets[0]->format->palette, rot, FIRST, N);
+}
+
 /* 0x45fac0: dissolve masks, one 4x4 bit word per level (level 8 draws nothing) */
 static const uint16_t DITHER[9] = {0x0000, 0x8020, 0xa0a0, 0xa4a4, 0xa5a5, 0xadad, 0xafaf, 0xefbf, 0xffff};
 
