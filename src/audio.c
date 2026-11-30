@@ -62,12 +62,29 @@ static void sample_free(Sample *s)
 static uint32_t rd32(const uint8_t *p) { return p[0] | p[1] << 8 | p[2] << 16 | (uint32_t)p[3] << 24; }
 static uint16_t rd16(const uint8_t *p) { return (uint16_t)(p[0] | p[1] << 8); }
 
+/* Missing files are reported once per name: gameplay code replays the same
+ * SFX on every hit, and some names (e.g. WAVE/SWING.WAV) exist only in the
+ * other game's data folder. */
+static void warn_missing_once(const char *relpath)
+{
+    static char seen[32][128];
+    static int nseen;
+    for (int i = 0; i < nseen; i++)
+        if (!strcmp(seen[i], relpath))
+            return;
+    if (nseen < 32) {
+        snprintf(seen[nseen], sizeof(seen[nseen]), "%s", relpath);
+        nseen++;
+    }
+    fprintf(stderr, "audio: cannot load %s\n", relpath);
+}
+
 static Sample *sample_load(const char *relpath)
 {
     size_t sz;
     uint8_t *b = res_load(relpath, &sz);
     if (!b) {
-        fprintf(stderr, "audio: cannot load %s\n", relpath);
+        warn_missing_once(relpath);
         return NULL;
     }
     Sample *s = NULL;
