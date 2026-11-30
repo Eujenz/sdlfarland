@@ -137,6 +137,13 @@ static Unit *unit_of(Game *g, int id)
     return g->have_field ? field_unit(&g->field, id) : NULL;
 }
 
+/* FS2 [0x4810a4]: the unit a beatNN / afterNN hook is about (set per result at 0x403d6f). SYS 41, 42 and
+ * 46 act on it, not on "the unit with the generic id" (EVENT16 beat25 revives Eruvis, not an id-8 unit). */
+static Unit *hook_unit(Game *g)
+{
+    return g->have_field ? g->hook_target : NULL;
+}
+
 static void play_sfx(const char *name)
 {
     char path[64];
@@ -540,7 +547,7 @@ void fs2_sys(Game *g, const Inst *in, Uint32 now)
         }
         break;
     case 41: { /* the generic unit becomes a copy of the acting party unit (race, state, stats; EVENT11 after24) */
-        Unit *d = unit_of(g, generic_id()), *src = g->battle.act.u;
+        Unit *d = hook_unit(g), *src = g->battle.act.u;
         if (!d || !src || src->mode != 0)
             break;
         d->race = src->race;
@@ -560,7 +567,7 @@ void fs2_sys(Game *g, const Inst *in, Uint32 now)
         break;
     }
     case 42: { /* the generic unit goes back to its own race 64 (EVENT11 beat24) */
-        Unit *d = unit_of(g, generic_id());
+        Unit *d = hook_unit(g);
         if (d) {
             d->race = 64;
             unit_set_variant(f, d, 'A', now);
@@ -573,7 +580,7 @@ void fs2_sys(Game *g, const Inst *in, Uint32 now)
             break;
         g->flag_eq = g->battle.act.u == u;
         if (!g->flag_eq) {
-            Unit *d = unit_of(g, generic_id());
+            Unit *d = hook_unit(g);
             if (d) {
                 d->hp = 1;
                 d->state = ST_OK;

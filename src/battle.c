@@ -1721,6 +1721,7 @@ static void act_update(Game *g, Uint32 now)
                 continue;
             char label[16];
             snprintf(label, sizeof(label), "%s%02d", t->hp <= 0 ? "beat" : "after", t->id);
+            g->hook_target = t;
             if (game_hook(g, label))
                 return;
         }
@@ -2434,6 +2435,13 @@ static void begin_player_phase(Game *g, Uint32 now)
          * every few turns once the fight has dragged on. */
         for (int k = 0; k < PARTY_SLOTS; k++) {
             Unit *u = &f->stage.units[k];
+            /* EV16 beat25: only unit 2 may deal the boss' killing blow (anyone else's revives it, SYS 46
+             * 0x41477c); the soak AI never casts revive, so a fallen unit 2 would make the fight
+             * unwinnable. A human would revive it. */
+            if (u->used && u->mode == 0 && u->hp <= 0 && u->state == ST_DEAD && u->id <= 9) {
+                u->hp = u->maxhp;
+                u->state = ST_OK;
+            }
             if (!u->used || u->mode != 0 || u->hp <= 0 || u->level >= 99)
                 continue;
             for (int i = 0; i < 2; i++) {
