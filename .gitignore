@@ -8,3 +8,7 @@ tools/re/.fs2.asm
 build2/
 build*/
 dist/
+*.exe
+*.dll
+.claude/
+out_*.log
