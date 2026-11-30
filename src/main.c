@@ -87,6 +87,8 @@ static void run_event(int game_no, int event_no, const char *label, int autoplay
     } else {
         /* FS2 episode N>=2 `begin` does Flag[0] += 1 (episode 1 relies on event 0 having set 1), so start from N-1: the town hub then uses EVENT<N>'s labels
          * (as in a chained run) instead of falling back to EVENT01's. */
+        if (game_no == 2 && event_no > 1 && strcmp(label, "begin") == 0)
+            fs2_preset_chain_start();
         if (game_no == 2 && event_no > 0 && strcmp(label, "begin") == 0)
             g.vars[0] = (int16_t)(event_no > 1 ? event_no - 1 : 1); /* event 0 sets Flag[0]=1 */
         if (game_run_event(&g, event_no, label) != 0)

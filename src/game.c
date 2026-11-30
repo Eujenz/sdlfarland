@@ -602,6 +602,10 @@ static void run(Game *g, Uint32 now)
             break;
         case OP_AUTOSAVE:
             game_save(g, 30);
+            /* FS2 battle intro scenes without op 1D (EVENT05/11/15/17 `OBJECTIVE; AUTOSAVE; END`): the END
+             * after the autosave enters the field battle instead of returning to the town hub */
+            if (g->game == 2 && g->chain && g->have_field && !g->resume_battle)
+                g->resume_battle = 1;
             break;
         case OP_PLAYER_PHASE:
             /* 0x40daca: refill, reset flags, start the battle */
@@ -923,7 +927,7 @@ void game_update(Game *g, Uint32 now)
     if (g->wait == WAIT_CLICK) {
         if (g->fast)
             game_click(g);
-        else if (g->autoplay && now - g->click_since > (Uint32)(audio_voice_playing() ? 2500 : 800))
+        else if (g->autoplay && now - g->click_since > (Uint32)(audio_voice_playing() ? (g->game == 2 ? 1500 : 2500) : 800))
             game_click(g);
     }
     /* (4) waits */

@@ -16,6 +16,7 @@ void fs2_sys(struct Game *g, const Inst *in, Uint32 now);
 int fs2_op(struct Game *g, const Inst *in, Uint32 now);
 /* Town-map mode (op 36): input, update, draw while active. */
 int fs2_town_active(const struct Game *g);
+void fs2_preset_chain_start(void); /* test harness: state a chained run has entering episode N>=2 */
 int fs2_town_event(struct Game *g, const SDL_Event *e);
 void fs2_town_update(struct Game *g, Uint32 now);
 void fs2_town_draw(struct Game *g, SDL_Surface *dst, Uint32 now);
