@@ -2007,6 +2007,29 @@ static int att_value(const Unit *t, int dmg)
     return v;
 }
 
+/* Harness only: SYS 46 told us `t` can only be finished by one specific party unit. */
+static const Unit *auto_req_killer(const Game *g, const Unit *t)
+{
+    for (int i = 0; i < g->req_n; i++)
+        if (g->req_tgt[i] == t && t->used && t->hp > 0)
+            return g->req_killer[i];
+    return NULL;
+}
+
+/* att_value that honours required killers: others never touch such a boss, the killer favours it. */
+static int auto_att_value(const Game *g, const Unit *u, const Unit *t, int dmg)
+{
+    int v = att_value(t, dmg);
+    const Unit *k = auto_req_killer(g, t);
+    if (!k || v <= 0)
+        return v;
+    if (k == u)
+        return v + 300;
+    /* others may chip it, but never into the killer's reach (the boss may out-heal a lone killer) */
+    int kd = estimate_damage(k, t, 0);
+    return dmg >= t->hp - kd ? 0 : v;
+}
+
 static int is_heal_spell(int m) { return m == 22 || m == 32 || m == 40 || m == 47; }
 
 /* value of a support action on an ally (0 = useless) */
@@ -2079,7 +2102,7 @@ static int auto_best_spell(Game *g, Unit *u, int x, int y, int *out_m, int *out_
                 if (offense) {
                     int d = estimate_damage(u, t[q], m);
                     if (units_hostile(u, t[q]))
-                        score += att_value(t[q], d);
+                        score += auto_att_value(g, u, t[q], d);
                     else
                         score -= 3 * (d < t[q]->hp ? d : t[q]->hp) / 2;
                 } else {
@@ -2278,7 +2301,9 @@ static void auto_party_plan(Game *g, Unit *u, AiPlan *p)
                 Unit *t[MAX_TARGETS];
                 int nt = weapon_targets_from(f->map, &f->stage, u, x, y, t, MAX_TARGETS);
                 for (int k = 0; k < nt; k++) {
-                    int v = att_value(t[k], estimate_damage(u, t[k], 0)) + 1;
+                    int v = auto_att_value(g, u, t[k], estimate_damage(u, t[k], 0)) + 1;
+                    if (auto_req_killer(g, t[k]) && !auto_att_value(g, u, t[k], estimate_damage(u, t[k], 0)))
+                        v = 0; /* required killer: this blow would finish it (or it is not ours to hit) */
                     if (v > av) {
                         av = v;
                         act = 0;
@@ -2309,6 +2334,11 @@ static void auto_party_plan(Game *g, Unit *u, AiPlan *p)
             else if (unit_low)
                 pen = pen * 3 / 2;
             int score = av - pen - (abs(x - u->x) + abs(y - u->y)) / 2;
+            /* required-killer boss: do not wall it in, the killer needs a free tile next to it */
+            for (int i = 0; i < g->req_n; i++)
+                if (g->req_killer[i] != u && g->req_tgt[i]->used && g->req_tgt[i]->hp > 0 &&
+                    abs(g->req_tgt[i]->x - x) + abs(g->req_tgt[i]->y - y) <= 1)
+                    score -= 60;
             if (av == 0 && !u->acted)
                 score -= dist && dist[y * n + x] >= 0 ? dist[y * n + x] * 6 : 400;
             if (here)
@@ -2405,6 +2435,9 @@ static void begin_player_phase(Game *g, Uint32 now)
             if (e->used)
                 fprintf(stderr, "  party id %d hp %d state %d at (%d,%d)\n", e->id, e->hp, e->state, e->x, e->y);
         }
+        for (int i = 0; i < g->req_n; i++)
+            fprintf(stderr, "  required killer: unit %d for id %d (hp %d)\n", g->req_killer[i]->id, g->req_tgt[i]->id,
+                    g->req_tgt[i]->hp);
         b->result = -1;
         b->state = BS_DONE;
         return;
@@ -2438,7 +2471,10 @@ static void begin_player_phase(Game *g, Uint32 now)
             /* EV16 beat25: only unit 2 may deal the boss' killing blow (anyone else's revives it, SYS 46
              * 0x41477c); the soak AI never casts revive, so a fallen unit 2 would make the fight
              * unwinnable. A human would revive it. */
-            if (u->used && u->mode == 0 && u->hp <= 0 && u->state == ST_DEAD && u->id <= 9) {
+            int is_req = 0;
+            for (int i = 0; i < g->req_n; i++)
+                is_req |= g->req_killer[i] == u;
+            if (u->used && u->mode == 0 && u->hp <= 0 && u->state == ST_DEAD && (u->id <= 9 || is_req)) {
                 u->hp = u->maxhp;
                 u->state = ST_OK;
             }
@@ -2789,6 +2825,7 @@ void battle_start(Game *g, Uint32 now)
 {
     Battle *b = &g->battle;
     Field *f = &g->field;
+    g->req_n = 0;
     reach_free(&b->reach);
     memset(b, 0, sizeof(*b));
     b->auto_party = g->autobattle;
@@ -3056,8 +3093,15 @@ void battle_update(Game *g, Uint32 now)
         if (b->auto_party) {
             if (now < b->msg_until - 600)
                 break;
+            /* required killers (SYS 46) act last in the phase: the others wound the boss, the killer finishes it */
+            for (int pass = 0; pass < 2; pass++)
             for (int k = 0; k < PARTY_SLOTS; k++) {
                 Unit *u = &f->stage.units[k];
+                int last = 0;
+                for (int i = 0; i < g->req_n; i++)
+                    last |= g->req_killer[i] == u && g->req_tgt[i]->used && g->req_tgt[i]->hp > 0;
+                if (last != pass)
+                    continue;
                 if (party_ready(u)) {
                     b->sel = u;
                     if (!plan_and_start(g, u, 1, now))

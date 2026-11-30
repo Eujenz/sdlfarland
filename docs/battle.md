@@ -521,3 +521,9 @@ Shape 2 (line): units within min..max of the candidate tile, excluding dead, mod
 * RESOLVED: the first 4 magic words of units with id >= 10 are RACE+0x4e..0x55 (a spell list, not a name); `unit_enemy_spells()` in rules.c fills them in AddUnit and again in battle_start (loaded saves lose them because save.c stores a name there).
 * The status-avoid ids of the "other" row do not all match 7.4: id 50 checks state 2 (poison) although 7.4 lists 50 as petrify (not verified against the MAGIC names).
 * The byte tables were decoded for ids 11..78 (status penalties) and 13..81 (cases); ids outside them are "other / no penalty".
+
+### Harness: required-killer bosses
+
+When SYS 46 revives a hook target because the acting unit was not U, it records (target, U) in `Game.req_tgt/req_killer` (test aid only, reset in `battle_start`). In `--autobattle` planning (`auto_att_value`), party units other than U get zero value for hitting that target (weapon and spell), while U gets +300 and so prioritises and walks toward it; a fallen U is revived by the long-fight aid even if its id is above 9. The first kill attempt by a wrong unit still triggers one revive, which is how the pair is learned.
+
+Planning details: required killers act last in the party phase (others wound, killer finishes); non-killers get -60 for tiles adjacent to the boss so they do not wall it in; non-killers never land a blow that would leave the boss within the killer's damage. Verified (turbo, 900 s): EV12 won=13 lost=0, EV13 won=12 lost=0, EV16 won=2 lost=0, no stalemates (before: ev12 5/1, ev13 3/1 stalemate on the beat22 boss of the EV14 battle, killer unit 2).
