@@ -1215,7 +1215,7 @@ static int get32le(const uint8_t *p)
 void fs2_save_state(Game *g, SaveGame *s)
 {
     s->fs2 = 1;
-    snprintf(s->title, sizeof(s->title), "%s", S.title);
+    snprintf(s->title, sizeof(s->title), "%.31s", S.title);
     memset(s->town, 0, sizeof(s->town));
     put32le(s->town, SAVE_FS2_TOWN);
     put32le(s->town + TOWN_SHOW, S.show_all);
