@@ -153,6 +153,26 @@ static void slot_path(int slot, char *out, size_t cap)
         snprintf(out, cap, "%s%s", g_root, rel);
 }
 
+int save_complete_flag(int set)
+{
+    char path[1100];
+    if (!g_root[0])
+        return 0;
+    snprintf(path, sizeof path, "%sSAVE/COMPLETE.FLG", g_root);
+    if (set) {
+        FILE *f = fopen(path, "wb");
+        if (f) {
+            fputc('1', f);
+            fclose(f);
+        }
+    }
+    FILE *f = fopen(path, "rb");
+    if (!f)
+        return 0;
+    fclose(f);
+    return 1;
+}
+
 int save_write(int slot, const SaveGame *s)
 {
     if (!slot_ok(slot) || !s || !g_root[0])

@@ -32,48 +32,48 @@ byte except event98** with 0 boundary mismatches (`tools/re` style check; 1535 S
 | 4 | I I | 4133e7 | **town location enable: `[0x45fd40 + 4*a] := b`** | 197 |
 | 5 | U | 413416 | solo scene: free sprites of the other party slots 0..9, refresh U | 102 |
 | 6 | I | 4134f8 | **episode number 0x46f184 := Flag[I]** | 18 |
-| 7 | I | 413518 | palette dim: palette 0x20..0xd0 scaled to 60%, speed I (0x44602e -> 0x408df0) | 41 |
+| 7 | I | 413518 | **0x44602e(0x20, 0xb0, 60, speed I, flag I)**: shared-palette entries 0x20..0xd0 (map, objects, party characters, faces) to 60 % of the master | 41 |
 | 8 | S | 41354b | **confirm box** (text, `+` prefix = narrow dialog 163, else 126, both 是/否); **EQ := answer != No** | 8 |
 | 9 | I I | 413597 | **reward**: gold += a, wave `find`, message "獲得%dGold的報酬" (0x45e52c), then dialog 162 adds EXP b to every unit (+0x2c; level-up when exp >= level*100, wave `levelup`) | 11 |
 | 10 | I | 4136bd | **time of day** 0x43cec0(I): 0 keep, 2 night (0x45fd90), 3 dark (0x45fd98), else day; resets the map animation clock | 32 |
 | 11 | U | 4136d8 | sweat-drop effect sprite on the unit | 45 |
 | 12 | - | 4137e6 | free dead non-party units (ids 8, 0x18, > 0x1e) after a battle | 43 |
-| 13 | U I | 413854 | sprite effect (0x43bc6b, show) | 15 |
-| 14 | U I | 4138d8 | sprite effect (0x43bc13/0x43bc6b, hide) | 7 |
+| 13 | U I | 413854 | **dissolve out**: sprite and its shadow sprite (+0x70 / +0x74) 0x43bc6b(level target 8, step I ms, up); level 0..8 = 4x4 dither masks 0x45fac0 | 15 |
+| 14 | U I | 4138d8 | **dissolve in**: level := 8 (0x43bc13) then 0x43bc6b(target 0, step I ms, down) | 7 |
 | 15 | U I | 41395c | **show/hide the unit's sprites** (I=0 hide); a state-9 unit is revived when shown | 123 |
 | 16 | U | 413a17 | party slots 0..9 turn to face unit U | 67 |
 | 17 | U | 413ac9 | unit sprite redraw | 13 |
 | 18 | I | 413b0f | per-unit state loop (I = flag) | 30 |
-| 19 | - | 413bd3 | registry `CompleteFlag`/`main` write + WM post (chapter clear) | 3 |
-| 20 | - | 413c25 | palette fade 0x408df0, **0x46f184 := 0**; ends a game over (script then goes to the title) | 4 |
-| 21 | - | 413c5b | screen flip | 1 |
-| 22 | I | 413c78 | palette fade of the sprite palette 0x481220, speed I | 29 |
+| 19 | - | 413bd3 | chapter clear (**event98 only, never run**): `CompleteFlag` registry, `PostMessage(WM_DESTROY)` = the game exits, screen filled with colour 0 | 3 |
+| 20 | - | 413c25 | 0x408df0(NULL, 0x10, 0x10) + (NULL, 0x90, 0x40) both speed 0: UI and face palettes back to the master; **0x46f184 := 0**; ends a game over (script then goes to the title) | 4 |
+| 21 | - | 413c5b | back buffer filled with colour 0 + flip (**event98 only, never run**) | 1 |
+| 22 | I | 413c78 | **0x408df0(white palette 0x481220, 0xa, 0xec, speed I)**: every managed entry fades to white (0x481620 = the black palette FADE_OUT uses) | 29 |
 | 23 | I | 413caa | `[0x46f1a4] := I` (flag) | 10 |
-| 24 | I | 413cc1 | full-screen flash / fade (SetRect 640x480 + 0x408fd3), speed I | 41 |
-| 25 | I | 413d1f | palette effect | 1 |
+| 24 | I | 413cc1 | screen filled with entry 0x10 (SetRect 640x480 + 0x408fd3, flip), then 0x408df0(NULL, 0x10, 0x10, speed I): only the UI palette comes back | 41 |
+| 25 | I | 413d1f | 0x20..0xd0 R x1.2 (clamped), G / B x0.8 from the master, 0x10..0x20 and 0xd0..0xf0 rewritten from the master (one 0x408df0 call over 0x10..0xf0, speed I) | 1 |
 | 26 | U S | 413e23 | play named animation S on unit (0x418f82/0x419377) | 1 |
-| 27 | - | 413e8c | `timeGetTime` stamp | 2 |
-| 28 | I | 413e9c | timed wait until stamp + I*... (timeGetTime) | 10 |
-| 29 | I I | 413ee8 | palette 0xd0..0xf0 scaled to b% at speed a (`SYS 29 0 100` reset, `29 16 60` dim) | 4 |
-| 30 | I | 413f28 | palette effect, rect | 1 |
+| 27 | - | 413e8c | `timeGetTime` stamp 0x465e90 | 2 |
+| 28 | I | 413e9c | wait until stamp + I s (the instruction re-runs until then) | 10 |
+| 29 | I I | 413ee8 | **0x44602e(0xd0, 0x20, pct b, speed a)**: generic-unit palette 0xd0..0xf0 (`SYS 29 0 100` reset, `29 16 60` dim) | 4 |
+| 30 | I | 413f28 | screen filled with entry 0 + flip, 0x408df0(NULL, 0x90, 0x40, speed I): only the 0x90..0xd0 palette (faces) comes back | 1 |
 | 31 | U | 413f6f | unit effect (0x43a283) | 1 |
-| 32 | - | 413fc6 | call 0x41afa0 | 2 |
+| 32 | - | 413fc6 | **EQ := battle phase 0x46f1d8 == 7** (enemy phase; the `battleNN` hooks run inside it) | 2 |
 | 33 | U I | 413fd5 | unit effect (0x43bbab) | 4 |
 | 34 | I | 414022 | **night lamp overlay enable `[0x45fd94] := I`** (Town14) | 3 |
 | 35 | - | 41403d | long scripted effect (0x43f208 loops) | 1 |
 | 36 | U | 414194 | unit refresh | 3 |
 | 37 | U I | 4141c9 | **give item I to unit U** (0x43e6a1(u, item, 1)); EQ := success; wave `find`, "%s獲得%s" (0x45e59c) else "無法再持有%s" | 2 |
-| 38 | I | 41427e | palette 0x20..0x90 scaled to 0% (fade to black), speed I | 1 |
+| 38 | I | 41427e | **0x44602e(0x20, 0x70, 0, speed I)**: the map palette 0x20..0x90 fades to black (characters / UI stay) | 1 |
 | 39-43 | -,-,-,-,U | | unit/effect helpers (0x43b72c, 0x43fe4b, 0x43e311) | 1-5 |
 | 44 | I | 4145c5 | gold += I, wave `myturn`, message "獲得%dGold" (0x45e5c0) | 1 |
-| 45 | I | 414615 | palette effect | 4 |
+| 45 | I | 414615 | 0x20..0xd0 dusk: B x0.6, G x0.8, R + B'/2 (clamped), rest from the master, 0x408df0 over 0x10..0xf0 at speed I | 4 |
 | 46,47,48 | U | | unit effects (0x413225 only) | 4, 1, 3 |
-| 49 | I | 414864 | palette effect | 11 |
-| 50 | - | 414934 | palette effect | 9 |
-| 51 | **I** | 4149ea | 0x444417(I): save/complete record (event17 ending: `SYS 51 30`) | 1 |
+| 49 | I | 414864 | 0x20..0xd0 night: R/G x0.6, B x0.9, rest from the master, 0x408df0 over 0x10..0xf0 at speed I (from black this is the scene fade-in) | 11 |
+| 50 | - | 414934 | generic units 0xd0..0xf0 night grade (R/G x0.6, B x0.9), speed 0 | 9 |
+| 51 | **I** | 4149ea | **SaveGame(slot I)** (0x444417; event11 `SYS 51 30` = autosave slot 30) | 1 |
 | 52 | I | 414a05 | **`Flag[I] := time of day`** (0x43cec0(0): 1 day, 2 night, 3 dark) | 1 |
-| 53, 54 | - | 414a2b, 414b1c | palette effects (0x44602e) | 4, 7 |
-| 55 | - | 414bf8 | `CompleteFlag`/`main` registry write | 1 |
+| 53, 54 | - | 414a2b, 414b1c | **magic flash**: 0x20..0x90 half way to white ((c + 255) / 2), 0x10..0x20 / 0x90..0xd0 (and for 53 also 0xd0..0xf0) to 40 %, all speed 0 (the next FADE_IN eases back) | 4, 7 |
+| 55 | - | 414bf8 | registry `main/CompleteFlag := 1` (unlocks the BGM chooser, see below) | 1 |
 | 56, 57 | - | 414c11, 414cbc | unit-sprite effects (0x43b7ad) | 7, 7 |
 
 Notes:
@@ -148,8 +148,8 @@ loads its own images.
 * `fs2_town_active()` is true for the town map **and** the small modal screens (confirm, message, episode title), so
   `main.c` / `game.c` already route input, update and draw to the hooks; the script is paused with
   `g->wait = WAIT_UI`.
-* Implemented SYS: 1, 3, 4, 5, 6 (via `Flag[0]`), 7, 8, 9, 10, 15, 16, 34, 37, 38, 44, 52. The other subs are
-  sprite/palette effects without flow impact and are ignored. Ops 36, 37, 3A, 3B, 3C, 3D, 3E, 3F implemented.
+* Implemented SYS: every sub 1..55 (see the table and section 2b); 56 / 57 are internal (below). Ops 36, 37, 3A, 3B,
+  3C, 3D, 3E, 3F implemented.
   Op 0x31 (shop) is handled by `game.c`.
 * Episode number for the hub = `g->vars[0]`.
 * **Save / load (FS2 layout, `src/save.c`)**: SaveGame 0x444417 / LoadGame 0x4445e2 write header 0x1d4 = `+0` size,
@@ -201,21 +201,40 @@ loads its own images.
 * Test aid `FS2_TEST_SEQ=tok,tok,...` (one token per 700 ms, starts when the hub is up, suppresses the autoplay
   location pick): `F1 F2 F4 F5 F11 ESC RET UP DOWN` key presses, `rc` right click, `mi:<load|save|roster|full|names|opt|quit|gotoN>`
   click that popup item (opens the popup / submenu), `dump` print hub state, `w` wait 3 s.
-* **Visual SYS effects** (`fs2.c`, `field.c`, `game.c`). `0x408df0(pal, start, count, speed, flag)` sets / restores palette
-  entries (pal NULL = the saved original) and fades at `speed*128` ms; `0x44602e(start, count, pct, speed, flag)` scales
-  entries to pct%. The port has no shared palette, so the scene is graded after drawing, UI excluded
-  (`fs2_scene_tint`, called from `game_draw`):
-  * 22 (restore 0xa..0xf6 from 0x481220) = fade back in + all grades off; **24** (`0x408fd3` fill with colour 0x10, UI
-    palette 0x10..0x20 restored) and **30** (fill 0, palette 0x90..0xd0) = `g->blank`: backdrop (picture / map / units)
-    hidden, only the dialogue UI fades in. Cleared by the next FADE_IN / PICTURE. This is what makes the black-screen
-    flashback text of events 3/7/15/16/17 visible (before, brightness stayed 0 after `FADE_OUT 0`).
-  * Grades (entries are BGR in the source buffer): 25 = R x1.2, G/B x0.8; 45 = G x0.8, B x0.6; 49 = R/G x0.6, B x0.9
-    (50 does the same for the unit palette, folded into 49); 53/54 = map palette half way to white (the next FADE_IN
-    eases it back, `fs2_tint_release`); 29 = unit sprites scaled (`g_unit_dim`, applied as SDL colour mod).
+* **Visual SYS effects** (`src/palfx.c`, `fs2.c`, `field.c`, `map.c`, `apd.c`, `game.c`). FS2 is range-exact now. The original
+  draws into one 8-bit screen with one 256-entry hardware palette; every image relocates its palette into a range
+  (0x445ee2: indices [0xa, 0xa+n) move to base+) and every fade / grade is a per-entry palette operation:
+  `0x408df0(pal, start, count, speed, flag)` (from := previous target, target := pal or the master 0x462e28, speed 0 =
+  immediate and ends any running fade, else level `L = min(128, elapsed / speed)` (one step per `speed` ms, a fade is
+  `128 * speed` ms) and `entry = from + (target - from) * L / 128` truncating; at L = 128 target is copied to from)
+  and `0x44602e(start, count, pct, speed, flag)` (master entries x pct / 100). The port keeps the original's integer
+  arithmetic in `palfx.c` (per-entry from / target ops, one global fade clock, the same quirks: a speed-0 call ends
+  running fades) and grades **each image through the index it would have had in the shared palette** (`PalSpec`):
+  * ranges (from the loaders 0x445ee2 / 0x40886e): **0x20..0x90 map sheets** (`St*.bmp`, `MAP/*`), objects (sprite ids
+    1000..3999, 0x417213), Town images; **0x90..0xd0 party / battle characters** (CHAR sprites, ids < 1000, 0x4171f9),
+    dialogue **faces**; **0xd0..0xf0 generic units** (ids >= 4000, 0x4171cc); **0x10..0x20 UI** (window frames, text:
+    colours 16 / 26 / 30); SYSTEM.BMP spans 0x90 / 0x10 / 0xd0; the PICTURE op (0x41292a) relocates the picture to
+    0x20..0xf0. Indices outside the relocated range keep their number (0..9 and >= 0xf6 are the fixed system colours and
+    never fade; map-sheet pixels with such indices stay lit, as in the original).
+  * implementation: Map sheets, APD sheets, the PICTURE image and the two dialogue faces keep their 8-bit source; the
+    palette of the source is recomputed per entry (`palsurf_apply`) and the ARGB copy re-baked only when it changed.
+    Units are graded per class at draw time, the UI layer (0x10..0x20) through a LUT; faces are separate layers (not
+    baked into the UI surface). FS1 never uses any of this (`palfx_on` is set only for FS2).
+  * FADE_IN / FADE_OUT / PICTURE are the same machine (0x40a53f: master / black over 0xa..0xf5 at speed v), so a fade
+    from a graded state ends at the master (grades drop on FADE_IN) and SYS 49 / 25 / 45 called on a black screen are the
+    scene's fade-in. FACE_TOP / FACE_BOTTOM restore 0xd0..0xe0 / 0xe0..0xf0 (and 0x90..0xd0 while a picture is shown) at
+    speed 0 (0x410cd7..0x410d02), which also finishes a running fade, like the original.
+  * (The palette helper the task notes call 0x43de63 is the middle of a function; the scaling helper is 0x44602e, the fader 0x408df0 / pump 0x408bc1.)
+  * 22 = **fade to white** (the white palette 0x481220 is not a saved palette); 24 / 30 / 21 = flat fill with the palette
+    entry's current colour (`g->blank`, entry 0x10 = grey 16, entry 0 = black) which the next LOAD_MAP / FADE_IN / PICTURE
+    replaces; the dialogue UI only fades in with 0x10..0x20 (24) or the faces with 0x90..0xd0 (30) because nothing else
+    is restored. 53 / 54 are the flash above; 49 grades the map (0x20..0xd0) at speed I and rewrites 0x10..0x20 /
+    0xd0..0xf0 from the master in the same call, 50 then grades the generic units at once.
+  * 13 / 14 dissolve: sprite level 0..8 (`Unit.fx_*`), one level per I ms (I = 0: one per frame), the 8 dither masks
+    are the 4x4 words at 0x45fac0 (bit set = pixel not drawn, mask index col + 4 row from the frame's top-left, 0x40b618 /
+    0x40c92a); level 8 draws nothing (also the shadow).
   * 2 = SYSTEM.APD `LARGE.M` ground shadow on non-`is_char` sprites; 11 = `F.SWEAT`/`B.SWEAT` (by facing) played once;
-    13/14 = dissolve out / in over I ms (`0x43bc6b`, level 8 = transparent; SDL alpha mod on the unit's sheets);
-    26 = play the named anim once. Cosmetic approximations: dissolve is a smooth alpha ramp, not 8 dither levels; 7/38
-    still dim the whole screen (brightness) rather than only 0x20..0xd0 / 0x20..0x90; SYS 20 resets the grades only.
+    26 = play the named anim once.
   * Second pass (all from the handler asm; sprite struct 0x60 at [0x4711bc], unit struct 0x7c at 0x477360):
     **17** hp := 0, state := 1, redraw (DOWN pose); **43** same + mp := 0; **36** state := 8, redraw; **18** = SYS 15 on
     every unit (hide/show all, state 9 revived); **20** = UI palette to black + episode := 0 (port: grades reset);
@@ -229,12 +248,17 @@ loads its own images.
     **56/57 are internal**: they clear (bits 0 and 7) / set bit 0 of sprite flags +0x57 for every live unit, and that bit
     only gates the sprite state machine 0x43c144 (state/anim changes are refused while clear, so the level-up scene
     animation is not overridden by idle). No visible effect; the port's script ANIM already wins, so nothing is done.
-    Still no-ops: 19, 21, 27, 28, 32, 50 (folded into 49), 51, 55 (timers, registry, flip).
-  * Entering the town resets all grades (the Town images carry their own palette; before, a SYS 49 night grade doubled
-    onto the night town).
-  * Seen running (autoplay with `--ffwd N` = fast-forward while pc < N, `FS2_TRACE_SYS=1` prints each SYS with its ms
-    so a shot index = ms / interval): 2 (EVENT02 depot: dithered LARGE.M shadow under the script sprites), 11 (EVENT01
-    gohome: sweat drop beside the head), 13/14 (EVENT17 comp_sornvice: fade of the winged sprites), 49 (EVENT13 complete:
-    lighthouse darkens), 53 (EVENT16 begin: the map washes towards white, then eases back). Approximation left: 49 grades
-    the units at once, the original grades the map (49), waits, then the unit palette (50); 53/54 white level and dissolve
-    dithering are estimates. Screenshots: `out/fx_shots/`.
+    19 / 21 are in event98 only (never reached); 27 / 28 = the timed wait; 32 = enemy-phase test; 51 = save; 55 = CompleteFlag.
+    **CompleteFlag** (0x43d968 / 0x41fe6b / 0x4298d1): the registry value shows a "select BGM" item in the right-click popup
+    (dialog 0xa0: a list box of the 25 BGM names 0x45e8a8, a selection plays at once) and lets Shift at start open an
+    episode chooser (dialog 0x7c). Port: the flag is the file `SAVE/COMPLETE.FLG`; the popup item cycles through the
+    names (a click plays the next track); the Shift episode chooser is not ported.
+  * Entering the town and starting a battle reset the palette state (the Town / battle images carry their own palette).
+  * Seen running (autoplay with `--ffwd N` = fast-forward while pc < N, `FS2_TRACE_SYS=1` prints each SYS with its ms,
+    `FS2_TRACE_PAL=1` each palette call, `FS2_SHOT_FROM=ms` skips earlier `--shots` frames): 49 / 50 (EVENT13 complete: the
+    lighthouse scene fades in graded), 53 (EVENT16 begin: the map washes to half white, units and UI at 40 %, then
+    FADE_IN 4 eases back), 22 (EVENT15 begin: white-out), 25 (EVENT07 roof_fall: warm fade-in from black), 7 (EVENT01
+    gohome), 45 (EVENT12 church_day), 38 (EVENT10 details), 14 (EVENT17 begin: dithered fade-in). Screenshots: `out/fx_shots2/`.
+    Nothing is approximate any more except: the battle overlays (tile highlights, cursor) are alpha-blended in 32-bit and
+    not part of the palette model (the palette state is reset to the master during battles), and the sprites of
+    ids >= 4000 / the faces share the character range assumption from the loaders listed above.

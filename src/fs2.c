@@ -67,6 +67,10 @@ static struct {
     SDL_Surface *img[5];       /* Town(off+0..4) */
     int anim_a, anim_b;        /* 0x471674 / 0x471678 */
     Uint32 anim_t;
+    Uint32 stamp;              /* SYS 27 timeGetTime stamp (0x465e90) */
+    int stamp_set;
+    int complete;              /* registry CompleteFlag */
+    int bgm_sel;               /* BGM chooser position */
     char speaker[48];          /* op 3D */
     char title[64];            /* op 3B */
     char msg[256];             /* modal text (Big5 bytes) */
@@ -149,16 +153,6 @@ static void play_sfx(const char *name)
     char path[64];
     snprintf(path, sizeof(path), "WAVE/%s.WAV", name);
     audio_play_sfx(path);
-}
-
-static void set_fade(Game *g, int to, int speed, Uint32 now)
-{
-    g->fade_from = g->brightness;
-    g->fade_to = to;
-    g->fade_start = now;
-    g->fade_ms = (Uint32)(speed > 0 ? 128 * speed : 0);
-    if (!g->fade_ms)
-        g->brightness = to;
 }
 
 static void set_cursor(int hand)
@@ -257,86 +251,28 @@ static void sys_give_item(Game *g, const Inst *in, Uint32 now)
     modal(g, M_MSG, now);
 }
 
-/* ---- colour grades (SYS 25 / 29 / 45 / 49 / 53 / 54): the original scales palette ranges of the 8-bit
- * screen (0x20..0xd0 map, 0xd0..0xf0 units); the port grades the composed scene (before the UI is drawn). ---- */
-static struct {
-    int mul_from[3], mul_to[3]; /* R G B, 256 = unchanged */
-    int w_from, w_to;           /* white wash 0..256 */
-    Uint32 t0, ms;
-    int dim_from, dim_to;       /* SYS 29: unit sprites */
-    Uint32 dt0, dms;
-} T = {{256, 256, 256}, {256, 256, 256}, 0, 0, 0, 0, 256, 256, 0, 0};
-
-static int lerp_at(int from, int to, Uint32 t0, Uint32 ms, Uint32 now)
-{
-    Uint32 el = now - t0;
-    if (!ms || el >= ms)
-        return to;
-    return from + (int)((long)(to - from) * (long)el / (long)ms);
-}
-
-static void tint_cur(Uint32 now, int mul[3], int *w)
-{
-    for (int k = 0; k < 3; k++)
-        mul[k] = lerp_at(T.mul_from[k], T.mul_to[k], T.t0, T.ms, now);
-    *w = lerp_at(T.w_from, T.w_to, T.t0, T.ms, now);
-}
-
-static void tint_set(int r, int gg, int b, int w, int speed, Uint32 now)
-{
-    int mul[3], cw;
-    tint_cur(now, mul, &cw);
-    for (int k = 0; k < 3; k++)
-        T.mul_from[k] = mul[k];
-    T.w_from = cw;
-    T.mul_to[0] = r * 256 / 100;
-    T.mul_to[1] = gg * 256 / 100;
-    T.mul_to[2] = b * 256 / 100;
-    T.w_to = w * 256 / 100;
-    T.t0 = now;
-    T.ms = (Uint32)(speed > 0 ? 128 * speed : 0);
-}
-
-static void dim_set(int pct, int speed, Uint32 now)
-{
-    T.dim_from = lerp_at(T.dim_from, T.dim_to, T.dt0, T.dms, now);
-    T.dim_to = pct * 256 / 100;
-    T.dt0 = now;
-    T.dms = (Uint32)(speed > 0 ? 128 * speed : 0);
-}
-
-void fs2_tint_release(Game *g, int speed, Uint32 now)
+/* ---- colour grades: the SYS palette commands act on the shared-palette emulation (palfx.c) ---- */
+void fs2_complete(Game *g)
 {
     (void)g;
-    tint_set(100, 100, 100, 0, speed, now);
+    S.complete = save_complete_flag(1);
 }
 
-void fs2_scene_tint(Game *g, SDL_Surface *dst, Uint32 now)
+static void grade_range(int start, int count, int pct, int speed, Uint32 now) /* 0x44602e */
 {
-    (void)g;
-    g_unit_dim = lerp_at(T.dim_from, T.dim_to, T.dt0, T.dms, now);
-    int mul[3], w;
-    tint_cur(now, mul, &w);
-    if (mul[0] == 256 && mul[1] == 256 && mul[2] == 256 && !w)
-        return;
-    if (SDL_MUSTLOCK(dst))
-        SDL_LockSurface(dst);
-    for (int y = 0; y < dst->h; y++) {
-        Uint32 *p = (Uint32 *)((Uint8 *)dst->pixels + (size_t)y * dst->pitch);
-        for (int x = 0; x < dst->w; x++) {
-            Uint32 v = p[x];
-            int c[3] = {(int)((v >> 16) & 255), (int)((v >> 8) & 255), (int)(v & 255)};
-            for (int k = 0; k < 3; k++) {
-                c[k] = c[k] * mul[k] >> 8;
-                if (c[k] > 255)
-                    c[k] = 255;
-                c[k] += (255 - c[k]) * w >> 8;
-            }
-            p[x] = (v & 0xFF000000u) | ((Uint32)c[0] << 16) | ((Uint32)c[1] << 8) | (Uint32)c[2];
-        }
+    palfx_set_all(start, count, palfx_op_scale(pct, pct, pct), speed, now);
+}
+
+/* SYS 25 / 45 / 49: entries 0x20..0xd0 graded, then 0x408df0(buf + 0x10, 0x10, 0xe0): 0x10..0x20 and 0xd0..0xf0
+ * are rewritten from the master palette in the same call */
+static void grade_scene(PalOp op, int speed, Uint32 now)
+{
+    PalOp ops[0xe0];
+    for (int i = 0; i < 0xe0; i++) {
+        int idx = 0x10 + i;
+        ops[i] = idx >= 0x20 && idx < 0xd0 ? op : palfx_op_master();
     }
-    if (SDL_MUSTLOCK(dst))
-        SDL_UnlockSurface(dst);
+    palfx_set(0x10, 0xe0, ops, speed, now);
 }
 
 static void sys_sweat(Game *g, Unit *u, Uint32 now)
@@ -349,17 +285,17 @@ static void sys_sweat(Game *g, Unit *u, Uint32 now)
     u->fx_sweat = 1;
 }
 
+/* 0x43bc6b: the sprite's dither level steps by one every `ms` (13: current -> 8, 14: 8 -> 0); with I = 0 the pump
+ * steps it once per frame */
 static void sys_dissolve(Unit *u, int appear, int ms, Uint32 now)
 {
-    int cur = unit_fx_alpha(u, now);
+    int cur = unit_fx_level(u, now);
     u->fx_set = 1;
-    u->fx_from = appear ? 0 : cur;
-    u->fx_to = appear ? 255 : 0;
+    u->fx_from = appear ? 8 : cur;
+    u->fx_to = appear ? 0 : 8;
     u->fx_alpha = u->fx_from;
     u->fx_t0 = now;
-    u->fx_ms = ms > 0 ? ms : 0;
-    if (!u->fx_ms)
-        u->fx_alpha = u->fx_to;
+    u->fx_ms = ms > 0 ? ms : 16;
 }
 
 void fs2_sys(Game *g, const Inst *in, Uint32 now)
@@ -418,8 +354,8 @@ void fs2_sys(Game *g, const Inst *in, Uint32 now)
     }
     case 6: /* I: current episode := Flag[I] (the port reads Flag[0] when the town needs it) */
         break;
-    case 7: /* I: dim the main palette to 60% at speed I (scene darkening) */
-        set_fade(g, 154, a[0], now);
+    case 7: /* I: 0x44602e(0x20, 0xb0, 60, speed I): map, objects and characters (0x20..0xd0) to 60% */
+        grade_range(0x20, 0xb0, 60, a[0], now);
         break;
     case 8: { /* S: yes/no box, optional '+' prefix; EQ flag := answered yes */
         const char *t = in->strs[0];
@@ -469,10 +405,11 @@ void fs2_sys(Game *g, const Inst *in, Uint32 now)
         }
         break;
     }
-    case 20: /* game over: UI palette to black (0x408df0 x2), episode 0x46f184 := 0; the script then shows the title.
-              * The port restores every grade so the next scene starts clean. */
-        tint_set(100, 100, 100, 0, 0, now);
-        dim_set(100, 0, now);
+    case 20: /* 0x413c25: the UI palette 0x10..0x20 and 0x90..0xd0 are restored from the master immediately, episode
+              * 0x46f184 := 0; the script then goes to the title, whose picture brings its own palette */
+        palfx_set_all(0x10, 0x10, palfx_op_master(), 0, now);
+        palfx_set_all(0x90, 0x40, palfx_op_master(), 0, now);
+        palfx_reset(0);
         g->blank = 0;
         break;
     case 17: /* U: unit knocked out: hp 0, state 1 (0x413ac9), redraw in the DOWN pose */
@@ -611,18 +548,21 @@ void fs2_sys(Game *g, const Inst *in, Uint32 now)
         }
         break;
     }
-    case 22: /* I: restore the saved palette (0xa..0xf6) at speed I: fade back in, grades off */
-        tint_set(100, 100, 100, 0, a[0], now);
-        dim_set(100, a[0], now);
-        set_fade(g, 256, a[0], now);
+    case 22: /* I: 0x408df0(white palette 0x481220, 0xa, 0xec, speed I): every managed entry fades to white */
+        palfx_set_all(0xa, 0xec, palfx_op_white(), a[0], now);
         break;
-    case 24: /* I: screen filled with palette entry 0x10, only the UI palette fades in (0x408fd3 + 0x408df0) */
-    case 30: /* I: same with colour 0 and palette 0x90..0xd0 */
+    case 24: /* I: screen filled with palette entry 0x10 (0x408fd3 + flip), UI palette 0x10..0x20 restored at speed I */
         g->blank = 1;
-        set_fade(g, 256, a[0], now);
+        g->blank_idx = 0x10;
+        palfx_set_all(0x10, 0x10, palfx_op_master(), a[0], now);
         break;
-    case 25: /* I: palette 0x20..0xd0 R x1.2, G/B x0.8 (warm) */
-        tint_set(120, 80, 80, 0, a[0], now);
+    case 30: /* I: screen filled with entry 0, palette 0x90..0xd0 restored at speed I */
+        g->blank = 1;
+        g->blank_idx = 0;
+        palfx_set_all(0x90, 0x40, palfx_op_master(), a[0], now);
+        break;
+    case 25: /* I: 0x20..0xd0 R x1.2 (clamped), G / B x0.8, rest from the master (0x413d1f) */
+        grade_scene(palfx_op_scale(120, 80, 80), a[0], now);
         break;
     case 26: { /* U S: play the named animation once */
         Unit *u = unit_of(g, a[0]);
@@ -633,18 +573,25 @@ void fs2_sys(Game *g, const Inst *in, Uint32 now)
         }
         break;
     }
-    case 29: /* I I: unit palette (0xd0..0xf0) scaled to b% at speed a */
-        dim_set(a[1], a[0], now);
+    case 29: /* I I: 0x44602e(0xd0, 0x20, pct b, speed a): the generic-unit palette 0xd0..0xf0 (0x413ee8) */
+        grade_range(0xd0, 0x20, a[1], a[0], now);
         break;
-    case 45: /* I: dusk grade, B x0.6 G x0.8 */
-        tint_set(100, 80, 60, 0, a[0], now);
+    case 45: /* I: 0x20..0xd0 dusk (B x0.6, G x0.8, R + B'/2, 0x414615), rest from the master */
+        grade_scene(palfx_op_dusk(), a[0], now);
         break;
-    case 49: /* I: night grade, R/G x0.6 B x0.9 (SYS 50 does the same to the unit palette) */
-        tint_set(60, 60, 90, 0, a[0], now);
+    case 49: /* I: 0x20..0xd0 night (R/G x0.6, B x0.9, 0x414864) at speed I; the map first, SYS 50 grades the units */
+        grade_scene(palfx_op_scale(60, 60, 90), a[0], now);
         break;
-    case 53: /* magic flash: map palette half way to white (the next FADE_IN eases it back) */
-    case 54:
-        tint_set(100, 100, 100, 50, 0, now);
+    case 50: /* 0x414934: generic units 0xd0..0xf0 night grade, immediate */
+        palfx_set_all(0xd0, 0x20, palfx_op_scale(60, 60, 90), 0, now);
+        break;
+    case 53: /* 0x414a2b magic flash: map 0x20..0x90 half way to white, UI / characters / units to 40% (immediate) */
+    case 54: /* 0x414b1c same without the 0xd0..0xf0 units */
+        palfx_set_all(0x20, 0x70, palfx_op_half(), 0, now);
+        grade_range(0x10, 0x10, 40, 0, now);
+        grade_range(0x90, 0x40, 40, 0, now);
+        if (in->sub == 53)
+            grade_range(0xd0, 0x20, 40, 0, now);
         break;
     case 34: /* I: night lamp overlay on the town map */
         S.lamp = a[0] != 0;
@@ -652,8 +599,37 @@ void fs2_sys(Game *g, const Inst *in, Uint32 now)
     case 37: /* U I: give item I to unit U (find sound + message) */
         sys_give_item(g, in, now);
         break;
-    case 38: /* I: fade the main palette to black at speed I */
-        set_fade(g, 0, a[0], now);
+    case 38: /* I: 0x44602e(0x20, 0x70, 0, speed I): the map palette 0x20..0x90 fades to black (units / UI stay) */
+        grade_range(0x20, 0x70, 0, a[0], now);
+        break;
+    case 19: /* 0x413bd3 (event98 only): chapter clear: CompleteFlag, WM_DESTROY (the game exits), screen black */
+        fs2_complete(g);
+        g->blank = 1;
+        g->blank_idx = 0;
+        g->quit_request = 1;
+        break;
+    case 21: /* 0x413c5b (event98 only): the back buffer is filled with colour 0 and flipped */
+        g->blank = 1;
+        g->blank_idx = 0;
+        break;
+    case 27: /* 0x413e8c: timeGetTime stamp */
+        S.stamp = now;
+        S.stamp_set = 1;
+        break;
+    case 28: /* I: 0x413e9c: wait until stamp + I s (the instruction re-runs until then) */
+        if (S.stamp_set && now - S.stamp < (Uint32)a[0] * 1000u) {
+            g->wait = WAIT_TIME;
+            g->wait_until = S.stamp + (Uint32)a[0] * 1000u;
+        }
+        break;
+    case 32: /* 0x413fc6: EQ := battle phase 0x46f1d8 == 7 (the enemy phase; the beatNN / battleNN hooks run inside it) */
+        g->flag_eq = g->battle.state == BS_ACTING && g->battle.act.from_ai == 2;
+        break;
+    case 51: /* I: 0x4149ea: SaveGame(slot I) (0x444417; slot 30 = the autosave) */
+        game_save(g, a[0]);
+        break;
+    case 55: /* 0x414bf8: registry main/CompleteFlag := 1 */
+        fs2_complete(g);
         break;
     case 44: /* I: gold reward with message */
         g->gold += a[0];
@@ -665,8 +641,9 @@ void fs2_sys(Game *g, const Inst *in, Uint32 now)
             g->vars[a[0]] = (int16_t)S.phase;
         break;
     default:
-        /* 19 21 27 28 32 50 51 55-57: palette effects, timers, registry flags, sprite state-machine gate
-         * (56/57 clear/set bit 0 of sprite +0x57, which only enables 0x43c144 state changes); no visible state. */
+        /* 56 / 57 clear / set bit 0 of sprite +0x57 of every live unit; that bit only gates the sprite state machine
+         * 0x43c144 (state / anim changes are refused while clear, so the level-up animation is not overridden by the
+         * idle pose): the port's script ANIM already wins, so there is no state to keep. */
         break;
     }
 }
@@ -685,8 +662,9 @@ static void enter_town(Game *g, Uint32 now)
         S.show_all = 1;
     S.anim_t = now;
     /* the town images bring their own palette: earlier SYS 25/29/45/49/53 grades are gone */
-    tint_set(100, 100, 100, 0, 0, now);
-    dim_set(100, 0, now);
+    palfx_reset(0);
+    game_clear_faces(g);
+    S.complete = save_complete_flag(0);
     g->wait = WAIT_UI;
     g->brightness = g->fade_to = g->fade_from = 256;
     SDL_FillRect(g->ui, NULL, 0);
@@ -1120,7 +1098,7 @@ static void draw_town(SDL_Surface *dst)
 /* Right-click popup (FS2 FS.EXE 0x43d8bb, menu resource 0x67 sub-menu 6; commands 0x43d6a0)          */
 /* ------------------------------------------------------------------------ */
 
-enum { MC_GOTO = 100, MC_MOVE = 200, MC_NAMES, MC_ROSTER, MC_FULL, MC_SYSTEM, MC_LOAD, MC_SAVE, MC_OPT, MC_QUIT };
+enum { MC_GOTO = 100, MC_MOVE = 200, MC_NAMES, MC_ROSTER, MC_FULL, MC_SYSTEM, MC_LOAD, MC_SAVE, MC_OPT, MC_QUIT, MC_BGM };
 
 typedef struct {
     char label[48];
@@ -1148,6 +1126,8 @@ static int menu_items(int which, MItem *it)
         ADD("\xa4\x48\xaa\xab\xa4\x40\xc4\xfd", "F2", MC_ROSTER);                         /* roster */
         ADD("\xa5\xfe\xb5\x65\xad\xb1\xc5\xe3\xa5\xdc", "F4", MC_FULL);                   /* full screen */
         ADD("\xa8\x74\xb2\xce", ">", MC_SYSTEM);                                         /* system */
+        if (S.complete) /* 0x43d968: the ending (SYS 55, registry CompleteFlag) adds "select BGM" (command 0x6b) */
+            ADD("\xbf\xef\xbe\xdc" "BGM(B)", NULL, MC_BGM);
     } else if (which == 1) {
         for (int i = 0; i < S.nhot && n < 16; i++)
             if (S.enabled[i])
@@ -1244,6 +1224,19 @@ static void menu_exec(Game *g, int cmd)
     case MC_SAVE: /* 0x9c5d */
         game_open_ui(g, UIK_SAVE, NULL, 0);
         break;
+    case MC_BGM: { /* 0x6b: BGM chooser (dialog 0xa0: list box of the 25 names 0x45e8a8, a selection plays at once);
+                    * here each click plays the next entry and shows its name */
+        S.bgm_sel = (S.bgm_sel + 1) % 25;
+        if (S.bgm_sel)
+            audio_play_bgm(S.bgm_sel, 1);
+        else
+            audio_stop_bgm();
+        exe_load();
+        const char *nm = exe_string_table(0x45e8a8, S.bgm_sel);
+        snprintf(S.msg, sizeof(S.msg), "%s", nm ? nm : "");
+        modal(g, M_MSG, SDL_GetTicks());
+        break;
+    }
     case MC_OPT: /* 0x9c4c: options dialog (F11) */
         push_key(SDLK_F11);
         break;

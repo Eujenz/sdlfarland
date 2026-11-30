@@ -27,8 +27,9 @@ static void strip_name(char *name)
         name[--n] = '\0';
 }
 
-/* Map sheets: colour key = palette index of the top-left pixel (FS.EXE 0x418fd6). */
-static SDL_Surface *load_sheet(const char *name)
+/* Map sheets: colour key = palette index of the top-left pixel (FS.EXE 0x418fd6). In FS2 the 8-bit source is kept
+ * (*raw_out / *key_out) so the sheet can be re-graded per palette entry. */
+static SDL_Surface *load_sheet(const char *name, SDL_Surface **raw_out, int *key_out)
 {
     char bpath[64];
     snprintf(bpath, sizeof(bpath), "MAP/%s", name);
@@ -41,7 +42,12 @@ static SDL_Surface *load_sheet(const char *name)
     if (raw->format->BitsPerPixel == 8 && raw->w > 0 && raw->h > 0)
         key = ((const uint8_t *)raw->pixels)[0];
     SDL_Surface *s = video_to_argb(raw, key);
-    SDL_FreeSurface(raw);
+    if (palfx_on && raw_out && raw->format->palette) {
+        *raw_out = raw;
+        *key_out = key;
+    } else {
+        SDL_FreeSurface(raw);
+    }
     return s;
 }
 
@@ -163,7 +169,9 @@ Map *map_load(int map_no)
         memcpy(name, buf + 0x40 + 16 * k, 16);
         name[16] = '\0';
         strip_name(name);
-        m->sheets[k] = load_sheet(name);
+        m->sheets[k] = load_sheet(name, &m->raw[k], &m->key[k]);
+        if (m->raw[k])
+            palsurf_init(&m->ps[k], m->raw[k]);
     }
 
     /* optional background picture: name at +0x10 */
@@ -179,7 +187,12 @@ Map *map_load(int map_no)
             if (raw) {
                 m->bg = video_to_argb(raw, -1);
                 SDL_SetSurfaceBlendMode(m->bg, SDL_BLENDMODE_NONE);
-                SDL_FreeSurface(raw);
+                if (palfx_on && raw->format->palette) {
+                    m->bg_raw = raw;
+                    palsurf_init(&m->bg_ps, raw);
+                } else {
+                    SDL_FreeSurface(raw);
+                }
             }
         }
     }
@@ -193,13 +206,29 @@ fail:
     return NULL;
 }
 
+void map_regrade(Map *m)
+{
+    if (!palfx_on || !m)
+        return;
+    for (int k = 0; k < m->nsheets; k++)
+        if (m->raw[k] && m->sheets[k] && palsurf_apply(&m->ps[k], m->raw[k], &PALSPEC_MAP))
+            video_bake_argb(m->sheets[k], m->raw[k], m->key[k]);
+    if (m->bg_raw && m->bg && palsurf_apply(&m->bg_ps, m->bg_raw, &PALSPEC_MAP)) {
+        video_bake_argb(m->bg, m->bg_raw, -1);
+        SDL_SetSurfaceBlendMode(m->bg, SDL_BLENDMODE_NONE);
+    }
+}
+
 void map_free(Map *m)
 {
     if (!m)
         return;
-    for (int k = 0; k < MAP_MAX_SHEETS; k++)
+    for (int k = 0; k < MAP_MAX_SHEETS; k++) {
         SDL_FreeSurface(m->sheets[k]);
+        SDL_FreeSurface(m->raw[k]);
+    }
     SDL_FreeSurface(m->bg);
+    SDL_FreeSurface(m->bg_raw);
     if (m->diag)
         for (int t = 0; t < 2 * m->n - 1; t++)
             free(m->diag[t]);

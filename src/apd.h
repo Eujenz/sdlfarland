@@ -7,6 +7,8 @@
 #include <SDL.h>
 #include <stdint.h>
 
+#include "palfx.h"
+
 #define APD_MAX_SHEETS 8
 
 typedef struct {
@@ -54,6 +56,7 @@ typedef struct {
     char name[64];
     int nsheets;
     SDL_Surface *sheets[APD_MAX_SHEETS]; /* 8-bit originals; key set per frame at draw time */
+    PalSurf ps[APD_MAX_SHEETS];          /* FS2: palette of the sheets as graded by palfx */
     int nframes, npatterns, nanims;
     ApdFrame *frames;
     ApdPattern *patterns;
@@ -72,6 +75,12 @@ int apd_find_anim(const Apd *a, const char *anim_name);
 /* Draw pattern `p` with its origin at screen (x,y). flip mirrors horizontally
  * about the origin. The pattern's h2 lift is applied. */
 void apd_draw_pattern(const Apd *a, int p, SDL_Surface *dst, int x, int y, int flip);
+
+/* FS2: grade the sheets for the shared-palette range `sp` (the sprite class) at the current palette state. */
+void apd_regrade(Apd *a, const PalSpec *sp);
+/* Dissolve level 0..8 (0x43c70e): 0 = normal, 8 = nothing; 1..7 skip the pixels whose bit is set in the 4x4 word
+ * table 0x45fac0 (mask byte = (word >> (col + 4 * row)) & 1, counted from the top-left of each frame). */
+void apd_draw_pattern_lvl(const Apd *a, int p, SDL_Surface *dst, int x, int y, int flip, int level);
 
 /* Play flags (FS.EXE): */
 #define APD_RUN 0x01
@@ -95,6 +104,7 @@ void apd_update(ApdPlayer *pl, Uint32 now);
 /* Current pattern, or -1. */
 int apd_player_pattern(const ApdPlayer *pl);
 void apd_player_draw(const ApdPlayer *pl, Uint32 now, SDL_Surface *dst, int x, int y);
+void apd_player_draw_lvl(const ApdPlayer *pl, Uint32 now, SDL_Surface *dst, int x, int y, int level);
 /* Current sprite offset of the anim (committed M steps + linear progress). */
 void apd_player_offset(const ApdPlayer *pl, Uint32 now, int *ox, int *oy);
 /* Keep the current frame but cancel the accumulated offset (unit reached its tile). */

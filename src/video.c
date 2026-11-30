@@ -105,6 +105,19 @@ SDL_Surface *video_to_argb(SDL_Surface *src, int key)
     return dst;
 }
 
+void video_bake_argb(SDL_Surface *dst, SDL_Surface *src, int key)
+{
+    if (key >= 0 && src->format->palette)
+        SDL_SetColorKey(src, SDL_TRUE, (Uint32)key);
+    else
+        SDL_SetColorKey(src, SDL_FALSE, 0);
+    SDL_SetSurfaceBlendMode(dst, SDL_BLENDMODE_NONE);
+    SDL_FillRect(dst, NULL, 0x00000000);
+    SDL_SetSurfaceBlendMode(src, SDL_BLENDMODE_NONE);
+    SDL_BlitSurface(src, NULL, dst, NULL);
+    SDL_SetSurfaceBlendMode(dst, SDL_BLENDMODE_BLEND);
+}
+
 void video_present(int brightness)
 {
     if (farland_turbo) {
@@ -130,3 +143,6 @@ int video_save(const char *path)
 {
     return SDL_SaveBMP(g_screen, path);
 }
+
+/* The FS2 palette emulation lives in video.c's translation unit so that tests linking video.c (rules_test) resolve it. */
+#include "palfx.c"

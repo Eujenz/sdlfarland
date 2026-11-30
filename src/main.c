@@ -78,6 +78,7 @@ static void run_event(int game_no, int event_no, const char *label, int autoplay
             SDL_FreeSurface(raw);
         }
         g.brightness = g.fade_to = 256;
+        palfx_reset(0); /* the title picture is shown as it is */
         g.finished = 1; /* no script until a choice is made */
         game_open_ui(&g, UIK_TITLE, NULL, 0);
     } else if (g_load >= 0) {
@@ -189,7 +190,10 @@ static void run_event(int game_no, int event_no, const char *label, int autoplay
         video_present(g.scene ? 256 : g.brightness); /* scenes fade themselves */
         audio_update();
         farland_clock_advance(FARLAND_TURBO_STEP_MS); /* turbo: one fixed frame per iteration */
-        if (shots_dir && (Sint32)(now - next_shot) >= 0) {
+        if (shots_dir && (Sint32)(now - next_shot) >= 0 && (SDL_getenv("FS2_SHOT_FROM") && now - t0 < (Uint32)atoi(SDL_getenv("FS2_SHOT_FROM")))) {
+            next_shot = now + (Uint32)shots_ms;
+            shot_no++; /* test aid FS2_SHOT_FROM=ms: frames before that time are not written (numbering continues) */
+        } else if (shots_dir && (Sint32)(now - next_shot) >= 0) {
             char path[512];
             snprintf(path, sizeof(path), "%s/ev_%04d.bmp", shots_dir, shot_no++);
             /* bake brightness into the saved frame */

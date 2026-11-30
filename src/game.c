@@ -63,10 +63,24 @@ static void draw_frame(SDL_Surface *ui, int x, int y, int wcells, int hcells)
     }
 }
 
-static void face_op(Game *g, int top, int face, const char *letter)
+static void face_free(Game *g, int i)
+{
+    SDL_FreeSurface(g->face[i].raw);
+    SDL_FreeSurface(g->face[i].argb);
+    memset(&g->face[i], 0, sizeof(g->face[i]));
+}
+
+void game_clear_faces(Game *g)
+{
+    face_free(g, 0);
+    face_free(g, 1);
+}
+
+static void face_op(Game *g, int top, int face, const char *letter, Uint32 now)
 {
     SDL_Rect half = {0, top ? 0 : 240, SCREEN_W, 240};
     SDL_FillRect(g->ui, &half, 0);
+    face_free(g, top ? 0 : 1);
     g->cur_top = top;
     g->cur_face = face;
     g->line = 0;
@@ -81,11 +95,26 @@ static void face_op(Game *g, int top, int face, const char *letter)
         SDL_Surface *raw = video_load_bmp(path);
         if (raw) {
             SDL_Surface *p = video_to_argb(raw, raw->format->BitsPerPixel == 8 ? 255 : -1);
-            SDL_FreeSurface(raw);
-            SDL_Rect src = {0, 0, p->w, p->h > 16 ? p->h - 16 : p->h}; /* top 176 rows */
-            SDL_Rect d = {top ? 16 : 384, top ? 0 : 304, 0, 0};
-            SDL_BlitSurface(p, &src, g->ui, &d);
-            SDL_FreeSurface(p);
+            if (g->game == 2 && raw->format->palette) {
+                /* FS2: a separate layer, graded with the character palette range 0x90..0xd0 */
+                int i = top ? 0 : 1;
+                g->face[i].raw = raw;
+                g->face[i].argb = p;
+                g->face[i].x = top ? 16 : 384;
+                g->face[i].y = top ? 0 : 304;
+                palsurf_init(&g->face[i].ps, raw);
+                /* 0x410c70 / 0x410e65: the face load restores the master palette of its range (0x408df0 speed 0):
+                 * 0xd0..0xe0 (top) / 0xe0..0xf0 (bottom), and 0x90..0xd0 while a picture is shown */
+                if (g->picture)
+                    palfx_set_all(0x90, 0x40, palfx_op_master(), 0, now);
+                palfx_set_all(top ? 0xd0 : 0xe0, 0x10, palfx_op_master(), 0, now);
+            } else {
+                SDL_Rect src = {0, 0, p->w, p->h > 16 ? p->h - 16 : p->h}; /* top 176 rows */
+                SDL_Rect d = {top ? 16 : 384, top ? 0 : 304, 0, 0};
+                SDL_BlitSurface(p, &src, g->ui, &d);
+                SDL_FreeSurface(p);
+                SDL_FreeSurface(raw);
+            }
             g->text_x_mode = 20;
         }
     }
@@ -126,6 +155,12 @@ int game_init(Game *g, int game_no)
     g->game = game_no;
     g->gold = 200;
     g->brightness = g->fade_from = g->fade_to = 0;
+    palfx_on = game_no == 2;
+    if (palfx_on) {
+        /* FS2: the fades are palette operations (palfx.h); the screen starts black as brightness 0 did */
+        g->brightness = g->fade_from = g->fade_to = 256;
+        palfx_reset(1);
+    }
     g->ui = SDL_CreateRGBSurfaceWithFormat(0, SCREEN_W, SCREEN_H, 32, SDL_PIXELFORMAT_ARGB8888);
     SDL_FillRect(g->ui, NULL, 0);
     SDL_SetSurfaceBlendMode(g->ui, SDL_BLENDMODE_BLEND);
@@ -140,7 +175,10 @@ int game_init(Game *g, int game_no)
 void game_shutdown(Game *g)
 {
     SDL_FreeSurface(g->ui);
+    SDL_FreeSurface(g->ui_tmp);
     SDL_FreeSurface(g->picture);
+    SDL_FreeSurface(g->picture_raw);
+    game_clear_faces(g);
     if (g->have_field)
         field_free(&g->field);
     script_free(g->script);
@@ -192,6 +230,11 @@ static void jump(Game *g, const char *label)
 
 static void start_fade(Game *g, int to, int v, Uint32 now)
 {
+    if (g->game == 2) {
+        /* 0x40a53f: FADE_IN = master palette (0xa..0xf5), FADE_OUT = black, at speed v */
+        palfx_set_all(0xa, 0xec, to ? palfx_op_master() : palfx_op_scale(0, 0, 0), v, now);
+        return;
+    }
     g->fade_from = g->brightness;
     g->fade_to = to;
     g->fade_start = now;
@@ -303,20 +346,18 @@ static void run(Game *g, Uint32 now)
             break;
         case OP_FADE_IN:
             g->blank = 0;
-            if (g->game == 2)
-                fs2_tint_release(g, a[0], now);
             start_fade(g, 256, a[0], now);
             break;
         case OP_FADE_OUT:
             start_fade(g, 0, a[0], now);
             break;
         case OP_WAIT_FX:
-            if (g->brightness != g->fade_to)
+            if (g->game == 2 ? palfx_busy() : g->brightness != g->fade_to)
                 g->wait = WAIT_FX;
             break;
         case OP_FACE_TOP:
         case OP_FACE_BOTTOM:
-            face_op(g, in->op == OP_FACE_TOP, a[0], in->nstrs ? in->strs[0] : NULL);
+            face_op(g, in->op == OP_FACE_TOP, a[0], in->nstrs ? in->strs[0] : NULL, now);
             break;
         case OP_SAY:
             say_op(g, in->strs[0]);
@@ -354,6 +395,7 @@ static void run(Game *g, Uint32 now)
         case OP_BGM_FADE:
             break; /* TODO: volume fade (0F a b) */
         case OP_LOAD_MAP:
+            g->blank = 0; /* the map is drawn into the buffer a SYS 21 / 24 / 30 fill covered */
             if (!g->have_field) {
                 /* keep units restored by game_load (the Restart script loads
                  * the map first; field_load would clear the unit table) */
@@ -562,22 +604,33 @@ static void run(Game *g, Uint32 now)
         case OP_PICTURE: {
             g->blank = 0;
             SDL_FreeSurface(g->picture);
-            g->picture = NULL;
+            SDL_FreeSurface(g->picture_raw);
+            g->picture = g->picture_raw = NULL;
             char path[64];
             snprintf(path, sizeof(path), "BMP/%s.BMP", in->strs[0]);
             SDL_Surface *raw = video_load_bmp(path);
             if (raw) {
                 g->picture = video_to_argb(raw, -1);
                 SDL_SetSurfaceBlendMode(g->picture, SDL_BLENDMODE_NONE);
-                SDL_FreeSurface(raw);
+                if (g->game == 2 && raw->format->palette) {
+                    g->picture_raw = raw;
+                    palsurf_init(&g->picture_ps, raw);
+                } else {
+                    SDL_FreeSurface(raw);
+                }
                 g->brightness = 0;
+                if (g->game == 2) {
+                    g->brightness = 256;
+                    palfx_set_all(0xa, 0xec, palfx_op_scale(0, 0, 0), 0, now); /* the picture fades in from black */
+                }
                 start_fade(g, 256, a[0], now);
             }
             break;
         }
         case OP_PICTURE_END:
             SDL_FreeSurface(g->picture);
-            g->picture = NULL;
+            SDL_FreeSurface(g->picture_raw);
+            g->picture = g->picture_raw = NULL;
             break;
         case OP_PARTY_SELECT: { /* 31: really the SHOP (docs/system-ui.md 5.1) */
             int items[SCRIPT_MAX_ARGS], n = 0;
@@ -642,6 +695,7 @@ static void run(Game *g, Uint32 now)
                 g->resume_battle = 0;
                 g->mode = 1;
                 SDL_FillRect(g->ui, NULL, 0);
+                game_clear_faces(g);
                 g->cur_face = 0;
                 battle_start(g, now);
                 return;
@@ -652,6 +706,7 @@ static void run(Game *g, Uint32 now)
                 g->hook_return = 0;
                 g->mode = 1;
                 SDL_FillRect(g->ui, NULL, 0);
+                game_clear_faces(g);
                 g->cur_face = 0;
                 return;
             }
@@ -889,6 +944,8 @@ void game_update(Game *g, Uint32 now)
         return; /* modal: the game is paused */
     }
     /* (1) fade */
+    if (g->game == 2)
+        palfx_tick(now);
     if (g->brightness != g->fade_to) {
         Uint32 el = now - g->fade_start;
         if (!g->fade_ms || el >= g->fade_ms)
@@ -959,7 +1016,7 @@ void game_update(Game *g, Uint32 now)
         g->wait = WAIT_NONE;
         break;
     case WAIT_FX:
-        if (g->brightness == g->fade_to)
+        if (g->game == 2 ? !palfx_busy() : g->brightness == g->fade_to)
             g->wait = WAIT_NONE;
         break;
     case WAIT_UNIT: {
@@ -988,16 +1045,60 @@ void game_update(Game *g, Uint32 now)
         run(g, now);
 }
 
+/* FS2: the UI layer (window frames, text: palette range 0x10..0x20) through the palette state */
+static void blit_ui_graded(Game *g, SDL_Surface *dst)
+{
+    uint8_t lut[3][256];
+    int ident = 1;
+    for (int ch = 0; ch < 3; ch++)
+        for (int c = 0; c < 256; c++) {
+            lut[ch][c] = (uint8_t)palfx_ch(0x18, ch, c);
+            ident &= lut[ch][c] == c;
+        }
+    if (ident) {
+        SDL_BlitSurface(g->ui, NULL, dst, NULL);
+        return;
+    }
+    if (!g->ui_tmp)
+        g->ui_tmp = SDL_CreateRGBSurfaceWithFormat(0, SCREEN_W, SCREEN_H, 32, SDL_PIXELFORMAT_ARGB8888);
+    if (!g->ui_tmp)
+        return;
+    for (int y = 0; y < SCREEN_H; y++) {
+        const Uint32 *sp = (const Uint32 *)((const Uint8 *)g->ui->pixels + (size_t)y * g->ui->pitch);
+        Uint32 *dp = (Uint32 *)((Uint8 *)g->ui_tmp->pixels + (size_t)y * g->ui_tmp->pitch);
+        for (int x = 0; x < SCREEN_W; x++) {
+            Uint32 v = sp[x];
+            dp[x] = (v & 0xFF000000u) | ((Uint32)lut[0][(v >> 16) & 255] << 16) | ((Uint32)lut[1][(v >> 8) & 255] << 8) |
+                    lut[2][v & 255];
+        }
+    }
+    SDL_SetSurfaceBlendMode(g->ui_tmp, SDL_BLENDMODE_BLEND);
+    SDL_BlitSurface(g->ui_tmp, NULL, dst, NULL);
+}
+
 void game_draw(Game *g, SDL_Surface *dst, Uint32 now)
 {
     if (g->scene) {
         scene_draw(g->scene, dst, now - g->scene_t0);
         return;
     }
+    if (g->game == 2)
+        palfx_tick(now);
     SDL_FillRect(dst, NULL, 0xFF000000);
     if (g->blank) {
-        /* SYS 24: the screen was filled with palette entry 0x10, only the UI palette is restored */
+        /* SYS 21 / 24 / 30: the screen was filled with one palette entry (0x408fd3), shown through its current value */
+        Uint32 c = 0xFF000000u;
+        if (g->game == 2 && g->blank_idx >= 10) {
+            int v = 0x10; /* the UI palette colour 16 (COL_SHADOW 0x101010) */
+            c |= ((Uint32)palfx_ch(g->blank_idx, 0, v) << 16) | ((Uint32)palfx_ch(g->blank_idx, 1, v) << 8) |
+                 (Uint32)palfx_ch(g->blank_idx, 2, v);
+        }
+        SDL_FillRect(dst, NULL, c);
     } else if (g->picture) {
+        if (g->picture_raw && palsurf_apply(&g->picture_ps, g->picture_raw, &PALSPEC_PICTURE)) {
+            video_bake_argb(g->picture, g->picture_raw, -1);
+            SDL_SetSurfaceBlendMode(g->picture, SDL_BLENDMODE_NONE);
+        }
         SDL_Rect d = {(SCREEN_W - g->picture->w) / 2, (SCREEN_H - g->picture->h) / 2, 0, 0};
         SDL_BlitSurface(g->picture, NULL, dst, &d);
     } else if (g->have_field) {
@@ -1007,9 +1108,22 @@ void game_draw(Game *g, SDL_Surface *dst, Uint32 now)
         battle_draw(g, dst, now);
     if (g->game == 2 && !g->blank && fs2_town_active(g))
         fs2_town_draw(g, dst, now);
-    if (g->game == 2)
-        fs2_scene_tint(g, dst, now);
-    SDL_BlitSurface(g->ui, NULL, dst, NULL);
+    if (g->game == 2 && g->mode == 0 && !fs2_town_active(g))
+        blit_ui_graded(g, dst);
+    else
+        SDL_BlitSurface(g->ui, NULL, dst, NULL);
+    for (int i = 0; i < 2; i++) {
+        if (!g->face[i].argb)
+            continue;
+        if (palsurf_apply(&g->face[i].ps, g->face[i].raw, &PALSPEC_CHAR)) {
+            video_bake_argb(g->face[i].argb, g->face[i].raw, 255);
+            SDL_SetSurfaceBlendMode(g->face[i].argb, SDL_BLENDMODE_BLEND);
+        }
+        SDL_Surface *p = g->face[i].argb;
+        SDL_Rect src = {0, 0, p->w, p->h > 16 ? p->h - 16 : p->h}; /* top 176 rows */
+        SDL_Rect d = {g->face[i].x, g->face[i].y, 0, 0};
+        SDL_BlitSurface(p, &src, dst, &d);
+    }
     if (g->ui_screen)
         ui_draw(g->ui_screen, g, dst, now);
 }

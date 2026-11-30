@@ -59,10 +59,10 @@ typedef struct {
     int fx_shadow;           /* SYS 2: SYSTEM.APD LARGE.M ground shadow shown */
     int fx_sweat;            /* SYS 11: sweat-drop animation running */
     ApdPlayer fx_sweat_pl;
-    int fx_ms;               /* SYS 13/14: sprite dissolve; 0 = none, else duration */
+    int fx_ms;               /* SYS 13/14: sprite dissolve; ms per dither level, 0 = finished */
     Uint32 fx_t0;
-    int fx_from, fx_to;      /* alpha 0..255 */
-    int fx_alpha;            /* current alpha once a dissolve ran; valid when fx_set */
+    int fx_from, fx_to;      /* dither level 0..8 (0 normal, 8 invisible) */
+    int fx_alpha;            /* current level once a dissolve ran; valid when fx_set */
     int fx_set;
     int zprio;               /* SYS 33: draw priority, 0 normal, 1 behind all units, 5 in front of all */
     int dy;                  /* SYS 31: sprite lifted by dy pixels */

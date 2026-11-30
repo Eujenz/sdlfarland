@@ -34,7 +34,8 @@ typedef struct Game {
 
     /* fade: brightness lerps from fade_from to fade_to over fade_ms */
     int brightness, fade_from, fade_to;
-    int blank; /* FS2 SYS 24: backdrop (picture / map) hidden, only the dialogue UI shows, until the next FADE_IN */
+    int blank; /* FS2 SYS 21/24/30: backdrop (picture / map) hidden, only the dialogue UI shows, until the next FADE_IN */
+    int blank_idx; /* palette entry of the fill colour (SYS 24: 0x10, SYS 21 / 30: 0) */
     Uint32 fade_start, fade_ms;
 
     /* CAM_PAN (op 12): (dx,dy) px every pan_period ms; 0 = inactive */
@@ -48,6 +49,15 @@ typedef struct Game {
     int cur_face, cur_top, line;
     int text_x_mode; /* 34 no portrait, 20 with portrait */
     SDL_Surface *picture; /* op 32 full-screen picture */
+    SDL_Surface *picture_raw; /* FS2: its 8-bit source, re-graded through palfx */
+    PalSurf picture_ps;
+    /* FS2: the two dialogue portraits are separate layers (their palette range 0x90..0xd0 is graded on its own) */
+    struct {
+        SDL_Surface *raw, *argb;
+        PalSurf ps;
+        int x, y;
+    } face[2]; /* [0] top, [1] bottom */
+    SDL_Surface *ui_tmp;
 
     int mode;       /* 0 script, 1 battle */
     int resume_battle; /* loaded a battle save: Restart END re-enters the battle */
@@ -91,6 +101,7 @@ void game_inventory_take(Game *g, int item);
 
 /* Save/load in the original SAVE/saveNN.dat format (docs/formats/save.md). */
 int game_save(Game *g, int slot);
+void game_clear_faces(Game *g); /* FS2: drop the two dialogue portrait layers */
 int game_load(Game *g, int slot); /* then runs label Restart of the saved event */
 
 /* Open a modal system screen (UIK_*); shops pass the item list. */

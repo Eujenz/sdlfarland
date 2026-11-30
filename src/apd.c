@@ -236,6 +236,8 @@ static Apd *apd_load(const char *name)
         a->sheets[k] = video_load_bmp(bp);
         if (!a->sheets[k])
             fprintf(stderr, "apd %s: missing sheet %s\n", name, bp);
+        else
+            palsurf_init(&a->ps[k], a->sheets[k]);
     }
     free(buf);
     return a;
@@ -277,8 +279,64 @@ int apd_find_anim(const Apd *a, const char *anim_name)
     return -1;
 }
 
+void apd_regrade(Apd *a, const PalSpec *sp)
+{
+    if (!palfx_on || !a)
+        return;
+    for (int k = 0; k < a->nsheets; k++)
+        if (a->sheets[k]) {
+            int ch = palsurf_apply(&a->ps[k], a->sheets[k], sp);
+            if (ch && SDL_getenv("FS2_TRACE_PAL"))
+                fprintf(stderr, "APD %s sheet %d regraded n=%d c10=%d,%d,%d\n", a->name, k, a->ps[k].n,
+                        a->sheets[k]->format->palette->colors[10].r, a->sheets[k]->format->palette->colors[10].g,
+                        a->sheets[k]->format->palette->colors[10].b);
+        }
+}
+
+/* 0x45fac0: dissolve masks, one 4x4 bit word per level (level 8 draws nothing) */
+static const uint16_t DITHER[9] = {0x0000, 0x8020, 0xa0a0, 0xa4a4, 0xa5a5, 0xadad, 0xafaf, 0xefbf, 0xffff};
+
+static void blit_dither(SDL_Surface *s, int key, const SDL_Rect *src, SDL_Surface *dst, int dx, int dy, int flip,
+                        int level)
+{
+    if (!s->format->palette || dst->format->BitsPerPixel != 32)
+        return;
+    unsigned word = DITHER[level];
+    const SDL_Color *pal = s->format->palette->colors;
+    if (SDL_MUSTLOCK(s))
+        SDL_LockSurface(s);
+    for (int r = 0; r < src->h; r++) {
+        int y = dy + r;
+        if (y < 0 || y >= dst->h)
+            continue;
+        const Uint8 *row = (const Uint8 *)s->pixels + (size_t)(src->y + r) * s->pitch + src->x;
+        Uint32 *out = (Uint32 *)((Uint8 *)dst->pixels + (size_t)y * dst->pitch);
+        int mrow = (r & 3) * 4;
+        for (int c = 0; c < src->w; c++) {
+            int x = dx + c;
+            if (x < 0 || x >= dst->w)
+                continue;
+            if ((word >> (mrow + (c & 3))) & 1)
+                continue; /* bit set: the pixel stays untouched */
+            int v = row[flip ? src->w - 1 - c : c];
+            if (v == key)
+                continue;
+            out[x] = 0xFF000000u | ((Uint32)pal[v].r << 16) | ((Uint32)pal[v].g << 8) | pal[v].b;
+        }
+    }
+    if (SDL_MUSTLOCK(s))
+        SDL_UnlockSurface(s);
+}
+
 void apd_draw_pattern(const Apd *a, int p, SDL_Surface *dst, int x, int y, int flip)
 {
+    apd_draw_pattern_lvl(a, p, dst, x, y, flip, 0);
+}
+
+void apd_draw_pattern_lvl(const Apd *a, int p, SDL_Surface *dst, int x, int y, int flip, int level)
+{
+    if (level >= 8)
+        return;
     if (!a || p < 0 || p >= a->npatterns)
         return;
     const ApdPattern *pt = &a->patterns[p];
@@ -293,6 +351,11 @@ void apd_draw_pattern(const Apd *a, int p, SDL_Surface *dst, int x, int y, int f
         SDL_Surface *s = a->sheets[fr->sheet];
         SDL_SetColorKey(s, SDL_TRUE, fr->key);
         SDL_Rect src = {fr->x, fr->y, fr->w, fr->h};
+        if (level > 0) {
+            int left = flip ? x - fr->ox - fr->w : x + fr->ox;
+            blit_dither(s, fr->key, &src, dst, left, y + fr->oy, flip, level);
+            continue;
+        }
         if (!flip) {
             SDL_Rect d = {x + fr->ox, y + fr->oy, 0, 0};
             SDL_BlitSurface(s, &src, dst, &d);
@@ -404,10 +467,15 @@ void apd_player_zero_offset(ApdPlayer *pl, Uint32 now)
 
 void apd_player_draw(const ApdPlayer *pl, Uint32 now, SDL_Surface *dst, int x, int y)
 {
+    apd_player_draw_lvl(pl, now, dst, x, y, 0);
+}
+
+void apd_player_draw_lvl(const ApdPlayer *pl, Uint32 now, SDL_Surface *dst, int x, int y, int level)
+{
     int p = apd_player_pattern(pl);
     if (p < 0)
         return;
     int ox, oy;
     apd_player_offset(pl, now, &ox, &oy);
-    apd_draw_pattern(pl->apd, p, dst, x + ox, y + oy, (pl->flags & APD_HFLIP) != 0);
+    apd_draw_pattern_lvl(pl->apd, p, dst, x + ox, y + oy, (pl->flags & APD_HFLIP) != 0, level);
 }

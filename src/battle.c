@@ -2828,6 +2828,8 @@ void battle_start(Game *g, Uint32 now)
     Battle *b = &g->battle;
     Field *f = &g->field;
     g->req_n = 0;
+    if (palfx_on)
+        palfx_reset(0); /* the battle screen shows its own images at their master palette */
     reach_free(&b->reach);
     memset(b, 0, sizeof(*b));
     b->auto_party = g->autobattle;

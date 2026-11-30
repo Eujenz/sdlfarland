@@ -452,34 +452,37 @@ typedef struct {
     Uint32 now;
 } DrawCtx;
 
-int g_unit_dim = 256; /* FS2 SYS 29: brightness of every unit sprite, 256 = normal (set by fs2.c) */
-
-int unit_fx_alpha(Unit *u, Uint32 now)
+/* FS2 SYS 13/14 sprite dissolve (0x43bc6b / 0x43bd11): the level (+0x24) moves one step every fx_ms from
+ * fx_from towards fx_to; 0 = normal, 8 = invisible, 1..7 dither (0x45fac0 masks, see apd_draw_pattern_lvl). */
+int unit_fx_level(Unit *u, Uint32 now)
 {
     if (!u->fx_set)
-        return 255;
+        return 0;
     if (u->fx_ms > 0) {
         Sint32 el = (Sint32)(now - u->fx_t0);
-        if (el >= u->fx_ms) {
+        int d = u->fx_to - u->fx_from;
+        int n = el < 0 ? 0 : el / u->fx_ms;
+        if (n >= (d < 0 ? -d : d)) {
             u->fx_alpha = u->fx_to;
             u->fx_ms = 0;
         } else {
-            u->fx_alpha = u->fx_from + (u->fx_to - u->fx_from) * (el < 0 ? 0 : el) / u->fx_ms;
+            u->fx_alpha = u->fx_from + (d < 0 ? -n : n);
         }
     }
     return u->fx_alpha;
 }
 
-static void apd_sheet_mod(const Apd *a, int alpha, int dim)
+/* shared-palette range of the unit's sprite (script op 0x13 loader 0x411a3c: id >= 4000 -> 0xd0, >= 1000 -> 0x20,
+ * else 0x90; battle / party characters load at 0x90) */
+static const PalSpec *unit_spec(const Unit *u)
 {
-    for (int i = 0; i < a->nsheets; i++) {
-        SDL_Surface *s = a->sheets[i];
-        if (!s)
-            continue;
-        SDL_SetSurfaceBlendMode(s, alpha < 255 ? SDL_BLENDMODE_BLEND : SDL_BLENDMODE_NONE);
-        SDL_SetSurfaceAlphaMod(s, (Uint8)alpha);
-        SDL_SetSurfaceColorMod(s, (Uint8)dim, (Uint8)dim, (Uint8)dim);
-    }
+    if (u->is_char)
+        return &PALSPEC_CHAR;
+    if (u->id >= 4000)
+        return &PALSPEC_UNITD;
+    if (u->id >= 1000)
+        return &PALSPEC_MAP;
+    return &PALSPEC_CHAR;
 }
 
 static void fx_shadow_draw(Field *f, SDL_Surface *dst, int x, int y)
@@ -527,6 +530,8 @@ static void draw_sprites(void *ud, int diagonal, SDL_Surface *dst, int sx, int s
 {
     DrawCtx *c = ud;
     Field *f = c->f;
+    if (palfx_on && f->system)
+        apd_regrade(f->system, &PALSPEC_SYSTEM);
     if (f->hl || f->cursor_on) {
         int n = f->map->n;
         for (int x = 0; x < n; x++) {
@@ -560,19 +565,17 @@ static void draw_sprites(void *ud, int diagonal, SDL_Surface *dst, int sx, int s
                 int ox = 0, oy = 0;
                 if (u->moving)
                     apd_player_offset(&u->anim, c->now, &ox, &oy);
+                if (unit_fx_level(u, c->now) >= 8)
+                    continue; /* the dissolved sprite's shadow sprite (+0x74) goes with it */
                 shadow_draw(f, u, dst, wx - sx + ox, wy - sy + oy);
                 if (u->fx_shadow && !u->is_char)
                     fx_shadow_draw(f, dst, wx - sx, wy - sy);
             } else {
-                int al = unit_fx_alpha(u, c->now);
-                if (al <= 0)
+                int lvl = unit_fx_level(u, c->now);
+                if (lvl >= 8)
                     continue;
-                int dim = g_unit_dim >= 256 ? 255 : g_unit_dim < 0 ? 0 : g_unit_dim;
-                if (al < 255 || dim < 255)
-                    apd_sheet_mod(u->apd, al, dim);
-                apd_player_draw(&u->anim, c->now, dst, wx - sx, wy - sy - u->dy);
-                if (al < 255 || dim < 255)
-                    apd_sheet_mod(u->apd, 255, 255);
+                apd_regrade(u->apd, unit_spec(u));
+                apd_player_draw_lvl(&u->anim, c->now, dst, wx - sx, wy - sy - u->dy, lvl);
                 if (u->fx_sweat && f->system) {
                     apd_update(&u->fx_sweat_pl, c->now);
                     if (u->fx_sweat_pl.finished)
@@ -589,5 +592,6 @@ void field_draw(Field *f, SDL_Surface *dst, Uint32 now)
     if (!f->map)
         return;
     DrawCtx c = {f, now};
+    map_regrade(f->map);
     map_draw(f->map, dst, f->scroll_x, f->scroll_y, draw_sprites, &c);
 }

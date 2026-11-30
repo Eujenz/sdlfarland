@@ -24,6 +24,9 @@ SDL_Surface *video_load_bmp(const char *relpath);
  * (key < 0: opaque). Does not free the source. */
 SDL_Surface *video_to_argb(SDL_Surface *src, int key);
 
+/* Re-render an ARGB surface made by video_to_argb from its (re-graded) 8-bit source. */
+void video_bake_argb(SDL_Surface *dst, SDL_Surface *src, int key);
+
 /* Present the screen. brightness 0..256 (256 = normal) for fades. */
 void video_present(int brightness);
 

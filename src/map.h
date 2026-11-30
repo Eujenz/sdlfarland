@@ -11,6 +11,8 @@
 #include <SDL.h>
 #include <stdint.h>
 
+#include "palfx.h"
+
 #define MAP_MAX_SHEETS 16
 
 typedef struct {
@@ -38,6 +40,10 @@ typedef struct {
     int nsheets;
     SDL_Surface *sheets[MAP_MAX_SHEETS]; /* ARGB, colour key applied */
     SDL_Surface *bg;                     /* optional background picture (header +0x10) */
+    /* FS2 palette grading: the 8-bit sources are kept and the ARGB copies re-baked when the shared palette changes */
+    SDL_Surface *raw[MAP_MAX_SHEETS], *bg_raw;
+    int key[MAP_MAX_SHEETS];
+    PalSurf ps[MAP_MAX_SHEETS], bg_ps;
     int ncells;
     MapCell *cells;  /* file order */
     int n;           /* W+H-1: tile coordinate range */
@@ -48,6 +54,8 @@ typedef struct {
 
 Map *map_load(int map_no);
 void map_free(Map *m);
+/* FS2: bring the sheets in line with the current palette state (palfx.h); no-op when nothing changed */
+void map_regrade(Map *m);
 
 MapCell *map_cell(const Map *m, int x, int y);
 
