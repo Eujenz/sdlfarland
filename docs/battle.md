@@ -102,7 +102,7 @@ Records 67-70 are "pseudo spells" used only for item animations; 71-89 are monst
 ### 2.4 Unit states (word +0x10) - H
 `0` normal, `1` dead (HP 0), `2` poison, `3` sleep, `4` petrified, `5` frozen, `6` silence, `7` charm, `8` paralysis, `9` (used by data, no battle effect found), `10` hidden placeholder/chest.
 Labels come from the debug strings of the spell cases (痲痺 paralysis, 沈默 silence, 昏睡 sleep, 結凍 frozen, 中毒 poison, 石化 petrify, 出神 charm).
-"Disabled" set D = {1, 3, 4, 5, 8}: cannot act, cannot be selected as active, exerts no zone of control, is hit x3.
+"Disabled" set D = {1, 3, 4, 5, 8} (FS2 adds 9 = scripted unit not yet revealed; FS2 PLAYER_PHASE keeps state 9, SYS 15 show sets it to 0): cannot act, cannot be selected as active, exerts no zone of control, is hit x3.
 
 ## 3. Runtime unit (0x7c bytes, 50 slots at 0x463840..0x465078)
 
