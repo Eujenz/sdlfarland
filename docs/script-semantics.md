@@ -331,35 +331,36 @@ Dispatcher 0x40fb30 (n = 1..55, table 0x41157f). Sub-commands present in FS1 EVE
 | 37 | - | generic-unit palette 0xD0..0xEF: R,G x0.6, B x0.9, instant (0x410e11) | EV16, EV26 (28x) | H |
 | 44 / 45 | - / I | 44: stores `timeGetTime` (0x453e78). 45: yield (script pointer -= 3 bytes) until `I` seconds have passed since the last SYS 44 (0x41100f) | EV26 (21x) | H |
 
-Implemented in the port (`game.c` sys_op, FS1): 1, 2, 3, 4, 5, 6, 8, 9, 11 (no visible effect: always right after FADE_OUT), 15, 23, 24, 26, 28, 33, 34 (palette part), 35, 36, 37, 38, 39, 41, 44, 45, 49, 53.
-The palette sub-commands are expressed with the shared-palette emulation (`palfx.h`); **FADE_IN (02) restores the master palette 0xa..0xf5 (0x40a53f), which also ends every grade**, FADE_OUT keeps it.
-Further sub-commands used by the FS1 scripts (all decoded from 0x40fb30, table 0x41157f; effects only, no state the rest of the game depends on unless noted) - **not implemented** (presentation / sprite effects, see list):
+Implemented in the port (`game.c` sys_op, FS1): **every sub-command the FS1 scripts use**, except the pieces listed under "not drawn" below. The palette sub-commands are expressed with the shared-palette emulation (`palfx.h`);
+**FADE_IN (02) restores the master palette 0xa..0xf5 (0x40a53f), which also ends every grade**, FADE_OUT keeps it. Sub-commands used by the FS1 scripts besides the table above (handlers in 0x40fb30, table 0x41157f):
 
-| n | decoded behaviour (handler) | where |
+| n | behaviour (handler) | where |
 |---|---|---|
-| 7 | player units: flags 0, reload, sprite flags 0x80 (0x40fd3f) | - |
-| 10 | clears 0x453e74, decrements counter 0x4542a4 (0x40febe) | EV06 x2 |
-| 12 | runs one `0x40a320(1)` pass (enemy-phase driver, battle.md 8) (0x40fef9) | EV99 x3 |
-| 13 | shop clerk: `GetLocalTime`, picks anim `sale1` / `sale2` for the clerk unit by hour (0x40ff08) | EV99 |
-| 14 | calls `0x437f1c(unit)` (reload) for every record of the 0x463840.. table (0x40fffb) | EV99 |
-| 16 / 17 | unit 9: place at tile (a0,a1) via `0x415528`, show, move effect `0x434357` over 200 ms (0x41013d / 0x4101cc) | EV06 x4 each |
-| 18 / 19 | spell-cast flash sprites (anim names `cast1a` / `cast1b`) on the unit (0x41024a / 0x4102d7) | EV07, EV16 |
-| 20 / 27 / 29 / 50 | unit 9 / 9 / 7 / 7 reloads / state tweaks: 20 reload unit 9, 27 look-up only, 29 `0x4376de(unit 7)` x2, 50 sets unit 7 state word +2 := 0xf | EV08, EV06, EV16, EV26 |
-| 21 / 22 | anim `event` on unit 0xf / effect on unit 0xe: show + dither-in (0x4103e5 / 0x410466) | EV09 |
-| 25 | white flash 0x10..0xef, characters 0x90..0xcf dimmed (`0x43de63(0x90,0x40,0x14,..)`), WAVE `magic04` (0x4105c1) | EV14 x2 |
-| 28 / 49 / 52 / 53 / 54 | night grades: 28 = characters 0x90..0xcf R,G x0.6 B x0.9 at speed I (implemented); 49 = 0x20..0xcf same (implemented); 53 = 0xe0..0xef same, instant (implemented); 52 = night grade of 0x90..0xdf (+ `0x4460a0`); 54 = 0xd0..0xdf darker (60/30/30 %) | EV16, EV50 |
-| 30 | `0x4084c8`/`0x4083ac` on 0x70..0x8f then restores 0xa..0xf5 palette (0x4107a9) | EV99 |
-| 31 / 34 | unit 16 lamp sprite on / off (0x4107f3; 34 additionally dusk-grades the scene, palette part implemented) | EV19..EV26 |
-| 32 | `0x436722(unit, 0x61)` + reload (0x410869) | EV13, EV20, EV21 |
-| 40 | stores a0 in 0x46d274 (0x410f09) | EV25 x15 |
-| 42 | black fill + restore of the UI palette, `0x438251(0)` (0x410f49) | EV25, EV50 |
-| 43 | looks up units 0x1a and 0x1b (0x410fac) | EV25 |
-| 46 | `0x4369cd(unit)` condition test (EQ) | EV19, EV27 |
-| 47 / 55 | save-slot / `CompleteFlag` registry write + palette reset + `PostMessage` to the main window (0x41107c / 0x4114fe, 55 = the ending bookkeeping incl. the credits cursor loop) | EV26, EV50 |
-| 48 | `0x43de63(0, 0x3c, 0xd0, 0x20)`: generic units dimmed (0x411114) | EV26 |
-| 51 | calls `0x43e614(string, 0)` on the next string operand and skips it (0x411227) | EV19, EV27 |
+| 7 | party units: flags 0, reload (0x40fd3f); not in the scripts | - |
+| 10 | line counter -= 1 (0x40febe; the next SAY overwrites the last line); also clears 0x453e74 | EV06 x2 |
+| 12 | `0x40a320(1)`: resets the enemy-phase iterator 0x453df0 (battle driver internal, nothing visible) | EV99 x3 |
+| 13 | shop clerk U: anim `sale1` (system date before 1996-11-22) / `sale2` (0x40ff08, constant date at 0x44d330); body + shadow shown | EV99 |
+| 14 | `0x437f1c` over the whole unit table: every record freed (new-game init) | EV99 |
+| 16 / 17 | effect sprite U placed at unit 9's screen position (0x415528) and dissolved in (16) / out (17) over 200 ms (0x43414f / 0x434357); port: tile of unit 9 | EV06 x4 each |
+| 18 / 19 | unit U plays `F.`/`B.` + `cast1a` / `cast1b` (0x437477 prefix by facing, mirrored for facing 1/2), body + shadow shown; 19 also dissolves it out over 200 ms | EV07, EV16 |
+| 20 | unit 9: mode 0, state 1 (defeated), hp 0, reloaded | EV08 |
+| 21 / 22 | 21: unit 15 plays directional anim `event`; 22: unit 14 shown and dissolves in over 200 ms | EV09 |
+| 25 | white flash 0x10..0xef, characters 0x90..0xcf to 20 %, WAVE `magic04` (0x4105c1) | EV14 x2 |
+| 27 / 32 / 43 | 27: unit 9 hp := 0; 32 U: defeated record + variant `a` + reload; 43: units 26, 27 defeated (hp 0, state 1) | EV06, EV13/20/21, EV25 |
+| 28 / 52 | night grade of characters 0x90..0xcf (R,G x0.6, B x0.9), the rest from the master, speed I (52 is the same with a copy of the 0xd0.. entries) | EV16, EV50 |
+| 29 | unit 7: race 13, level += 2, exp += 200, two level-up growths (`0x4376de(unit,1,0)` = `unit_level_up`) | EV16 |
+| 30 | master palette 0xa..0xf5 at once (+ save/restore of 0x70..0x8f) | EV99 |
+| 31 / 34 | unit U (16 = the lamp) shown with its shadow and dissolved in over 200 ms; 34 also dusk-grades 0x20..0xcf at speed I | EV19..EV26 |
+| 40 | I stored in 0x46d274; read only by the per-frame effect at 0x41a1c0 (fall-rate of the ambient particle pass), not drawn in the port (stored in `Game.sys40`; a hook in the field/battle drawing code would use it) | EV25 x15 |
+| 42 | stage title card on black: `Stage N` (48 px italic at (100,120); `Final Stage` for event 0x32) and the stage name from the table 0x44e48c (60 px, centred); UI palette 0x10..0x20 restored at speed I; the card stays until the next FADE_IN | EV25, EV50 |
+| 46 | gold += I, clamped to 0..999999 (0x4369cd) | EV19, EV27 |
+| 47 / 55 | palette reset, message "ゲームを終了します。お疲れ様でした" (Shift-JIS in the exe; the port shows the Big5 text 遊戲結束。辛苦了), after the click `PostMessage(WM_DESTROY)` = quit. 55 first writes registry `main\CompleteFlag` = 1; port: `SAVE/COMPLETE.FLG` (`save_complete_flag`). FS1 never reads CompleteFlag back (it is only unlocked content in FS2's episode menu), so the value is invisible in FS1 | EV26 (47), EV50 (55) |
+| 48 | 0x20..0xef to 60 % at speed I (`0x43de63(0x20,0xd0,60,I)`) | EV26 |
+| 50 | unit 7: race := 15 | EV26 |
+| 51 | message frame (DrawFrame at y 210, text 18 px inside, `0x43e614(0, str)`), waits for a click | EV19, EV27 |
+| 53 / 54 | 53: entries 0xe0..0xef night grade, instant; 54: 0xd0..0xdf R/G x0.3, B x0.6 at speed I | EV50 |
 
-Open: the sprite / lamp sub-commands above do not change any rule state; their exact on-screen look (anchor tiles, dither timings) was not reproduced.
+Not drawn: the 0x41a1c0 ambient effect driven by SYS 40; unit 9's exact pixel position for 16/17 (the port uses its tile; the effect sprite also keeps its own SPR_OFFSET, op 0x26 is still not applied by the field renderer: a per-unit pixel offset hook in `field.c` is needed for the EVENT99 sign-board / title sprites (`26 SPR_OFFSET 90 320 72` ...)).
 
 ## 9. Flow: labels, chapter changes, battle hooks
 

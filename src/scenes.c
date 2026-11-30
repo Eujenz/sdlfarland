@@ -463,6 +463,18 @@ static void fx_spawn(Scene *s, int l, int t, int r, int b, int types, int count,
 {
     int i;
     s->apd = apd_get("V_16_FF");
+    /* 0x4401b5(.., "v_16_ff", 0xe0, 0x10): the sheet's palette entries 0xa..0x19 are relocated to the managed entries
+     * 0xe0..0xef (0x4402a7: 0x43dd17 + 0x408264); they join the staged palette and fade / grade with the rest */
+    if (s->apd && s->apd->nsheets > 0 && s->apd->sheets[0] && s->apd->sheets[0]->format->palette) {
+        const SDL_Color *c = s->apd->sheets[0]->format->palette->colors;
+        int q;
+        for (q = 0; q < 16; q++) {
+            uint8_t rgb[3] = {c[0xa + q].r, c[0xa + q].g, c[0xa + q].b};
+            memcpy(s->P[0xe0 + q], rgb, 3);
+            memcpy(s->B[0xe0 + q], rgb, 3);
+            if (!s->fading) memcpy(s->A[0xe0 + q], rgb, 3);
+        }
+    }
     s->fx_rect[0] = l; s->fx_rect[1] = t; s->fx_rect[2] = r; s->fx_rect[3] = b;
     s->ptypes = types;
     s->npart = count > MAXPART ? MAXPART : count;
@@ -1306,18 +1318,21 @@ static void render(Scene *s, SDL_Surface *dst, Uint32 now)
             SDL_BlitSurface(s->ovl, NULL, dst, NULL);
         }
     }
-    /* particles, brightness follows the palette fade */
-    if (dst && s->fx_on && s->npart > 0) {
-        double sd = 0, sp = 0;
-        int a;
+    /* particles: the sheet's palette entries 0xa..0x19 are the displayed colours of palette entries 0xe0..0xef, so the
+     * fades / grades of the scene palette (disp) apply to them exactly (0x4402a7) */
+    if (dst && s->fx_on && s->npart > 0 && s->apd && s->apd->nsheets > 0 && s->apd->sheets[0] && s->apd->sheets[0]->format->palette) {
+        SDL_Palette *pal = s->apd->sheets[0]->format->palette;
+        SDL_Color keep[16], cur[16];
         SDL_Rect cr;
-        for (i = 10; i < 246; i++) {
-            sd += disp[i][0] + disp[i][1] + disp[i][2];
-            sp += s->P[i][0] + s->P[i][1] + s->P[i][2];
+        int q, any = 0;
+        for (q = 0; q < 16; q++) {
+            keep[q] = pal->colors[0xa + q];
+            cur[q] = keep[q];
+            cur[q].r = disp[0xe0 + q][0]; cur[q].g = disp[0xe0 + q][1]; cur[q].b = disp[0xe0 + q][2];
+            if (cur[q].r || cur[q].g || cur[q].b) any = 1;
         }
-        a = sp > 0 ? (int)(255.0 * sd / sp) : 0;
-        if (a > 255) a = 255;
-        if (a > 0) {
+        if (any) {
+            SDL_SetPaletteColors(pal, cur, 0xa, 16);
             SDL_FillRect(s->fxs, NULL, 0);
             cr.x = cx0; cr.y = cy0; cr.w = cx1 - cx0; cr.h = cy1 - cy0;
             SDL_SetClipRect(s->fxs, &cr);
@@ -1326,7 +1341,8 @@ static void render(Scene *s, SDL_Surface *dst, Uint32 now)
                 if (p->active) apd_player_draw(&p->pl, s->fx_last, s->fxs, p->x, p->y);
             }
             SDL_SetClipRect(s->fxs, NULL);
-            SDL_SetSurfaceAlphaMod(s->fxs, (Uint8)a);
+            SDL_SetPaletteColors(pal, keep, 0xa, 16);
+            SDL_SetSurfaceAlphaMod(s->fxs, 255);
             SDL_SetSurfaceBlendMode(s->fxs, SDL_BLENDMODE_BLEND);
             SDL_BlitSurface(s->fxs, NULL, dst, NULL);
         }

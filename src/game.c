@@ -295,6 +295,91 @@ static void fs1_sweat(Game *g, Unit *u, Uint32 now) /* SYS 33 (0x4108c7): F./B.S
     u->fx_sweat = 1;
 }
 
+/* 0x43414f / 0x434357: the sprite's dither level steps by one every `ms` (appear: 8 -> 0, vanish: current -> 8) */
+static void fs1_dissolve(Unit *u, int appear, int ms, Uint32 now)
+{
+    int cur = unit_fx_level(u, now);
+    u->fx_set = 1;
+    u->fx_from = appear ? 8 : cur;
+    u->fx_to = appear ? 0 : 8;
+    u->fx_alpha = u->fx_from;
+    u->fx_t0 = now;
+    u->fx_ms = ms > 0 ? ms : 16;
+}
+
+/* 0x437477: the anim name of a script effect is "F." (facing 0 / 1) or "B." + name, mirrored for facing 1 / 2 */
+static void fs1_dir_anim(Game *g, Unit *u, const char *name, Uint32 now)
+{
+    char nm[48];
+    int ai;
+    if (!u->apd)
+        return;
+    snprintf(nm, sizeof nm, "%s%s", (u->facing == 0 || u->facing == 1) ? "F." : "B.", name);
+    ai = apd_find_anim(u->apd, nm);
+    if (ai >= 0) {
+        apd_play(&u->anim, u->apd, ai, APD_RUN | ((u->facing == 1 || u->facing == 2) ? APD_HFLIP : 0), now);
+        u->anim_base[0] = 0;
+    }
+    u->hidden = 0;
+    (void)g;
+}
+
+/* corpse / defeated record used by SYS 20 / 27 / 32 / 43 (state 1, hp 0) */
+static void fs1_defeat(Unit *u)
+{
+    u->state = 1;
+    u->hp = 0;
+}
+
+/* 0x43e614(0, text): centred message frame (DrawFrame at y 210, text 18 px inside), then a click wait */
+static void fs1_message(Game *g, const char *text, int quit, Uint32 now)
+{
+    int len = (int)strlen(text), w = (len + 3) / 2, x = (640 - (len * 8 + 0x30)) / 2, y = 0xd2;
+    TextStyle st = text_style_default();
+    draw_frame(g->ui, x, y, w, 1);
+    st.size = 16;
+    st.color = COL_TEXT;
+    st.effect = TEXT_SHADOW;
+    st.effect_color = COL_SHADOW;
+    text_draw(g->ui, x + 0x12, y + 0x12, (const uint8_t *)text, len, &st);
+    g->msg_box = 1;
+    g->msg_rect.x = x;
+    g->msg_rect.y = y;
+    g->msg_rect.w = w * 16 + 20;
+    g->msg_rect.h = 64;
+    g->msg_quit = quit;
+    g->wait = WAIT_CLICK;
+    g->click_since = now;
+}
+
+/* 0x40f9fa: stage title card "Stage N" (48 px italic at (100,120)) and the stage name in 「」 (60 px, centred) on black */
+static void fs1_title_card(Game *g)
+{
+    char buf[96];
+    TextStyle st = text_style_default();
+    const char *nm = exe_string_table(0x44e48c, g->event_no);
+    SDL_FillRect(g->ui, NULL, 0);
+    st.color = COL_TEXT;
+    st.effect = TEXT_SHADOW;
+    st.effect_color = COL_SHADOW;
+    st.size = 48;
+    if (g->event_no == 0x32)
+        snprintf(buf, sizeof buf, "Final Stage");
+    else
+        snprintf(buf, sizeof buf, "Stage %d  ", g->event_no);
+    text_draw(g->ui, 100, 120, (const uint8_t *)buf, (int)strlen(buf), &st);
+    if (nm) {
+        int h = 0, w;
+        st.size = 60;
+        snprintf(buf, sizeof buf, "%s", nm); /* the quote marks are Shift-JIS in the exe; shown bare */
+        w = text_measure((const uint8_t *)buf, (int)strlen(buf), &st, &h);
+        text_draw(g->ui, (640 - w) / 2, (480 - h) / 2, (const uint8_t *)buf, (int)strlen(buf), &st);
+    }
+    g->blank = 1;
+    g->blank_idx = 0;
+    g->titlecard = 1;
+}
+
 static void sys_op(Game *g, const Inst *in, Uint32 now)
 {
     const int32_t *a = in->args;
@@ -352,6 +437,174 @@ static void sys_op(Game *g, const Inst *in, Uint32 now)
         break;
     case 53: /* 0x411385: effect entries 0xe0..0xf0 night grade, immediate */
         palfx_set_all(0xe0, 0x10, palfx_op_scale(60, 60, 90), 0, now);
+        break;
+    case 7: /* 0x40fd3f: party units flags 0, reload (no visible state in the port) */
+        break;
+    case 10: /* 0x40febe: the line counter goes back by one (the next SAY overwrites the last line) */
+        if (g->line > 0)
+            g->line--;
+        break;
+    case 12: /* 0x40fef9: 0x40a320(1) resets the enemy-phase iterator (0x453df0); the port's battle driver owns its own */
+        break;
+    case 13: { /* U: shop clerk anim sale1 (before 1996-11-22) / sale2 (0x40ff08 compares GetLocalTime) */
+        Unit *u = unit_of(g, a[0]);
+        int ai = u && u->apd ? apd_find_anim(u->apd, "sale2") : -1;
+        if (ai >= 0) {
+            apd_play(&u->anim, u->apd, ai, APD_RUN | APD_LOOP, now);
+            u->anim_base[0] = 0;
+            u->hidden = 0;
+        }
+        break;
+    }
+    case 14: /* 0x40fffb: 0x437f1c over the whole unit table: every record freed (new game init) */
+        if (g->have_field)
+            for (int k = 0; k < f->stage.nunits; k++)
+                f->stage.units[k].used = 0;
+        break;
+    case 16:
+    case 17: { /* U: the effect sprite U is put at unit 9's position and dissolves in (16) / out (17) over 200 ms */
+        Unit *h = unit_of(g, 9), *u = unit_of(g, a[0]);
+        if (!u)
+            break;
+        if (h) {
+            u->x = h->x;
+            u->y = h->y;
+        }
+        u->hidden = 0;
+        fs1_dissolve(u, in->sub == 16, 200, now);
+        break;
+    }
+    case 18: { /* U: anim cast1a (once), body + shadow shown */
+        Unit *u = unit_of(g, a[0]);
+        if (u)
+            fs1_dir_anim(g, u, "cast1a", now);
+        break;
+    }
+    case 19: { /* U: anim cast1b, then the sprite dissolves out over 200 ms */
+        Unit *u = unit_of(g, a[0]);
+        if (u) {
+            fs1_dir_anim(g, u, "cast1b", now);
+            fs1_dissolve(u, 0, 200, now);
+        }
+        break;
+    }
+    case 20: { /* 0x410398: unit 9 becomes a defeated record (mode 0, state 1, hp 0) and is reloaded */
+        Unit *u = unit_of(g, 9);
+        if (u) {
+            u->mode = 0;
+            fs1_defeat(u);
+            unit_refresh(u, now);
+        }
+        break;
+    }
+    case 21: { /* 0x4103e5: unit 15 plays the directional anim "event" */
+        Unit *u = unit_of(g, 15);
+        if (u)
+            fs1_dir_anim(g, u, "event", now);
+        break;
+    }
+    case 22: { /* 0x410466: unit 14 shown and dissolves in over 200 ms */
+        Unit *u = unit_of(g, 14);
+        if (u) {
+            u->hidden = 0;
+            fs1_dissolve(u, 1, 200, now);
+        }
+        break;
+    }
+    case 25: /* 0x4105c1: white flash 0x10..0xf0, characters to 20 %, WAVE magic04 */
+        palfx_set_all(0x10, 0xe0, palfx_op_white(), 0, now);
+        fs1_grade_range(0x90, 0x40, 20, 0, now);
+        audio_play_sfx("WAVE/magic04.WAV");
+        break;
+    case 27: { /* 0x410658: unit 9 hp := 0 */
+        Unit *u = unit_of(g, 9);
+        if (u)
+            u->hp = 0;
+        break;
+    }
+    case 29: { /* 0x410736: unit 7 becomes race 13, +2 levels, +200 exp, two level-up growths */
+        Unit *u = unit_of(g, 7);
+        if (u) {
+            u->race = 13;
+            u->level += 2;
+            u->exp = (int16_t)(u->exp + 200);
+            unit_level_up(u, 1);
+            unit_level_up(u, 1);
+        }
+        break;
+    }
+    case 30: /* 0x4107a9: master palette 0xa..0xf5 back at once */
+        palfx_set_all(0xa, 0xec, palfx_op_master(), 0, now);
+        break;
+    case 31: { /* U: sprite (and shadow) shown, dissolves in over 200 ms */
+        Unit *u = unit_of(g, a[0]);
+        if (u) {
+            u->hidden = 0;
+            fs1_dissolve(u, 1, 200, now);
+        }
+        break;
+    }
+    case 32: { /* U: defeated record, variant 'a', reload (0x410869) */
+        Unit *u = unit_of(g, a[0]);
+        if (u) {
+            fs1_defeat(u);
+            unit_set_variant(&g->field, u, 'a', now);
+        }
+        break;
+    }
+    case 40: /* 0x410f09: stores I in 0x46d274; read only by the 0x41a1c0 per-frame effect (ambient particle fall rate) */
+        g->sys40 = a[0];
+        break;
+    case 42: /* 0x410f49: stage title card, UI palette 0x10..0x20 from the master at speed I */
+        fs1_title_card(g);
+        palfx_set_all(0x10, 0x10, palfx_op_master(), a[0], now);
+        break;
+    case 43: { /* 0x410fac: units 26 and 27 defeated */
+        Unit *u = unit_of(g, 26), *v = unit_of(g, 27);
+        if (u)
+            fs1_defeat(u);
+        if (v)
+            fs1_defeat(v);
+        break;
+    }
+    case 46: /* I: gold += I, clamped to 0..999999 (0x4369cd) */
+        g->gold += a[0];
+        if (g->gold > 999999)
+            g->gold = 999999;
+        if (g->gold < 0)
+            g->gold = 0;
+        break;
+    case 47: /* 0x41107c: palette reset, "game ends" message, the window is destroyed after the click */
+        palfx_set_all(0xa, 0xec, palfx_op_master(), 0, now);
+        fs1_message(g, "\xb9\x43\xc0\xb8\xb5\xb2\xa7\xf4\xa1\x43\xa8\xaf\xad\x57\xa4\x46", 1, now);
+        break;
+    case 48: /* I: 0x20..0xf0 to 60 % at speed I (0x411114) */
+        fs1_grade_range(0x20, 0xd0, 60, a[0], now);
+        break;
+    case 50: /* 0x411204: unit 7 race := 15 */
+        {
+            Unit *u = unit_of(g, 7);
+            if (u)
+                u->race = 15;
+        }
+        break;
+    case 51: /* S: message frame with the string, click to continue (0x411227) */
+        fs1_message(g, in->strs[0], 0, now);
+        break;
+    case 52: { /* I: like 28 (0x411259) */
+        PalOp ops[0xe0];
+        for (int i = 0; i < 0xe0; i++)
+            ops[i] = 0x10 + i >= 0x90 && 0x10 + i < 0xd0 ? palfx_op_scale(60, 60, 90) : palfx_op_master();
+        palfx_set(0x10, 0xe0, ops, a[0], now);
+        break;
+    }
+    case 54: /* I: 0xd0..0xe0 R/G x0.3, B x0.6 at speed I (0x41143d) */
+        palfx_set_all(0xd0, 0x10, palfx_op_scale(30, 30, 60), a[0], now);
+        break;
+    case 55: /* 0x4114fe: palette reset, "game ends" message, CompleteFlag := 1 (SAVE/COMPLETE.FLG), quit after the click */
+        palfx_set_all(0xa, 0xec, palfx_op_master(), 0, now);
+        save_complete_flag(1);
+        fs1_message(g, "\xb9\x43\xc0\xb8\xb5\xb2\xa7\xf4\xa1\x43\xa8\xaf\xad\x57\xa4\x46", 1, now);
         break;
     case 33: { /* U: sweat drop (0x4108c7) */
         Unit *u = unit_of(g, a[0]);
@@ -427,6 +680,12 @@ static void sys_op(Game *g, const Inst *in, Uint32 now)
 /* Execute instructions until one yields (script-semantics.md section 7). */
 static void run(Game *g, Uint32 now)
 {
+    if (g->msg_box) { /* the click closed the SYS 51 / 47 / 55 message frame */
+        SDL_FillRect(g->ui, &g->msg_rect, 0);
+        g->msg_box = 0;
+        if (g->msg_quit)
+            g->quit_request = 1;
+    }
     for (int guard = 0; guard < 20000 && g->wait == WAIT_NONE && !g->finished; guard++) {
         if (g->pc >= g->script->ninsts) {
             g->finished = 1;
@@ -450,6 +709,10 @@ static void run(Game *g, Uint32 now)
             break;
         case OP_FADE_IN:
             g->blank = 0;
+            if (g->titlecard) {
+                SDL_FillRect(g->ui, NULL, 0);
+                g->titlecard = 0;
+            }
             start_fade(g, 256, a[0], now);
             break;
         case OP_FADE_OUT:
