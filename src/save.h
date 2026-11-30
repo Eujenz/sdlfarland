@@ -30,7 +30,7 @@ typedef struct {
      * the file has it, and save_write produces it when set. The episode number is `event`; `turn` has no field in
      * the original header and is kept in the first two bytes of blob_tail. */
     int fs2;
-    int16_t stage;             /* 0x45e6d4: battle stage in progress, -1 = none (town hub): load runs EVENT00 `restart` */
+    int16_t stage;             /* 0x45e6d4: battle turn counter (0-based, shown +1 in the slot list), -1 = none (town hub): load runs EVENT00 `restart` */
     char title[0x20];          /* header +6: the Episode title string (0x481100), Big5 */
     uint8_t town[SAVE_FS2_TOWN]; /* town block 0x45fce8 (size dword, show-all, enabled[16] at +0x58, night/lamp/dark) */
     Unit units[SAVE_NUM_UNITS]; /* only the on-disk fields are meaningful; see save.c */
@@ -50,5 +50,7 @@ int save_read(int slot, SaveGame *s);
  * Big5, taken from FS.EXE if exe_load() succeeded). Returns 1 if the slot holds a save,
  * 0 if it is empty (desc = "NN:   <empty>"), -1 on bad slot / read error. */
 int save_slot_info(int slot, char *desc, int cap);
+/* FS2 mode: empty slots read as in the FS2 dialog. FS2 lines are "left	date" (split at the TAB). */
+void save_set_fs2(int on);
 
 #endif

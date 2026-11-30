@@ -848,6 +848,8 @@ int game_new(Game *g)
     g->gold = 200;
     g->mode = 0;
     g->picture = NULL;
+    if (g->game == 2)
+        fs2_new_game(g);
     return game_run_event(g, g->game == 2 ? 0 : 1, "begin");
 }
 

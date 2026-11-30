@@ -176,5 +176,32 @@ loads its own images.
 * Tested (build_fs2, `--event 0 --autoplay --autobattle`, 570 s): opening, hub, inn/guild scenes, job accepted,
   outfield battle won (8 turns), `complete` scene reached. Events 1-3 started directly reach the hub within 75 s.
   (Started directly, Flag[0] is 0, so the hub falls back to event 0's labels.)
-* Not done: sprite/palette SYS effects, whole-map toggle, FS2 title
-  differences (the title screen is the FS1 one; `TITLE.BMP` + save dialog), speaker names in `say_op` (needs the one-line hook below).
+* **Menu actions checked headless** (`FS2_TEST_SEQ`, see below; `--event 1 --autoplay --autobattle`, hub reached in
+  well under a minute): popup items via real mouse events (names toggle, roster, full screen, load, save, options,
+  quit) and the hotkeys F1 / F2 / F4 / F5 / F11. Save from F5 and from the popup writes SAVE%02d.DAT (6848 bytes =
+  0x1d4 + 50 x 0x7c + 0xb4), load restores the hub state (all-names toggle round-trips 1 -> 0 -> load -> 1), roster
+  and options open and close, quit exits with code 0.
+* **0x9c43 "全畫面顯示 F4" is the full-screen / window toggle, not a map toggle** (FS.EXE 0x42a404: in modes 1 and 9
+  it calls 0x429fed(!fullscreen, size flag); 0x9c4b toggles the 2x window size). The port already does this in
+  `main.c` (F4 -> `video_set_fullscreen`), so nothing was missing.
+* **Slot-list line format (dialog proc 0x443b9f), corrected**: per row the left text at x=8 and the date at x=0x160
+  (`%2d/%2d %2d:%02d` = month, day, hour, minute from SYSTEMTIME +0x5c/+0x60/+0x62/+0x64). Left text: empty
+  `"%2d:" + 20 spaces + 未登錄`; battle (header +0x26 >= 0) `%2d: 第%2d天   Turn%-3d %s` (slot, episode +4, turn+1
+  capped 999, title +6); town (+0x26 < 0) `%2d: 第%2d天日奧德蘭克達   %s` (slot, episode, title). Header +0x26 is the
+  **battle turn counter 0x45e6d4** (0 at battle start 0x4121fb, +1 each player turn 0x422ad7 which also autosaves to
+  slot 31; battle start autosaves slot 30), -1 in the hub; it is not a stage number (the port wrote event_no before).
+  `save_slot_info` now builds these lines; FS2 lines contain a TAB between left text and date, split by `ui.c`.
+  Slots: load list 32, save list 30.
+* **Title**: the FS2 title is the same shape as FS1: `TITLE.BMP` (0x429962) then LoadGame(-1) with the slot dialog
+  (cancel quits, "new game" = -2: zero the town block, gold 200, `RunEvent(0, "begin")`). The port's title already
+  does this; the missing piece was the town block reset on new game (`fs2_new_game`). The `ForcedStage` /
+  `CompleteFlag` registry keys (0x4298ad) and `RunEvent(ep, "fraud")` are debug/registry paths, not ported.
+* **Speaker names** (op 3D, `fs2_speaker_name`, `game.c say_op`) are implemented (face 14 = name from op 3D, 1..29 = table
+  0x45fb0c, >= 30 = unit name).
+* Test aid `FS2_TEST_SEQ=tok,tok,...` (one token per 700 ms, starts when the hub is up, suppresses the autoplay
+  location pick): `F1 F2 F4 F5 F11 ESC RET UP DOWN` key presses, `rc` right click, `mi:<load|save|roster|full|names|opt|quit|gotoN>`
+  click that popup item (opens the popup / submenu), `dump` print hub state, `w` wait 3 s.
+* Not done: the palette / sprite SYS effects. They drive the exe's 8-bit palette (0x408df0 crossfades palette ranges
+  toward a target at a speed: SYS 20/22/24/25/29/30/45/49/50/53/54; the port only has the global brightness, which
+  covers SYS 7 and 38) or per-unit effect sprites (SYS 2 "LARGE.M" shadow anim, 11 sweat `B.SWEAT`/`F.SWEAT` from
+  SYSTEM.APD, 13/14/26/31/33/46-48/56/57). None changes script flow.

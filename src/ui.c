@@ -1404,7 +1404,15 @@ static void slots_draw(UiScreen *s, SDL_Surface *d)
         SDL_Rect r = sl_row(i);
         if (k == s->cur)
             row_cursor(d, r);
-        T(d, r.x + 6, r.y + 3, (s->mode || s->filled[k]) ? COL_TEXT : COL_DIM, s->desc[k]);
+        uint32_t col = (s->mode || s->filled[k]) ? COL_TEXT : COL_DIM;
+        char *tab = strchr(s->desc[k], '\t'); /* FS2 lines: "text<TAB>date", the date column at x=0x160 */
+        if (tab) {
+            char left[128];
+            snprintf(left, sizeof left, "%.*s", (int)(tab - s->desc[k]), s->desc[k]);
+            T(d, r.x + 6, r.y + 3, col, left);
+            T(d, r.x + 6 + 0x160, r.y + 3, col, tab + 1);
+        } else
+            T(d, r.x + 6, r.y + 3, col, s->desc[k]);
     }
     if (s->nslots > SL_VIS) {
         int th = 312 * SL_VIS / s->nslots;

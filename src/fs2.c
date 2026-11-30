@@ -716,7 +716,7 @@ void fs2_town_update(Game *g, Uint32 now)
                 S.menu_hot = 0;
             }
         }
-        if (g->autoplay && !S.menu && now - S.t0 > 900) {
+        if (g->autoplay && !S.menu && !fs2_test_seq_active() && now - S.t0 > 900) {
             int pick = autoplay_pick(g);
             if (pick >= 0) {
                 fprintf(stderr, "[fs2] autoplay (test-only): town location %d '%s'\n", pick, S.hot[pick].event_label);
@@ -1034,6 +1034,161 @@ static void draw_menu_list(SDL_Surface *dst, int which)
 }
 
 /* ------------------------------------------------------------------------ */
+/* Test-only scripted input (env FS2_TEST_SEQ): comma separated tokens run one per 700 ms once the hub is up.   */
+/*   F1 F2 F4 F5 F11 ESC RET UP DOWN: key press (hotkey path)       rc: right click on the ground (popup)       */
+/*   mi:<load|save|roster|full|names|opt|quit|goto<N>>: click that popup item (opens the submenu first)        */
+/*   dump: print the hub state to stderr       w: wait 3 s                                                    */
+/* ------------------------------------------------------------------------ */
+
+static void push_mouse(int x, int y, int btn)
+{
+    SDL_Event ev;
+    memset(&ev, 0, sizeof(ev));
+    ev.type = SDL_MOUSEMOTION;
+    ev.motion.x = x;
+    ev.motion.y = y;
+    SDL_PushEvent(&ev);
+    memset(&ev, 0, sizeof(ev));
+    ev.type = SDL_MOUSEBUTTONDOWN;
+    ev.button.button = (Uint8)btn;
+    ev.button.state = SDL_PRESSED;
+    ev.button.clicks = 1;
+    ev.button.x = x;
+    ev.button.y = y;
+    SDL_PushEvent(&ev);
+}
+
+static void click_row(int which, int row)
+{
+    SDL_Rect r = menu_rect(which);
+    push_mouse(r.x + r.w / 2, r.y + 4 + row * MENU_ROW + MENU_ROW / 2, SDL_BUTTON_LEFT);
+}
+
+static void test_dump(Game *g)
+{
+    int en = 0;
+    for (int i = 0; i < 16; i++)
+        en |= S.enabled[i] << i;
+    fprintf(stderr, "[fs2 test] dump: mode=%d ui=%d menu=%d episode=%d Flag[1..3]=%d,%d,%d gold=%d enabled=0x%04x phase=%d lamp=%d show_all=%d title='%s' event=%d\n",
+            S.mode, g->ui_screen ? g->ui_kind : -1, S.menu, g->vars[0], g->vars[1], g->vars[2], g->vars[3], g->gold, en, S.phase, S.lamp,
+            S.show_all, S.title, g->event_no);
+    for (int k = 0; k < 3 && g->have_field; k++) {
+        const Unit *u = &g->field.stage.units[k];
+        fprintf(stderr, "[fs2 test]   unit %d: used=%d id=%d lv=%d hp=%d/%d exp=%d name=%s\n", k, u->used, u->id, u->level, u->hp, u->maxhp,
+                u->exp, u->name);
+    }
+}
+
+static int test_seq_run_token(Game *g, const char *t)
+{
+    static const struct {
+        const char *n;
+        SDL_Keycode k;
+    } keys[] = {{"F1", SDLK_F1}, {"F2", SDLK_F2}, {"F4", SDLK_F4}, {"F5", SDLK_F5}, {"F11", SDLK_F11}, {"ESC", SDLK_ESCAPE},
+                {"RET", SDLK_RETURN}, {"UP", SDLK_UP}, {"DOWN", SDLK_DOWN}};
+    for (size_t i = 0; i < sizeof keys / sizeof *keys; i++)
+        if (!strcmp(t, keys[i].n)) {
+            push_key(keys[i].k);
+            return 700;
+        }
+    if (!strcmp(t, "rc")) {
+        push_mouse(420, 150, SDL_BUTTON_RIGHT);
+        return 700;
+    }
+    if (!strcmp(t, "dump")) {
+        test_dump(g);
+        return 100;
+    }
+    if (!strcmp(t, "w"))
+        return 3000;
+    if (!strncmp(t, "mi:", 3)) {
+        static const struct {
+            const char *n;
+            int cmd;
+        } cmds[] = {{"load", MC_LOAD}, {"save", MC_SAVE}, {"roster", MC_ROSTER}, {"full", MC_FULL},
+                    {"names", MC_NAMES}, {"opt", MC_OPT}, {"quit", MC_QUIT}};
+        int cmd = -1;
+        for (size_t i = 0; i < sizeof cmds / sizeof *cmds; i++)
+            if (!strcmp(t + 3, cmds[i].n))
+                cmd = cmds[i].cmd;
+        if (!strncmp(t + 3, "goto", 4))
+            cmd = MC_GOTO + atoi(t + 7);
+        MItem it[16];
+        if (!S.menu)
+            menu_open(420, 150);
+        for (int which = 0; which < 3 && cmd >= 0; which++) {
+            int n = menu_items(which, it);
+            for (int r = 0; r < n; r++) {
+                if (it[r].cmd != cmd)
+                    continue;
+                if (which) { /* the parent row of the submenu first */
+                    MItem top[16];
+                    int nt = menu_items(0, top);
+                    for (int p = 0; p < nt; p++)
+                        if (top[p].cmd == (which == 1 ? MC_MOVE : MC_SYSTEM))
+                            click_row(0, p);
+                }
+                click_row(which, r);
+                fprintf(stderr, "[fs2 test] popup item '%s' (list %d row %d)\n", t + 3, which, r);
+                return 900;
+            }
+        }
+        fprintf(stderr, "[fs2 test] popup item '%s' not found\n", t + 3);
+        return 300;
+    }
+    fprintf(stderr, "[fs2 test] unknown token '%s'\n", t);
+    return 100;
+}
+
+/* Title -> new game (LoadGame -2, 0x44462b): the town block 0x45fcec.. is zeroed (all locations disabled, day, no lamps,
+ * no all-names toggle), the episode title is cleared; EVENT00 `begin` then runs. */
+void fs2_new_game(Game *g)
+{
+    leave_town(g);
+    S.menu = S.menu_sub = 0;
+    S.show_all = 0;
+    S.lamp = 0;
+    S.phase = 1;
+    memset(S.enabled, 0, sizeof(S.enabled));
+    memset(S.clicks, 0, sizeof(S.clicks));
+    S.title[0] = S.speaker[0] = 0;
+}
+
+void fs2_test_tick(Game *g, Uint32 now)
+{
+    static const char *seq;
+    static int init, pos;
+    static Uint32 next;
+    if (!init) {
+        init = 1;
+        seq = SDL_getenv("FS2_TEST_SEQ");
+    }
+    if (!seq || !seq[pos] || S.mode != M_TOWN)
+        return;
+    if (!next)
+        next = now + 800;
+    if ((Sint32)(now - next) < 0)
+        return;
+    char tok[48];
+    int n = 0;
+    while (seq[pos] && seq[pos] != ',' && n < 47)
+        tok[n++] = seq[pos++];
+    tok[n] = 0;
+    if (seq[pos] == ',')
+        pos++;
+    int delay = test_seq_run_token(g, tok);
+    next = now + (Uint32)delay;
+    if (!seq[pos])
+        fprintf(stderr, "[fs2 test] sequence finished\n");
+}
+
+int fs2_test_seq_active(void)
+{
+    const char *q = SDL_getenv("FS2_TEST_SEQ");
+    return q && *q;
+}
+
+/* ------------------------------------------------------------------------ */
 /* Save / load state (SaveGame 0x444417 / LoadGame 0x4445e2)                */
 /* ------------------------------------------------------------------------ */
 
@@ -1074,7 +1229,7 @@ void fs2_save_state(Game *g, SaveGame *s)
         s->event = (uint16_t)g->vars[0];
         s->stage = -1;
     } else {
-        s->stage = (int16_t)g->event_no;
+        s->stage = (int16_t)s->turn; /* 0x45e6d4 is the battle turn counter (slot list shows it +1) */
     }
 }
 

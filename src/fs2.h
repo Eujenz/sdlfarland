@@ -27,6 +27,9 @@ void fs2_town_draw(struct Game *g, SDL_Surface *dst, Uint32 now);
 const char *fs2_sys_shape(int sub);
 
 /* Save/load: town block, title, hub-vs-battle stage (FS2 header layout in save.c). */
+void fs2_test_tick(struct Game *g, Uint32 now); /* test-only: FS2_TEST_SEQ scripted input */
+int fs2_test_seq_active(void);
+void fs2_new_game(struct Game *g); /* title -> new game: clear the town block */
 void fs2_save_state(struct Game *g, SaveGame *s);
 void fs2_load_state(struct Game *g, const SaveGame *s);
 /* Speaker name shown above a portrait (FS2 table 0x45fb0c; face 14 = name set by op 3D; face >= 30 = that unit's name), or NULL. */

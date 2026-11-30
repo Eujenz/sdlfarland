@@ -167,6 +167,8 @@ static void run_event(int game_no, int event_no, const char *label, int autoplay
             }
         }
         Uint32 now = SDL_GetTicks();
+        if (g.game == 2)
+            fs2_test_tick(&g, now);
         const Uint8 *ks = SDL_GetKeyboardState(NULL);
         g.fast = ks[SDL_SCANCODE_LCTRL] || ks[SDL_SCANCODE_RCTRL];
         if (g_opt) {
@@ -400,6 +402,7 @@ int main(int argc, char **argv)
         return 1;
     }
     save_set_root(game_dir);
+    save_set_fs2(game_no == 2);
     if (decode_game) {
         /* test: decode every event script, print instruction counts */
         int tot = 0, garbage_total = 0;

@@ -22,6 +22,9 @@
 #define FILE2_SIZE (HDR2_SIZE + SAVE_NUM_UNITS * REC_SIZE + SAVE_FS2_TOWN)
 
 static char g_root[1024];
+static int g_fs2; /* FS2 slot-list wording for empty slots */
+
+void save_set_fs2(int on) { g_fs2 = on; }
 
 void save_set_root(const char *dir)
 {
@@ -321,15 +324,27 @@ int save_slot_info(int slot, char *desc, int cap)
         return -1;
     uint8_t *b = load_slot(slot, &n, &hdr);
     if (!b) {
-        snprintf(desc, (size_t)cap, "%2d:   <empty>", slot + 1);
+        if (g_fs2) /* 0x460508 "%2d:" + 20 spaces + "not registered" */
+            snprintf(desc, (size_t)cap, "%2d:                    \xa5\xbc\xb5n\xbf\xfd", slot + 1);
+        else
+            snprintf(desc, (size_t)cap, "%2d:   <empty>", slot + 1);
         return 0;
     }
     if (hdr >= HDR2_SIZE) {
+        /* FS2 list line (dialog proc 0x443b9f): left text, then a TAB and the date column (drawn at x=0x160):
+         *   battle (turn field +0x26 >= 0): 0x460528 "%2d: day %2d   Turn%-3d %s"  (turn+1 capped at 999, title +6)
+         *   town hub (+0x26 < 0):           0x460544 "%2d: day %2d<town name>   %s" */
         char t[0x20];
         memcpy(t, b + 6, 0x1f);
         t[0x1f] = 0;
-        snprintf(desc, (size_t)cap, "%2d: Stage%2d  %s  %2d/%2d %2d:%02d", slot + 1, get16u(b + 4), t, get16u(b + 0x5c),
-                 get16u(b + 0x60), get16u(b + 0x62), get16u(b + 0x64));
+        int ep = get16(b + 4), turn = get16(b + 0x26);
+        char left[160];
+        if (turn >= 0)
+            snprintf(left, sizeof left, "%2d: \xb2\xc4%2d\xa4\xd1   Turn%-3d %s", slot + 1, ep, turn + 1 > 999 ? 999 : turn + 1, t);
+        else
+            snprintf(left, sizeof left, "%2d: \xb2\xc4%2d\xa4\xd1\x93\xfa\xb6\xf8\xbcw\xc4\xf5\xa7J\xb9F   %s", slot + 1, ep, t);
+        snprintf(desc, (size_t)cap, "%s\t%2d/%2d %2d:%02d", left, get16u(b + 0x5c), get16u(b + 0x60), get16u(b + 0x62),
+                 get16u(b + 0x64));
         free(b);
         return 1;
     }
