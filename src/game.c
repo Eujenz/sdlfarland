@@ -612,7 +612,8 @@ static void run(Game *g, Uint32 now)
                         continue;
                     u->hp = u->maxhp;
                     u->mp = (int16_t)(u->maxmp / 2);
-                    if (u->state != ST_HIDDEN)
+                    /* FS2 (0x412194): a state-9 unit (not revealed yet, see SYS 15) keeps its state */
+                    if (u->state != ST_HIDDEN && !(g->game == 2 && u->state == ST_9))
                         u->state = 0;
                     u->moved = u->acted = u->charged = 0;
                 }
