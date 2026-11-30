@@ -11,6 +11,10 @@
 
 /* ---- data tables (DATA/RACE.DAT, ITEM.DAT, MAGIC.DAT) ---------------- */
 int tables_load(int game);  /* 0 on success */
+/* Game number given to tables_load (1 or 2) and the per-game "generic enemy" unit id: FS1 10, FS2 8
+ * (FS.EXE compares id==10 / id==8, docs/defeat-occupancy.md). */
+int tables_game(void);
+int generic_id(void);
 int race_count(void);
 int item_count(void);
 int magic_count(void);

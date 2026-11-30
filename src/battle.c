@@ -1275,7 +1275,7 @@ static void act_update(Game *g, Uint32 now)
              * neither id is 10 and one side is the player team */
             for (int k = 0; k < nt; k++) {
                 Unit *v = t[k];
-                if (!units_hostile(u, v) || u->id == 10 || v->id == 10 || (u->mode != 0 && v->mode != 0))
+                if (!units_hostile(u, v) || u->id == generic_id() || v->id == generic_id() || (u->mode != 0 && v->mode != 0))
                     continue;
                 int nn = u->mode != 0 ? u->id : v->id;
                 char label[16];
@@ -1593,7 +1593,7 @@ static void act_update(Game *g, Uint32 now)
             }
         while (b->act.hook_idx < b->act.nres) {
             Unit *t = b->act.res[b->act.hook_idx++].target;
-            if (t->mode == 0 || t->id == 10 || t->mode == 7)
+            if (t->mode == 0 || t->id == generic_id() || t->mode == 7)
                 continue;
             char label[16];
             snprintf(label, sizeof(label), "%s%02d", t->hp <= 0 ? "beat" : "after", t->id);
@@ -1612,10 +1612,10 @@ static void act_update(Game *g, Uint32 now)
                     /* becomes a pickup object */
                     t->mode = 7;
                     t->state = 0;
-                    t->race = t->loot_item > 0 ? 69 : 70;
+                    t->race = t->loot_item > 0 ? (tables_game() == 2 ? 8 : 69) : (tables_game() == 2 ? 9 : 70);
                     t->is_char = 1;
                     unit_set_variant(f, t, 'A', now);
-                } else if (t->id == 10 || t->id > 30) {
+                } else if (t->id == generic_id() || t->id > 30) {
                     t->used = 0;
                 }
             }
@@ -2577,7 +2577,7 @@ void battle_purge_generic(Stage *st)
 {
     for (int k = PARTY_SLOTS; k < BATTLE_SLOTS && k < st->nunits; k++) {
         Unit *u = &st->units[k];
-        if (u->used && u->mode != 0 && u->mode != 7 && u->state != ST_DEAD && (u->id == 10 || u->id > 30))
+        if (u->used && u->mode != 0 && u->mode != 7 && u->state != ST_DEAD && (u->id == generic_id() || u->id > 30))
             u->used = 0;
     }
 }
