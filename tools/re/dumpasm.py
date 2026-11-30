@@ -2,7 +2,19 @@
 import sys
 from common import *
 im=Img()
+import os
+if len(sys.argv) < 2:
+    sys.exit('usage: dumpasm.py OUT.asm   (input exe comes from FS_EXE / common.py)')
 out=sys.argv[1]
+# Never write over game data: an earlier run passed FS.EXE itself as OUT and destroyed it.
+_low = os.path.abspath(out).replace('\\', '/').lower()
+if (not _low.endswith(('.asm', '.txt', '.lst')) or '/extracted/' in _low or '/gamedata/' in _low
+        or _low.endswith('.exe')):
+    sys.exit('dumpasm.py: refusing to write %r (use a .asm/.txt path outside extracted/ and gamedata/)' % out)
+if os.path.exists(out):
+    with open(out, 'rb') as _f:
+        if _f.read(2) == b'MZ':
+            sys.exit('dumpasm.py: refusing to overwrite an executable: %r' % out)
 strs={}
 for m in re.finditer(rb'[\x20-\x7e]{3,}', im.data):
     strs[im.base+m.start()]=m.group().decode()
