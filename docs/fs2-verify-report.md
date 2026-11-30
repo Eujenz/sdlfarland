@@ -55,3 +55,7 @@ Event 16 was not a victory-check bug: SYS 46 revived the wrong unit (the first g
 | 8 | 14 | 0 | 17 | 1 | 0 |
 
 No crashes, no stalemates, no game over; 188 won. The only losses are the event 3 solo battle (known).
+
+### Re-run after range-exact palette fades (4a22015)
+
+All 18 FS2 start events (60 virtual min) and all 50 FS1 events (30 virtual min): identical won/lost to the previous run except FS2 start 12 (12 won instead of 13: the exact fade timings make the run reach a slightly earlier script position, pc 1941 vs 2044, at the time limit). No crashes, stalemates or game overs; FS1 337 won, 0 lost. (A first attempt of this soak lost most runs to a launcher failure before the game started - no logs were written; they were re-run.)
