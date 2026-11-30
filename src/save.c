@@ -342,7 +342,7 @@ int save_slot_info(int slot, char *desc, int cap)
         if (turn >= 0)
             snprintf(left, sizeof left, "%2d: \xb2\xc4%2d\xa4\xd1   Turn%-3d %s", slot + 1, ep, turn + 1 > 999 ? 999 : turn + 1, t);
         else
-            snprintf(left, sizeof left, "%2d: \xb2\xc4%2d\xa4\xd1\x93\xfa\xb6\xf8\xbcw\xc4\xf5\xa7J\xb9F   %s", slot + 1, ep, t);
+            snprintf(left, sizeof left, "%2d: \xb2\xc4%2d\xa4\xd1\x93\xfa\xb6\xf8\xbcw\xc4\xf5\xa7J\xb9" "F   %s", slot + 1, ep, t);
         snprintf(desc, (size_t)cap, "%s\t%2d/%2d %2d:%02d", left, get16u(b + 0x5c), get16u(b + 0x60), get16u(b + 0x62),
                  get16u(b + 0x64));
         free(b);
