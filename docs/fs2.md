@@ -215,6 +215,26 @@ loads its own images.
   * 2 = SYSTEM.APD `LARGE.M` ground shadow on non-`is_char` sprites; 11 = `F.SWEAT`/`B.SWEAT` (by facing) played once;
     13/14 = dissolve out / in over I ms (`0x43bc6b`, level 8 = transparent; SDL alpha mod on the unit's sheets);
     26 = play the named anim once. Cosmetic approximations: dissolve is a smooth alpha ramp, not 8 dither levels; 7/38
-    still dim the whole screen (brightness) rather than only 0x20..0xd0 / 0x20..0x90; SYS 20 restore is a no-op.
-  * Still not done (no script-flow effect): 17, 31, 33, 35 (long scripted effect), 36, 39-43, 46-48, 56/57 (level-up
-    scene hides the other unit sprites, flag 0x80 via 0x43b7ad).
+    still dim the whole screen (brightness) rather than only 0x20..0xd0 / 0x20..0x90; SYS 20 resets the grades only.
+  * Second pass (all from the handler asm; sprite struct 0x60 at [0x4711bc], unit struct 0x7c at 0x477360):
+    **17** hp := 0, state := 1, redraw (DOWN pose); **43** same + mp := 0; **36** state := 8, redraw; **18** = SYS 15 on
+    every unit (hide/show all, state 9 revived); **20** = UI palette to black + episode := 0 (port: grades reset);
+    **31** sprite base y -= 0x20 (hit mark lifted one tile, `Unit.dy`); **33** sprite sort key +0x48 := I ? 5 : 1
+    (priority: sorted before the y order; `Unit.zprio`, drawn behind / in front of every unit); **35** EQ := unit 1 or
+    unit 2 has state not in {1,3,4,5,8,9} (EVENT02 `beat02` -> `gameover`); **39** shadow sprite (+0x74) of every unit
+    hidden (`no_shadow`, EVENT10 sauna); **40** every unit hp := max, mp := max/2, state 0 unless 9; **41** generic
+    unit (id 0x18) copies race/state/stats of the acting party unit (`g->battle.act.u`), **42** generic unit race := 64
+    (EVENT11 mimic boss); **46** EQ := acting unit == U (else generic unit hp 1 / state 0); **47** EQ := U not state 1 and
+    not mode 7; **48** hp := max, state 0.
+    **56/57 are internal**: they clear (bits 0 and 7) / set bit 0 of sprite flags +0x57 for every live unit, and that bit
+    only gates the sprite state machine 0x43c144 (state/anim changes are refused while clear, so the level-up scene
+    animation is not overridden by idle). No visible effect; the port's script ANIM already wins, so nothing is done.
+    Still no-ops: 19, 21, 27, 28, 32, 50 (folded into 49), 51, 55 (timers, registry, flip).
+  * Entering the town resets all grades (the Town images carry their own palette; before, a SYS 49 night grade doubled
+    onto the night town).
+  * Seen running (autoplay with `--ffwd N` = fast-forward while pc < N, `FS2_TRACE_SYS=1` prints each SYS with its ms
+    so a shot index = ms / interval): 2 (EVENT02 depot: dithered LARGE.M shadow under the script sprites), 11 (EVENT01
+    gohome: sweat drop beside the head), 13/14 (EVENT17 comp_sornvice: fade of the winged sprites), 49 (EVENT13 complete:
+    lighthouse darkens), 53 (EVENT16 begin: the map washes towards white, then eases back). Approximation left: 49 grades
+    the units at once, the original grades the map (49), waits, then the unit palette (50); 53/54 white level and dissolve
+    dithering are estimates. Screenshots: `out/fx_shots/`.

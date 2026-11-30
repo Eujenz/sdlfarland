@@ -359,6 +359,8 @@ void fs2_sys(Game *g, const Inst *in, Uint32 now)
 {
     const int32_t *a = in->args;
     Field *f = &g->field;
+    if (SDL_getenv("FS2_TRACE_SYS")) /* test aid: when each SYS runs (ms), to pick screenshot indices */
+        fprintf(stderr, "SYS %d t=%u\n", in->sub, (unsigned)now);
     switch (in->sub) {
     case 1: /* free every script-spawned sprite (precedes CLEAR_SCENE nearly everywhere) */
         for (int k = 0; g->have_field && k < f->stage.nunits; k++)
@@ -460,8 +462,139 @@ void fs2_sys(Game *g, const Inst *in, Uint32 now)
         }
         break;
     }
-    case 20: /* back to the title (game over): the port restarts from the title elsewhere */
+    case 20: /* game over: UI palette to black (0x408df0 x2), episode 0x46f184 := 0; the script then shows the title.
+              * The port restores every grade so the next scene starts clean. */
+        tint_set(100, 100, 100, 0, 0, now);
+        dim_set(100, 0, now);
+        g->blank = 0;
         break;
+    case 17: /* U: unit knocked out: hp 0, state 1 (0x413ac9), redraw in the DOWN pose */
+    case 43: /* U: same, also mp 0 (0x414552) */
+    case 36: { /* U: state 8 (down), redraw (0x414194) */
+        Unit *u = unit_of(g, a[0]);
+        if (!u)
+            break;
+        if (in->sub == 36) {
+            u->state = 8;
+        } else {
+            u->hp = 0;
+            if (in->sub == 43)
+                u->mp = 0;
+            u->state = ST_DEAD;
+        }
+        unit_refresh(u, now);
+        break;
+    }
+    case 18: { /* I: SYS 15 for every unit (a state-9 unit is revived when shown) */
+        for (int k = 0; g->have_field && k < f->stage.nunits; k++) {
+            Unit *u = &f->stage.units[k];
+            if (!u->used)
+                continue;
+            u->hidden = a[0] == 0;
+            if (a[0]) {
+                u->fx_set = 0;
+                if (u->state == ST_9) {
+                    u->state = ST_OK;
+                    unit_refresh(u, now);
+                }
+            }
+        }
+        break;
+    }
+    case 31: { /* U: sprite lifted by one tile (32 px): base y -= 0x20 (0x413f6f; the hit mark) */
+        Unit *u = unit_of(g, a[0]);
+        if (u)
+            u->dy += 32;
+        break;
+    }
+    case 33: { /* U I: draw priority (0x43bbab): I != 0 -> 5 (above every unit), 0 -> 1 (behind all) */
+        Unit *u = unit_of(g, a[0]);
+        if (u)
+            u->zprio = a[1] ? 5 : 1;
+        break;
+    }
+    case 35: { /* EQ := unit 1 or unit 2 still fights (state not 1 3 4 5 8 9); EVENT02 beat02 -> gameover */
+        int alive = 0;
+        for (int id = 1; id <= 2; id++) {
+            Unit *u = unit_of(g, id);
+            if (u && u->state != 1 && u->state != 3 && u->state != 4 && u->state != 5 && u->state != 8 && u->state != 9)
+                alive = 1;
+        }
+        g->flag_eq = alive;
+        break;
+    }
+    case 39: /* shadow sprite (+0x74) of every unit hidden (0x43b72c(sprite, 0)); EVENT10 sauna */
+        for (int k = 0; g->have_field && k < f->stage.nunits; k++)
+            if (f->stage.units[k].used)
+                f->stage.units[k].no_shadow = 1;
+        break;
+    case 40: /* every unit: hp := max, mp := max / 2, state 0 (not state 9) - the start of EVENT11 battles */
+        for (int k = 0; g->have_field && k < f->stage.nunits; k++) {
+            Unit *u = &f->stage.units[k];
+            if (!u->used)
+                continue;
+            u->hp = u->maxhp;
+            u->mp = (int16_t)(u->maxmp / 2);
+            if (u->state != ST_9)
+                u->state = ST_OK;
+        }
+        break;
+    case 41: { /* the generic unit becomes a copy of the acting party unit (race, state, stats; EVENT11 after24) */
+        Unit *d = unit_of(g, generic_id()), *src = g->battle.act.u;
+        if (!d || !src || src->mode != 0)
+            break;
+        d->race = src->race;
+        d->state = src->state;
+        d->maxhp = src->maxhp;
+        d->hp = d->hp < src->maxhp ? d->hp : src->maxhp;
+        d->maxmp = src->maxmp;
+        d->mp = (int16_t)(src->maxmp / 2);
+        d->exp = src->exp;
+        d->str = src->str;
+        d->def = src->def;
+        d->wis = src->wis;
+        d->mgr = src->mgr;
+        d->agr = src->agr;
+        face_toward(src, d, now);
+        unit_set_variant(f, d, 'A', now);
+        break;
+    }
+    case 42: { /* the generic unit goes back to its own race 64 (EVENT11 beat24) */
+        Unit *d = unit_of(g, generic_id());
+        if (d) {
+            d->race = 64;
+            unit_set_variant(f, d, 'A', now);
+        }
+        break;
+    }
+    case 46: { /* U: EQ := the acting unit is U; otherwise the generic unit is revived to hp 1 (0x41477c) */
+        Unit *u = unit_of(g, a[0]);
+        if (!u)
+            break;
+        g->flag_eq = g->battle.act.u == u;
+        if (!g->flag_eq) {
+            Unit *d = unit_of(g, generic_id());
+            if (d) {
+                d->hp = 1;
+                d->state = ST_OK;
+            }
+        }
+        break;
+    }
+    case 47: { /* U: EQ := the unit is not down and not an object (0x4147cf) */
+        Unit *u = unit_of(g, a[0]);
+        if (u)
+            g->flag_eq = !(u->state == ST_DEAD || u->mode == 7);
+        break;
+    }
+    case 48: { /* U: hp := max, state 0 (0x41482d); the sprite is reloaded by the script's next face / side op */
+        Unit *u = unit_of(g, a[0]);
+        if (u) {
+            u->hp = u->maxhp;
+            u->state = ST_OK;
+        }
+        break;
+    }
     case 22: /* I: restore the saved palette (0xa..0xf6) at speed I: fade back in, grades off */
         tint_set(100, 100, 100, 0, a[0], now);
         dim_set(100, a[0], now);
@@ -516,8 +649,8 @@ void fs2_sys(Game *g, const Inst *in, Uint32 now)
             g->vars[a[0]] = (int16_t)S.phase;
         break;
     default:
-        /* 17 18 19 21 27 28 31-33 35 36 39-43 46-48 50 51 55-57: sprite/palette effects, screen flashes,
-         * sounds and registry flags; no state the script flow depends on (docs/fs2.md). */
+        /* 19 21 27 28 32 50 51 55-57: palette effects, timers, registry flags, sprite state-machine gate
+         * (56/57 clear/set bit 0 of sprite +0x57, which only enables 0x43c144 state changes); no visible state. */
         break;
     }
 }
@@ -535,6 +668,9 @@ static void enter_town(Game *g, Uint32 now)
     if (SDL_getenv("FS2_SHOW_NAMES")) /* test aid: all name balloons from the start */
         S.show_all = 1;
     S.anim_t = now;
+    /* the town images bring their own palette: earlier SYS 25/29/45/49/53 grades are gone */
+    tint_set(100, 100, 100, 0, 0, now);
+    dim_set(100, 0, now);
     g->wait = WAIT_UI;
     g->brightness = g->fade_to = g->fade_from = 256;
     SDL_FillRect(g->ui, NULL, 0);

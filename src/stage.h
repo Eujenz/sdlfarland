@@ -64,6 +64,9 @@ typedef struct {
     int fx_from, fx_to;      /* alpha 0..255 */
     int fx_alpha;            /* current alpha once a dissolve ran; valid when fx_set */
     int fx_set;
+    int zprio;               /* SYS 33: draw priority, 0 normal, 1 behind all units, 5 in front of all */
+    int dy;                  /* SYS 31: sprite lifted by dy pixels */
+    int no_shadow;           /* SYS 39: ground shadow hidden */
 } Unit;
 
 typedef struct {

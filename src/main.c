@@ -34,6 +34,7 @@
 static int g_quit;
 static const char *g_shot;
 static int g_play, g_autobattle, g_load = -1;
+static int g_ffwd; /* test aid: --ffwd N fast-forwards (like Ctrl) while the script pc < N */
 static Config g_cfg;
 static OptionsScreen *g_opt; /* F11 options screen */
 static int g_cur_bgm_device = -1;
@@ -170,7 +171,7 @@ static void run_event(int game_no, int event_no, const char *label, int autoplay
         if (g.game == 2)
             fs2_test_tick(&g, now);
         const Uint8 *ks = SDL_GetKeyboardState(NULL);
-        g.fast = ks[SDL_SCANCODE_LCTRL] || ks[SDL_SCANCODE_RCTRL];
+        g.fast = ks[SDL_SCANCODE_LCTRL] || ks[SDL_SCANCODE_RCTRL] || (g_ffwd && g.script && g.pc < g_ffwd);
         if (g_opt) {
             int r = 0;
             options_update(g_opt, now);
@@ -333,6 +334,10 @@ int main(int argc, char **argv)
         }
         if (strcmp(argv[a], "--label") == 0 && a + 1 < argc) {
             label = argv[++a];
+            continue;
+        }
+        if (strcmp(argv[a], "--ffwd") == 0 && a + 1 < argc) {
+            g_ffwd = atoi(argv[++a]);
             continue;
         }
         if (strcmp(argv[a], "--autoplay") == 0) {

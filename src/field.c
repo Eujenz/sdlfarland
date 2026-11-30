@@ -498,7 +498,7 @@ static void fx_shadow_draw(Field *f, SDL_Surface *dst, int x, int y)
 static void shadow_draw(Field *f, const Unit *u, SDL_Surface *dst, int x, int y)
 {
     static const char *names[] = {NULL, "SMALL", "MIDDLE", "LARGE", "HUGE"};
-    if (!f->system || u->state == 10 || !u->is_char)
+    if (!f->system || u->state == 10 || !u->is_char || u->no_shadow)
         return;
     int s = race_w(u->race, 0x38);
     if (s <= 0)
@@ -539,11 +539,18 @@ static void draw_sprites(void *ud, int diagonal, SDL_Surface *dst, int sx, int s
                 draw_hl_tile(f, dst, x, y, 0x60FFFFFFu, sx, sy);
         }
     }
-    for (int pass = 0; pass < 2; pass++)
+    /* passes: 0 shadows, 1 bodies; SYS 33 priority 1 bodies are drawn first (pass 2 below), priority 5 last */
+    static const int pass_order[4] = {2, 0, 1, 3};
+    for (int pi = 0; pi < 4; pi++)
         for (int k = 0; k < f->stage.nunits; k++) {
+            int pass = pass_order[pi];
             Unit *u = &f->stage.units[k];
             if (!u->used || !u->apd || u->hidden || unit_depth(u) != diagonal)
                 continue;
+            if (pass == 2 ? u->zprio != 1 : pass == 3 ? u->zprio < 5 : (pass == 1 && (u->zprio == 1 || u->zprio >= 5)))
+                continue;
+            if (pass >= 2)
+                pass = 1;
             int wx, wy;
             map_tile_world(f->map, u->x, u->y, &wx, &wy);
             if (pass == 0) {
@@ -563,7 +570,7 @@ static void draw_sprites(void *ud, int diagonal, SDL_Surface *dst, int sx, int s
                 int dim = g_unit_dim >= 256 ? 255 : g_unit_dim < 0 ? 0 : g_unit_dim;
                 if (al < 255 || dim < 255)
                     apd_sheet_mod(u->apd, al, dim);
-                apd_player_draw(&u->anim, c->now, dst, wx - sx, wy - sy);
+                apd_player_draw(&u->anim, c->now, dst, wx - sx, wy - sy - u->dy);
                 if (al < 255 || dim < 255)
                     apd_sheet_mod(u->apd, 255, 255);
                 if (u->fx_sweat && f->system) {
