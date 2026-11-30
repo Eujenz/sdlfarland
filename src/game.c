@@ -1,4 +1,5 @@
 #include "game.h"
+#include "weather.h"
 
 #include <ctype.h>
 #include <stdio.h>
@@ -155,6 +156,7 @@ int game_init(Game *g, int game_no)
     g->game = game_no;
     g->gold = 200;
     g->brightness = g->fade_from = g->fade_to = 0;
+    weather_set_game(game_no);
     palfx_on = 1; /* both games: the facing phase dims the map palette (FS1 0x4180ff), FS2 also fades */
     if (game_no == 2) {
         /* FS2: the fades are palette operations (palfx.h); the screen starts black as brightness 0 did */

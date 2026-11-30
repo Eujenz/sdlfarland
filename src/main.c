@@ -31,6 +31,7 @@
 #include "config.h"
 #include "options.h"
 #include "video.h"
+#include "weather.h"
 
 static int g_quit;
 static const char *g_shot;
@@ -49,6 +50,7 @@ static void apply_cfg(const Config *c, void *ud)
     audio_set_bgm_volume(c->bgm_volume / 100.f);
     audio_set_voice_volume(c->voice_volume / 100.f);
     audio_set_sfx_volume(c->sfx ? c->sfx_volume / 100.f : 0.f);
+    weather_set_disabled(c->disable_effect_anim);
     video_set_fullscreen(c->fullscreen);
     video_set_scale(c->window_scale);
     if (c->music != g_cur_bgm_device) {
@@ -433,6 +435,7 @@ int main(int argc, char **argv)
     }
     config_autodetect(&g_cfg);
     game_no = g_cfg.game;
+    weather_set_game(game_no);
     game_dir = g_cfg.game_dir[0] ? g_cfg.game_dir : ".";
     if (res_init(game_dir) != 0) {
         fprintf(stderr, "bad game dir\n");

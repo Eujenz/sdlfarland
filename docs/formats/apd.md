@@ -53,7 +53,7 @@ Examples: ARROW F.RUN1 = `P23`; CHARM F.EFFECT = `S50 P16 M0,0 P0-7 M0,-16 M0,-1
 BMPs share a system-style palette tail: 249=red, 250=green, 252=blue, 253=magenta, 254=cyan, 255=white. Sprites use the per-frame key byte; map sheets have no explicit key (see map.md). Some APDs reference missing BMPs (FS: HEART.BMP? FS2: Tornado, Char_11e, Char_29d) - those frames are skipped by the tool.
 
 ## Open questions (EXE answers in `engine-exe.md` "M1 answers")
-1. RESOLVED: `Sn` = ms (default 200, sticky); `P` entries, `M` closes a step and accumulates, `N` pads, `@` includes, `A(n)/B(n)` modifiers; loops iff play flag 2.
+1. RESOLVED (port fixed after an audit of the attack anims): pattern lists may carry modifiers in front of a number (`P22-A(10)24`, `P(7)2,3`): they never change the pattern list; `Nn` pads the step to n entries by cycling its entries (0x42e350, delays copied; tagged entries repeat too), `@name` compiles the named anim (a later one in the file) in place (0x42eb58). `Sn` = ms (default 200, sticky); `P` entries, `M` closes a step and accumulates, `N` pads, `@` includes, `A(n)/B(n)` modifiers; loops iff play flag 2.
 2. RESOLVED: pattern h0,h1 ignored; h2 = vertical lift (draw y = pos.y - h2).
 3. Partly: F./B. = facing prefix (facing code 0..3 => F, F+flip, B+flip, B); state -> STAND / DOWN_DAMAGE / S/DAMAGE / A/DAMAGE / HIDE / SET / COMPLETE. Use of the 2nd sheet unresolved.
 4. RESOLVED: declared size at +4 is never read.

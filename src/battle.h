@@ -73,7 +73,7 @@ typedef struct {
         int dash;      /* straight run of >= 3 steps into the target: crit (docs/battle.md 6.2) */
         /* attack presentation: tagged impact frames of the ATTACKn anim (A/B/C/D modifiers) */
         int hit_n, hit_i;
-        int hit_t[16], hit_tag[16];
+        int hit_t[32], hit_tag[32];
         /* cast presentation: CASTnA once, then CASTnB held while the effects play */
         int cast_phase;     /* 0 no cast pose, 1 'A' pose playing, 2 effects running */
         int cast_loop;

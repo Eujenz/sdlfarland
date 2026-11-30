@@ -49,6 +49,12 @@ PalOp palfx_op_dusk(void)
     return o;
 }
 
+PalOp palfx_op_rgb(int r, int g, int b)
+{
+    PalOp o = {PO_RGB, {(uint8_t)r, (uint8_t)g, (uint8_t)b}};
+    return o;
+}
+
 static void apply(const PalOp *o, const int in[3], int out[3])
 {
     switch (o->kind) {
@@ -58,6 +64,11 @@ static void apply(const PalOp *o, const int in[3], int out[3])
         break;
     case PO_WHITE:
         out[0] = out[1] = out[2] = 255;
+        break;
+    case PO_RGB:
+        out[0] = o->pct[0];
+        out[1] = o->pct[1];
+        out[2] = o->pct[2];
         break;
     case PO_DUSK: { /* 0x414615: byte0 (B) x0.6, byte1 (G) x0.8 (clamp), byte2 (R) = R + B'/2 (clamp) */
         int b = in[2] * 60 / 100;

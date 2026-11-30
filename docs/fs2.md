@@ -276,4 +276,4 @@ loads its own images.
     to 80 % (docs/battle.md "Battle overlays and battle palette"). The palette state is still reset to the master at battle
     start (the map load calls 0x408df0 with speed 0, 0x4299f0 / 0x4280fd). Nothing is approximate any more except: the
     sprites of ids >= 4000 / the faces share the character range assumption from the loaders listed above, and the map
-    weather (rain / lightning flash palette effects of battle maps, 0x46e324, 0x421302..0x4221xx) is not ported.
+    weather is ported (docs/battle.md "Map weather"): the FS2 storm sky + lightning flash of maps 35 36 37 78; FS1 has snow / rain.

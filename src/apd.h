@@ -25,7 +25,7 @@ typedef struct {
 } ApdPattern;
 
 /* One script op. */
-enum { APD_OP_DELAY, APD_OP_PATTERN, APD_OP_MOVE };
+enum { APD_OP_DELAY, APD_OP_PATTERN, APD_OP_MOVE, APD_OP_PAD };
 typedef struct {
     uint8_t op;
     int16_t a, b; /* DELAY: a=n; PATTERN: a=index; MOVE: a=dx, b=dy */

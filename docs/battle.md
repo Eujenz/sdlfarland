@@ -548,8 +548,7 @@ Planning details: required killers act last in the party phase (others wound, ki
 * **Facing phase (state 2)** (0x41f353 [0x4180ff]): `0x44602e(0x20, 0x70, 80 %, speed 0)` dims the map entries
   0x20..0x90 (units 0x90..0xd0 and the UI keep their colours); leaving it (0x41dae5 after the facing is chosen, 0x41f4ed)
   restores 100 %. No other palette change belongs to the player phases. The battle start (0x41ff7e) itself touches no
-  palette; battle weather (0x421302.. random lightning flash: 0x408df0 with a flash palette, then a 2 ms/step fade back
-  to the master, only in mode word 0x47020c == 1 and phase 0) is a separate map feature and is not ported.
+  palette; battle weather is a separate map feature, see "Map weather" below (ported: `src/weather.c`).
 * Port: `Field.hl` kinds `HL_FRIEND` / `HL_ENEMY` (field.h) are drawn with the `FRIEND` / `ENEMY` anims of SYSTEM.APD
   (field.c `draw_hl_tile`); the cursor is `CURSOR` + pattern 1; `apd_hl_cycle` (apd.c) rotates the sheet's 0x5a..0x69
   master colours (every >= 60 ms of drawn highlights, `Field.hl_phase`), graded through palfx in FS2; `battle_update`
@@ -557,3 +556,38 @@ Planning details: required killers act last in the party phase (others wound, ki
   state, `palfx_reset(0)` at start) so that its facing phase dims like the original. Test aid:
   `FARLAND_SHOW_RANGE=1|2|3|100+spell` shows reach / facing / weapon targets / spell range for the first party unit at the
   start of each player phase (screenshots in `out/ovl_shots/`).
+
+
+## Map weather (FS1 0x41adb0, FS2 0x420aea case 4) - H
+
+Weather is a per-map overlay of the field screen (not a battle feature: it also runs in script scenes on those maps); the map number
+(`STAGEnn`) selects it. It uses the shared RNG (`rand`, 0x43d0c8 / 0x445218) and no sound. The port draws it in `field_draw`
+(`src/weather.c`) with a private RNG (the original's draw count depends on the frame timing anyway, so sharing the battle stream would
+make battles non-reproducible).
+
+* **FS1** (0x41adb0(now, draw), map number [0x45cfb8] - 8 -> byte table 0x41b2e3 -> jump table 0x41b2d7): maps 8 12 13 14 28 78 = **snow**,
+  map 16 = **rain**; everything else none. 60 particles (`[0x45ccb8] = 0x3c`), images `MAP/SNOW.BMP` (48x16: three 16x16 flakes, key = pixel 0,0)
+  and `MAP/RAIN.BMP` (key = pixel 0,0), loaded at the first use with the palette relocated like a map sheet. Drawn over the finished frame (before the
+  UI layer), stepped when `now - last >= 50 ms` (one step per call). Skipped when the option `DisableEffectAnime` ([0x45cf9c]) is set.
+  * Snow init: `x = rand(740) - 100`, `y = rand(480)`, `state = rand(6) + 8 * rand(100)`. Type = `state & 7` (0..5), counter = `state >> 3`.
+    Frame = row `type / 2` of SNOW.BMP. Draw at `x + amp[type] * sin(10 deg * counter) + counter`, `y` (`0x43e31c` = integer `r * sin(deg)`, table 0x44efcc
+    = trunc(65536 sin)). Step: `y += dy[type]`, `state += 8`; while `y >= 480`: `x = rand(740) - 100`, `y -= 488`, `state &= 7`.
+    `amp = {2, 8, 4, 10, 8, 16}` (0x44d638), `dy = {1, 1, 1, 1, 2, 2}` (0x44d63a).
+  * Rain init: `x = rand(640)`, `y = rand(480) - 48`, `state = rand(15)`. Every drop is drawn as the cell (0, 0, 16, 32) of RAIN.BMP (the original
+    never offsets the source rect: only the slant differs). Step: `x += dx[s]`, `y += dy[s]`; while `x + 16 <= 0`: `x += 656`; while `y >= 480`: `y -= 528`
+    (no new random numbers). `dx = {-5 -4 -3 -2 0 | -9 -7 -5 -4 0 | -12 -9 -7 -5 0}`, `dy = {32 x5, 48 x5, 64 x5}` (0x44d5fc).
+* **FS2** (0x420aea(now, x, y, draw), stage [0x46f188] - 0x10 -> byte table 0x422177 -> dword table 0x42214b; called per frame with draw = 1 from the
+  background-layer builder 0x42091d and with draw = 0 from the tick 0x422926): the same function holds the other animated map backgrounds
+  (stage 16 / 21 / 33 / 42 / 48 / 52 / 53 / 54 / 57 water, carts, drifting sky ...); the only weather is **case 4 = maps 35 36 37 78** (0x4211b5..0x4215a6):
+  a **storm sky** drawn on the background layer 0x463640 (behind the map tiles, fixed to the screen, layer cleared to colour 0 first):
+  * `MAP/ST35B.BMP` (640x480, key = pixel (639, 431)): 11 cloud strips, strip i = source rows `32 i + 16 min(i, 5)` .. + (`0x30` if i < 5 else `0x20`), width
+    `640 - 32 i`, tiled horizontally from `off[i]` at screen y = `16 i`, drawn from i = 10 down to 0. Update: `off[i] += 11 - i`; while `off[i] > 0`: `off[i] -= 640 - 32 i`.
+  * `MAP/ST35C.BMP` (320x384: 5x2 lightning cells of 64x192). Counter `c = [0x46f168]`: each update `if c > 0: c--`, then `if rand(c + 1) == 0` (always at c = 0):
+    `bolt x = rand(640)`, `c = 10`, and **in a battle (mode word 0x47020c == 1) the flash**: `0x408df0(St35c palette entries, 0x20, 0x70, speed 0)` (map entries 0x20..0x8f take the
+    bolt image's colours: the whole map is recoloured blue/white), then `0x408df0(master, 0x20, 0xb0, speed 2, 1)` (fade back, 2 ms per step = 256 ms). While c > 0 the bolt cell `c % 10`
+    (col `(c%10)%5`, row `(c%10)/5`) is stamped at x = bolt x, y = 0xa0 and 0x160 (drawn before the clouds, so the strips overlap it). Expected interval between strikes: uniform 1..10 updates.
+  * Timing: the exe gates the update with `now - [0x46f20c] >= 50 ms` but never stores `now` for this case, so it runs once per main-loop spin; the port uses the intended 50 ms.
+  * Not reproduced exactly: the bolt is blitted opaque into the shared 0x20.. palette range (it only looks like a bolt while the flash palette is up); the port keys black out and
+    draws it in its own colours.
+  * Case 9 (0x421db2, with its own flash 0x422037: 1/50 per frame, 4 images, palette fade 8 ms) is unreachable: the stage table only maps stage 0x60 (no such map) to it.
+* Test aids: `FARLAND_TRACE_WX=1` logs the map selection and every flash. FS1 battles with weather: events 8 12 13 14 (snow), 16 (rain); FS2: events 16 17 (maps 35 36 37 78).
