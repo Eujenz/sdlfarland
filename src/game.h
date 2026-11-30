@@ -34,6 +34,7 @@ typedef struct Game {
 
     /* fade: brightness lerps from fade_from to fade_to over fade_ms */
     int brightness, fade_from, fade_to;
+    int blank; /* FS2 SYS 24: backdrop (picture / map) hidden, only the dialogue UI shows, until the next FADE_IN */
     Uint32 fade_start, fade_ms;
 
     /* CAM_PAN (op 12): (dx,dy) px every pan_period ms; 0 = inactive */

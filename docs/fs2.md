@@ -201,7 +201,20 @@ loads its own images.
 * Test aid `FS2_TEST_SEQ=tok,tok,...` (one token per 700 ms, starts when the hub is up, suppresses the autoplay
   location pick): `F1 F2 F4 F5 F11 ESC RET UP DOWN` key presses, `rc` right click, `mi:<load|save|roster|full|names|opt|quit|gotoN>`
   click that popup item (opens the popup / submenu), `dump` print hub state, `w` wait 3 s.
-* Not done: the palette / sprite SYS effects. They drive the exe's 8-bit palette (0x408df0 crossfades palette ranges
-  toward a target at a speed: SYS 20/22/24/25/29/30/45/49/50/53/54; the port only has the global brightness, which
-  covers SYS 7 and 38) or per-unit effect sprites (SYS 2 "LARGE.M" shadow anim, 11 sweat `B.SWEAT`/`F.SWEAT` from
-  SYSTEM.APD, 13/14/26/31/33/46-48/56/57). None changes script flow.
+* **Visual SYS effects** (`fs2.c`, `field.c`, `game.c`). `0x408df0(pal, start, count, speed, flag)` sets / restores palette
+  entries (pal NULL = the saved original) and fades at `speed*128` ms; `0x44602e(start, count, pct, speed, flag)` scales
+  entries to pct%. The port has no shared palette, so the scene is graded after drawing, UI excluded
+  (`fs2_scene_tint`, called from `game_draw`):
+  * 22 (restore 0xa..0xf6 from 0x481220) = fade back in + all grades off; **24** (`0x408fd3` fill with colour 0x10, UI
+    palette 0x10..0x20 restored) and **30** (fill 0, palette 0x90..0xd0) = `g->blank`: backdrop (picture / map / units)
+    hidden, only the dialogue UI fades in. Cleared by the next FADE_IN / PICTURE. This is what makes the black-screen
+    flashback text of events 3/7/15/16/17 visible (before, brightness stayed 0 after `FADE_OUT 0`).
+  * Grades (entries are BGR in the source buffer): 25 = R x1.2, G/B x0.8; 45 = G x0.8, B x0.6; 49 = R/G x0.6, B x0.9
+    (50 does the same for the unit palette, folded into 49); 53/54 = map palette half way to white (the next FADE_IN
+    eases it back, `fs2_tint_release`); 29 = unit sprites scaled (`g_unit_dim`, applied as SDL colour mod).
+  * 2 = SYSTEM.APD `LARGE.M` ground shadow on non-`is_char` sprites; 11 = `F.SWEAT`/`B.SWEAT` (by facing) played once;
+    13/14 = dissolve out / in over I ms (`0x43bc6b`, level 8 = transparent; SDL alpha mod on the unit's sheets);
+    26 = play the named anim once. Cosmetic approximations: dissolve is a smooth alpha ramp, not 8 dither levels; 7/38
+    still dim the whole screen (brightness) rather than only 0x20..0xd0 / 0x20..0x90; SYS 20 restore is a no-op.
+  * Still not done (no script-flow effect): 17, 31, 33, 35 (long scripted effect), 36, 39-43, 46-48, 56/57 (level-up
+    scene hides the other unit sprites, flag 0x80 via 0x43b7ad).

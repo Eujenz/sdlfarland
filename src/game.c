@@ -302,6 +302,9 @@ static void run(Game *g, Uint32 now)
             g->wait_until = now + (Uint32)(a[0] > 0 ? a[0] : 0);
             break;
         case OP_FADE_IN:
+            g->blank = 0;
+            if (g->game == 2)
+                fs2_tint_release(g, a[0], now);
             start_fade(g, 256, a[0], now);
             break;
         case OP_FADE_OUT:
@@ -557,6 +560,7 @@ static void run(Game *g, Uint32 now)
             memset(g->vars, 0, sizeof(g->vars));
             break;
         case OP_PICTURE: {
+            g->blank = 0;
             SDL_FreeSurface(g->picture);
             g->picture = NULL;
             char path[64];
@@ -991,16 +995,20 @@ void game_draw(Game *g, SDL_Surface *dst, Uint32 now)
         return;
     }
     SDL_FillRect(dst, NULL, 0xFF000000);
-    if (g->picture) {
+    if (g->blank) {
+        /* SYS 24: the screen was filled with palette entry 0x10, only the UI palette is restored */
+    } else if (g->picture) {
         SDL_Rect d = {(SCREEN_W - g->picture->w) / 2, (SCREEN_H - g->picture->h) / 2, 0, 0};
         SDL_BlitSurface(g->picture, NULL, dst, &d);
     } else if (g->have_field) {
         field_draw(&g->field, dst, now);
     }
-    if (g->mode == 1)
+    if (g->mode == 1 && !g->blank)
         battle_draw(g, dst, now);
-    if (g->game == 2 && fs2_town_active(g))
+    if (g->game == 2 && !g->blank && fs2_town_active(g))
         fs2_town_draw(g, dst, now);
+    if (g->game == 2)
+        fs2_scene_tint(g, dst, now);
     SDL_BlitSurface(g->ui, NULL, dst, NULL);
     if (g->ui_screen)
         ui_draw(g->ui_screen, g, dst, now);

@@ -36,6 +36,9 @@ void field_free(Field *f);
 void field_center_on(Field *f, int x, int y);
 void field_update(Field *f, Uint32 now);
 void field_draw(Field *f, SDL_Surface *dst, Uint32 now);
+/* FS2 SYS 13/14 dissolve: the unit's current alpha 0..255; g_unit_dim: SYS 29 unit brightness (256 = normal) */
+int unit_fx_alpha(Unit *u, Uint32 now);
+extern int g_unit_dim;
 
 /* Units ------------------------------------------------------------------ */
 Unit *field_unit(Field *f, int id);

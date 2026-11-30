@@ -55,6 +55,15 @@ typedef struct {
     int path_len, path_pos;
     int walk_phase;
     int moving;
+    /* FS2 script effects (SYS 2 / 11 / 13 / 14), see fs2.c */
+    int fx_shadow;           /* SYS 2: SYSTEM.APD LARGE.M ground shadow shown */
+    int fx_sweat;            /* SYS 11: sweat-drop animation running */
+    ApdPlayer fx_sweat_pl;
+    int fx_ms;               /* SYS 13/14: sprite dissolve; 0 = none, else duration */
+    Uint32 fx_t0;
+    int fx_from, fx_to;      /* alpha 0..255 */
+    int fx_alpha;            /* current alpha once a dissolve ran; valid when fx_set */
+    int fx_set;
 } Unit;
 
 typedef struct {

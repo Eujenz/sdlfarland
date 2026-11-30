@@ -13,6 +13,8 @@ struct Game;
 
 /* SYS (op 0) for FS2. */
 void fs2_sys(struct Game *g, const Inst *in, Uint32 now);
+void fs2_tint_release(struct Game *g, int speed, Uint32 now); /* FADE_IN: palette grades / flashes ease back to normal */
+void fs2_scene_tint(struct Game *g, SDL_Surface *dst, Uint32 now); /* colour grade of the scene (SYS 25 29 45 49 53 54) */
 /* FS2-only opcodes; returns 1 if handled. May set g->wait or switch modes. */
 int fs2_op(struct Game *g, const Inst *in, Uint32 now);
 /* Town-map mode (op 36): input, update, draw while active. */

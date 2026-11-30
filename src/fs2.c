@@ -250,6 +250,111 @@ static void sys_give_item(Game *g, const Inst *in, Uint32 now)
     modal(g, M_MSG, now);
 }
 
+/* ---- colour grades (SYS 25 / 29 / 45 / 49 / 53 / 54): the original scales palette ranges of the 8-bit
+ * screen (0x20..0xd0 map, 0xd0..0xf0 units); the port grades the composed scene (before the UI is drawn). ---- */
+static struct {
+    int mul_from[3], mul_to[3]; /* R G B, 256 = unchanged */
+    int w_from, w_to;           /* white wash 0..256 */
+    Uint32 t0, ms;
+    int dim_from, dim_to;       /* SYS 29: unit sprites */
+    Uint32 dt0, dms;
+} T = {{256, 256, 256}, {256, 256, 256}, 0, 0, 0, 0, 256, 256, 0, 0};
+
+static int lerp_at(int from, int to, Uint32 t0, Uint32 ms, Uint32 now)
+{
+    Uint32 el = now - t0;
+    if (!ms || el >= ms)
+        return to;
+    return from + (int)((long)(to - from) * (long)el / (long)ms);
+}
+
+static void tint_cur(Uint32 now, int mul[3], int *w)
+{
+    for (int k = 0; k < 3; k++)
+        mul[k] = lerp_at(T.mul_from[k], T.mul_to[k], T.t0, T.ms, now);
+    *w = lerp_at(T.w_from, T.w_to, T.t0, T.ms, now);
+}
+
+static void tint_set(int r, int gg, int b, int w, int speed, Uint32 now)
+{
+    int mul[3], cw;
+    tint_cur(now, mul, &cw);
+    for (int k = 0; k < 3; k++)
+        T.mul_from[k] = mul[k];
+    T.w_from = cw;
+    T.mul_to[0] = r * 256 / 100;
+    T.mul_to[1] = gg * 256 / 100;
+    T.mul_to[2] = b * 256 / 100;
+    T.w_to = w * 256 / 100;
+    T.t0 = now;
+    T.ms = (Uint32)(speed > 0 ? 128 * speed : 0);
+}
+
+static void dim_set(int pct, int speed, Uint32 now)
+{
+    T.dim_from = lerp_at(T.dim_from, T.dim_to, T.dt0, T.dms, now);
+    T.dim_to = pct * 256 / 100;
+    T.dt0 = now;
+    T.dms = (Uint32)(speed > 0 ? 128 * speed : 0);
+}
+
+void fs2_tint_release(Game *g, int speed, Uint32 now)
+{
+    (void)g;
+    tint_set(100, 100, 100, 0, speed, now);
+}
+
+void fs2_scene_tint(Game *g, SDL_Surface *dst, Uint32 now)
+{
+    (void)g;
+    g_unit_dim = lerp_at(T.dim_from, T.dim_to, T.dt0, T.dms, now);
+    int mul[3], w;
+    tint_cur(now, mul, &w);
+    if (mul[0] == 256 && mul[1] == 256 && mul[2] == 256 && !w)
+        return;
+    if (SDL_MUSTLOCK(dst))
+        SDL_LockSurface(dst);
+    for (int y = 0; y < dst->h; y++) {
+        Uint32 *p = (Uint32 *)((Uint8 *)dst->pixels + (size_t)y * dst->pitch);
+        for (int x = 0; x < dst->w; x++) {
+            Uint32 v = p[x];
+            int c[3] = {(int)((v >> 16) & 255), (int)((v >> 8) & 255), (int)(v & 255)};
+            for (int k = 0; k < 3; k++) {
+                c[k] = c[k] * mul[k] >> 8;
+                if (c[k] > 255)
+                    c[k] = 255;
+                c[k] += (255 - c[k]) * w >> 8;
+            }
+            p[x] = (v & 0xFF000000u) | ((Uint32)c[0] << 16) | ((Uint32)c[1] << 8) | (Uint32)c[2];
+        }
+    }
+    if (SDL_MUSTLOCK(dst))
+        SDL_UnlockSurface(dst);
+}
+
+static void sys_sweat(Game *g, Unit *u, Uint32 now)
+{
+    Apd *sys = g->have_field ? g->field.system : NULL;
+    int ai = sys ? apd_find_anim(sys, (u->facing == 0 || u->facing == 1) ? "F.SWEAT" : "B.SWEAT") : -1;
+    if (ai < 0)
+        return;
+    apd_play(&u->fx_sweat_pl, sys, ai, APD_RUN, now);
+    u->fx_sweat = 1;
+}
+
+static void sys_dissolve(Unit *u, int appear, int ms, Uint32 now)
+{
+    int cur = unit_fx_alpha(u, now);
+    u->fx_set = 1;
+    u->fx_from = appear ? 0 : cur;
+    u->fx_to = appear ? 255 : 0;
+    u->fx_alpha = u->fx_from;
+    u->fx_t0 = now;
+    u->fx_ms = ms > 0 ? ms : 0;
+    if (!u->fx_ms)
+        u->fx_alpha = u->fx_to;
+}
+
 void fs2_sys(Game *g, const Inst *in, Uint32 now)
 {
     const int32_t *a = in->args;
@@ -260,6 +365,25 @@ void fs2_sys(Game *g, const Inst *in, Uint32 now)
             if (f->stage.units[k].used && !f->stage.units[k].is_char)
                 f->stage.units[k].used = 0;
         break;
+    case 2: { /* U I: LARGE.M ground shadow of a script-spawned sprite (0x4132d7) */
+        Unit *u = unit_of(g, a[0]);
+        if (u)
+            u->fx_shadow = a[1] != 0;
+        break;
+    }
+    case 11: { /* U: sweat drop animation above the unit (F.SWEAT / B.SWEAT, 0x4136d8) */
+        Unit *u = unit_of(g, a[0]);
+        if (u)
+            sys_sweat(g, u, now);
+        break;
+    }
+    case 13: /* U I: sprite dissolves away over I ms (0x43bc6b to level 8) */
+    case 14: { /* U I: sprite dissolves in over I ms (level 8 -> 0) */
+        Unit *u = unit_of(g, a[0]);
+        if (u)
+            sys_dissolve(u, in->sub == 14, a[1], now);
+        break;
+    }
     case 3: { /* U I: unit flag (+0x5c/+0x60), redraw */
         Unit *u = unit_of(g, a[0]);
         if (u)
@@ -317,6 +441,8 @@ void fs2_sys(Game *g, const Inst *in, Uint32 now)
         Unit *u = unit_of(g, a[0]);
         if (u) {
             u->hidden = a[1] == 0;
+            if (a[1])
+                u->fx_set = 0;
             if (a[1] && u->state == ST_9 && u->mode != 1) /* 0x4139ac: a state-9 unit is revived when shown */
             {
                 u->state = ST_OK;
@@ -335,6 +461,41 @@ void fs2_sys(Game *g, const Inst *in, Uint32 now)
         break;
     }
     case 20: /* back to the title (game over): the port restarts from the title elsewhere */
+        break;
+    case 22: /* I: restore the saved palette (0xa..0xf6) at speed I: fade back in, grades off */
+        tint_set(100, 100, 100, 0, a[0], now);
+        dim_set(100, a[0], now);
+        set_fade(g, 256, a[0], now);
+        break;
+    case 24: /* I: screen filled with palette entry 0x10, only the UI palette fades in (0x408fd3 + 0x408df0) */
+    case 30: /* I: same with colour 0 and palette 0x90..0xd0 */
+        g->blank = 1;
+        set_fade(g, 256, a[0], now);
+        break;
+    case 25: /* I: palette 0x20..0xd0 R x1.2, G/B x0.8 (warm) */
+        tint_set(120, 80, 80, 0, a[0], now);
+        break;
+    case 26: { /* U S: play the named animation once */
+        Unit *u = unit_of(g, a[0]);
+        int ai = u && u->apd ? apd_find_anim(u->apd, in->strs[0]) : -1;
+        if (ai >= 0) {
+            apd_play(&u->anim, u->apd, ai, APD_RUN, now);
+            u->anim_base[0] = 0;
+        }
+        break;
+    }
+    case 29: /* I I: unit palette (0xd0..0xf0) scaled to b% at speed a */
+        dim_set(a[1], a[0], now);
+        break;
+    case 45: /* I: dusk grade, B x0.6 G x0.8 */
+        tint_set(100, 80, 60, 0, a[0], now);
+        break;
+    case 49: /* I: night grade, R/G x0.6 B x0.9 (SYS 50 does the same to the unit palette) */
+        tint_set(60, 60, 90, 0, a[0], now);
+        break;
+    case 53: /* magic flash: map palette half way to white (the next FADE_IN eases it back) */
+    case 54:
+        tint_set(100, 100, 100, 50, 0, now);
         break;
     case 34: /* I: night lamp overlay on the town map */
         S.lamp = a[0] != 0;
@@ -355,7 +516,7 @@ void fs2_sys(Game *g, const Inst *in, Uint32 now)
             g->vars[a[0]] = (int16_t)S.phase;
         break;
     default:
-        /* 2 11 13 14 17 18 19 21 22-33 35 36 39-43 45-51 53-57: sprite/palette effects, screen flashes,
+        /* 17 18 19 21 27 28 31-33 35 36 39-43 46-48 50 51 55-57: sprite/palette effects, screen flashes,
          * sounds and registry flags; no state the script flow depends on (docs/fs2.md). */
         break;
     }

@@ -452,6 +452,49 @@ typedef struct {
     Uint32 now;
 } DrawCtx;
 
+int g_unit_dim = 256; /* FS2 SYS 29: brightness of every unit sprite, 256 = normal (set by fs2.c) */
+
+int unit_fx_alpha(Unit *u, Uint32 now)
+{
+    if (!u->fx_set)
+        return 255;
+    if (u->fx_ms > 0) {
+        Sint32 el = (Sint32)(now - u->fx_t0);
+        if (el >= u->fx_ms) {
+            u->fx_alpha = u->fx_to;
+            u->fx_ms = 0;
+        } else {
+            u->fx_alpha = u->fx_from + (u->fx_to - u->fx_from) * (el < 0 ? 0 : el) / u->fx_ms;
+        }
+    }
+    return u->fx_alpha;
+}
+
+static void apd_sheet_mod(const Apd *a, int alpha, int dim)
+{
+    for (int i = 0; i < a->nsheets; i++) {
+        SDL_Surface *s = a->sheets[i];
+        if (!s)
+            continue;
+        SDL_SetSurfaceBlendMode(s, alpha < 255 ? SDL_BLENDMODE_BLEND : SDL_BLENDMODE_NONE);
+        SDL_SetSurfaceAlphaMod(s, (Uint8)alpha);
+        SDL_SetSurfaceColorMod(s, (Uint8)dim, (Uint8)dim, (Uint8)dim);
+    }
+}
+
+static void fx_shadow_draw(Field *f, SDL_Surface *dst, int x, int y)
+{
+    int ai = f->system ? apd_find_anim(f->system, "LARGE.M") : -1;
+    if (ai < 0 || f->system->anims[ai].nentries == 0 || f->system->nsheets == 0)
+        return;
+    SDL_Surface *sheet = f->system->sheets[0];
+    SDL_SetSurfaceBlendMode(sheet, SDL_BLENDMODE_BLEND);
+    SDL_SetSurfaceAlphaMod(sheet, 112);
+    apd_draw_pattern(f->system, f->system->anims[ai].entries[0].pattern, dst, x, y, 0);
+    SDL_SetSurfaceAlphaMod(sheet, 255);
+    SDL_SetSurfaceBlendMode(sheet, SDL_BLENDMODE_NONE);
+}
+
 static void shadow_draw(Field *f, const Unit *u, SDL_Surface *dst, int x, int y)
 {
     static const char *names[] = {NULL, "SMALL", "MIDDLE", "LARGE", "HUGE"};
@@ -511,8 +554,26 @@ static void draw_sprites(void *ud, int diagonal, SDL_Surface *dst, int sx, int s
                 if (u->moving)
                     apd_player_offset(&u->anim, c->now, &ox, &oy);
                 shadow_draw(f, u, dst, wx - sx + ox, wy - sy + oy);
-            } else
+                if (u->fx_shadow && !u->is_char)
+                    fx_shadow_draw(f, dst, wx - sx, wy - sy);
+            } else {
+                int al = unit_fx_alpha(u, c->now);
+                if (al <= 0)
+                    continue;
+                int dim = g_unit_dim >= 256 ? 255 : g_unit_dim < 0 ? 0 : g_unit_dim;
+                if (al < 255 || dim < 255)
+                    apd_sheet_mod(u->apd, al, dim);
                 apd_player_draw(&u->anim, c->now, dst, wx - sx, wy - sy);
+                if (al < 255 || dim < 255)
+                    apd_sheet_mod(u->apd, 255, 255);
+                if (u->fx_sweat && f->system) {
+                    apd_update(&u->fx_sweat_pl, c->now);
+                    if (u->fx_sweat_pl.finished)
+                        u->fx_sweat = 0;
+                    else
+                        apd_player_draw(&u->fx_sweat_pl, c->now, dst, wx - sx, wy - sy);
+                }
+            }
         }
 }
 
