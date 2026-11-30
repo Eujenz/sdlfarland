@@ -80,6 +80,8 @@ typedef struct {
         int cast_snd;
         Uint32 fx_t0;       /* effect clock start */
         int levelup;        /* LEVEL_UP anim playing */
+        int lvl_ms;         /* LEVEL_UP hold time = FS.EXE EXP meter duration (0x403226) */
+        int lvl_over;       /* the pose is over, only the hold time remains */
     } act;
     int enemy_slot;
     Unit *ai_unit;      /* unit whose step is running (re-run rule) */
@@ -102,6 +104,7 @@ typedef struct {
         int layer;      /* 0 behind units (B.EFFECT), 1 in front (F.EFFECT) */
         int delay;      /* ms after the effect clock start */
         int started;
+        int hit;        /* reaction already triggered (spell 80 impact) */
         const Apd *apd;
         int anim;
         ApdPlayer pl;
@@ -123,7 +126,17 @@ typedef struct {
         char wpath[12];
         int hit_done[MAX_TARGETS];
         int done;
+        Uint32 pt;      /* previous frame time (delta driven runners: 12, 64) */
+        int bg;         /* full-screen picture replacing the field: 0 none, 1 SHINE, 2 MOON */
+        int bg_until;   /* bg shown while ms < bg_until (0 = whole sequence) */
+        SDL_Surface *snap; /* screen snapshot for the diagonal split (61) */
+        int impact;     /* 29: impact reached */
+        int cx0, cy0;   /* 61: cut position (screen) */
     } sq;
+    struct {
+        Uint32 end;     /* QUAKE shake: amplitude min((end - now) / 100, 6) (FS.EXE 0x4205ec) */
+        int on;
+    } shake;
     /* screen palette effects (white flash / dim / R,G halving), alpha 0..255, linear fade */
     struct {
         Uint32 t0;
