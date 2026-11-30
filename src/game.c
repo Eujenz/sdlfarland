@@ -627,6 +627,7 @@ static void run(Game *g, Uint32 now)
                 return;
             }
             game_save(g, 30); /* 1D autosaves to slot 30 */
+            g->resume_battle = 0; /* an FS2 AUTOSAVE before 1D must not restart the battle at a later END */
             g->mode = 1;
             battle_start(g, now);
             return;
