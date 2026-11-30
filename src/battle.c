@@ -187,6 +187,12 @@ static void finish_action(Game *g, Uint32 now)
         if (f->stage.units[k].used && f->stage.units[k].is_char && !f->stage.units[k].moving)
             unit_refresh(&f->stage.units[k], now);
     if (battle_lost(&f->stage)) {
+        if (getenv("FARLAND_DEBUG"))
+            for (int k = 0; k < PARTY_SLOTS; k++) {
+                const Unit *e = &f->stage.units[k];
+                if (e->used)
+                    fprintf(stderr, "defeat: slot %d id %d hp %d state %d mode %d\n", k, e->id, e->hp, e->state, e->mode);
+            }
         b->result = -1;
         b->state = BS_DONE;
         return;
