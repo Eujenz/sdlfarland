@@ -310,8 +310,14 @@ void fs2_sys(Game *g, const Inst *in, Uint32 now)
         break;
     case 15: { /* U I: show / hide the unit's sprites */
         Unit *u = unit_of(g, a[0]);
-        if (u)
+        if (u) {
             u->hidden = a[1] == 0;
+            if (a[1] && u->state == ST_9 && u->mode != 1) /* 0x4139ac: a state-9 unit is revived when shown */
+            {
+                u->state = ST_OK;
+                unit_refresh(u, now);
+            }
+        }
         break;
     }
     case 16: { /* U: the party turns to face unit U */

@@ -72,7 +72,9 @@ int unit_agr(const Unit *u) { return u->agr + u->buff[4] + equip_sum(u, 0x22, 15
 int unit_disabled(const Unit *u)
 {
     int s = u->state;
-    return s == 1 || s == 3 || s == 4 || s == 5 || s == 8;
+    /* state 9 (a scripted unit that has not been revealed yet, see SYS 15) is in the exe's set too:
+     * 0x402bb1, 0x403201 (defeat count), 0x403273 (victory count), 0x406e34 */
+    return s == 1 || s == 3 || s == 4 || s == 5 || s == 8 || s == 9;
 }
 
 /* 0x4373f6 */
@@ -1007,7 +1009,7 @@ int battle_won(const Stage *st)
 {
     for (int k = PARTY_SLOTS; k < BATTLE_SLOTS && k < st->nunits; k++) {
         const Unit *u = &st->units[k];
-        if (slot_live(u) && u->hp > 0 && u->mode != 1 && u->mode != 7)
+        if (slot_live(u) && u->hp > 0 && u->mode != 1 && u->mode != 7 && u->state != ST_9)
             return 0;
     }
     return 1;

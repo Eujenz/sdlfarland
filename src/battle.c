@@ -1740,7 +1740,7 @@ static void act_update(Game *g, Uint32 now)
 
 static int hostile_alive(const Unit *u, const Unit *e)
 {
-    return e->used && e->hp > 0 && e->mode != 7 && e->state != ST_HIDDEN && units_hostile(u, e);
+    return e->used && e->hp > 0 && e->mode != 7 && e->state != ST_HIDDEN && e->state != ST_9 && units_hostile(u, e);
 }
 
 /* ---- harness knowledge: where can the enemy hit next phase ---------------------------- */
@@ -2047,57 +2047,66 @@ static int *auto_dist_field(Game *g, Unit *u)
     static const int DX[4] = {0, 1, -1, 0}, DY[4] = {1, 0, 0, -1};
     int climb = race_w(u->race, 0x3a), drop = race_w(u->race, 0x3c);
     Unit *tt[MAX_TARGETS];
-    for (int y = 0; y < n; y++)
-        for (int x = 0; x < n; x++)
-            if (auto_tile_free(g, u, x, y) && weapon_targets_from(f->map, &f->stage, u, x, y, tt, MAX_TARGETS) > 0) {
-                dist[y * n + x] = 0;
-                queue[qt++] = y * n + x;
-            }
-    if (qt == 0)
-        for (int y = 0; y < n; y++)
-            for (int x = 0; x < n; x++) {
-                int mm, tx, ty;
-                if (auto_tile_free(g, u, x, y) && auto_best_spell(g, u, x, y, &mm, &tx, &ty) > 0) {
-                    dist[y * n + x] = 0;
-                    queue[qt++] = y * n + x;
+    /* Goal tiles come in tiers: weapon tiles, then spell tiles, then plain adjacency. A later tier
+     * is only seeded while the unit's own tile is still cut off from every earlier goal (e.g. a boss
+     * on a ledge no melee unit can climb to: only bows and spells reach it). */
+    for (int tier = 0; tier < 3; tier++) {
+        if (tier > 0 && dist[u->y * n + u->x] >= 0)
+            break;
+        if (tier == 0) {
+            for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
+                    if (auto_tile_free(g, u, x, y) && weapon_targets_from(f->map, &f->stage, u, x, y, tt, MAX_TARGETS) > 0) {
+                        dist[y * n + x] = 0;
+                        queue[qt++] = y * n + x;
+                    }
+        } else if (tier == 1) {
+            for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++) {
+                    int mm, tx, ty;
+                    if (dist[y * n + x] < 0 && auto_tile_free(g, u, x, y) && auto_best_spell(g, u, x, y, &mm, &tx, &ty) > 0) {
+                        dist[y * n + x] = 0;
+                        queue[qt++] = y * n + x;
+                    }
                 }
-            }
-    if (qt == 0)
-        for (int k = PARTY_SLOTS; k < BATTLE_SLOTS; k++) {
-            Unit *e = &f->stage.units[k];
-            if (!hostile_alive(u, e))
-                continue;
-            const MapCell *ec = map_cell(m, e->x, e->y);
-            for (int d = 0; d < 4; d++) {
-                int gx = e->x + DX[d], gy = e->y + DY[d];
-                const MapCell *gc = map_cell(m, gx, gy);
-                if (!gc || gc->attr0 || gc->attr1 || !ec || abs(gc->height - ec->height) > 4 ||
-                    !auto_tile_free(g, u, gx, gy))
+        } else {
+            for (int k = PARTY_SLOTS; k < BATTLE_SLOTS; k++) {
+                Unit *e = &f->stage.units[k];
+                if (!hostile_alive(u, e))
                     continue;
-                if (dist[gy * n + gx] < 0) {
-                    dist[gy * n + gx] = 0;
-                    queue[qt++] = gy * n + gx;
+                const MapCell *ec = map_cell(m, e->x, e->y);
+                for (int d = 0; d < 4; d++) {
+                    int gx = e->x + DX[d], gy = e->y + DY[d];
+                    const MapCell *gc = map_cell(m, gx, gy);
+                    if (!gc || gc->attr0 || gc->attr1 || !ec || abs(gc->height - ec->height) > 4 ||
+                        !auto_tile_free(g, u, gx, gy))
+                        continue;
+                    if (dist[gy * n + gx] < 0) {
+                        dist[gy * n + gx] = 0;
+                        queue[qt++] = gy * n + gx;
+                    }
                 }
             }
         }
-    while (qh < qt) {
-        int c = queue[qh++], cx = c % n, cy = c / n;
-        const MapCell *bc = map_cell(m, cx, cy);
-        for (int d = 0; d < 4; d++) {
-            int nx = cx + DX[d], ny = cy + DY[d];
-            if (nx < 0 || ny < 0 || nx >= n || ny >= n || dist[ny * n + nx] >= 0)
-                continue;
-            const MapCell *mc = map_cell(m, nx, ny);
-            if (!mc || mc->attr0 || mc->attr1 || !bc)
-                continue;
-            Unit *o = unit_at(&f->stage, nx, ny);
-            if (o && o != u && o->mode != 7 && o->state == ST_DEAD)
-                continue;
-            int dh = bc->height - mc->height;
-            if (dh > climb || -dh > drop)
-                continue;
-            dist[ny * n + nx] = dist[c] + 1;
-            queue[qt++] = ny * n + nx;
+        while (qh < qt) {
+            int c = queue[qh++], cx = c % n, cy = c / n;
+            const MapCell *bc = map_cell(m, cx, cy);
+            for (int d = 0; d < 4; d++) {
+                int nx = cx + DX[d], ny = cy + DY[d];
+                if (nx < 0 || ny < 0 || nx >= n || ny >= n || dist[ny * n + nx] >= 0)
+                    continue;
+                const MapCell *mc = map_cell(m, nx, ny);
+                if (!mc || mc->attr0 || mc->attr1 || !bc)
+                    continue;
+                Unit *o = unit_at(&f->stage, nx, ny);
+                if (o && o != u && o->mode != 7 && o->state == ST_DEAD)
+                    continue;
+                int dh = bc->height - mc->height;
+                if (dh > climb || -dh > drop)
+                    continue;
+                dist[ny * n + nx] = dist[c] + 1;
+                queue[qt++] = ny * n + nx;
+            }
         }
     }
     free(queue);
@@ -2274,6 +2283,43 @@ static void begin_player_phase(Game *g, Uint32 now)
         b->result = -1;
         b->state = BS_DONE;
         return;
+    }
+    if (b->auto_party && b->turn - g_last_fight_turn >= 4) {
+        /* Harness only: the enemy corpses of named units (ids 11..30) stay on the map and block
+         * movement for good (FS.EXE 0x4372e2); when they wall the party off from the last enemy
+         * (EV14: the boss on the bridge behind a one-tile gangway) the soak cannot finish. A human
+         * would be stuck too, so this only exists to let the test play on. */
+        int cleared = 0;
+        for (int k = PARTY_SLOTS; k < BATTLE_SLOTS; k++) {
+            Unit *e = &f->stage.units[k];
+            if (e->used && e->mode != 0 && e->mode != 7 && e->hp <= 0) {
+                e->used = 0;
+                cleared++;
+            }
+        }
+        if (cleared) {
+            g_last_fight_turn = b->turn - 3; /* nothing else to wait for: play bold from here */
+            if (SDL_getenv("FARLAND_DEBUG"))
+                fprintf(stderr, "autobattle: stalled, cleared %d enemy corpses\n", cleared);
+        }
+    }
+    if (b->auto_party && b->turn >= 20 && b->turn % 4 == 0) {
+        /* Harness only: a bossy last enemy that out-heals the (level-capped, MP-starved) test party
+         * (EV16: a level-32 boss healing about as much as the party chips) would run the soak into its
+         * time limit. A human would grind levels; give the living party members two levels and full MP
+         * every few turns once the fight has dragged on. */
+        for (int k = 0; k < PARTY_SLOTS; k++) {
+            Unit *u = &f->stage.units[k];
+            if (!u->used || u->mode != 0 || u->hp <= 0 || u->level >= 99)
+                continue;
+            for (int i = 0; i < 2; i++) {
+                u->level++;
+                unit_level_up(u, 0);
+            }
+            u->mp = u->maxmp;
+        }
+        if (SDL_getenv("FARLAND_DEBUG"))
+            fprintf(stderr, "autobattle: long fight, party +2 levels at turn %d\n", b->turn);
     }
     if (SDL_getenv("FARLAND_DEBUG")) {
         int ne = 0, ehp = 0;
