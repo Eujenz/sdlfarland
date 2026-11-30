@@ -601,7 +601,7 @@ static void resolve_weapon(Unit *att, Unit *t, Result *r, int dash)
         }
     }
     (void)dash; /* dash crit was pre-set by the caller */
-    if (t->mode == 0 || t->id == 10) {
+    if (t->mode == 0 || t->id == generic_id()) {
         int code = item_f(att->equip[0], 0x34);
         if (code != 0 && hit_roll(att, t, 20, 0))
             r->status = code;
@@ -717,7 +717,7 @@ static void resolve_magic_one(Unit *att, Unit *t, Result *r, int id, int *draine
         r->value = RES_STATUS;
         return;
     case 31: /* 號令 */
-        if ((t->mode == 0 || t->id == 10) && !unit_disabled(t)) {
+        if ((t->mode == 0 || t->id == generic_id()) && !unit_disabled(t)) {
             int p = 60 - (elem_total(att, 1) - elem_total(t, 1));
             if (hit_roll(att, t, p, 1)) {
                 t->facing = att->facing;
@@ -728,7 +728,7 @@ static void resolve_magic_one(Unit *att, Unit *t, Result *r, int id, int *draine
         r->value = RES_MISS;
         return;
     case 28: /* M: no roll, but the usual status gating (named enemies immune, disabled/dead skipped) */
-        if ((t->mode == 0 || t->id == 10) && !unit_disabled(t))
+        if ((t->mode == 0 || t->id == generic_id()) && !unit_disabled(t))
             set_status(t, r, 6);
         else
             r->value = RES_MISS;
@@ -749,7 +749,7 @@ static void resolve_magic_one(Unit *att, Unit *t, Result *r, int id, int *draine
     }
     if (scode != 0) {
         int ok = 0;
-        if ((t->mode == 0 || t->id == 10) && !unit_disabled(t)) {
+        if ((t->mode == 0 || t->id == generic_id()) && !unit_disabled(t)) {
             int p = sbase + (elem_total(att, selem) - elem_total(t, selem));
             ok = hit_roll(att, t, p, 1);
         }
@@ -931,7 +931,7 @@ int exp_for_results(const Unit *att, const Result *res, int n)
             e = t->maxhp > 0 ? eb * v / t->maxhp : 0;
             if (t->hp == 0)
                 e += eb;
-            if (t->id != 10)
+            if (t->id != generic_id())
                 e *= 2;
             int f = imax(10, (t->level - att->level) * 20 + 100);
             e = imax(1, e * f / 100);
