@@ -134,3 +134,7 @@ save slot 30: ok
 event 50 finished: END (55709 ms)
 ```
 
+
+## Turbo regression, 2026-11-30
+
+All 50 FS1 events started directly, `--turbo --max-ms 1800000` (30 virtual minutes each, chained into later events), 8 in parallel, 18 min wall time, at 8f37a2c: **329 battles won, 0 lost, 0 crashes, 0 stalemates.** Events 25, 26 and 50 are arc ends (END without a battle). The first run of this soak found a FARLAND_DEBUG-only crash in event 42 (an unbounded pattern index in the level-up debug print) and an event 5 loss caused by a harness revive meant for FS2; both are fixed in 8f37a2c.
