@@ -91,6 +91,12 @@ static void run_event(int game_no, int event_no, const char *label, int autoplay
             fs2_preset_chain_start();
         if (game_no == 2 && event_no > 0 && strcmp(label, "begin") == 0)
             g.vars[0] = (int16_t)(event_no > 1 ? event_no - 1 : 1); /* event 0 sets Flag[0]=1 */
+        if (game_no == 2 && event_no > 0 && strcmp(label, "begin") == 0) {
+            /* the party (stage 1 units 1,2) is loaded by event00 and persists; a direct start has none */
+            g.field.script_mode = 1;
+            if (field_load(&g.field, 8, 1) == 0)
+                g.have_field = 1;
+        }
         if (game_run_event(&g, event_no, label) != 0)
             return;
     }
