@@ -1,0 +1,31 @@
+/* Map weather: the animated overlays the original draws on a few maps (docs/battle.md "Battle weather").
+ *
+ *  FS1 (FS.EXE 0x41adb0 [mode 0x45cfb8 = map number]): snow on maps 8 12 13 14 28 78, rain on map 16; 60 sprites
+ *    of MAP/SNOW.BMP / MAP/RAIN.BMP drawn over the finished frame, stepped every >= 50 ms; gated by the option
+ *    DisableEffectAnime.
+ *  FS2 (FS.EXE 0x420aea case 4 = 0x4211b5..0x4213a2, 0x4213a7..0x4215a6): maps 35 36 37 78 have a storm sky behind
+ *    the map tiles: 11 scrolling cloud strips (MAP/ST35B.BMP) and a lightning bolt (MAP/ST35C.BMP) at a random x;
+ *    in a battle (mode word 1) every strike also swaps the map palette entries 0x20..0x8f for the bolt image's palette
+ *    and fades back to the master colours at 2 ms / step.
+ *
+ * The original draws the random numbers from the same generator as the battle (0x43d0c8 / 0x445218); the port uses a
+ * private one so the battle RNG stream (and thus the regression results) stays independent of the frame timing. */
+#ifndef FARLAND_WEATHER_H
+#define FARLAND_WEATHER_H
+
+#include <SDL.h>
+
+void weather_set_game(int game_no);  /* 1 = FS1, 2 = FS2 */
+void weather_set_disabled(int off);  /* option DisableEffectAnime (FS1 snow / rain only) */
+void weather_set_map(int map_no);    /* map (re)loaded: selects the weather of that map, or none */
+void weather_clear(void);
+
+/* once per drawn frame, before drawing: steps the animation (>= 50 ms apart); `battle` = the original's mode word 1 */
+void weather_update(Uint32 now, int battle);
+/* FS2: the sky behind the map tiles (call before map_draw; fills the screen black first) */
+void weather_draw_back(SDL_Surface *dst);
+/* FS1: the particles over the finished frame */
+void weather_draw_front(SDL_Surface *dst);
+int weather_has_back(void);
+
+#endif

@@ -1,4 +1,5 @@
 #include "field.h"
+#include "weather.h"
 
 #include <ctype.h>
 #include <stdio.h>
@@ -243,6 +244,7 @@ int field_load_map(Field *f, int map_no)
     f->map = m;
     free(f->hl);
     f->hl = NULL;
+    weather_set_map(map_no);
     return 0;
 }
 
@@ -289,6 +291,7 @@ void field_free(Field *f)
     f->map = NULL;
     free(f->hl);
     f->hl = NULL;
+    weather_clear();
 }
 
 void field_hl_clear(Field *f)
@@ -592,7 +595,10 @@ void field_draw(Field *f, SDL_Surface *dst, Uint32 now)
         f->hl_phase = (f->hl_phase + 1) & 7;
         apd_hl_cycle(f->system, f->hl_phase);
     }
+    weather_update(now, !f->script_mode);
+    weather_draw_back(dst);
     map_draw(f->map, dst, f->scroll_x, f->scroll_y, draw_sprites, &c);
+    weather_draw_front(dst);
     if (f->cursor_on && f->system && f->cursor_x >= 0 && f->cursor_y >= 0 && f->cursor_x < f->map->n &&
         f->cursor_y < f->map->n) {
         /* 0x422510: pattern 1 (the thin diamond outline) is drawn over the finished frame at the cursor tile */

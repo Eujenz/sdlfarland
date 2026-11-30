@@ -34,7 +34,7 @@ typedef struct {
     uint8_t pct[3]; /* R G B percent of the master colour (PO_SCALE) */
 } PalOp;
 
-enum { PO_SCALE, PO_HALF, PO_WHITE, PO_DUSK };
+enum { PO_SCALE, PO_HALF, PO_WHITE, PO_DUSK, PO_RGB };
 
 extern const PalSpec PALSPEC_NONE;   /* identity relocation */
 extern const PalSpec PALSPEC_MAP;    /* map sheets, 1000..3999 sprites, Town images: 0x20..0x90 */
@@ -57,6 +57,7 @@ PalOp palfx_op_scale(int r, int g, int b);
 PalOp palfx_op_half(void);
 PalOp palfx_op_white(void);
 PalOp palfx_op_dusk(void); /* SYS 45 (0x414615): B x0.6, G x0.8, R + B'/2 */
+PalOp palfx_op_rgb(int r, int g, int b); /* a fixed colour, independent of the master (a palette loaded into the entry: weather flash) */
 
 /* 0x408df0 with the entries' ops (ops[count], or one op for all when `one`) */
 void palfx_set(int start, int count, const PalOp *ops, int speed, Uint32 now);
