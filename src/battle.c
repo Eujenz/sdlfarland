@@ -1764,8 +1764,9 @@ static void act_update(Game *g, Uint32 now)
                             const ApdAnim *an = &u->anim.apd->anims[u->anim.anim];
                             fprintf(stderr, "levelup anim %s %s: %d entries:", u->sprite, an->name, an->nentries);
                             for (int q = 0; q < an->nentries; q++) {
-                                const ApdPattern *pt = &u->anim.apd->patterns[an->entries[q].pattern];
-                                fprintf(stderr, " [p%d d%d n%d]", an->entries[q].pattern, an->entries[q].delay, pt->count);
+                                int pi = an->entries[q].pattern;
+                                int pc = (pi >= 0 && pi < u->anim.apd->npatterns) ? u->anim.apd->patterns[pi].count : -1;
+                                fprintf(stderr, " [p%d d%d n%d]", pi, an->entries[q].delay, pc);
                             }
                             fprintf(stderr, "\n");
                         }
@@ -2474,7 +2475,8 @@ static void begin_player_phase(Game *g, Uint32 now)
             int is_req = 0;
             for (int i = 0; i < g->req_n; i++)
                 is_req |= g->req_killer[i] == u;
-            if (u->used && u->mode == 0 && u->hp <= 0 && u->state == ST_DEAD && (u->id <= 9 || is_req)) {
+            if (u->used && u->mode == 0 && u->hp <= 0 && u->state == ST_DEAD &&
+                (is_req || (tables_game() == 2 && u->id <= 9))) {
                 u->hp = u->maxhp;
                 u->state = ST_OK;
             }
