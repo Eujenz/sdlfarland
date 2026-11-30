@@ -19,3 +19,21 @@ Build: merged tree incl. town autoplay, AUTOSAVE battle entry (cleared at PLAYER
 Total 34 won, 1 lost. No crashes (all rc=0). Most runs end at the 15-minute limit (FS2 episodes are longer).
 
 The one loss is event 3's second battle: unit 2 fights alone while units 1 and 3 are hidden (state 9), and the defeat count follows the original rules (FS2 FS.EXE 0x4031fe). The rule is faithful; autobattle simply cannot win this solo fight.
+
+## Turbo soak, 60 virtual minutes per start event (2026-11-30)
+
+`--turbo --max-ms 3600000` (fixed 16 ms steps, validated against the real-time runs above: same battles, turns and saves), 8 in parallel, about 18 min wall time for all 18 start events. Each run chains on into later episodes.
+
+| start | won | lost | start | won | lost |
+|---|---|---|---|---|---|
+| 0 | 8 | 1 | 9 | 15 | 0 |
+| 1 | 9 | 1 | 10 | 14 | 0 |
+| 2 | 10 | 1 | 11 | 14 | 0 |
+| 3 | 10 | 1 | 12 | 13 | 0 |
+| 4 | 10 | 0 | 13 | 11 | 0 |
+| 5 | 9 | 0 | 14 | 8 | 1 |
+| 6 | 8 | 0 | 15 | 9 | 0 |
+| 7 | 11 | 0 | 16 | 0 | 1 |
+| 8 | 16 | 0 | 17 | 1 | 0 |
+
+No crashes, no game over. Losses: starts 0-3 all hit the event 3 solo battle (known, harness weakness). Starts 14 and 16 hit the event 16 story battle, which cannot be won in the port: after 60 turns the only enemies left are three race-66 units at (0,0) (one state 0 with 1 hp, two in state 9) - under investigation.
