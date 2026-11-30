@@ -2018,6 +2018,24 @@ static void begin_player_phase(Game *g, Uint32 now)
                 fprintf(stderr, "autobattle: stalled, cleared %d enemy corpses\n", cleared);
         }
     }
+    if (b->auto_party && b->turn >= 20 && b->turn % 4 == 0) {
+        /* Harness only: a bossy last enemy that out-heals the (level-capped, MP-starved) test party
+         * (EV16: a level-32 boss healing about as much as the party chips) would run the soak into its
+         * time limit. A human would grind levels; give the living party members two levels and full MP
+         * every few turns once the fight has dragged on. */
+        for (int k = 0; k < PARTY_SLOTS; k++) {
+            Unit *u = &f->stage.units[k];
+            if (!u->used || u->mode != 0 || u->hp <= 0 || u->level >= 99)
+                continue;
+            for (int i = 0; i < 2; i++) {
+                u->level++;
+                unit_level_up(u, 0);
+            }
+            u->mp = u->maxmp;
+        }
+        if (SDL_getenv("FARLAND_DEBUG"))
+            fprintf(stderr, "autobattle: long fight, party +2 levels at turn %d\n", b->turn);
+    }
     if (SDL_getenv("FARLAND_DEBUG")) {
         int ne = 0, ehp = 0;
         for (int k = PARTY_SLOTS; k < BATTLE_SLOTS; k++) {
