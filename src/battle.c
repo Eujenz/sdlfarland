@@ -676,6 +676,9 @@ static void sq_walk_start(Game *g, int mid, Uint32 now)
 
 /* full-screen pictures of the spells that replace the battle background (FS.EXE 0x420072 'moon',
  * 0x41ec74 'shine': BMP/MOON.BMP, BMP/SHINE.BMP, 640x480) */
+static SDL_Surface *g_shine_raw; /* 8-bit SHINE.BMP, kept for the palette cycle */
+static SDL_Surface *g_shine_argb;
+
 static SDL_Surface *fx_bg(int which)
 {
     static SDL_Surface *cache[3];
@@ -687,10 +690,98 @@ static SDL_Surface *fx_bg(int which)
         SDL_Surface *raw = video_load_bmp(which == 1 ? "BMP/SHINE.BMP" : "BMP/MOON.BMP");
         if (raw) {
             cache[which] = video_to_argb(raw, -1);
-            SDL_FreeSurface(raw);
+            if (which == 1 && raw->format->palette) {
+                g_shine_raw = raw; /* kept (8-bit) for the palette cycle */
+                g_shine_argb = cache[which];
+            } else
+                SDL_FreeSurface(raw);
         }
     }
     return cache[which];
+}
+
+/* 29 MEICIA (0x41ee83): every 10 ms the 64 palette entries 0x20..0x5f (BMP entries 0x36..0x75 after the
+ * 0x43dd17 shift of 0x16) rotate by one; k = number of rotations so far */
+static void fx_shine_rot(int k)
+{
+    fx_bg(1);
+    if (!g_shine_raw || !g_shine_argb || g_shine_raw->format->palette->ncolors < 0x76)
+        return;
+    static SDL_Color orig[64];
+    static int have;
+    SDL_Palette *p = g_shine_raw->format->palette;
+    if (!have) {
+        for (int i = 0; i < 64; i++)
+            orig[i] = p->colors[0x36 + i];
+        have = 1;
+    }
+    SDL_Color c[64];
+    for (int i = 0; i < 64; i++)
+        c[i] = orig[((i - k) % 64 + 64) % 64];
+    SDL_SetPaletteColors(p, c, 0x36, 64);
+    SDL_SetColorKey(g_shine_raw, SDL_FALSE, 0);
+    SDL_SetSurfaceBlendMode(g_shine_raw, SDL_BLENDMODE_NONE);
+    SDL_BlitSurface(g_shine_raw, NULL, g_shine_argb, NULL);
+}
+
+/* 35 QUAKE ripple (0x420806 stage 0 / 0x4213bc): 90 concentric discs around the screen centre, disc i of
+ * radius 600 sin(i deg) (table 0x44efcc) in palette entry i, smaller ones painted last */
+static const short QR_RAD[91] = {0, 10, 20, 31, 41, 52, 62, 73, 83, 93, 104, 114, 124, 134, 145, 155, 165, 175, 185, 195,
+    205, 215, 224, 234, 244, 253, 263, 272, 281, 290, 300, 309, 317, 326, 335, 344, 352, 361, 369, 377, 385, 393, 401,
+    409, 416, 424, 431, 438, 445, 452, 459, 466, 472, 479, 485, 491, 497, 503, 508, 514, 519, 524, 529, 534, 539, 543,
+    548, 552, 556, 560, 563, 567, 570, 573, 576, 579, 582, 584, 586, 588, 590, 592, 594, 595, 596, 597, 598, 599, 599, 600};
+
+static SDL_Surface *fx_ring_img(const Battle *b)
+{
+    static SDL_Surface *img;
+    static uint8_t map[480 * 640];
+    if (!img) {
+        img = SDL_CreateRGBSurfaceWithFormat(0, 640, 480, 32, SDL_PIXELFORMAT_ARGB8888);
+        if (!img)
+            return NULL;
+        for (int y = 0; y < 480; y++)
+            for (int x = 0; x < 640; x++) {
+                int d2 = (x - 320) * (x - 320) + (y - 240) * (y - 240), i = 1;
+                while (i < 90 && d2 > QR_RAD[i] * QR_RAD[i])
+                    i++;
+                map[y * 640 + x] = (uint8_t)i;
+            }
+    }
+    uint32_t col[91];
+    for (int i = 0; i <= 90; i++)
+        col[i] = 0xFF000000u | ((uint32_t)b->sq.qr_r[i] << 16) | ((uint32_t)b->sq.qr_g[i] << 8);
+    if (SDL_MUSTLOCK(img))
+        SDL_LockSurface(img);
+    for (int y = 0; y < 480; y++) {
+        uint32_t *row = (uint32_t *)((uint8_t *)img->pixels + y * img->pitch);
+        for (int x = 0; x < 640; x++)
+            row[x] = col[map[y * 640 + x]];
+    }
+    if (SDL_MUSTLOCK(img))
+        SDL_UnlockSurface(img);
+    return img;
+}
+
+/* one ripple tick (0x4208d4): entries 0..min(s, 90) lose 2 red and 1 green, entry s lights up to
+ * (254, 127, 0) (palette bytes +2 / +1 of the RGBQUAD buffer); after entry 90 the ticks go on until
+ * entry 90's red is 0. Returns 1 at the end. */
+static int fx_ripple_tick(Battle *b)
+{
+    int s = b->sq.qr_s, top = s > 90 ? 90 : s;
+    for (int j = 0; j <= top; j++) {
+        if (b->sq.qr_r[j] > 0)
+            b->sq.qr_r[j] = (unsigned char)(b->sq.qr_r[j] >= 2 ? b->sq.qr_r[j] - 2 : 0);
+        if (b->sq.qr_g[j] > 0)
+            b->sq.qr_g[j]--;
+    }
+    if (s <= 90) {
+        b->sq.qr_r[s] = 0xfe;
+        b->sq.qr_g[s] = 0x7f;
+        b->sq.qr_s++;
+    } else if (b->sq.qr_r[90] == 0) {
+        return 1;
+    }
+    return 0;
 }
 
 static void sq_cleanup(Battle *b)
@@ -1107,6 +1198,7 @@ static void sq_update(Game *g, Uint32 now)
             if (!s0->on && ms >= 300) {
                 sp_play(s0, e, "TOUCH_DOWN", APD_RUN, now);
                 b->sq.bg = 1;
+                fx_shine_rot(0);
                 pal_fade(b, now, 0, 0, 0, 0); /* the picture brings its own palette */
             }
             if (s0->on) {
@@ -1116,11 +1208,17 @@ static void sq_update(Game *g, Uint32 now)
                 if (idx >= 10 || s0->pl.finished) { /* 0x41ed42: frame 10 = the landing */
                     b->sq.impact = 1;
                     b->sq.st0 = now;
+                    b->sq.pt = now; /* palette cycle clock (0x45d4d8) */
+                    b->sq.cnt = 0;
                     magic_snd(b);
                     sq_react(b, u, NULL, now);
                 }
             }
         } else {
+            if (b->sq.bg && now - b->sq.pt >= 10) { /* 0x41ee7c: every >= 10 ms one rotation step of the shine palette */
+                b->sq.pt = now;
+                fx_shine_rot(++b->sq.cnt);
+            }
             if (s0->pl.finished && b->sq.bg) {
                 b->sq.bg = 0;
                 pal_fade(b, now, 300, 0, 0, 0);
@@ -1134,14 +1232,34 @@ static void sq_update(Game *g, Uint32 now)
         break;
     }
     case 35:
-        if (b->sq.stage == 0 && ms >= 2100) { /* stage -1 (0x4206c0): bright again, targets react, sound, 4000 ms of rocks */
-            b->sq.stage = 1;
+        if (b->sq.stage == 0 && ms >= 300) { /* 0x420806: fade done, the ripple surface replaces the field */
+            b->sq.stage = 2;
             b->sq.st0 = now;
-            pal_fade(b, now, 300, 0, 0, 0);
-            sq_react(b, u, NULL, now);
-            magic_snd(b);
-            b->shake.on = 1;
-            b->shake.end = now + 4000;
+            b->sq.pt = now;
+            b->sq.qr_s = 2;
+            memset(b->sq.qr_r, 0, sizeof(b->sq.qr_r));
+            memset(b->sq.qr_g, 0, sizeof(b->sq.qr_g));
+            b->sq.bg = 3;
+            pal_fade(b, now, 0, 0, 0, 0);
+        } else if (b->sq.stage == 2) {
+            /* 0x4208d4: a tick when (now - clock) / 20 >= s, at most one per frame (and per 16 ms here) */
+            if ((now - b->sq.st0) / 20 >= (Uint32)b->sq.qr_s && now - b->sq.pt >= 16) {
+                b->sq.pt = now;
+                if (fx_ripple_tick(b)) {
+                    b->sq.stage = 0x7f; /* ripple over */
+                }
+            }
+            if (b->sq.stage == 0x7f) {
+                b->sq.bg = 0;
+                b->sq.stage = 1;
+                b->sq.st0 = now;
+                pal_fade(b, now, 0, 0, 255, 0); /* the field is black until the brightness comes back (0x4206c0) */
+                pal_fade(b, now, 300, 0, 0, 0);
+                sq_react(b, u, NULL, now);
+                magic_snd(b);
+                b->shake.on = 1;
+                b->shake.end = now + 4000;
+            }
         } else if (b->sq.stage == 1 && now >= b->shake.end) {
             b->shake.on = 0;
             b->sq.done = 1;
@@ -3012,7 +3130,7 @@ void battle_draw(Game *g, SDL_Surface *dst, Uint32 now)
             SDL_BlitSurface(dst, NULL, b->sq.snap, NULL);
     }
     if (b->sq.bg && !b->sq.done) { /* 29 / 58: a picture replaces the field, the units stay on top (0x408ab6) */
-        SDL_Surface *img = fx_bg(b->sq.bg);
+        SDL_Surface *img = b->sq.bg == 3 ? fx_ring_img(b) : fx_bg(b->sq.bg);
         if (img) {
             SDL_BlitSurface(img, NULL, dst, NULL);
             for (int k = 0; k < f->stage.nunits; k++) {
