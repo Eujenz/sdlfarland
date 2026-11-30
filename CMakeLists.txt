@@ -8,6 +8,23 @@ find_package(PkgConfig REQUIRED)
 pkg_check_modules(SDL2 REQUIRED IMPORTED_TARGET sdl2)
 pkg_check_modules(SDL2_TTF REQUIRED IMPORTED_TARGET SDL2_ttf)
 
+# MIDI backend: "auto" = winmm on Windows, SDL2_mixer elsewhere; or winmm / mixer / none.
+set(FARLAND_AUDIO "auto" CACHE STRING "MIDI backend: auto, winmm, mixer, none")
+set_property(CACHE FARLAND_AUDIO PROPERTY STRINGS auto winmm mixer none)
+if(FARLAND_AUDIO STREQUAL "auto")
+    if(WIN32)
+        set(_audio winmm)
+    else()
+        set(_audio mixer)
+    endif()
+else()
+    set(_audio ${FARLAND_AUDIO})
+endif()
+if(_audio STREQUAL "winmm" AND NOT WIN32)
+    message(FATAL_ERROR "FARLAND_AUDIO=winmm requires Windows")
+endif()
+message(STATUS "Farland MIDI backend: ${_audio}")
+
 add_executable(farland
     src/main.c
     src/res.c
@@ -35,8 +52,15 @@ add_executable(farland
 )
 target_include_directories(farland PRIVATE src)
 target_link_libraries(farland PRIVATE PkgConfig::SDL2 PkgConfig::SDL2_TTF)
-if(WIN32)
+if(_audio STREQUAL "mixer")
+    pkg_check_modules(SDL2_MIXER REQUIRED IMPORTED_TARGET SDL2_mixer)
+    target_link_libraries(farland PRIVATE PkgConfig::SDL2_MIXER)
+    target_compile_definitions(farland PRIVATE FARLAND_USE_MIXER=1)
+elseif(_audio STREQUAL "winmm")
     target_link_libraries(farland PRIVATE winmm)
+endif()
+if(NOT WIN32)
+    target_link_libraries(farland PRIVATE m)
 endif()
 
 if(MSVC)

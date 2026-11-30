@@ -147,16 +147,10 @@ static int slot_ok(int slot) { return slot >= 0 && slot < SAVE_SLOTS; }
  * spelling so case-sensitive file systems do not get duplicates. */
 static void slot_path(int slot, char *out, size_t cap)
 {
-    static const char *fmt[] = {"%sSAVE/SAVE%02d.DAT", "%sSAVE/Save%02d.dat", "%sSAVE/save%02d.dat"};
-    for (int i = 0; i < 3; i++) {
-        snprintf(out, cap, fmt[i], g_root, slot);
-        FILE *f = fopen(out, "rb");
-        if (f) {
-            fclose(f);
-            return;
-        }
-    }
-    snprintf(out, cap, fmt[0], g_root, slot);
+    char rel[32];
+    snprintf(rel, sizeof rel, "SAVE/SAVE%02d.DAT", slot);
+    if (res_resolve(rel, out, cap) != 0)
+        snprintf(out, cap, "%s%s", g_root, rel);
 }
 
 int save_write(int slot, const SaveGame *s)
@@ -230,7 +224,8 @@ int save_write(int slot, const SaveGame *s)
 
 write_file:;
     char path[1300], dir[1300];
-    snprintf(dir, sizeof dir, "%sSAVE", g_root);
+    if (res_resolve("SAVE", dir, sizeof dir) != 0)
+        snprintf(dir, sizeof dir, "%sSAVE", g_root);
     MKDIR(dir);
     slot_path(slot, path, sizeof path);
     FILE *f = fopen(path, "wb");

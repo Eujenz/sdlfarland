@@ -6,9 +6,21 @@
 #include <stdlib.h>
 #include <string.h>
 
-#ifdef _WIN32
+/* MIDI backend: SDL2_mixer when FARLAND_USE_MIXER is defined (CMake
+ * -DFARLAND_AUDIO=mixer, the default off Windows); otherwise winmm MCI on
+ * Windows and a silent stub elsewhere. */
+#if defined(_WIN32) && !defined(FARLAND_USE_MIXER)
+#define USE_MCI 1
 #include <windows.h>
 #include <mmsystem.h>
+#endif
+#ifdef FARLAND_USE_MIXER
+#include <SDL_mixer.h>
+#endif
+
+#ifndef _WIN32
+#include <dirent.h>
+#include <strings.h>
 #endif
 
 #define OUT_RATE   44100
@@ -298,12 +310,14 @@ int audio_init(void)
 }
 
 static void midi_stop(void);
+static void midi_shutdown(void);
 
 void audio_shutdown(void)
 {
     if (!g_inited)
         return;
     audio_stop_bgm();
+    midi_shutdown();
     if (g_dev)
         SDL_CloseAudioDevice(g_dev);
     g_dev = 0;
@@ -426,6 +440,23 @@ int audio_set_cd_image(const char *cue_path)
     char path[1280];
     snprintf(path, sizeof(path), "%.*s%s", (int)dl, cue_path, bin);
     FILE *bf = fopen(path, "rb");
+#ifndef _WIN32
+    if (!bf) { /* case-sensitive file systems: match the BIN name case-insensitively */
+        char dirp[1280];
+        snprintf(dirp, sizeof(dirp), "%.*s", dl ? (int)dl : 1, dl ? cue_path : ".");
+        DIR *dd = opendir(dirp);
+        struct dirent *de;
+        while (dd && (de = readdir(dd)) != NULL) {
+            if (strcasecmp(de->d_name, bin) == 0) {
+                snprintf(path, sizeof(path), "%.*s%s", (int)dl, cue_path, de->d_name);
+                bf = fopen(path, "rb");
+                break;
+            }
+        }
+        if (dd)
+            closedir(dd);
+    }
+#endif
     if (!bf) {
         fprintf(stderr, "audio: cannot open BIN %s\n", path);
         return -1;
@@ -459,7 +490,7 @@ int audio_cd_position(void)
 }
 
 /* ---------- MIDI ---------- */
-#ifdef _WIN32
+#ifdef USE_MCI
 static char g_midi_tmp[MAX_PATH];
 
 static int mci(const char *cmd)
@@ -533,6 +564,8 @@ static int midi_play(int bgm_no, int loop)
     return 0;
 }
 
+static void midi_shutdown(void) { midi_stop(); }
+
 static void midi_tick(void)
 {
     if (!g_midi_playing)
@@ -545,13 +578,94 @@ static void midi_tick(void)
             midi_stop();
     }
 }
+#elif defined(FARLAND_USE_MIXER)
+static Mix_Music *g_mus;
+static uint8_t *g_mus_data;
+static int g_mix_open;
+
+static void midi_apply_volume(void)
+{
+    Mix_VolumeMusic((int)(g_bgmv * g_master * MIX_MAX_VOLUME));
+}
+
+static void midi_stop(void)
+{
+    if (g_mus) {
+        Mix_HaltMusic();
+        Mix_FreeMusic(g_mus);
+        g_mus = NULL;
+    }
+    free(g_mus_data);
+    g_mus_data = NULL;
+    g_midi_playing = 0;
+}
+
+static void midi_shutdown(void)
+{
+    midi_stop();
+    if (g_mix_open) {
+        Mix_CloseAudio();
+        Mix_Quit();
+        g_mix_open = 0;
+    }
+}
+
+static int midi_play(int bgm_no, int loop)
+{
+    midi_stop();
+    if (!g_mix_open) {
+        Mix_Init(MIX_INIT_MID);
+        if (Mix_OpenAudio(OUT_RATE, AUDIO_S16SYS, 2, 2048) != 0) {
+            fprintf(stderr, "audio: SDL_mixer open failed: %s\n", Mix_GetError());
+            return -1;
+        }
+        g_mix_open = 1;
+    }
+    char rel[64];
+    size_t sz = 0;
+    snprintf(rel, sizeof(rel), "MIDI/BGM%02d_GS.MID", bgm_no);
+    uint8_t *d = res_load(rel, &sz);
+    if (!d) {
+        snprintf(rel, sizeof(rel), "MIDI/BGM%02d.MID", bgm_no);
+        d = res_load(rel, &sz);
+    }
+    if (!d) {
+        fprintf(stderr, "audio: no MIDI for bgm %d\n", bgm_no);
+        return -1;
+    }
+    SDL_RWops *rw = SDL_RWFromConstMem(d, (int)sz);
+    g_mus = rw ? Mix_LoadMUS_RW(rw, 1) : NULL;
+    if (!g_mus) {
+        fprintf(stderr, "audio: cannot load %s: %s\n", rel, Mix_GetError());
+        free(d);
+        return -1;
+    }
+    g_mus_data = d; /* must outlive the Mix_Music */
+    midi_apply_volume();
+    if (Mix_PlayMusic(g_mus, loop ? -1 : 1) != 0) {
+        fprintf(stderr, "audio: cannot play %s: %s\n", rel, Mix_GetError());
+        midi_stop();
+        return -1;
+    }
+    g_midi_playing = 1;
+    g_midi_loop = loop;
+    fprintf(stderr, "audio: MIDI %s (SDL_mixer)\n", rel);
+    return 0;
+}
+
+static void midi_tick(void)
+{
+    if (g_midi_playing && !Mix_PlayingMusic())
+        midi_stop();
+}
 #else
 static void midi_apply_volume(void) {}
 static void midi_stop(void) { g_midi_playing = 0; }
+static void midi_shutdown(void) {}
 static int midi_play(int bgm_no, int loop)
 {
     (void)loop;
-    fprintf(stderr, "audio: MIDI playback not implemented on this OS (bgm %d)\n", bgm_no);
+    fprintf(stderr, "audio: MIDI playback not available in this build (bgm %d)\n", bgm_no);
     return -1;
 }
 static void midi_tick(void) {}

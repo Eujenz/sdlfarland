@@ -15,6 +15,10 @@ int res_init(const char *game_dir);
  * Returns malloc'd buffer (caller frees) or NULL. */
 uint8_t *res_load(const char *relpath, size_t *out_size);
 
+/* Map "<root>/<relpath>" to a real on-disk path, matching each component
+ * case-insensitively (missing components keep the spelling given). 0 on success. */
+int res_resolve(const char *relpath, char *out, size_t out_cap);
+
 /* Decompress an SZDD buffer. Returns malloc'd buffer or NULL. */
 uint8_t *res_szdd_decompress(const uint8_t *in, size_t in_size, size_t *out_size);
 

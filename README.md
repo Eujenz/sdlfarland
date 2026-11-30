@@ -16,10 +16,31 @@
 ## 建置（Windows / MSYS2 UCRT64）
 
 ```
-pacman -S mingw-w64-ucrt-x86_64-{gcc,cmake,ninja,SDL2,SDL2_ttf,pkgconf}
+pacman -S mingw-w64-ucrt-x86_64-{gcc,cmake,ninja,SDL2,SDL2_ttf,SDL2_mixer,pkgconf}
 cmake -S . -B build -G Ninja
 cmake --build build
 ```
+
+### Linux / macOS
+
+```
+# Debian/Ubuntu
+sudo apt install cmake ninja-build pkg-config libsdl2-dev libsdl2-ttf-dev libsdl2-mixer-dev
+# macOS
+brew install cmake ninja pkg-config sdl2 sdl2_ttf sdl2_mixer
+cmake -S . -B build -G Ninja && cmake --build build
+```
+
+遊戲資料以不分大小寫的方式查檔（`DATA/EVENT01.DAT` 與 `data/event01.dat` 皆可）。
+
+### 音樂後端（`-DFARLAND_AUDIO=...`）
+
+- `auto`（預設）：Windows 用 winmm MCI，其他平台用 SDL2_mixer。
+- `winmm`：僅 Windows，原生 MIDI。
+- `mixer`：SDL2_mixer 播放 `MIDI/BGMxx_GS.MID`（Windows 上也可用，需 SDL2_mixer；MIDI 需 FluidSynth 音色庫或 Timidity 設定）。
+- `none`：不播 MIDI。
+
+CD 音軌（`--cd *.CUE`）由內建混音器直接讀 BIN，與後端無關。缺少音訊檔或音訊裝置時只記錄訊息，不會中斷遊戲。
 
 發佈版：`powershell -File tools/package.ps1`（輸出到 `dist/farland/`，含所需 DLL）。
 

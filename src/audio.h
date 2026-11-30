@@ -1,8 +1,9 @@
 /* Audio module: software mixer (44.1 kHz stereo S16) for voice, SFX and
  * CD-DA BGM streamed from a CUE/BIN image, with a native MIDI fallback
- * (Windows winmm MCI sequencer; stub elsewhere).
+ * (Windows winmm MCI sequencer, or SDL2_mixer when built with
+ * -DFARLAND_AUDIO=mixer / non-Windows; silent stub otherwise).
  *
- * Link: SDL2; on Windows also -lwinmm.
+ * Link: SDL2; on Windows MCI builds also -lwinmm; mixer builds SDL2_mixer.
  * Call audio_update() once per frame (drives MIDI looping; cheap). */
 #ifndef FARLAND_AUDIO_H
 #define FARLAND_AUDIO_H

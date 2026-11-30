@@ -1,3 +1,7 @@
+#ifndef _WIN32
+#define _POSIX_C_SOURCE 200809L
+#define _DEFAULT_SOURCE 1
+#endif
 #include "res.h"
 
 #include <ctype.h>
@@ -9,6 +13,7 @@
 #include <io.h>
 #else
 #include <dirent.h>
+#include <strings.h>
 #endif
 
 static char g_root[1024];
@@ -72,7 +77,7 @@ uint8_t *res_szdd_decompress(const uint8_t *in, size_t in_size, size_t *out_size
 
 /* Case-insensitive path resolution, one component at a time (needed on
  * case-sensitive filesystems; the original data uses upper-case 8.3 names). */
-static int resolve_path(const char *relpath, char *out, size_t out_cap)
+int res_resolve(const char *relpath, char *out, size_t out_cap)
 {
 #ifdef _WIN32
     int n = snprintf(out, out_cap, "%s%s", g_root, relpath);
@@ -114,7 +119,7 @@ static int resolve_path(const char *relpath, char *out, size_t out_cap)
 uint8_t *res_load(const char *relpath, size_t *out_size)
 {
     char path[1280];
-    if (resolve_path(relpath, path, sizeof(path)) != 0)
+    if (res_resolve(relpath, path, sizeof(path)) != 0)
         return NULL;
     FILE *f = fopen(path, "rb");
     if (!f)
