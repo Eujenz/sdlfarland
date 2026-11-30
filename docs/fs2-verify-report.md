@@ -59,3 +59,7 @@ No crashes, no stalemates, no game over; 188 won. The only losses are the event 
 ### Re-run after range-exact palette fades (4a22015)
 
 All 18 FS2 start events (60 virtual min) and all 50 FS1 events (30 virtual min): identical won/lost to the previous run except FS2 start 12 (12 won instead of 13: the exact fade timings make the run reach a slightly earlier script position, pc 1941 vs 2044, at the time limit). No crashes, stalemates or game overs; FS1: identical to the previous run (events 2,3,4,7,8,9,10,12 first looked stalled, but those runs had incomplete game-data copies from running 14 soaks at once; re-run cleanly they match exactly). Runners now refuse to start on a failed copy. (A first attempt of this soak lost most runs to a launcher failure before the game started - no logs were written; they were re-run.)
+
+### Re-run after the BGM / episode choosers (93df703) and SYSTEM.APD battle overlays (f6b2db0)
+
+FS2, all 18 start events (60 virtual min): identical to the previous run. FS1, all 50 events (30 virtual min): 329 won, 0 lost, 0 crashes, 0 stalemates, the same as before the palette work. 6 runs in parallel, every data copy checked.
