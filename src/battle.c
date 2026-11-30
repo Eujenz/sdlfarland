@@ -404,6 +404,20 @@ static void bat_react(Unit *t, const Unit *att, int tag, int hit, Uint32 now)
         bat_play(t, hit ? "S/DAMAGE" : "DEFENSE", APD_RUN, -1, now);
 }
 
+/* Duration of the EXP meter animation (FS.EXE state 7 of 0x402f51, code 0x403226): every 20 ms the
+ * meter takes max(1, pool / 100) points out of the pool, so the time is 20 ms per step. The level-up
+ * display lasts as long as the meter runs for the EXP that caused it. */
+static int exp_meter_ms(int pool)
+{
+    int ms = 0;
+    while (pool > 0 && ms < 8000) {
+        int d = pool / 100;
+        pool -= d < 1 ? 1 : d;
+        ms += 20;
+    }
+    return ms;
+}
+
 static int result_is_hit(const Result *r) { return r->value > 0 && r->value < RES_STATUS; }
 
 /* Cast pose family per spell (jump tables 0x41d403 / 0x421146): 3 for 22-25 and 51,
@@ -440,6 +454,7 @@ static void fx_add(Battle *b, const Apd *e, int anim, int layer, int x, int y, i
     b->fx[b->nfx].layer = layer;
     b->fx[b->nfx].delay = delay;
     b->fx[b->nfx].started = 0;
+    b->fx[b->nfx].hit = 0;
     b->fx[b->nfx].apd = e;
     b->fx[b->nfx].anim = anim;
     memset(&b->fx[b->nfx].pl, 0, sizeof(b->fx[0].pl));
@@ -609,7 +624,8 @@ static void sq_react(Battle *b, Unit *att, Unit *only, Uint32 now)
 
 static int sq_has_seq(int mid)
 {
-    return mid == 9 || mid == 19 || mid == 37 || mid == 38 || mid == 47 || mid == 60 || mid == 62 || mid == 77;
+    return mid == 9 || mid == 12 || mid == 19 || mid == 29 || mid == 35 || mid == 37 || mid == 38 || mid == 47 ||
+           mid == 58 || mid == 60 || mid == 61 || mid == 62 || mid == 64 || mid == 77;
 }
 
 /* spells whose effect start dims the field to 80 % (switch 0x41d7f0 -> 0x41d805: 0x43de63 pct 0x50) */
@@ -652,6 +668,43 @@ static void sq_walk_start(Game *g, int mid, Uint32 now)
         sp_play_dir(s, b->sq.apd, "RUN1", d, APD_RUN, now);
 }
 
+/* full-screen pictures of the spells that replace the battle background (FS.EXE 0x420072 'moon',
+ * 0x41ec74 'shine': BMP/MOON.BMP, BMP/SHINE.BMP, 640x480) */
+static SDL_Surface *fx_bg(int which)
+{
+    static SDL_Surface *cache[3];
+    static int tried[3];
+    if (which < 1 || which > 2)
+        return NULL;
+    if (!tried[which]) {
+        tried[which] = 1;
+        SDL_Surface *raw = video_load_bmp(which == 1 ? "BMP/SHINE.BMP" : "BMP/MOON.BMP");
+        if (raw) {
+            cache[which] = video_to_argb(raw, -1);
+            SDL_FreeSurface(raw);
+        }
+    }
+    return cache[which];
+}
+
+static void sq_cleanup(Battle *b)
+{
+    if (b->sq.snap)
+        SDL_FreeSurface(b->sq.snap);
+    b->sq.snap = NULL;
+    b->sq.bg = 0;
+    b->shake.on = 0;
+}
+
+static void magic_snd(const Battle *b)
+{
+    if (b->act.cast_snd > 0) {
+        char path[32];
+        snprintf(path, sizeof(path), "WAVE/MAGIC%02d.WAV", b->act.cast_snd);
+        audio_play_sfx(path);
+    }
+}
+
 static void sq_begin(Game *g, int mid, Uint32 now)
 {
     Battle *b = &g->battle;
@@ -663,10 +716,12 @@ static void sq_begin(Game *g, int mid, Uint32 now)
     b->sq.done = 0;
     b->sq.stage = 0;
     b->sq.cnt = 0;
-    b->sq.t0 = b->sq.st0 = now;
+    b->sq.t0 = b->sq.st0 = b->sq.pt = now;
+    sq_cleanup(b);
+    b->sq.impact = 0;
     b->sq.apd = id[0] ? apd_get(id) : NULL;
     const Apd *e = b->sq.apd;
-    if (!e || !sq_has_seq(mid))
+    if (!sq_has_seq(mid) || (!e && mid != 61 && mid != 35))
         return;
     b->sq.kind = mid;
     int sx, sy;
@@ -715,6 +770,56 @@ static void sq_begin(Game *g, int mid, Uint32 now)
             SpSprite *t = sq_new(b, 1, 0, px, py);
             if (t)
                 sp_play(t, e, "EFFECTA", APD_RUN, now);
+        }
+        break;
+    }
+    case 12: { /* BLIZZARD (0x41d8f4 start, 0x41bbbc setup): targets react, field dims to 60 %, 100 snow
+                * sprites circling the cast tile */
+        sq_react(b, u, NULL, now);
+        pal_fade(b, now, 300, 0, 102, 0);
+        for (int i = 0; i < 100; i++) {
+            SpSprite *t = sq_new(b, 0, 0, sx, sy);
+            if (t) {
+                t->a = (int)fx_rand(400) + 50; /* radius */
+                t->b = (int)fx_rand(360);      /* angle (degrees) */
+                t->dy = -1;
+            }
+        }
+        break;
+    }
+    case 29: /* MEICIA (0x41bdba setup): TOUCH_DOWN at the screen centre once the field has faded out
+              * (~300 ms), SHINE.BMP as the background; the spell sound and the reaction come at impact */
+        pal_fade(b, now, 300, 0, 255, 0);
+        sq_new(b, 1, 0, 320, 240);
+        break;
+    case 35: /* QUAKE: field fades out, (ripple), then the rocks fall while the screen shakes (0x42046b) */
+        pal_fade(b, now, 300, 0, 204, 0);
+        break;
+    case 58: { /* BLOSSM (0x41c427 setup): F.EFFECT on the targets (default path), 40 petals bouncing
+                * around the screen, MOON.BMP background */
+        sq_react(b, u, NULL, now);
+        pal_fade(b, now, 300, 0, 255, 0);
+        for (int i = 0; i < 40; i++) {
+            SpSprite *t = sq_new(b, 1, 0, (int)fx_rand(640), (int)fx_rand(480));
+            if (t) {
+                t->a = (int)fx_rand(4);
+                sp_play_dir(t, e, "RUN1", t->a, APD_RUN | APD_LOOP, now);
+            }
+        }
+        break;
+    }
+    case 61: /* 猛打 (0x41dc33): the screen is cut along a diagonal through the caster and the halves slide apart */
+        audio_play_sfx("WAVE/FAULT.WAV");
+        tile_screen(f, u->x, u->y, &b->sq.cx0, &b->sq.cy0);
+        break;
+    case 64: { /* MEICIA 'sacrifice' (0x41c661 setup): 100 STAR sprites spiralling out of the screen centre */
+        for (int i = 0; i < 100; i++) {
+            SpSprite *t = sq_new(b, 1, 0, 320, 240);
+            if (t) {
+                t->a = (int)fx_rand(500) + 200;
+                t->b = (int)fx_rand(360);
+                sp_play(t, e, "STAR", APD_RUN, now);
+            }
         }
         break;
     }
@@ -959,6 +1064,148 @@ static void sq_update(Game *g, Uint32 now)
             sp_play_dir(s0, e, nm, b->sq.dir, APD_RUN, now);
         }
         break;
+    case 12: { /* runner 0x41e87a: every frame r += dt / 2, angle += dt / 4 (r wraps in 50..450, angle in 0..360);
+                * position = cast tile + (r cos a, -r sin a / 2); anim index min(y / 200, 2); ends 4000 ms after the start */
+        int dt = (int)(now - b->sq.pt);
+        b->sq.pt = now;
+        if (dt < 0)
+            dt = 0;
+        if (dt > 100)
+            dt = 100;
+        for (int i = 0; i < b->sq.ns; i++) {
+            SpSprite *t = &b->sq.s[i];
+            t->a += dt / 2;
+            t->b += dt / 4;
+            while (t->a > 450)
+                t->a -= 400;
+            while (t->b > 360)
+                t->b -= 360;
+            double ang = t->b * 3.14159265358979 / 180.0;
+            t->x = sx + (int)(t->a * cos(ang));
+            t->y = sy - (int)(t->a * sin(ang)) / 2;
+            int idx = t->y < 0 ? 0 : t->y / 200;
+            if (idx > 2)
+                idx = 2;
+            if (idx < e->nanims && t->dy != idx) {
+                t->dy = idx;
+                apd_play(&t->pl, e, idx, APD_RUN, now);
+            }
+            t->on = t->dy >= 0;
+        }
+        if (ms > 4000)
+            b->sq.done = 1;
+        break;
+    }
+    case 29: {
+        if (!b->sq.impact) {
+            if (!s0->on && ms >= 300) {
+                sp_play(s0, e, "TOUCH_DOWN", APD_RUN, now);
+                b->sq.bg = 1;
+                pal_fade(b, now, 0, 0, 0, 0); /* the picture brings its own palette */
+            }
+            if (s0->on) {
+                int idx = 99;
+                if (s0->pl.anim >= 0)
+                    idx = e->anims[s0->pl.anim].steps[s0->pl.step].first + s0->pl.entry;
+                if (idx >= 10 || s0->pl.finished) { /* 0x41ed42: frame 10 = the landing */
+                    b->sq.impact = 1;
+                    b->sq.st0 = now;
+                    magic_snd(b);
+                    sq_react(b, u, NULL, now);
+                }
+            }
+        } else {
+            if (s0->pl.finished && b->sq.bg) {
+                b->sq.bg = 0;
+                pal_fade(b, now, 300, 0, 0, 0);
+            }
+            if (now - b->sq.st0 > 4000) { /* 0x41ee17: 4000 ms after the impact: MAGIC13 and the end */
+                audio_play_sfx("WAVE/MAGIC13.WAV");
+                b->sq.bg = 0;
+                b->sq.done = 1;
+            }
+        }
+        break;
+    }
+    case 35:
+        if (b->sq.stage == 0 && ms >= 2100) { /* stage -1 (0x4206c0): bright again, targets react, sound, 4000 ms of rocks */
+            b->sq.stage = 1;
+            b->sq.st0 = now;
+            pal_fade(b, now, 300, 0, 0, 0);
+            sq_react(b, u, NULL, now);
+            magic_snd(b);
+            b->shake.on = 1;
+            b->shake.end = now + 4000;
+        } else if (b->sq.stage == 1 && now >= b->shake.end) {
+            b->shake.on = 0;
+            b->sq.done = 1;
+        }
+        break;
+    case 58: {
+        static const int XT[4] = {1, 0, 3, 2}, YT[4] = {2, 3, 0, 1};
+        if (ms >= 300 && !b->sq.bg) {
+            b->sq.bg = 2;
+            pal_fade(b, now, 0, 0, 0, 0);
+        }
+        for (int i = 0; i < b->sq.ns; i++) { /* 0x41f7eb: a petal leaving the screen turns around */
+            SpSprite *t = &b->sq.s[i];
+            int ox, oy;
+            apd_player_offset(&t->pl, now, &ox, &oy);
+            int px = t->x + ox, py = t->y + oy, nd = t->a, ch = 0;
+            if (px < 0 || px >= 640) {
+                nd = XT[nd];
+                px = px < 0 ? 0 : 639;
+                ch = 1;
+            }
+            if (py < 0 || py >= 480) {
+                nd = YT[nd];
+                py = py < 0 ? 0 : 479;
+                ch = 1;
+            }
+            if (ch) {
+                t->a = nd;
+                t->x = px;
+                t->y = py;
+                sp_play_dir(t, e, "RUN1", nd, APD_RUN | APD_LOOP, now);
+            }
+        }
+        if (ms > 5000) { /* 0x420c4e */
+            audio_play_sfx("WAVE/MAGIC13.WAV");
+            b->sq.bg = 0;
+            b->sq.done = 1;
+        }
+        break;
+    }
+    case 61: /* post handler 0x420cf5: c = elapsed / 100 drives the slide, palette fade after 1 s, end at 4 s */
+        if (b->sq.stage == 0 && ms > 1000) {
+            b->sq.stage = 1;
+            pal_fade(b, now, 500, 0, 255, 0);
+        }
+        if (ms > 4000) {
+            sq_react(b, u, NULL, now);
+            b->sq.done = 1;
+        }
+        break;
+    case 64: { /* runner 0x41f9dc: stars spiral outwards; t = elapsed / 40 ms, angle += t every frame, elevation min(t, 90) */
+        int tt = ms / 40, alive = 0;
+        while ((Sint32)(now - b->sq.pt) >= 33) {
+            b->sq.pt += 33;
+            for (int i = 0; i < b->sq.ns; i++)
+                b->sq.s[i].b = (b->sq.s[i].b + tt) % 360;
+        }
+        double al = (tt > 90 ? 90 : tt) * 3.14159265358979 / 180.0;
+        for (int i = 0; i < b->sq.ns; i++) {
+            SpSprite *t = &b->sq.s[i];
+            double r = t->a * sin(al), ang = t->b * 3.14159265358979 / 180.0;
+            t->x = 320 + (int)(r * cos(ang));
+            t->y = 240 + (int)(r * sin(ang));
+            if (!t->pl.finished)
+                alive = 1;
+        }
+        if (!alive)
+            b->sq.done = 1;
+        break;
+    }
     case 62:
         if (ms > 1500)
             b->sq.done = 1;
@@ -1181,7 +1428,7 @@ static void act_update(Game *g, Uint32 now)
                             continue;
                         int x = mid == 35 ? (int)fx_rand(640) : 200 + (int)fx_rand(500) - 100;
                         int y = mid == 35 ? (int)fx_rand(480) : (int)fx_rand(360) + 60;
-                        fx_add_screen(b, e, ai, x, y, (int)fx_rand(mid == 35 ? 900 : 700));
+                        fx_add_screen(b, e, ai, x, y, (mid == 35 ? 2100 : 0) + (int)fx_rand(mid == 35 ? 900 : 700));
                     }
                 } else if (sq_has_seq(mid) && mid != 9) {
                     /* 19 37 38 47 60 62 77: scripted sequences (sq_begin) replace the per-tile sprites */
@@ -1218,6 +1465,8 @@ static void act_update(Game *g, Uint32 now)
                         int dl = 200 + (mid == 30 ? 300 : 150) * ripple_index(x - b->act.tx, y - b->act.ty);
                         if (mid == 65)
                             dl = 100 + 200 * (abs(x - u->x) + abs(y - u->y));
+                        if (mid == 58) /* 0x41c4a6: entry delay 1 ms */
+                            dl = 1;
                         if (ba >= 0)
                             fx_add(b, e, ba, 0, x, y, dl);
                         if (fa >= 0)
@@ -1265,11 +1514,8 @@ static void act_update(Game *g, Uint32 now)
                 /* the effect clock starts (0x41d7ab); spell 60 starts it from the A pose's pattern 29 / 36
                  * (0x41e10f) */
                 b->act.fx_t0 = now ? now : 1;
-                if (b->act.cast_snd > 0) {
-                    char path[32];
-                    snprintf(path, sizeof(path), "WAVE/MAGIC%02d.WAV", b->act.cast_snd);
-                    audio_play_sfx(path);
-                }
+                if (b->act.cast_snd > 0 && mid != 29 && mid != 35) /* these two play it at their impact stage */
+                    magic_snd(b);
                 if (mid >= 83 && mid <= 88) { /* 0x41d72f: battle15 + white flash fading back (0x4087e6) */
                     audio_play_sfx("WAVE/BATTLE15.WAV");
                     pal_fade(b, now, 0, 255, 0, 0);
@@ -1286,6 +1532,20 @@ static void act_update(Game *g, Uint32 now)
                         b->fx[k].started = 1;
                         apd_play(&b->fx[k].pl, b->fx[k].apd, b->fx[k].anim, APD_RUN, now);
                     }
+            if (b->act.fx_t0 && mid == 80) /* 0x41fb0c: each STONE reacts / replays the sound when it lands (entry 2) */
+                for (int k = 0; k < b->nfx; k++) {
+                    ApdPlayer *pl = &b->fx[k].pl;
+                    if (!b->fx[k].started || b->fx[k].hit || pl->anim < 0)
+                        continue;
+                    int idx = pl->apd->anims[pl->anim].steps[pl->step].first + pl->entry;
+                    if (idx >= 2 || pl->finished) {
+                        b->fx[k].hit = 1;
+                        Unit *v = unit_at(&f->stage, b->fx[k].x, b->fx[k].y);
+                        if (v)
+                            sq_react(b, u, v, now);
+                        magic_snd(b);
+                    }
+                }
             int min_ms = (mid == 9 || mid == 19 || mid == 38) ? 4000 : 500; /* 0x420cb2: c > 0x28 */
             done = (b->act.fx_t0 && now - b->act.fx_t0 >= (Uint32)min_ms && !fx_busy(b) && !sq_busy(b)) ||
                    now - b->act.t > (mid == 47 ? 16000u : 9000u);
@@ -1295,6 +1555,7 @@ static void act_update(Game *g, Uint32 now)
         b->nfx = 0;
         b->sq.kind = 0;
         b->sq.ns = 0;
+        sq_cleanup(b);
         pal_fade(b, now, 300, 0, 0, 0);
         for (int k = 0; k < b->act.nres; k++) {
             Result *r = &b->act.res[k];
@@ -1384,18 +1645,27 @@ static void act_update(Game *g, Uint32 now)
                             fprintf(stderr, "\n");
                         }
                         b->act.levelup = 1;
+                        b->act.lvl_ms = exp_meter_ms(e);
+                        b->act.lvl_over = 0;
                         b->act.t = now;
                         b->act.stage = 5;
                         break;
                     }
                     unit_set_variant(f, u, 'A', now);
+                    /* no pose for this sprite: the EXP meter time still passes */
+                    b->act.levelup = 1;
+                    b->act.lvl_ms = exp_meter_ms(e);
+                    b->act.lvl_over = 1;
+                    b->act.t = now;
+                    b->act.stage = 5;
+                    break;
                 }
             }
         }
         b->act.stage = 6;
         break;
-    case 5: /* level-up pose */
-        if (!u->anim.finished && now - b->act.t < 2500) {
+    case 5: /* level-up pose, then the rest of the EXP meter time */
+        if (!b->act.lvl_over && !u->anim.finished && now - b->act.t < 2500) {
             /* The CHAR_xxC LEVEL_UP scripts of some races end in empty patterns (00C, 08C: the unit
              * would vanish for 200 ms before the stand pose returns). The pose is over once only empty
              * patterns remain. */
@@ -1414,7 +1684,12 @@ static void act_update(Game *g, Uint32 now)
                 break;
             }
         }
-        unit_set_variant(f, u, 'A', now);
+        if (!b->act.lvl_over) {
+            unit_set_variant(f, u, 'A', now);
+            b->act.lvl_over = 1;
+        }
+        if ((Sint32)(now - b->act.t) < b->act.lvl_ms)
+            break;
         b->act.stage = 6;
         break;
     case 6: { /* pickups next to the acting party unit */
@@ -1644,12 +1919,20 @@ static int auto_best_spell(Game *g, Unit *u, int x, int y, int *out_m, int *out_
         return 0;
     u->x = x;
     u->y = y;
-    for (int k = 0; k < 10; k++) {
-        int m = u->magic[k];
+    /* test aids: FARLAND_ONLY_SPELL=<id> casts only that spell, FARLAND_PREFER_SPELL=<id> prefers it. The spell
+     * is offered to every caster (known or not, MP ignored) so a presentation can be reproduced in any battle. */
+    const char *only_s = SDL_getenv("FARLAND_ONLY_SPELL"), *pref_s = SDL_getenv("FARLAND_PREFER_SPELL");
+    int forced = only_s ? atoi(only_s) : pref_s ? atoi(pref_s) : 0;
+    for (int k = 0; k < 11; k++) {
+        int m = k < 10 ? u->magic[k] : forced;
+        if (k == 10 && forced <= 0)
+            continue;
         if (m <= 0 || m >= magic_count() || m == 2)
             continue;
+        if (only_s && atoi(only_s) != m)
+            continue;
         int cost = magic_w(m, 0x16);
-        if (u->mp < (cost < 0 ? -cost : cost))
+        if (!forced && u->mp < (cost < 0 ? -cost : cost))
             continue;
         int heal = is_heal_spell(m) || m == 13 || m == 45 || m == 41 || m == 64;
         int offense = !heal && magic_w(m, 0x30) != 1 &&
@@ -1681,6 +1964,8 @@ static int auto_best_spell(Game *g, Unit *u, int x, int y, int *out_m, int *out_
                 }
             }
             score -= 3; /* keep MP: a weapon blow of equal worth wins */
+            if (forced > 0 && m == forced)
+                score = (score > 0 ? score : 0) + 100000;
             if (score > best) {
                 best = score;
                 *out_m = m;
@@ -2628,10 +2913,66 @@ static void draw_text(SDL_Surface *dst, int x, int y, const char *s, uint32_t co
     text_draw(dst, x, y, (const uint8_t *)s, (int)strlen(s), &st);
 }
 
+/* 61: the captured screen is cut along x = X + 2 (Y - row) (facing 3 / 0) or X - 2 (Y - row) (else), through
+ * the caster; the two halves slide apart along the cut, c = elapsed / 100 px (FS.EXE 0x420cf5). */
+static void split_draw(const Battle *b, SDL_Surface *dst, int ms, int facing)
+{
+    SDL_Surface *src = b->sq.snap;
+    int c = ms / 100, ma = facing == 3 || facing == 0;
+    int ax = -2 * c, ay = ma ? c : -c, bx = 2 * c, by = ma ? -c : c;
+    SDL_FillRect(dst, NULL, 0xFF000000u);
+    for (int y = 0; y < src->h; y++) {
+        int xb = b->sq.cx0 + (ma ? 2 : -2) * (b->sq.cy0 - y);
+        xb = xb < 0 ? 0 : xb > src->w ? src->w : xb;
+        SDL_Rect l = {0, y, xb, 1}, r = {xb, y, src->w - xb, 1};
+        SDL_Rect dl = {ax, y + ay, 0, 0}, dr = {xb + bx, y + by, 0, 0};
+        if (l.w > 0)
+            SDL_BlitSurface(src, &l, dst, &dl);
+        if (r.w > 0)
+            SDL_BlitSurface(src, &r, dst, &dr);
+    }
+}
+
+/* screen shake: the frame is drawn offset by (dx, dy), the uncovered border stays black */
+static void shake_draw(SDL_Surface *dst, int dx, int dy)
+{
+    static SDL_Surface *tmp;
+    if (!tmp || tmp->w != dst->w || tmp->h != dst->h) {
+        if (tmp)
+            SDL_FreeSurface(tmp);
+        tmp = SDL_CreateRGBSurfaceWithFormat(0, dst->w, dst->h, 32, dst->format->format);
+    }
+    if (!tmp)
+        return;
+    SDL_BlitSurface(dst, NULL, tmp, NULL);
+    SDL_FillRect(dst, NULL, 0xFF000000u);
+    SDL_Rect d = {dx, dy, 0, 0};
+    SDL_BlitSurface(tmp, NULL, dst, &d);
+}
+
 void battle_draw(Game *g, SDL_Surface *dst, Uint32 now)
 {
     Battle *b = &g->battle;
     Field *f = &g->field;
+    if (b->sq.kind == 61 && !b->sq.snap && !b->sq.done) { /* capture the screen once (0x41dc5a) */
+        b->sq.snap = SDL_CreateRGBSurfaceWithFormat(0, dst->w, dst->h, 32, dst->format->format);
+        if (b->sq.snap)
+            SDL_BlitSurface(dst, NULL, b->sq.snap, NULL);
+    }
+    if (b->sq.bg && !b->sq.done) { /* 29 / 58: a picture replaces the field, the units stay on top (0x408ab6) */
+        SDL_Surface *img = fx_bg(b->sq.bg);
+        if (img) {
+            SDL_BlitSurface(img, NULL, dst, NULL);
+            for (int k = 0; k < f->stage.nunits; k++) {
+                Unit *tu = &f->stage.units[k];
+                if (!tu->used || !tu->apd || tu->hidden)
+                    continue;
+                int sx, sy;
+                field_unit_screen(f, tu, &sx, &sy);
+                apd_player_draw(&tu->anim, now, dst, sx, sy);
+            }
+        }
+    }
     /* spell effects: B.EFFECT layers sit behind the units (the unit on that tile is drawn
      * again over them), F.EFFECT layers in front (FS.EXE sprite layers 3 / 5) */
     for (int layer = 0; layer < 2; layer++)
@@ -2668,6 +3009,13 @@ void battle_draw(Game *g, SDL_Surface *dst, Uint32 now)
             }
             apd_player_draw(&sp->pl, now, dst, x, y);
         }
+    if (b->sq.kind == 61 && b->sq.snap && !b->sq.done)
+        split_draw(b, dst, (int)(now - b->sq.t0), b->act.u ? b->act.u->facing : 0);
+    if (b->shake.on) {
+        int a = (int)(Sint32)(b->shake.end - now) / 100;
+        a = a > 6 ? 6 : a < 0 ? 0 : a;
+        shake_draw(dst, (int)fx_rand(a + 1) - 3, (int)fx_rand(a + 1) - 3); /* 0x4205ec: rand(a + 1) - 3 */
+    }
     pal_apply(b, dst, now);
     /* floating numbers */
     for (int k = 0; k < b->npops; k++) {
