@@ -73,6 +73,10 @@ farland.exe <原版安裝資料夾，例如 TGL/FS> [--cd FS_Music.CUE] [--fs2]
 --turbo (或 FARLAND_TURBO=1) 加速測試：固定步進虛擬時鐘
 ```
 
+#### 不開視窗跑測試
+
+自動測試一律加環境變數 `SDL_VIDEODRIVER=offscreen`：不建立視窗（避免螢幕閃爍），戰鬥、`--turbo`、`--shots` 截圖照常運作。
+
 #### Turbo 加速模式（僅測試用）
 
 `--turbo` 讓長時間 soak（一話 FS2 約 30 分鐘）以數倍到十倍速跑完，且不改變遊戲行為：
