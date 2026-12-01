@@ -70,6 +70,7 @@ farland.exe <原版安裝資料夾，例如 TGL/FS> [--cd FS_Music.CUE] [--fs2]
 --stage N                   地圖瀏覽器
 --shots DIR MS --max-ms MS  定時截圖、時間上限
 --decode-all 1|2            解碼全部劇情檔（驗證）
+--trace FILE                狀態追蹤（JSONL，與 tools/origtrace 讀原版記憶體的格式相同，見 docs/state-trace.md）
 --turbo (或 FARLAND_TURBO=1) 加速測試：固定步進虛擬時鐘
 ```
 

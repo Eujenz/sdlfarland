@@ -50,6 +50,10 @@ def scenes(tr):
             if cur and cur[0][:2] == k:
                 cur[1] = r
                 continue
+            if not cur and out and out[-1][0][:2] == k and r['t'] - out[-1][1]['t'] < 3000:
+                cur = out.pop()                      # the same page seen again after a transient gap
+                cur[1] = r
+                continue
             if cur:
                 out.append(cur)
             occ[k] += 1
@@ -64,22 +68,37 @@ def scenes(tr):
 
 
 def battle_snaps(tr):
-    """('player', ev, turn) first stable player-phase record; ('enemy-end', ev, turn) last record before the next player phase."""
+    """('player', ev, turn): LAST record of the first contiguous player-phase stretch of that turn (sprites exist by then);
+    ('enemy-end', ev, turn): last record of the enemy phase before that player phase."""
     out, seen = [], set()
-    prev = None
+    stretch = None          # [key, last_record, first_t]
+    prev_enemy = None
+    def close():
+        nonlocal stretch
+        if stretch and stretch[0] not in seen:
+            seen.add(stretch[0])
+            out.append((stretch[0], stretch[1], stretch[2]))
+            if prev_enemy is not None:
+                out.append((('enemy-end', stretch[0][1], stretch[0][2]), prev_enemy, prev_enemy['t']))
+        stretch = None
     for r in tr:
         if r.get('mode') != 'battle':
-            prev = None
+            close()
             continue
         ph = r.get('phase')
         if ph == 'player' and r.get('ui') == 0 and r['units']:
             k = ('player', r['ev'], r['turn'])
-            if k not in seen:
-                seen.add(k)
-                out.append((k, r, r['t']))
-                if prev is not None and prev.get('phase') in ('enemy', 'act', 'busy'):
-                    out.append((('enemy-end', prev['ev'], r['turn']), prev, prev['t']))
-        prev = r
+            if stretch and stretch[0] == k:
+                stretch[1] = r
+            else:
+                close()
+                stretch = [k, r, r['t']]
+        else:
+            if stretch:
+                close()
+            if ph in ('enemy', 'act', 'busy'):
+                prev_enemy = r
+    close()
     return out
 
 
@@ -116,7 +135,9 @@ def cmp_units(o, p, opts, diffs, cat):
             if a.get(f) != b.get(f):
                 bits.append('%s %s!=%s' % (name, a.get(f), b.get(f)))
                 cat['u.' + name] += 1
-        if a.get('apd') and b.get('apd') and a['apd'] != b['apd']:
+        if a.get('race') == 68 or b.get('race') == 68:
+            pass                  # script sprites: the original's sprite rows are not comparable (script slot APDs)
+        elif a.get('apd') and b.get('apd') and a['apd'] != b['apd']:
             bits.append('sprite %s!=%s' % (a['apd'], b['apd']))
             cat['u.sprite'] += 1
         elif 'anim' in a and 'anim' in b:
@@ -159,9 +180,37 @@ def cmp_snap(o, p, opts, cat):
     return d
 
 
-def enemy_summary(o, p):
-    """what the enemy phase did: final tile / hp of every non-party unit that is in both traces' end snapshot."""
-    return []
+def enemy_actions(tr):
+    """{(ev, turn): [action strings in order]} for every enemy phase: tile moves (first tile -> last tile per unit run)
+    and HP changes, so the ORDER in which enemy units act and what they do can be compared."""
+    res = {}
+    cur = None
+    last = {}
+    for r in tr:
+        if r.get('mode') != 'battle':
+            cur = None
+            continue
+        ph = r.get('phase')
+        if ph in ('enemy', 'act', 'busy'):
+            if cur is None:
+                cur = res.setdefault((r['ev'], r['turn'] + 1), [])
+                last = {k: (u['x'], u['y'], u['hp']) for k, u in umap(r).items()}
+            for k, u in umap(r).items():
+                x, y, hp = u['x'], u['y'], u['hp']
+                px, py, php = last.get(k, (x, y, hp))
+                nm = '%d#%d' % k if k[1] > 1 else str(k[0])
+                if (x, y) != (px, py):
+                    if cur and cur[-1].startswith('move %s ' % nm):
+                        cur[-1] = 'move %s %d,%d -> %d,%d' % (nm, int(cur[-1].split(' ')[2].split(',')[0]),
+                                                              int(cur[-1].split(' ')[2].split(',')[1]), x, y)
+                    else:
+                        cur.append('move %s %d,%d -> %d,%d' % (nm, px, py, x, y))
+                if hp != php:
+                    cur.append('hp %s %d -> %d' % (nm, php, hp))
+                last[k] = (x, y, hp)
+        elif ph == 'player':
+            cur = None
+    return res
 
 
 def main():
@@ -211,6 +260,18 @@ def main():
                                                        if title != 'BATTLE' else str(k)))
                     cat['page-extra-in-port'] += 1
         out.append('   %d scenes compared, %d with differences' % (nscene, ndiff))
+    ao, ap_ = enemy_actions(to), enemy_actions(tp)
+    out.append('== ENEMY PHASE ACTIONS (order of acting units, moves, hp changes)')
+    for k in sorted(set(ao) | set(ap_)):
+        a, b = ao.get(k, []), ap_.get(k, [])
+        if a == b:
+            out.append('-- ev%d turn %d: identical (%d actions)' % (k[0], k[1], len(a)))
+            continue
+        cat['enemy-actions'] += 1
+        out.append('-- ev%d turn %d: DIFFERENT (orig %d actions, port %d)' % (k[0], k[1], len(a), len(b)))
+        for l in difflib.unified_diff(a, b, 'orig', 'port', lineterm='', n=0):
+            if not l.startswith(('---', '+++', '@@')):
+                out.append('     ' + l)
     out.append('== summary by category: ' + ', '.join('%s=%d' % kv for kv in cat.most_common()))
     sys.stdout.reconfigure(encoding='utf-8')
     print('\n'.join(out))

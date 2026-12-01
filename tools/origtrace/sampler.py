@@ -12,7 +12,10 @@ def _cmp_key(s):
 
 
 class Sampler:
-    def __init__(self, reader, path, hz=30.0):
+    def __init__(self, reader, path, hz=30.0, relocate=None):
+        self.errors = self.fail_run = 0
+        self.last_err = ''
+        self.relocate = relocate
         self.r = reader
         self.f = open(path, 'w', encoding='utf-8')
         self.period = 1.0 / hz
@@ -28,7 +31,16 @@ class Sampler:
         try:
             s = self.r.sample()
         except Exception as e:             # a torn read during a level load: skip this poll
+            self.errors += 1
+            self.last_err = repr(e)
+            self.fail_run += 1
+            if self.fail_run % 90 == 0 and self.relocate:        # stuck: the page table moved (new process / reload)
+                try:
+                    self.relocate()
+                except Exception:
+                    pass
             return None, False
+        self.fail_run = 0
         self.n += 1
         k = _cmp_key(s)
         changed = k != self.last
@@ -37,6 +49,7 @@ class Sampler:
             rec['t'] = int((now - self.t0) * 1000)
             self.f.write(json.dumps(rec, separators=(',', ':'), ensure_ascii=True) + '\n')
             self.written += 1
+            self.f.flush()
             self.last = k
         self.last_s = s
         return s, changed

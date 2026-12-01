@@ -132,13 +132,15 @@ class GuestMem:
             return None
         return (pte & ~0xfff) | (va & 0xfff)
 
-    def read(self, va, n):
-        """Read n bytes at guest virtual address va (page by page); unmapped pages come back as zeros."""
+    def read(self, va, n, strict=False):
+        """Read n bytes at guest virtual address va (page by page); unmapped pages come back as zeros (strict: raise)."""
         out = []
         while n > 0:
             chunk = min(n, 0x1000 - (va & 0xfff))
             p = self.v2p(va)
             d = self.phys_read(p, chunk) if p is not None else None
+            if strict and not (d and len(d) == chunk):
+                raise IOError('unmapped guest page at %#x' % va)
             out.append(d if d and len(d) == chunk else b'\0' * chunk)
             va += chunk
             n -= chunk

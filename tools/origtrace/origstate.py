@@ -99,7 +99,12 @@ class Reader:
     # ---- units ---------------------------------------------------------------------------------------------------
     def units(self):
         m, a = self.m, self.a
-        ub = m.read(a['units'], UNIT * NSLOT)
+        for _ in range(4):                      # double read: a table caught mid-rewrite differs between the two reads
+            ub = m.read(a['units'], UNIT * NSLOT, strict=True)
+            if ub == m.read(a['units'], UNIT * NSLOT, strict=True):
+                break
+        else:
+            raise RuntimeError('unit table unstable')
         sp = m.u32(a['spr_tab'])
         at = m.u32(a['apd_tab'])
         rows = {}
@@ -156,8 +161,8 @@ class Reader:
             sc = self.script()
             if sc:
                 s.update(sc)
-            s['face'] = m.i32(a['cur_face'])
-            s['box'] = 'top' if m.i32(a['box_top']) else 'bottom'
+            s.setdefault('face', m.i32(a['cur_face']))
+            s.setdefault('box', 'top' if m.i32(a['box_top']) else 'bottom')
         s['vars'] = list(struct.unpack('<26h', m.read(a['vars'], 52)))
         s['bgm'] = m.i16(a['bgm'])
         s['gold'] = m.i32(a['gold'])
