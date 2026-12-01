@@ -1,0 +1,217 @@
+== STORY PAGES: 39 in original, 39 in port
+-- ev16 complete pc7177 face17 "為什麼？．．．梨安．．．" (orig t=8.0s, port t=6.8s)
+     unit 17: hp 105!=99, maxhp 105!=99, mp 83!=77
+-- ev16 complete pc7241 face7 "不是的，衛爾．．．因為我是．．．」�v" (orig t=8.8s, port t=9.4s)
+     unit 17: hp 105!=99, maxhp 105!=99, mp 83!=77
+-- ev16 complete pc7293 face17 "梨安．．．最討厭了！」�v" (orig t=9.9s, port t=11.8s)
+     unit 17: hp 105!=99, maxhp 105!=99, mp 83!=77
+-- ev16 complete pc7406 face1 "梨安．．．妳到底是誰．．．？」�v" (orig t=17.1s, port t=20.3s) : identical
+-- ev16 complete pc7479 face7 "對不起．．．隱瞞到今天．．．" (orig t=18.0s, port t=22.8s) : identical
+-- ev16 complete pc7549 face4 "梨安．．．" (orig t=19.0s, port t=25.3s) : identical
+-- ev16 complete pc7593 face1 "乾爹！！」�v" (orig t=20.0s, port t=27.8s) : identical
+-- ev16 complete pc7781 face1 "怎．．．怎麼會．．．」�v" (orig t=27.2s, port t=34.2s) : identical
+-- ev16 complete pc7862 face7 "我的本名是梨安．佛．巴傑爾．．．" (orig t=28.2s, port t=35.0s) : identical
+-- ev16 complete pc7935 face5 "我雖然知道阿維先生有個女兒，" (orig t=29.4s, port t=37.5s) : identical
+-- ev16 complete pc8107 face7 "衛爾．．．衛爾納比我小．．．" (orig t=30.5s, port t=40.0s) : identical
+-- ev16 complete pc8151 face6 "．．．．．．」�v" (orig t=31.4s, port t=42.5s) : identical
+-- ev16 complete pc8293 face7 "起初我是為了報仇，才接近你們的．．．" (orig t=32.4s, port t=43.3s) : identical
+-- ev16 complete pc8354 face2 "所以，" (orig t=33.5s, port t=45.8s) : identical
+-- ev16 complete pc8505 face7 "當我聽到活屍體的事時，" (orig t=34.5s, port t=48.4s) : identical
+-- ev16 complete pc8607 face8 "回到城市去休息吧．．．" (orig t=37.6s, port t=52.9s) : identical
+-- ev16 complete pc8677 face1 "梨安．．．我們回去吧！．．．」�v" (orig t=39.4s, port t=56.4s) : identical
+-- ev17 begin pc171 face3 "[S32]爺爺！[S16]" (orig t=46.3s, port t=63.3s) : identical
+-- ev17 begin pc227 face4 "卡．卡羚！小心別跌下去！」�v" (orig t=47.2s, port t=65.9s) : identical
+-- ev17 begin pc292 face8 "（這些人真是．．．）」�v" (orig t=48.7s, port t=68.9s) : identical
+-- ev17 begin pc368 face8 "喂！Ｔ﹒Ｔ﹒！！" (orig t=49.6s, port t=71.2s) : identical
+-- ev17 begin pc447 face9 "若妳掉下來時，" (orig t=50.6s, port t=73.7s) : identical
+-- ev17 begin pc493 face8 "是嗎？謝謝啦！」�v" (orig t=51.7s, port t=76.2s) : identical
+-- ev17 begin pc547 face9 "要當一個紳士這是應該的」�v" (orig t=52.7s, port t=77.7s) : identical
+-- ev17 begin pc613 face8 "你若敢從下面往上看的話，就殺了你！」�v" (orig t=53.8s, port t=79.6s) : identical
+-- ev17 begin pc663 face9 "我．．．我哪敢啊！」�v" (orig t=54.8s, port t=81.6s) : identical
+-- ev17 begin pc743 face2 "那兩個人到底打算怎麼做呀！」" (orig t=57.9s, port t=85.2s) : identical
+-- ev17 begin pc825 face1 "現在妳打算怎麼辦呢？」�v" (orig t=63.8s, port t=92.6s) : identical
+-- ev17 begin pc931 face7 "我．．．想和大家一起去。" (orig t=64.6s, port t=93.9s) : identical
+-- ev17 begin pc1001 face8 "雷龍！梨安！船要開啦！」�v" (orig t=66.2s, port t=97.0s) : identical
+-- ev17 begin pc1063 face2 "再不來就丟下你們兩個人不管囉！」�v" (orig t=67.0s, port t=99.5s) : identical
+-- ev17 begin pc1143 face1 "走吧！梨安」�v" (orig t=70.1s, port t=104.0s)
+     bgm 0!=1
+     gold 0!=6020
+     map 0!=89
+     cam [0, 0]!=[448, 112]
+     unit 1: px (256,272)!=(704,384)
+     unit 2: px (-128,464)!=(320,576)
+     unit 3: px (-288,448)!=(160,560)
+     unit 4: px (-320,464)!=(128,576)
+     unit 5: px (-192,560)!=(256,672)
+     unit 6: px (-320,496)!=(128,608)
+     unit 7: px (320,240)!=(768,352)
+     unit 8: px (-224,416)!=(224,528)
+     unit 9: px (-192,464)!=(256,576)
+-- ev17 begin pc1189 face7 "嗯！」�v" (orig t=71.9s, port t=106.2s) : identical
+-- ev17 begin pc1492 face2 "這裡就是土耳克啊．．．」�v" (orig t=85.0s, port t=118.4s)
+     unit 10: hp 116!=125, maxhp 116!=125, mp 26!=18
+     unit 10#2: hp 119!=117, maxhp 119!=117, mp 19!=26
+     unit 10#3: hp 122!=120, maxhp 122!=120, mp 21!=18
+     unit 10#4: hp 112!=122, maxhp 112!=122, mp 21!=17
+     unit 10#5: hp 120!=116, maxhp 120!=116, mp 19!=15
+     unit 10#6: hp 144!=151, maxhp 144!=151, mp 24!=27
+     unit 10#7: hp 147!=145, maxhp 147!=145, mp 22!=25
+     unit 10#8: hp 151!=148, maxhp 151!=148, mp 14!=24
+     unit 10#9: hp 96!=101, maxhp 96!=101, mp 20!=18
+     unit 10#10: mp 19!=20
+     unit 10#11: hp 117!=113, maxhp 117!=113, mp 15!=17
+     unit 10#12: hp 152!=157, maxhp 152!=157, mp 47!=45
+     unit 10#13: hp 148!=147, maxhp 148!=147, mp 36!=40
+     unit 10#14: hp 143!=149, maxhp 143!=149, mp 42!=41
+     unit 10#15: hp 97!=89, maxhp 97!=89, mp 54!=47
+     unit 10#16: hp 80!=92, maxhp 80!=92, mp 47!=49
+-- ev17 begin pc1540 face6 "好淒涼的地方哦！」�v" (orig t=85.9s, port t=120.6s)
+     unit 10: hp 116!=125, maxhp 116!=125, mp 26!=18
+     unit 10#2: hp 119!=117, maxhp 119!=117, mp 19!=26
+     unit 10#3: hp 122!=120, maxhp 122!=120, mp 21!=18
+     unit 10#4: hp 112!=122, maxhp 112!=122, mp 21!=17
+     unit 10#5: hp 120!=116, maxhp 120!=116, mp 19!=15
+     unit 10#6: hp 144!=151, maxhp 144!=151, mp 24!=27
+     unit 10#7: hp 147!=145, maxhp 147!=145, mp 22!=25
+     unit 10#8: hp 151!=148, maxhp 151!=148, mp 14!=24
+     unit 10#9: hp 96!=101, maxhp 96!=101, mp 20!=18
+     unit 10#10: mp 19!=20
+     unit 10#11: hp 117!=113, maxhp 117!=113, mp 15!=17
+     unit 10#12: hp 152!=157, maxhp 152!=157, mp 47!=45
+     unit 10#13: hp 148!=147, maxhp 148!=147, mp 36!=40
+     unit 10#14: hp 143!=149, maxhp 143!=149, mp 42!=41
+     unit 10#15: hp 97!=89, maxhp 97!=89, mp 54!=47
+     unit 10#16: hp 80!=92, maxhp 80!=92, mp 47!=49
+-- ev17 begin pc1645 face7 "雖然如此，但這裡可是魔族們不受任何的" (orig t=86.9s, port t=122.0s)
+     unit 10: hp 116!=125, maxhp 116!=125, mp 26!=18
+     unit 10#2: hp 119!=117, maxhp 119!=117, mp 19!=26
+     unit 10#3: hp 122!=120, maxhp 122!=120, mp 21!=18
+     unit 10#4: hp 112!=122, maxhp 112!=122, mp 21!=17
+     unit 10#5: hp 120!=116, maxhp 120!=116, mp 19!=15
+     unit 10#6: hp 144!=151, maxhp 144!=151, mp 24!=27
+     unit 10#7: hp 147!=145, maxhp 147!=145, mp 22!=25
+     unit 10#8: hp 151!=148, maxhp 151!=148, mp 14!=24
+     unit 10#9: hp 96!=101, maxhp 96!=101, mp 20!=18
+     unit 10#10: mp 19!=20
+     unit 10#11: hp 117!=113, maxhp 117!=113, mp 15!=17
+     unit 10#12: hp 152!=157, maxhp 152!=157, mp 47!=45
+     unit 10#13: hp 148!=147, maxhp 148!=147, mp 36!=40
+     unit 10#14: hp 143!=149, maxhp 143!=149, mp 42!=41
+     unit 10#15: hp 97!=89, maxhp 97!=89, mp 54!=47
+     unit 10#16: hp 80!=92, maxhp 80!=92, mp 47!=49
+-- ev17 begin pc1765 face1 "為什麼大家不能生活在一塊兒呢？�E�E" (orig t=88.0s, port t=124.5s)
+     unit 10: hp 116!=125, maxhp 116!=125, mp 26!=18
+     unit 10#2: hp 119!=117, maxhp 119!=117, mp 19!=26
+     unit 10#3: hp 122!=120, maxhp 122!=120, mp 21!=18
+     unit 10#4: hp 112!=122, maxhp 112!=122, mp 21!=17
+     unit 10#5: hp 120!=116, maxhp 120!=116, mp 19!=15
+     unit 10#6: hp 144!=151, maxhp 144!=151, mp 24!=27
+     unit 10#7: hp 147!=145, maxhp 147!=145, mp 22!=25
+     unit 10#8: hp 151!=148, maxhp 151!=148, mp 14!=24
+     unit 10#9: hp 96!=101, maxhp 96!=101, mp 20!=18
+     unit 10#10: mp 19!=20
+     unit 10#11: hp 117!=113, maxhp 117!=113, mp 15!=17
+     unit 10#12: hp 152!=157, maxhp 152!=157, mp 47!=45
+     unit 10#13: hp 148!=147, maxhp 148!=147, mp 36!=40
+     unit 10#14: hp 143!=149, maxhp 143!=149, mp 42!=41
+     unit 10#15: hp 97!=89, maxhp 97!=89, mp 54!=47
+     unit 10#16: hp 80!=92, maxhp 80!=92, mp 47!=49
+-- ev17 begin pc1876 face5 "．．．沒錯。不管是人類，還是魔族�E�E�E" (orig t=89.0s, port t=127.0s)
+     unit 10: hp 116!=125, maxhp 116!=125, mp 26!=18
+     unit 10#2: hp 119!=117, maxhp 119!=117, mp 19!=26
+     unit 10#3: hp 122!=120, maxhp 122!=120, mp 21!=18
+     unit 10#4: hp 112!=122, maxhp 112!=122, mp 21!=17
+     unit 10#5: hp 120!=116, maxhp 120!=116, mp 19!=15
+     unit 10#6: hp 144!=151, maxhp 144!=151, mp 24!=27
+     unit 10#7: hp 147!=145, maxhp 147!=145, mp 22!=25
+     unit 10#8: hp 151!=148, maxhp 151!=148, mp 14!=24
+     unit 10#9: hp 96!=101, maxhp 96!=101, mp 20!=18
+     unit 10#10: mp 19!=20
+     unit 10#11: hp 117!=113, maxhp 117!=113, mp 15!=17
+     unit 10#12: hp 152!=157, maxhp 152!=157, mp 47!=45
+     unit 10#13: hp 148!=147, maxhp 148!=147, mp 36!=40
+     unit 10#14: hp 143!=149, maxhp 143!=149, mp 42!=41
+     unit 10#15: hp 97!=89, maxhp 97!=89, mp 54!=47
+     unit 10#16: hp 80!=92, maxhp 80!=92, mp 47!=49
+-- ev17 begin pc1965 face8 "目前最重要的是，去守護這個大家" (orig t=90.1s, port t=129.5s)
+     unit 10: hp 116!=125, maxhp 116!=125, mp 26!=18
+     unit 10#2: hp 119!=117, maxhp 119!=117, mp 19!=26
+     unit 10#3: hp 122!=120, maxhp 122!=120, mp 21!=18
+     unit 10#4: hp 112!=122, maxhp 112!=122, mp 21!=17
+     unit 10#5: hp 120!=116, maxhp 120!=116, mp 19!=15
+     unit 10#6: hp 144!=151, maxhp 144!=151, mp 24!=27
+     unit 10#7: hp 147!=145, maxhp 147!=145, mp 22!=25
+     unit 10#8: hp 151!=148, maxhp 151!=148, mp 14!=24
+     unit 10#9: hp 96!=101, maxhp 96!=101, mp 20!=18
+     unit 10#10: mp 19!=20
+     unit 10#11: hp 117!=113, maxhp 117!=113, mp 15!=17
+     unit 10#12: hp 152!=157, maxhp 152!=157, mp 47!=45
+     unit 10#13: hp 148!=147, maxhp 148!=147, mp 36!=40
+     unit 10#14: hp 143!=149, maxhp 143!=149, mp 42!=41
+     unit 10#15: hp 97!=89, maxhp 97!=89, mp 54!=47
+     unit 10#16: hp 80!=92, maxhp 80!=92, mp 47!=49
+   39 scenes compared, 10 with differences
+== BATTLE: 5 in original, 4 in port
+-- player ev16 turn 6 (orig t=0.0s, port t=1.3s)
+     cam [896, 1360]!=[320, 944]
+-- ONLY IN ORIGINAL: ('player', 16, 0)
+-- player ev17 turn 0 (orig t=96.1s, port t=132.0s)
+     unit 10: hp 116!=125, maxhp 116!=125, mp 13!=9
+     unit 10#2: hp 119!=117, maxhp 119!=117, mp 9!=13
+     unit 10#3: hp 122!=120, maxhp 122!=120, mp 10!=9
+     unit 10#4: hp 112!=122, maxhp 112!=122, mp 10!=8
+     unit 10#5: hp 120!=116, maxhp 120!=116, mp 9!=7
+     unit 10#6: hp 144!=151, maxhp 144!=151, mp 12!=13
+     unit 10#7: hp 147!=145, maxhp 147!=145, mp 11!=12
+     unit 10#8: hp 151!=148, maxhp 151!=148, mp 7!=12
+     unit 10#9: hp 96!=101, maxhp 96!=101, mp 10!=9
+     unit 10#10: mp 9!=10
+     unit 10#11: hp 117!=113, maxhp 117!=113, mp 7!=8
+     unit 10#12: hp 152!=157, maxhp 152!=157, mp 23!=22
+     unit 10#13: hp 148!=147, maxhp 148!=147, mp 18!=20
+     unit 10#14: hp 143!=149, maxhp 143!=149, mp 21!=20
+     unit 10#15: hp 97!=89, maxhp 97!=89, mp 27!=23
+     unit 10#16: hp 80!=92, maxhp 80!=92, mp 23!=24
+-- player ev17 turn 1 (orig t=117.8s, port t=143.4s)
+     unit 3: hp 5!=7
+     unit 10: hp 116!=125, maxhp 116!=125, mp 16!=11
+     unit 10#2: hp 119!=117, maxhp 119!=117, mp 11!=16
+     unit 10#3: hp 122!=120, maxhp 122!=120, mp 13!=11
+     unit 10#4: hp 112!=122, maxhp 112!=122, mp 13!=10
+     unit 10#5: hp 120!=116, maxhp 120!=116, mp 11!=9
+     unit 10#6: hp 144!=151, maxhp 144!=151, mp 15!=16
+     unit 10#7: hp 147!=145, maxhp 147!=145, mp 14!=15
+     unit 10#8: hp 151!=148, maxhp 151!=148, mp 9!=15
+     unit 10#9: hp 96!=101, maxhp 96!=101, mp 12!=11
+     unit 10#10: mp 11!=12
+     unit 10#11: hp 117!=113, maxhp 117!=113, mp 9!=10
+     unit 10#12: facing 0!=1, hp 152!=157, maxhp 152!=157, mp 28!=27, flip 0!=1
+     unit 10#13: hp 148!=147, maxhp 148!=147, mp 22!=24
+     unit 10#14: hp 143!=149, maxhp 143!=149, mp 26!=25
+     unit 10#15: hp 97!=89, maxhp 97!=89, mp 33!=28
+     unit 10#16: facing 0!=1, hp 80!=92, maxhp 80!=92, mp 28!=29, flip 0!=1
+-- enemy-end ev17 turn 1 (orig t=113.5s, port t=143.4s)
+     cam [512, 0]!=[576, 16]
+     unit 3: hp 5!=7
+     unit 10: hp 116!=125, maxhp 116!=125, mp 13!=9
+     unit 10#2: hp 119!=117, maxhp 119!=117, mp 9!=13
+     unit 10#3: hp 122!=120, maxhp 122!=120, mp 10!=9
+     unit 10#4: hp 112!=122, maxhp 112!=122, mp 10!=8
+     unit 10#5: hp 120!=116, maxhp 120!=116, mp 9!=7
+     unit 10#6: hp 144!=151, maxhp 144!=151, mp 12!=13
+     unit 10#7: hp 147!=145, maxhp 147!=145, mp 11!=12
+     unit 10#8: hp 151!=148, maxhp 151!=148, mp 7!=12
+     unit 10#9: hp 96!=101, maxhp 96!=101, mp 10!=9
+     unit 10#10: mp 9!=10
+     unit 10#11: hp 117!=113, maxhp 117!=113, mp 7!=8
+     unit 10#12: facing 0!=1, hp 152!=157, maxhp 152!=157, mp 23!=22, flip 0!=1
+     unit 10#13: hp 148!=147, maxhp 148!=147, mp 18!=20
+     unit 10#14: hp 143!=149, maxhp 143!=149, mp 21!=20
+     unit 10#15: hp 97!=89, maxhp 97!=89, mp 27!=23
+     unit 10#16: hp 80!=92, maxhp 80!=92, mp 23!=24
+   4 scenes compared, 4 with differences
+== ENEMY PHASE ACTIONS (order of acting units, moves, hp changes)
+-- ev17 turn 1: DIFFERENT (orig 8 actions, port 8)
+     -hp 3 66 -> 5
+     +hp 3 66 -> 7
+== summary by category: u.mp=147, u.hp=140, u.maxhp=138, u.px=9, cam=3, u.facing=3, u.flip=3, bgm=1, gold=1, map=1, page-missing-in-port=1, enemy-actions=1

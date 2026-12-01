@@ -168,6 +168,7 @@ static void input_shots(Uint32 t, SDL_Surface *scr)
 }
 
 static int g_play, g_autobattle, g_load = -1, g_save_at_start = -1, g_endturn;
+static int g_force_win, g_end_turn_once; /* test aids for tools/origtrace cross-verification (docs/verify) */
 static int g_ffwd; /* test aid: --ffwd N fast-forwards (like Ctrl) while the script pc < N */
 static Config g_cfg;
 static OptionsScreen *g_opt; /* F11 options screen */
@@ -213,6 +214,65 @@ static void apply_cfg(const Config *c, void *ud)
             audio_set_cd_image(c->cd_image);
         else
             audio_set_cd_image(NULL);
+    }
+}
+
+
+/* test aids (--force-win, --end-turn-once): the first stable player phase with --force-win kills every enemy-side unit and
+ * ends the battle as a victory (the original side does the same through its unit table); --end-turn-once presses
+ * F10 + Enter in the next stable player phase and quits once the following player phase has been reached. */
+static void test_battle_driver(Game *g)
+{
+    static int fw_done, et_stage, et_wait, et_turn;
+    if (!(g_force_win || g_end_turn_once) || g->mode != 1 || !g->have_field || g->ui_screen)
+        return;
+    Battle *b = &g->battle;
+    int stable = b->state == BS_PLAYER && !b->dlg && !b->pop;
+    if (g_force_win && !fw_done) {
+        if (stable && ++et_wait > 90) {
+            fw_done = 1;
+            et_wait = 0;
+            for (int k = PARTY_SLOTS; k < BATTLE_SLOTS; k++) {
+                Unit *u = &g->field.stage.units[k];
+                if (u->used && u->mode != 1 && u->mode != 7)
+                    u->hp = 0;
+            }
+            b->result = 1;
+            b->state = BS_DONE;
+        } else if (!stable)
+            et_wait = 0;
+        return;
+    }
+    if (!g_end_turn_once)
+        return;
+    SDL_Event ev;
+    memset(&ev, 0, sizeof ev);
+    if (et_stage == 0) {
+        if (stable && ++et_wait > 90) {
+            ev.type = SDL_KEYDOWN;
+            ev.key.keysym.sym = SDLK_F10;
+            ev.key.keysym.scancode = SDL_GetScancodeFromKey(SDLK_F10);
+            SDL_PushEvent(&ev);
+            et_stage = 1;
+            et_wait = 0;
+            et_turn = b->turn;
+        } else if (!stable)
+            et_wait = 0;
+    } else if (et_stage == 1) {
+        if (b->dlg && ++et_wait > 10) {
+            ev.type = SDL_KEYDOWN;
+            ev.key.keysym.sym = SDLK_RETURN;
+            ev.key.keysym.scancode = SDL_GetScancodeFromKey(SDLK_RETURN);
+            SDL_PushEvent(&ev);
+            et_stage = 2;
+            et_wait = 0;
+        }
+    } else if (et_stage == 2) {
+        if (stable && b->turn > et_turn) {
+            if (++et_wait > 120)
+                g_quit = 1;
+        } else if (b->state == BS_DONE)
+            g_quit = 1;
     }
 }
 
@@ -374,6 +434,7 @@ static void run_event(int game_no, int event_no, const char *label, int autoplay
         } else {
             game_update(&g, now);
         }
+        test_battle_driver(&g);
         update_cursor(&g, now);
         game_draw(&g, scr, now);
         trace_frame(&g, now);
@@ -573,6 +634,14 @@ int main(int argc, char **argv)
         }
         if (strcmp(argv[a], "--trace") == 0 && a + 1 < argc) {
             trace_open(argv[++a]); /* state trace JSONL (docs/state-trace.md) */
+            continue;
+        }
+        if (strcmp(argv[a], "--force-win") == 0) {
+            g_force_win = 1;
+            continue;
+        }
+        if (strcmp(argv[a], "--end-turn-once") == 0) {
+            g_end_turn_once = 1;
             continue;
         }
         if (strcmp(argv[a], "--turbo") == 0) {
