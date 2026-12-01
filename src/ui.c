@@ -10,6 +10,7 @@
 #include "bui.h"
 #include "audio.h"
 #include "exe.h"
+#include "fs2.h"
 #include "game.h"
 #include "res.h"
 #include "rules.h"
@@ -1083,7 +1084,7 @@ static void roster_event(UiScreen *s, Game *g, const SDL_Event *e)
             return;
         }
         SDL_Rect mv = r_move();
-        if (inr(&mv, x, y)) { /* 移動(M): scroll the map to the selected unit and close */
+        if (inr(&mv, x, y) && !(g->game == 2 && fs2_town_active(g))) { /* 移動(M): scroll the map to the selected unit and close */
             Unit *cu = cur_unit(s);
             if (cu && g->have_field)
                 field_center_on(&g->field, cu->x, cu->y);
@@ -1253,7 +1254,7 @@ static void roster_draw(UiScreen *s, Game *g, SDL_Surface *d)
     Unit *u = cur_unit(s);
     roster_clamp(s, g);
     g_plain = 1;
-    w95_window(d, mkr(17, 10, 605, 431), UI_ROSTER);
+    w95_window(d, mkr(17, 10, 605, 431), g->game == 2 ? UI_ROSTER_FS2 : UI_ROSTER); /* FS2 renames the dialog caption */
     /* left: one 80-px row per unit on the WALL texture */
     SDL_Rect lp = mkr(20, 33, 305, 401);
     sunken(d, lp);
@@ -1375,7 +1376,7 @@ static void roster_draw(UiScreen *s, Game *g, SDL_Surface *d)
                 draw_text_block(d, 335, 330, 242, 3, 18, RC_TEXT, desc);
         }
     }
-    win_button(d, r_move(), UI_MOVE "(M)", 1, 0, 0);
+    win_button(d, r_move(), UI_MOVE "(M)", !(g->game == 2 && fs2_town_active(g)), 0, 0); /* greyed on the FS2 town map (no battle map to scroll) */
     win_button(d, r_close(), UI_CLOSE "(C)", 1, 1, 0);
     g_plain = 0;
 }

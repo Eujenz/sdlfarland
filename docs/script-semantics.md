@@ -348,7 +348,7 @@ Implemented in the port (`game.c` sys_op, FS1): **every sub-command the FS1 scri
 | 12 | `0x40a320(1)`: resets the enemy-phase iterator 0x453df0 (battle driver internal, nothing visible) | EV99 x3 |
 | 13 | shop clerk U: anim `sale1` (system date before 1996-11-22) / `sale2` (0x40ff08, constant date at 0x44d330); body + shadow shown | EV99 |
 | 14 | `0x437f1c` over the whole unit table: every record freed (new-game init) | EV99 |
-| 16 / 17 | effect sprite U placed at unit 9's screen position (0x415528) and dissolved in (16) / out (17) over 200 ms (0x43414f / 0x434357); port: tile of unit 9 | EV06 x4 each |
+| 16 / 17 | effect sprite U placed at unit 9's screen **pixel** position (0x415528; the port copies `field_unit_screen(unit 9)` into the effect unit's SPR_OFFSET slot) and dissolved in (16) / out (17) over 200 ms (0x43414f / 0x434357) | EV06 x4 each |
 | 18 / 19 | unit U plays `F.`/`B.` + `cast1a` / `cast1b` (0x437477 prefix by facing, mirrored for facing 1/2), body + shadow shown; 19 also dissolves it out over 200 ms | EV07, EV16 |
 | 20 | unit 9: mode 0, state 1 (defeated), hp 0, reloaded | EV08 |
 | 21 / 22 | 21: unit 15 plays directional anim `event`; 22: unit 14 shown and dissolves in over 200 ms | EV09 |
@@ -358,7 +358,7 @@ Implemented in the port (`game.c` sys_op, FS1): **every sub-command the FS1 scri
 | 29 | unit 7: race 13, level += 2, exp += 200, two level-up growths (`0x4376de(unit,1,0)` = `unit_level_up`) | EV16 |
 | 30 | master palette 0xa..0xf5 at once (+ save/restore of 0x70..0x8f) | EV99 |
 | 31 / 34 | unit U (16 = the lamp) shown with its shadow and dissolved in over 200 ms; 34 also dusk-grades 0x20..0xcf at speed I | EV19..EV26 |
-| 40 | I stored in 0x46d274; read only by the per-frame effect at 0x41a1c0 (fall-rate of the ambient particle pass), not drawn in the port (stored in `Game.sys40`; a hook in the field/battle drawing code would use it) | EV25 x15 |
+| 40 | I stored in 0x46d274 = fall speed of the star field of map 76 (0x41a1c0 branch of 0x419766: 80 stars of `MAP/STAR.BMP`, 8 cells of 16 x 16, perspective `x * 100 / (z + 100) + 320`, `z -= speed` every >= 20 ms, respawn at `z < 100`; map 25 uses speed 0x114, map 61 speed 10; map 76 clears the screen first). Drawn by `weather.c` (`WX_STAR`) | EV25 x15 |
 | 42 | stage title card on black: `Stage N` (48 px italic at (100,120); `Final Stage` for event 0x32) and the stage name from the table 0x44e48c (60 px, centred); UI palette 0x10..0x20 restored at speed I; the card stays until the next FADE_IN | EV25, EV50 |
 | 46 | gold += I, clamped to 0..999999 (0x4369cd) | EV19, EV27 |
 | 47 / 55 | (47: **SaveGame(-1) first** = the save dialog (0x41107c -> 0x43c409(-1); the player is meant to save after the ending, `遊戲密技.txt`; the original traced reaches the field UI with it, fixed in 3c0f164), then) palette reset, message "ゲームを終了します。お疲れ様でした" (Shift-JIS in the exe; the port shows the Big5 text 遊戲結束。辛苦了), after the click `PostMessage(WM_DESTROY)` = quit. 55 first writes registry `main\CompleteFlag` = 1; port: `SAVE/COMPLETE.FLG` (`save_complete_flag`). FS1 never reads CompleteFlag back (it is only unlocked content in FS2's episode menu), so the value is invisible in FS1 | EV26 (47), EV50 (55) |
@@ -367,7 +367,7 @@ Implemented in the port (`game.c` sys_op, FS1): **every sub-command the FS1 scri
 | 51 | message frame (DrawFrame at y 210, text 18 px inside, `0x43e614(0, str)`), waits for a click | EV19, EV27 |
 | 53 / 54 | 53: entries 0xe0..0xef night grade, instant; 54: 0xd0..0xdf R/G x0.3, B x0.6 at speed I | EV50 |
 
-Not drawn: the 0x41a1c0 ambient effect driven by SYS 40; unit 9's exact pixel position for 16/17 (the port uses its tile; the effect sprite also keeps its own SPR_OFFSET, op 0x26 is still not applied by the field renderer: a per-unit pixel offset hook in `field.c` is needed for the EVENT99 sign-board / title sprites (`26 SPR_OFFSET 90 320 72` ...)).
+Done in the V6 pass (docs/verify/v6-v11.md): op 0x26 SPR_OFFSET (0x433a96) sets the sprite instance's screen position (`Unit.px_*`, valid while the unit stays on the tile it had; used by the EVENT99 sign-board title sprites `26 SPR_OFFSET 90 320 72` ... and the EVENT02 take-off bird), SYS 16/17 at unit 9's pixel position, the SYS 40 star field. Not verified live: the star field's draw order (the port draws map 76's field behind the sprites, maps 25 / 61 over the finished frame).
 
 ## 9. Flow: labels, chapter changes, battle hooks
 

@@ -80,6 +80,7 @@
 #define UI_QTY "\xad" "\xd3" "\xbc" "\xc6" /* 個數 */
 #define UI_NONE "\xa1" "]" "\xb5" "L" "\xa1" "^" /* （無） */
 #define UI_ROSTER "\xa8" "\xa4" "\xa6" "\xe2" "\xa4" "@" "\xc4" "\xfd" /* 角色一覽 */
+#define UI_ROSTER_FS2 "\xa4" "H" "\xaa" "\xab" "\xa4" "@" "\xc4" "\xfd" /* 人物一覽 */
 #define UI_SHOP_TITLE "\xaa" "\xab" "\xab" "~" "\xa5" "\xd8" "\xbf" "\xfd" /* 物品目錄 */
 #define UI_OPT_TITLE "\xc0" "\xf4" "\xb9" "\xd2" "\xb3" "]" "\xa9" "w" /* 環境設定 */
 #define UI_OPT_MUSIC "\xbf" "\xef" "\xbe" "\xdc" "\xad" "\xb5" "\xb7" "\xbd" /* 選擇音源 */
