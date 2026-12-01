@@ -5,6 +5,8 @@
   python run_orig.py --attach ot_i0 PID --out t.jsonl --secs 20               # sample a running instance of ours
 
 --until: battle (player phase reached) | turn+N (turn counter grows by N after the keys) | event+N | SECS
+         | win:0 (battle save: end turn once, then inject RunEvent(ev, "complete"), stop in the hub or at the next battle)
+         | seg:M (FS2 V1 segments: like turn+1, and also stops in the town hub once the episode Flag[0] >= M for 3 s)
 Dialogue is advanced by Enter once a SAY op has been shown for --adv ms (default 800, same rule as the port's --autoplay)."""
 import argparse
 import json
@@ -61,6 +63,8 @@ class Driver:
         self.turn0 = None
         self.ev0 = None
         self.busy = False
+        self.win_done = self.win_script = False
+        self.fail_since = None
 
     def _press(self, keys):
         def run():
@@ -71,7 +75,23 @@ class Driver:
         self.busy = True
         threading.Thread(target=run, daemon=True).start()
 
+    def fail(self, t):
+        """Unreadable samples for > 2.5 s right after a script state: the SYS 8 confirm box (nested message loop) leaves the script
+        pointer unreadable, so the normal path never sees it; answer it blind (Alt+Y = yes, like the port's autoplay)."""
+        if self.fail_since is None:
+            self.fail_since = t
+        elif t - self.fail_since > 2.5 and not self.busy and self.game == 2:
+            self.fail_since = t
+            self.fail_n = getattr(self, 'fail_n', 0) + 1
+            # SYS 8 confirm: Alt+Y.  Shop item list: Alt+R (走出商店) opens a yes/no box, then Alt+Y.  Reward EXP split dialog
+            # (分配經驗值, SYS 9): Alt+B (均衡分配) then Tab Tab Space (決定).  Tried in turn while the state stays unreadable.
+            k = ('A+Y', 'A+R', 'A+Y', 'A+B WAIT400 TAB TAB SPACE')[(self.fail_n - 1) % 4]
+            print('unreadable state at %.1f s: %s' % (t, k), file=sys.stderr)
+            self._press(k)
+
     def __call__(self, s, t):
+        self.fail_since = None
+        self.fail_n = 0
         if self.ev0 is None and s['ev']:
             self.ev0 = s['ev']
             self.turn0 = s['turn']
@@ -116,8 +136,45 @@ class Driver:
             if self.keys_sent and self.until.startswith('turn+') and s['turn'] >= self.turn_at_keys + int(self.until[5:]) \
                     and stable:
                 return False
+            if self.keys_sent and (self.until == 'chg' or self.until.startswith('seg:')) and s['turn'] >= self.turn_at_keys + 1 and stable:
+                return False
+            if self.until.startswith('win:'):
+                if self.keys_sent and not self.win_done and s['turn'] >= self.turn_at_keys + 1 and stable:
+                    # victory: what the port's battle-end does = RunEvent(event, "complete"); same injection as a town pick
+                    self.win_done = True
+                    self.win_script = False
+                    ev = s['ev'] or s['vars'][0]       # a loaded battle save has no event buffer: use the episode (= event no.)
+                    print('inject complete (event %d) at %.1f s' % (ev, t), file=sys.stderr)
+                    self.town_go('complete', ev)
+                elif self.win_done and self.win_script and stable:
+                    return False                         # the next battle has started
         else:
             self.t_player = None
+        if self.until.startswith('win:'):
+            if self.win_done and s['mode_raw'] == 4:
+                self.win_script = True
+            if self.win_done and self.win_script and s['mode_raw'] != 4:    # script over: hub (9) or the exe's post-battle state (7)
+                self.hub_ep = getattr(self, 'hub_ep', t)
+                if t - self.hub_ep > 2.0:
+                    return False
+            else:
+                self.hub_ep = t
+        if self.until == 'chg' and s['mode_raw'] == 9:
+            key = (s['vars'][0], s['vars'][2])
+            self.hub_first = getattr(self, 'hub_first', key)
+            if key != self.hub_first:               # the first hub visit that differs from the saved state (episode, Flag[2])
+                self.hub_ep = getattr(self, 'hub_ep', t)
+                if t - self.hub_ep > 0.6:
+                    return False
+                return True
+        if self.until == 'chg':
+            self.hub_ep = t
+        if self.until.startswith('seg:') and s['mode_raw'] == 9 and s['vars'][0] >= int(self.until[4:]):
+            self.hub_ep = getattr(self, 'hub_ep', t)
+            if t - self.hub_ep > 0.6:
+                return False
+        elif self.until.startswith('seg:'):
+            self.hub_ep = t
         if self.until.startswith('event+') and self.ev0 and s['ev'] >= self.ev0 + int(self.until[6:]):
             return False
         return True

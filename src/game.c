@@ -1059,6 +1059,7 @@ static void run(Game *g, Uint32 now)
             break;
         case OP_AUTOSAVE:
             game_save(g, 30);
+            fs2_test_battle_save(g);
             /* FS2 battle intro scenes without op 1D (EVENT05/11/15/17 `OBJECTIVE; AUTOSAVE; END`): the END
              * after the autosave enters the field battle instead of returning to the town hub */
             if (g->game == 2 && g->chain && g->have_field && !g->resume_battle)
@@ -1085,6 +1086,7 @@ static void run(Game *g, Uint32 now)
                 return;
             }
             game_save(g, 30); /* 1D autosaves to slot 30 */
+            fs2_test_battle_save(g);
             g->resume_battle = 0; /* an FS2 AUTOSAVE before 1D must not restart the battle at a later END */
             g->mode = 1;
             battle_start(g, now);
