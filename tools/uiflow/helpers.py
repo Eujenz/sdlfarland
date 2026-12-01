@@ -143,3 +143,29 @@ def walk_pixels(s, u, frames=36):
             changed += int((np.abs(im - prev).max(axis=2) > 24).sum() > 12)
         prev = im
     return changed, total
+
+
+def ready_all(s):
+    """test hook: give every party unit its turn back (the kit's battle saves load with the units already moved + acted: see
+    docs/ui-flows.md "kit saves").  Returns how many units had to be reset."""
+    n = 0
+    for u in s.party():
+        if u["moved"] or u["acted"]:
+            n += 1
+            s.setu(u["slot"], "moved", 0)
+            s.setu(u["slot"], "acted", 0)
+    s.run(4)
+    return n
+
+
+def bring_next_to(s, mover, anchor):
+    """test hook: put unit `mover` (dict) on a free tile next to `anchor` (dict); returns True when it was placed"""
+    for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, -1), (2, 0), (0, 2), (-2, 0), (0, -2)):
+        tx, ty = anchor["x"] + dx, anchor["y"] + dy
+        sx, sy = s.tile_xy(tx, ty)
+        if sy != -9999 and not s.unit_at_tile(tx, ty):
+            s.setu(mover["slot"], "x", tx)
+            s.setu(mover["slot"], "y", ty)
+            s.run(3)
+            return True
+    return False

@@ -8,6 +8,8 @@ from monitors import DESC
 
 
 def end_turn_f10(s):
+    from flows import reset_idle
+    reset_idle(s)
     s.key("F10")
     s.key("y", settle=1)
 
@@ -28,6 +30,7 @@ def wait_player_phase(s, max_frames=6000):
 
 
 def attack_if_possible(s):
+    ready_all(s)
     """a human turn: the first ready unit attacks the nearest enemy (moving next to it when needed)"""
     for u in s.party():
         if u["hp"] <= 0 or u["st"] in (1, 9, 10) or u["moved"] or u["acted"]:
@@ -54,6 +57,7 @@ def attack_if_possible(s):
 def flow_enemy_phase(s):
     """3 rounds: a human attack, end turn (F10 + Y), the whole enemy phase.  Monitors: banners, walks, overlays, HP vs numbers, targets"""
     start_idle(s)
+    ready_all(s)
     for rnd in range(3):
         attack_if_possible(s)
         reset_idle(s)
@@ -67,56 +71,73 @@ def flow_enemy_phase(s):
 
 
 def flow_dead_units(s):
-    """a dead enemy: no red tile on it, lies in the DOWN_DAMAGE pose; a dead party unit next to an enemy is never attacked"""
+    """kill an enemy by a human attack and let an enemy kill a party unit; then: corpses lie in the DOWN_DAMAGE pose, are not
+    offered as targets (no red tile), are never attacked by the enemy phase (monitors INV-dead-pose / INV-dead-target)"""
     start_idle(s)
-    es = s.enemies()
+    ready_all(s)
     pu = [u for u in s.party() if u["hp"] > 0]
-    if not es or len(pu) < 2:
+    if not s.enemies() or len(pu) < 2:
         s.check("DEAD-setup", False, "needs >= 2 party units and an enemy")
         return
-    # 1. dead enemy next to a live party unit
     u = pu[0]
     e = nearest_enemy(s, u)
-    s.setu(e["slot"], "hp", 0)
-    s.setu(e["slot"], "st", 1)
-    s.run(30)
-    ee = [x for x in s.units() if x["slot"] == e["slot"]][0]
-    s.check("INV-dead-pose", ee["st"] == 1 and "DOWN_DAMAGE" in ee.get("aname", ""),
-            "dead enemy (slot %d) shows anim %s state %d, expected DOWN_DAMAGE" % (e["slot"], ee.get("aname"), ee["st"]), DESC["INV-dead-pose"])
+    # 1. the enemy has 1 HP and stands next to the unit, the human attacks it: afterwards it is gone or a corpse, and not a target
+    bring_next_to(s, e, u)
+    s.setu(e["slot"], "hp", 1)
+    s.run(2)
+    e = [x for x in s.units() if x["slot"] == e["slot"]][0]
+    u = [x for x in s.units() if x["slot"] == u["slot"]][0]
     if select(s, u):
-        reds = {(h[0], h[1]) for h in hl_tiles(s.cur, 2)}
-        s.check("DEAD-no-red", (ee["x"], ee["y"]) not in reds, "the dead enemy's tile is marked attackable (red)", "a dead enemy is not offered as an attack target")
-    reset_idle(s)
-    # 2. dead party unit placed next to the nearest living enemy; the enemy phase must not attack it
-    live = [x for x in s.enemies()]
-    if not live:
-        return
-    target = live[0]
-    d = pu[1]
+        reds = hl_tiles(s.cur, 2)
+        if not reds:
+            move_toward(s, u, e)
+            reds = hl_tiles(s.cur, 2)
+        if reds and bs(s.cur) == BS["RANGE"]:
+            tgt = [r for r in reds if (r[0], r[1]) == (e["x"], e["y"])] or reds
+            s.click(tgt[0][3], tgt[0][4], settle=2)
+            s.run(30)
+            s.wait_idle(max_frames=2000, what="end of the kill")
+        else:
+            reset_idle(s)
+    ee = [x for x in s.units() if x["slot"] == e["slot"]]
+    killed = (not ee) or ee[0]["hp"] <= 0
+    s.check("DEAD-kill-works", killed, "the 1 HP enemy survived the human attack (hp %s): attack missed or was not delivered" % (ee[0]["hp"] if ee else None),
+            "a 1 HP enemy dies from a human attack")
+    if killed and ee and not ee[0]["hid"] and ee[0]["hp"] <= 0:
+        s.check("INV-dead-pose", ee[0]["st"] == 1 and "DOWN_DAMAGE" in ee[0].get("aname", ""),
+                "killed enemy (slot %d) shows anim %s state %d, expected DOWN_DAMAGE" % (e["slot"], ee[0].get("aname"), ee[0]["st"]), DESC["INV-dead-pose"])
+        others = [x for x in s.party() if x["hp"] > 0 and not x["acted"]]
+        if others and select(s, others[0]):
+            reds = {(h[0], h[1]) for h in hl_tiles(s.cur, 2)}
+            s.check("DEAD-no-red", (ee[0]["x"], ee[0]["y"]) not in reds, "the killed enemy's tile is marked attackable (red)",
+                    "a dead unit is not offered as an attack target")
+        reset_idle(s)
+    # 2. a dead party unit lies next to an enemy; the enemy phases must leave the corpse alone and it must lie in the DOWN_DAMAGE pose
+    live = s.enemies()
+    victim = pu[1]
     placed = False
-    for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, -1)):
-        tx, ty = target["x"] + dx, target["y"] + dy
-        sx, sy = s.tile_xy(tx, ty)
-        if sy != -9999 and not s.unit_at_tile(tx, ty):
-            s.setu(d["slot"], "x", tx)
-            s.setu(d["slot"], "y", ty)
-            s.setu(d["slot"], "hp", 0)
-            s.setu(d["slot"], "st", 1)
-            placed = True
-            break
-    s.run(30)
-    if placed:
-        dd = [x for x in s.units() if x["slot"] == d["slot"]][0]
-        s.check("INV-dead-pose", dd["st"] == 1 and "DOWN_DAMAGE" in dd.get("aname", ""),
-                "dead party unit shows anim %s state %d, expected DOWN_DAMAGE" % (dd.get("aname"), dd["st"]), DESC["INV-dead-pose"])
-    # the party unit that stays alive stays out of reach; end turn and watch the targets (monitor INV-dead-target)
-    end_turn_f10(s)
-    wait_player_phase(s, 5000)
-    s.run(60)
-    if placed:
-        dd = [x for x in s.units() if x["slot"] == d["slot"]][0]
-        s.check("DEAD-untouched", dd["hp"] == 0 and dd["st"] == 1, "dead party unit changed during the enemy phase: hp %d state %d" % (dd["hp"], dd["st"]),
-                "enemies leave a dead unit alone")
+    if live:
+        target = live[0]
+        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, -1)):
+            tx, ty = target["x"] + dx, target["y"] + dy
+            sx, sy = s.tile_xy(tx, ty)
+            if sy != -9999 and not s.unit_at_tile(tx, ty):
+                s.setu(victim["slot"], "x", tx)
+                s.setu(victim["slot"], "y", ty)
+                s.setu(victim["slot"], "hp", 0)
+                s.setu(victim["slot"], "st", 1)
+                placed = True
+                break
+    for rnd in range(3):
+        end_turn_f10(s)
+        wait_player_phase(s, 6000)
+        s.run(40)
+        vv = [x for x in s.units() if x["slot"] == victim["slot"]]
+        if placed and vv and vv[0]["hp"] <= 0:
+            s.check("INV-dead-pose", vv[0]["st"] == 1 and "DOWN_DAMAGE" in vv[0].get("aname", ""),
+                    "killed party unit shows anim %s state %d, expected DOWN_DAMAGE" % (vv[0].get("aname"), vv[0]["st"]), DESC["INV-dead-pose"])
+        if vv and vv[0]["hp"] <= 0:
+            s.check("DEAD-untouched", vv[0]["st"] == 1, "dead party unit state changed to %d" % vv[0]["st"], "enemies leave a dead unit alone")
 
 
 def flow_phase_banner(s):

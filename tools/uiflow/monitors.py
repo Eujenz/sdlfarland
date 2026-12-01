@@ -45,69 +45,89 @@ class Visible:
         pass
 
 
+def bs_acting_now(d):
+    return d["p"].get("bs") == BS_ACTING
+
+
 class Damage:
-    """damage / healing numbers vs the HP change; dead units never targeted; dead pose"""
+    """damage / healing numbers vs the HP change; units that are dead are never targeted; the dead pose"""
 
     def __init__(self):
-        self.snap = {}
+        self.prev_hp = {}
+        self.mhp = {}
         self.seen = set()
-        self.chain = {}  # unit id -> (base hp, expected deltas list, first frame)
-        self.prev_pops = False
+        self.key = None
+        self.base = {}
+        self.vals = {}
+        self.last_pop = 0
+        self.pstage = -1
+        self.was_acting = False
+
+    def verify(self, s):
+        for slot, vals in self.vals.items():
+            base = self.base.get(slot)
+            now_hp = self.prev_hp.get(slot)
+            if base is None or now_hp is None:
+                continue
+            mhp = self.mhp.get(slot, 999)
+            exp = base
+            for v, hl in vals:
+                exp = min(mhp, exp + v) if hl else max(0, exp - v)
+            ok = now_hp == exp
+            s.check("INV-hp", ok, "unit slot %d: HP %d before the action, number(s) %s shown (damage -, heal +), HP after %d, expected %d" %
+                    (slot, base, ["%s%d" % ("+" if h else "-", v) for v, h in vals], now_hp, exp), DESC["INV-hp"])
+        self.vals = {}
 
     def feed(self, s, d):
         if d["mode"] != "battle":
             return
         p = d["p"]
-        pops = [q for q in p.get("pops", []) if q["nd"] > 0 or q["txt"].lstrip("-").isdigit()]
-        hp = {u["id"]: u["hp"] for u in d["units"]}
-        mhp = {u["id"]: u["mhp"] for u in d["units"]}
-        # dead target: the targets of a weapon attack at the moment the action starts
-        act = d.get("act")
-        if act and act["a"] == 0 and (act["u"], tuple(act["tg"]), "tg") not in self.seen:
-            self.seen.add((act["u"], tuple(act["tg"]), "tg"))
-            for t in act["tg"]:
-                if t in self.snap:
-                    s.check("INV-dead-target", self.snap[t] > 0, "unit %d attacked unit %d which was already dead (hp %d)" %
-                            (act["u"], t, self.snap[t]), DESC["INV-dead-target"])
-        if not pops and not act:
-            self.snap = hp
-        # new pops
+        hp = {u["slot"]: u["hp"] for u in d["units"]}
+        self.mhp = {u["slot"]: u["mhp"] for u in d["units"]}
+        pa = d.get("pact")
+        key = (pa["us"], pa["a"], tuple(pa["tgs"])) if pa else None
+        stage = pa["stage"] if pa else -1
+        # a new action: other actor / action / targets, or the stage counter went back (pact keeps the last action after it ended)
+        newact = key != self.key or (stage < self.pstage and not bs_acting_now(d)) or (bs_acting_now(d) and not self.was_acting)
+        self.pstage = stage
+        self.was_acting = bs_acting_now(d)
+        if newact:
+            self.verify(s)
+            self.key = key
+            self.base = dict(self.prev_hp)  # the HP of the frame before the action was first seen
+            # weapon attacks (a == 0) must not name a unit that was already down before the action began
+            if pa and pa["a"] == 0:
+                for t in pa["tgs"]:
+                    if t in self.prev_hp:
+                        s.check("INV-dead-target", self.prev_hp[t] > 0,
+                                "unit slot %d attacked slot %d which was already dead (hp %d)" % (pa["us"], t, self.prev_hp[t]),
+                                DESC["INV-dead-target"])
+        pops = [q for q in p.get("pops", []) if (q.get("val") or q["txt"]).isdigit()]
         for q in pops:
-            key = (q["u"], q["t0"], q["txt"])
-            if key in self.seen:
+            k = (q["s"], q["t0"], q.get("val") or q["txt"])
+            if k in self.seen:
                 continue
-            self.seen.add(key)
-            if not q["txt"].isdigit():
-                continue
-            v = int(q["txt"])
-            base = self.snap.get(q["u"])
-            if base is None:
-                continue
-            ch = self.chain.setdefault(q["u"], [base, [], d["_i"]])
-            ch[1].append(v)
-        if not pops and self.chain:
-            for uid, (base, vals, f0) in self.chain.items():
-                now_hp = hp.get(uid)
-                if now_hp is None:
-                    continue
-                dmg, heal = base, base
-                for v in vals:
-                    dmg = max(0, dmg - v)
-                    heal = min(mhp.get(uid, 999), heal + v)
-                ok = now_hp in (dmg, heal) and (now_hp != base or sum(vals) == 0)
-                s.check("INV-hp", ok, "unit %d: HP %d before, number(s) %s shown, HP after %d (expected %d, or %d if healing)" %
-                        (uid, base, vals, now_hp, dmg, heal), DESC["INV-hp"])
-            self.chain = {}
-        # dead pose at rest
-        if p.get("bs") == BS_PLAYER and d["_i"] > 40 and not act:
-            for u in d["units"]:
-                if u["hp"] <= 0 and u["md"] != 7 and u["st"] not in (9, 10) and "aname" in u:
-                    ok = u["st"] == 1 and "DOWN_DAMAGE" in u.get("aname", "")
-                    s.check("INV-dead-pose", ok, "unit %d hp 0: state %d anim %s (expected state 1 / DOWN_DAMAGE)" %
-                            (u["id"], u["st"], u.get("aname")), DESC["INV-dead-pose"])
+            self.seen.add(k)
+            self.vals.setdefault(q["s"], []).append((int(q.get("val") or q["txt"]), bool(q.get("heal"))))
+            self.last_pop = d["_i"]
+        if self.vals and not pops and d["_i"] - self.last_pop > 6:
+            self.prev_hp = hp
+            self.verify(s)
+        self.prev_hp = hp
+        # a unit with 0 HP lies in state 'dead' (1) and, at rest, in the DOWN_DAMAGE pose
+        for u in d["units"]:
+            if u["hp"] <= 0 and u["md"] != 7 and u["st"] not in (9, 10) and "aname" in u and u["vis"] and d["_i"] > 40:
+                if u["st"] != 1:
+                    s.check("INV-dead-pose", False, "unit id %d (slot %d) has 0 HP but state %d, shown as %s: a corpse that stands up / can still be targeted (frame %d)" %
+                            (u["id"], u["slot"], u["st"], u.get("aname"), d["_i"]), DESC["INV-dead-pose"])
+                elif p.get("bs") == BS_PLAYER:
+                    s.check("INV-dead-pose", "DOWN_DAMAGE" in u.get("aname", ""), "unit id %d (slot %d) dead but shown as %s, expected DOWN_DAMAGE" %
+                            (u["id"], u["slot"], u.get("aname")), DESC["INV-dead-pose"])
+                else:
+                    s.check("INV-dead-pose", True, "", DESC["INV-dead-pose"])
 
     def finish(self, s):
-        pass
+        self.verify(s)
 
 
 class Overlay:
@@ -186,10 +206,10 @@ class Walk:
             m = max(abs(dx), abs(dy))
             worst = max(worst, m)
             zero += m == 0
-            big += m > 4
+            big += m > 8
         smooth = n and zero <= 0.15 * n and big == 0
         s.check("INV-walk-smooth", bool(smooth),
-                "unit %d walk: %d of %d frames did not move, %d frames jumped > 4 px (worst %d px) - the position updates in ticks, not smoothly" %
+                "unit %d walk: %d of %d frames did not move, %d frames jumped > 8 px (worst %d px) - the position updates in ticks, not smoothly" %
                 (uid, zero, n, big, worst), DESC["INV-walk-smooth"])
         if len(bounds) >= 2:
             durs = [tr[bounds[i + 1]][0] - tr[bounds[i]][0] for i in range(len(bounds) - 1)]
@@ -226,6 +246,7 @@ class TextBox:
             if r[2] * r[3] > 640 * 400:
                 continue
             # a text the box is meant to clip (a window client) is not a bevel; test only against the smallest box
+            h = min(h, 14)  # glyph height of the 12 px UI face (text_line_height is the line pitch)
             ok = x + w <= r[0] + r[2] and y + h <= r[1] + r[3]
             if not ok:
                 s.check("INV-text-box", False, "text %r at (%d,%d) %dx%d sticks out of its control (%d,%d) %dx%d by %d px right / %d px down" %

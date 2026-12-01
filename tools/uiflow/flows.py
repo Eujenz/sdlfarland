@@ -72,6 +72,7 @@ def expect_effect(s, it, d0):
 def flow_popup_items(s):
     """right-click popup: click EVERY item and every sub-menu item; each must run its own command"""
     start_idle(s)
+    ready_all(s)
     u = pick_party(s, need_unmoved=False)
     s.check("POP-open", u is not None, "no party unit")
     items = []
@@ -138,6 +139,7 @@ def flow_popup_items(s):
 def flow_popup_f8_keys(s):
     """F8 popup at the pointer, arrow keys + Enter / accelerator letters, Esc closes"""
     start_idle(s)
+    ready_all(s)
     s.move(300, 200)
     s.key("F8")
     p = P(s.cur)
@@ -154,35 +156,109 @@ def flow_popup_f8_keys(s):
     reset_idle(s)
 
 
-def flow_endturn_dialog(s):
-    """end turn through the popup and through F10: default button raised, 否 closes, 是 starts the enemy phase"""
+def open_endturn(s, how):
+    if how == "popup":
+        u = pick_party(s, need_unmoved=False)
+        pop = open_popup(s, u["sx"], u["sy"])
+        et = [i for i in pop["lists"][0]["items"] if i["id"] == CMD["ENDTURN"]][0]
+        s.click(*center(et["r"]))
+    else:
+        s.key("F10")
+    return P(s.cur)["dlg"] == 1
+
+
+def flow_popup_pixels(s):
+    """F8 popup of unit 2 at the pointer (320,240) against the original capture (out/dosref/compare/f8_popup_at_pointer_original.png)"""
     start_idle(s)
-    u = pick_party(s, need_unmoved=False)
-    pop = open_popup(s, u["sx"], u["sy"])
-    et = [i for i in pop["lists"][0]["items"] if i["id"] == CMD["ENDTURN"]][0]
-    s.click(*center(et["r"]))
+    ready_all(s)
+    s.move(320, 240)
+    for _ in range(3):
+        s.key("F8")
+        if P(s.cur).get("popunit") == 2:
+            break
+        s.key("Escape")
     p = P(s.cur)
-    s.check("DLG-open-popup", p["dlg"] == 1, "end turn via popup did not open the confirm dialog", "popup 回合結束 opens the confirm dialog")
-    s.run(5)
-    dialog_checks(s, "popup")
-    s.click(*dialog_btn(1))  # 否
-    s.check("DLG-no", P(s.cur)["dlg"] == 0 and bs(s.cur) == BS["PLAYER"], "clicking 否 did not close the dialog / changed the phase",
-            "否 closes the dialog and keeps the player phase")
-    s.key("F10")
-    s.check("DLG-open-f10", P(s.cur)["dlg"] == 1, "F10 did not open the confirm dialog", "F10 opens the end-turn confirm dialog")
-    dialog_checks(s, "F10")
-    s.key("Escape")
-    s.check("DLG-esc", P(s.cur)["dlg"] == 0, "Esc did not close the dialog")
-    s.key("F10")
+    if p.get("popunit") != 2 or not p.get("pop"):
+        s.check("PIX-f8-popup-vs-original", False, "could not bring up the F8 popup of unit 2 (popunit=%s)" % p.get("popunit"))
+        return
+    pop = p["pop"]
+    box = pop["lists"][0]["box"]
+    s.check("PIX-f8-popup-box", tuple(box[:2]) == (320, 240) and abs(box[2] - 180) <= 1 and abs(box[3] - 168) <= 1,
+            "F8 popup box is %s, the original is 180 x 168 with its corner at the pointer (320,240)" % (box,),
+            "F8 popup corner / size match the original capture (corner at the pointer, 180 x 168)")
+    ref = find_up("out/dosref/compare/f8_popup_at_pointer_original.png")
+    if ref:
+        from PIL import Image
+        orig = Image.open(ref).convert("RGB")
+        im = s.image("f8_popup")
+        import numpy as np
+        A = np.asarray(orig).astype(int)
+        B = np.asarray(im).astype(int)
+        full = [i for i in pop["lists"][0]["items"] if i["id"] == CMD["FULL"]]
+        best = 1.0
+        for dx in (-1, 0, 1):
+            for dy in (-1, 0, 1):
+                a = A[240 + dy:240 + 166 + dy, 322 + dx:320 + 176 + dx]
+                b = B[240:240 + 166, 322:320 + 176]
+                m = np.abs(a - b).max(axis=2) > 40
+                if full:  # the original runs full screen: its 全畫面顯示 row is ticked / greyed
+                    r = full[0]["r"]
+                    m[r[1] - 240:r[1] - 240 + r[3], :] = False
+                m[:12, :12] = False  # mouse pointer
+                best = min(best, float(m.mean()))
+        s.check("PIX-f8-popup-vs-original", best < 0.10, "F8 popup differs from the original capture in %.1f%% of its pixels (best of +-1 px shifts, limit 10%%; font anti-aliasing accounts for ~8%%); port box %s, original 320,240 180x168" % (best * 100, box),
+                "F8 popup looks like the original capture (pixel diff)")
+    reset_idle(s)
+
+
+def flow_endturn_dialog(s, first="F10"):
+    """end turn through the popup and through F10 (the FIRST dialog of a fresh game is where a stale 'pressed' flag shows):
+    default button raised, 否 closes, Esc closes, 是 / Y starts the enemy phase"""
+    start_idle(s)
+    other = "popup" if first == "F10" else "F10"
+    for how in (first, other):
+        ok = open_endturn(s, how)
+        s.check("DLG-open-" + how, ok, "end turn via %s did not open the confirm dialog (dlg=%s)" % (how, P(s.cur)["dlg"]),
+                "%s opens the end-turn confirm dialog" % how)
+        if not ok:
+            reset_idle(s)
+            continue
+        s.run(5)
+        dialog_checks(s, how)
+        if how == first:
+            s.click(*dialog_btn(1))  # 否
+            s.check("DLG-no", P(s.cur)["dlg"] == 0 and bs(s.cur) == BS["PLAYER"], "clicking 否 did not close the dialog / changed the phase",
+                    "否 closes the dialog and keeps the player phase")
+        else:
+            s.key("Escape")
+            s.check("DLG-esc", P(s.cur)["dlg"] == 0, "Esc did not close the dialog", "Esc closes the dialog")
+    open_endturn(s, "F10")
     s.key("y")
     s.run(3)
     s.check("DLG-yes-key", bs(s.cur) == BS["ENEMY"], "Y did not end the turn (bs=%s)" % bs(s.cur), "是(Y) / Y key ends the turn")
+
+
+def flow_endturn_dialog_popup_first(s):
+    """same, opened through the popup first"""
+    flow_endturn_dialog(s, first="popup")
 
 
 def dialog_btn(which):
     # DLG = {203, 174, 233, 106}; buttons at +76 + 77 * which, +68, 65 x 24 (bui.c w95_dialog_button)
     x, y = 203 + 76 + which * 77, 174 + 68
     return (x + 32, y + 12)
+
+
+def ring_diff(a, b, rect, tol=40):
+    """fraction of differing pixels on the 3 px frame ring of `rect` (button bevel + focus border), a / b PIL images"""
+    import numpy as np
+    x, y, w, h = rect
+    A = np.asarray(a.convert("RGB")).astype(int)
+    B = np.asarray(b.convert("RGB")).astype(int)
+    m = np.zeros(A.shape[:2], bool)
+    m[y - 1:y + h + 1, x - 1:x + w + 1] = True
+    m[y + 3:y + h - 3, x + 3:x + w - 3] = False
+    return float((np.abs(A - B).max(axis=2)[m] > tol).mean())
 
 
 def dialog_checks(s, how):
@@ -192,28 +268,22 @@ def dialog_checks(s, how):
             "dialog default button is raised, not pressed")
     s.check("DLG-default-focus", p["dfocus"] == 0, "default focus is %s, expected 是(Y)" % p["dfocus"], "default focus on 是(Y)")
     im = s.image("dlg_%s" % how)
-    # pixel test: the bevel of a raised button has a light top-left edge, a sunken one a dark one
-    def top_left(btn):
-        x, y = 203 + 76 + btn * 77, 174 + 68
-        return im.getpixel((x + 2, y + 2))[0] + im.getpixel((x + 2, y + 5))[0] + im.getpixel((x + 5, y + 2))[0]
-    yes_tl, no_tl = top_left(0), top_left(1)
-    s.check("DLG-default-raised-pixels", yes_tl >= no_tl - 60,
-            "via %s: top-left bevel of 是(Y) is much darker than 否 (%d vs %d): drawn pressed" % (how, yes_tl, no_tl),
-            "pixel check: 是(Y) bevel is raised like 否")
     ref = find_up("out/dosref/compare/state9_confirm.png")
     if ref:
         from PIL import Image
         orig = Image.open(ref).convert("RGB").crop((0, 0, 640, 480))
-        box = (203, 174, 203 + 233, 174 + 106)
-        frac = pix_diff_frac(orig, im, box, tol=40)
-        s.check("DLG-vs-original", frac < 0.12,
-                "end-turn dialog via %s differs from the original capture in %.1f%% of its pixels (limit 12%%; text, mascot, buttons)" % (how, frac * 100),
-                "end-turn confirm dialog looks like the original capture (pixel diff)")
+        for b, name in ((0, "是(Y)"), (1, "否(N)")):
+            r = (203 + 76 + b * 77, 174 + 68, 65, 24)
+            f = ring_diff(orig, im, r)
+            s.check("DLG-buttons-vs-original", f < 0.15,
+                    "end-turn dialog via %s: the %s button frame differs from the original capture in %.0f%% of its edge pixels (raised default = 'is'; pressed would be ~50%%+)" % (how, name, f * 100),
+                    "pixel check against the original capture: both buttons' bevel + focus border look like the original")
 
 
 def flow_move_attack(s):
     """select by click, move by click, attack by click (human path), then face and wait; the monitors judge walk / overlays / HP"""
     start_idle(s)
+    ready_all(s)
     u = pick_party(s)
     e = nearest_enemy(s, u)
     ok = select(s, u)
@@ -229,12 +299,12 @@ def flow_move_attack(s):
                 "clicking a blue tile did not move the unit", "clicking a blue tile moves the unit there")
         reds = hl_tiles(s.cur, 2)
     if reds and bs(s.cur) == BS["RANGE"]:
-        hp0 = {x["id"]: x["hp"] for x in s.units()}
+        hp0 = {x["slot"]: x["hp"] for x in s.units()}
         s.click(reds[0][3], reds[0][4], settle=2)
         s.check("ATK-start", bs(s.cur) == BS["ACTING"], "clicking a red target did not start the attack (bs=%s)" % bs(s.cur), "clicking a red tile attacks")
         s.run(40)  # into the animation
         d = s.wait_idle(max_frames=900, what="end of the attack")
-        hp1 = {x["id"]: x["hp"] for x in s.units()}
+        hp1 = {x["slot"]: x["hp"] for x in s.units()}
         changed = [k for k in hp1 if hp1[k] != hp0.get(k)]
         s.check("ATK-hp-changed", bool(changed), "attack finished, nobody lost HP (hp before %s after %s)" % (hp0, hp1), "an attack that hits changes the target's HP")
     elif bs(s.cur) == BS["FACING"]:
@@ -246,6 +316,7 @@ def flow_move_attack(s):
 def flow_move_face_wait(s):
     """move by click, choose the facing by click, wait for the unit; then check what the unit is doing / flags"""
     start_idle(s)
+    ready_all(s)
     u = pick_party(s)
     if not select(s, u):
         s.check("MOVE-select", False, "select failed")
@@ -277,6 +348,7 @@ def flow_move_face_wait(s):
 def flow_item_after_move(s):
     """use an item before moving, then move (+ facing) and use an item again"""
     start_idle(s)
+    ready_all(s)
     u = None
     for c in s.party():
         if c["hp"] > 0 and not c["moved"] and not c["acted"]:
@@ -294,13 +366,22 @@ def flow_item_after_move(s):
     s.wait_idle(max_frames=600, what="idle after item")
     # B: move first, then item (right-click the unit while the move is pending)
     u = [c for c in s.party() if c["id"] == u["id"]][0]
-    cand = [c for c in s.party() if c["hp"] > 0 and not c["moved"] and not c["acted"]]
-    if not cand:
+    cand = [c for c in s.party() if c["hp"] > 0 and not c["moved"] and not c["acted"] and 8 <= c["sx"] < 632 and 8 <= c["sy"] < 380]
+    u = None
+    for c in cand:
+        if select(s, c) and len(hl_tiles(s.cur, 1)) > 1:
+            u = c
+            break
+        reset_idle(s)
+    if u is None:
+        s.check("ITEM-after-move-flags", False, "no party unit on screen has a tile to move to")
         return
-    u = cand[0]
-    select(s, u)
     blue = hl_tiles(s.cur, 1)
-    near = min([h for h in blue if (h[0], h[1]) != (u["x"], u["y"])], key=lambda h: abs(h[0] - u["x"]) + abs(h[1] - u["y"]))
+    cand_t = [h for h in blue if (h[0], h[1]) != (u["x"], u["y"])]
+    if not cand_t:
+        s.check("ITEM-after-move-flags", False, "unit has no tile to move to")
+        return
+    near = min(cand_t, key=lambda h: abs(h[0] - u["x"]) + abs(h[1] - u["y"]))
     s.click(near[3], near[4])
     reset = False
     if bs(s.cur) == BS["RANGE"]:
@@ -364,11 +445,12 @@ def use_item(s, u, idx, how, check_id="ITEM-use-before-move"):
 def flow_cast_spell(s):
     """popup > 魔法 > spell > range > click a tile: 施魔法 / 不施魔法 confirm; cancel once, then cast"""
     start_idle(s)
+    ready_all(s)
     cast = None
     for u in s.party():
-        if u["mp"] > 0 and u["hp"] > 0:
+        if u["mp"] > 0 and u["hp"] > 0 and 0 <= u["sx"] < 640 and 0 <= u["sy"] < 400:
             pop = open_popup(s, u["sx"], u["sy"])
-            if pop and len(pop["lists"][1]["items"]) > 0:
+            if pop and len(pop["lists"][1]["items"]) > 0 and any(i["sub"] == 1 and not (i["fl"] & 1) for i in pop["lists"][0]["items"]):
                 cast = u
                 break
             reset_idle(s)
@@ -462,7 +544,7 @@ def flow_roster(s):
 def flow_enemy_identity(s):
     """click an enemy: 身份 dialog; text inside the dialog; Esc / Enter / 關閉 close it"""
     start_idle(s)
-    es = s.enemies()
+    es = [e for e in s.enemies() if 8 <= e["sx"] < 632 and 8 <= e["sy"] < 380]
     named = sorted(es, key=lambda e: (e["id"] == 10, e["id"]))  # named first
     tried = 0
     for e in named[:3] + named[-1:]:
@@ -505,6 +587,7 @@ def flow_enemy_identity(s):
 def flow_fkeys_and_map(s):
     """F1 / F2 / F3 / F5 / F8 / F10 / Esc, F3 whole-map click, drag scroll"""
     start_idle(s)
+    ready_all(s)
     cam0 = s.cur["cam"][:]
     s.key("F3")
     s.check("FKEY-F3", P(s.cur)["sat"] == 1, "F3 did not open the whole map", "F3 shows the whole map")
@@ -523,14 +606,23 @@ def flow_fkeys_and_map(s):
     s.key("F8")
     s.check("FKEY-F8", P(s.cur).get("pop") is not None, "F8 opened no popup")
     reset_idle(s)
-    # drag scroll: press on empty ground, move, release
-    cam0 = s.cur["cam"][:]
-    s.down(400, 200)
-    for i in range(1, 6):
-        s.move(400 - i * 20, 200 - i * 6, settle=2)
-    s.up(300, 170)
-    moved = s.cur["cam"] != cam0
-    s.check("DRAG-scroll", moved, "dragging the map with the left button did not scroll it (cam stays %s)" % cam0, "left-drag on the ground scrolls the map")
+    # drag scroll: press on ground, move, release (a few start points: the first free one must scroll the map)
+    moved = False
+    for sign in (1, -1):
+        for (x0, y0) in ((400, 200), (250, 120), (520, 300), (150, 300)):
+            cam0 = s.cur["cam"][:]
+            s.down(x0, y0)
+            for i in range(1, 6):
+                s.move(x0 - sign * i * 20, y0 - sign * i * 6, settle=2)
+            s.up(x0 - sign * 100, y0 - sign * 30)
+            if s.cur["cam"] != cam0:
+                moved = True
+                break
+            reset_idle(s)
+        if moved:
+            break
+    s.check("DRAG-scroll", moved, "dragging the map with the left button did not scroll it from any of 4 start points (cam stays %s)" % s.cur["cam"],
+            "left-drag on the ground scrolls the map")
     reset_idle(s)
 
 
@@ -568,7 +660,9 @@ def flow_save_load_menu(s):
 FLOWS = [
     ("popup_items", FS1_BATTLE + [(2, 2), (2, 5)], flow_popup_items),
     ("popup_f8_keys", [(1, 0), (2, 2)], flow_popup_f8_keys),
-    ("endturn_dialog", [(1, 0), (2, 2)], flow_endturn_dialog),
+    ("popup_pixels", [(1, 0)], flow_popup_pixels),
+    ("endturn_dialog_f10_first", [(1, 0), (2, 2)], flow_endturn_dialog),
+    ("endturn_dialog_popup_first", [(1, 0), (2, 2)], flow_endturn_dialog_popup_first),
     ("move_attack", [(1, 6), (2, 2)], flow_move_attack),
     ("move_face_wait", [(1, 0), (2, 2)], flow_move_face_wait),
     ("item_after_move", [(1, 5), (2, 6)], flow_item_after_move),

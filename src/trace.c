@@ -11,6 +11,7 @@
 #include "fs2.h"
 #include "game.h"
 #include "palfx.h"
+#include "apd.h"
 
 static FILE *g_tf;
 static char *g_prev;
@@ -273,9 +274,24 @@ static void emit_probe(Sb *o, Game *g, Uint32 now, const char *extra)
         sb_str(o, b->hint);
         sb_add(o, ",\"pops\":[");
         for (int i = 0; i < b->npops; i++) {
-            sb_add(o, "%s{\"u\":%d,\"t0\":%u,\"nd\":%d,\"txt\":", i ? "," : "", unit_id_of(b->pops[i].u), (unsigned)b->pops[i].t0,
-                   b->pops[i].ndig);
+            sb_add(o, "%s{\"u\":%d,\"s\":%d,\"t0\":%u,\"nd\":%d,\"txt\":", i ? "," : "", unit_id_of(b->pops[i].u),
+                   b->pops[i].u ? (int)(b->pops[i].u - f->stage.units) : -1, (unsigned)b->pops[i].t0, b->pops[i].ndig);
             sb_str(o, b->pops[i].txt);
+            if (b->pops[i].ndig > 0) { /* the number is drawn from NUMBER.APD anims "B_POP_n" (damage) / "POP_n" (healing) */
+                const Apd *num = apd_get("NUMBER");
+                char dg[8] = "";
+                int heal = 0;
+                for (int k = 0; num && k < b->pops[i].ndig && k < 5; k++) {
+                    int an = b->pops[i].dig[k].anim;
+                    if (an >= 0 && an < num->nanims) {
+                        const char *nm = num->anims[an].name;
+                        size_t l = strlen(nm);
+                        dg[k] = l ? nm[l - 1] : '?';
+                        heal = strncmp(nm, "B_", 2) != 0;
+                    }
+                }
+                sb_add(o, ",\"val\":\"%s\",\"heal\":%d", dg, heal);
+            }
             sb_add(o, "}");
         }
         sb_add(o, "]");
@@ -374,8 +390,23 @@ static char *state_json(Game *g, Uint32 now, int probe, const char *extra)
             sb_add(&o, ",\"act\":{\"u\":%d,\"a\":%d,\"tg\":[", g->battle.act.u->id, g->battle.act.action);
             for (int i = 0; i < g->battle.act.ntargets; i++)
                 sb_add(&o, "%s%d", i ? "," : "", unit_id_of(g->battle.act.targets[i]));
-            sb_add(&o, "]}");
+            sb_add(&o, "]");
+            if (probe) {
+                sb_add(&o, ",\"us\":%d,\"tgs\":[", (int)(g->battle.act.u - g->field.stage.units));
+                for (int i = 0; i < g->battle.act.ntargets; i++)
+                    sb_add(&o, "%s%d", i ? "," : "", g->battle.act.targets[i] ? (int)(g->battle.act.targets[i] - g->field.stage.units) : -1);
+                sb_add(&o, "]");
+            }
+            sb_add(&o, "}");
         }
+    }
+    if (probe && g->mode == 1 && g->battle.act.u) { /* the latest action (stays after it ended; `t` identifies it) */
+        const Battle *b = &g->battle;
+        sb_add(&o, ",\"pact\":{\"us\":%d,\"a\":%d,\"t\":%u,\"stage\":%d,\"tgs\":[", (int)(b->act.u - g->field.stage.units), b->act.action,
+               (unsigned)b->act.t, b->act.stage);
+        for (int i = 0; i < b->act.ntargets; i++)
+            sb_add(&o, "%s%d", i ? "," : "", b->act.targets[i] ? (int)(b->act.targets[i] - g->field.stage.units) : -1);
+        sb_add(&o, "]}");
     }
     if (g->have_field)
         emit_units(&o, g, probe);
