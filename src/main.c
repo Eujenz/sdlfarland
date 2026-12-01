@@ -31,6 +31,7 @@
 #include "ui.h"
 #include "config.h"
 #include "options.h"
+#include "trace.h"
 #include "video.h"
 #include "weather.h"
 
@@ -370,6 +371,7 @@ static void run_event(int game_no, int event_no, const char *label, int autoplay
         }
         update_cursor(&g, now);
         game_draw(&g, scr, now);
+        trace_frame(&g, now);
         if (g_opt)
             options_draw(g_opt, scr, now);
         if (g_ninp)
@@ -535,6 +537,10 @@ int main(int argc, char **argv)
             g_ffwd = atoi(argv[++a]);
             continue;
         }
+        if (strcmp(argv[a], "--trace") == 0 && a + 1 < argc) {
+            trace_open(argv[++a]); /* state trace JSONL (docs/state-trace.md) */
+            continue;
+        }
         if (strcmp(argv[a], "--turbo") == 0) {
             turbo = 1;
             continue;
@@ -675,6 +681,7 @@ int main(int argc, char **argv)
         }
     }
 
+    trace_close();
     audio_shutdown();
     text_shutdown();
     video_shutdown();

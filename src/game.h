@@ -91,6 +91,8 @@ typedef struct Game {
     int finished;
     int reset_flag; /* op 1E: next event's begin after END */
     char status[128];
+    int say_fresh;
+    char last_say[512]; /* text of the last SAY op (state trace) */
 } Game;
 
 int game_init(Game *g, int game_no);
