@@ -378,7 +378,10 @@ int weapon_targets_from(const Map *m, Stage *st, const Unit *u, int x, int y, Un
     int h0 = cell_h(m, x, y);
     for (int k = 0; k < cnt && n < cap; k++) {
         Unit *t = &st->units[k];
-        if (!slot_live(t) || !units_hostile(u, t))
+        /* 0x40bf95 (the exe's "attackable with the weapon" test, also what BuildRange marks red): hostile, and the target's
+         * state (+0x10) is not 1 (dead) and its mode (+0x12) is not 7 (object). Without the state test the enemy AI went on
+         * attacking the corpse of a fallen party unit turn after turn and the corpse showed a red mark (item 4). */
+        if (!slot_live(t) || !units_hostile(u, t) || t->state == 1 || t->mode == 7)
             continue;
         int dx = t->x - x, dy = t->y - y, d = iabs(dx) + iabs(dy);
         if (d < mn || d > mx)

@@ -61,6 +61,8 @@ typedef struct {
     int fx_shadow;           /* SYS 2: SYSTEM.APD LARGE.M ground shadow shown */
     int fx_sweat;            /* SYS 11: sweat-drop animation running */
     ApdPlayer fx_sweat_pl;
+    int st_kind;             /* status overlay shown above the unit (SYSTEM.APD DEAD / POISON / SLEEP / MUTE / CHARM, 0x435ee0): anim index + 1 */
+    ApdPlayer st_pl;
     int fx_ms;               /* SYS 13/14: sprite dissolve; ms per dither level, 0 = finished */
     Uint32 fx_t0;
     int fx_from, fx_to;      /* dither level 0..8 (0 normal, 8 invisible) */

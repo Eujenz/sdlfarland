@@ -59,3 +59,17 @@ The enemy phases of the two lost battles were not recorded in the original (no n
 and enemy-phase comparisons, not by a fresh trace. The FS2 ev 16 boss fight is not winnable without the rescue aid in this harness; whether
 the original gives a party of that level a similar mauling from spell 82 (hit chance, range 9, 96-123 damage per unit) was not traced
 (FS2 spells other than 4 could not be driven in the original, v3-v5-battle.md section 7).
+
+# Regression losses after master b46245e: fs1_04 and fs2_11 (`tools/regress.py --full`)
+
+| run | battle | what happened | verdict |
+|---|---|---|---|
+| fs2_11 | 1st battle (L12): party level 18, 5 active units (units 3 / 4 absent, full hp, never act) vs 8 enemies (hp 865) | hero (75 hp, caster) dead in turn 2's enemy phase, unit 7 in turn 3, the rest picked off over 12 turns | (c) harness. Cause is the exe-correct corpse filter (`weapon_targets_from`, 0x40bf95; v12-owner-slot2.md item 4): the enemies used to waste blows on fallen members. Not reverted. |
+| fs1_04 | 4th battle (W21 W13 W18 then L15): level 7 party of 6 vs 16 enemies (hp 867) | units 4, 3, 6 died by turn 10, the hero at turn 14, wiped at turn 15 | (c) harness. Same effect: a party outnumbered 2.7:1 that used to get by on enemies wasting turns on corpses; moved/acted (FIELD_UI, facing sets only moved) were not the cause (unit logs show the usual move-then-act plans). |
+
+Fix (harness only, `harness_normalise_party`): the outnumbered level bonus (target = enemy average + 3 * (enemies - active), at most +12)
+now applies to FS1 as well and from a 1.5:1 ratio (`2 * enemies >= 3 * active`, was `enemies >= 2 * active`, FS2 only). The lone-fighter bonus stays
+FS2 only. No game rule changed.
+
+Result: `regress.py --full` 68 runs, 0 lost, 0 stalemate, 0 crash (fs1_04 W5 W5 W3 W7 W8 W10, fs2_11 15 battles won); `--verify-nodraw --events fs1:1,fs2:0`
+identical; uiflow 177 / 0; rules_test 3555 passed. Many FS1 sequences change (early battles are won with a higher level party, so more battles fit in the time limit).

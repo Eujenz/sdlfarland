@@ -101,6 +101,7 @@ typedef struct {
         int lvl_over;       /* the pose is over, only the hold time remains */
         int modal;          /* EXP was paid out: the 4 s modal wait (FS.EXE 0x43e614) follows the meter */
         int skip;           /* click / key during that wait */
+        int chk_hp[MAX_TARGETS]; /* test aid FARLAND_CHECKHP: the target's HP right after the resolve (item 7) */
     } act;
     int enemy_slot;
     Unit *ai_unit;      /* unit whose step is running (re-run rule) */
@@ -173,6 +174,8 @@ typedef struct {
     } exp;
     char msg[96];
     Uint32 msg_until;
+    int new_phase; /* begin_player_phase called at the end of an enemy phase (the turn banner follows), not from battle_start */
+    int banner; /* the modal wait of FS.EXE 0x43e614 at a player phase start: a key / click ends it (item 2) */
     int result; /* 1 won, -1 lost */
 } Battle;
 
@@ -185,7 +188,7 @@ void battle_draw(struct Game *g, SDL_Surface *dst, Uint32 now);
 void battle_key(struct Game *g, SDL_Keycode key, Uint32 now);
 void battle_mouse(struct Game *g, int x, int y, int button, Uint32 now);
 void battle_motion(struct Game *g, int x, int y);
-void battle_mouse_up(struct Game *g, int x, int y, int button);
+void battle_mouse_up(struct Game *g, int x, int y, int button, Uint32 now);
 /* Shift key down / up (map drag mode: hand cursor, a click starts the drag). */
 void battle_set_shift(struct Game *g, int down);
 /* The cursor FS.EXE shows now (CUR_* of cursors.h). */

@@ -35,6 +35,14 @@
 #include "video.h"
 #include "weather.h"
 
+#ifdef _WIN32
+#include <direct.h>
+#define MKDIR_(p) _mkdir(p)
+#else
+#include <sys/stat.h>
+#define MKDIR_(p) mkdir(p, 0755)
+#endif
+
 static int g_quit;
 static const char *g_shot;
 /* test aid: --input FILE, a timed script of injected events (docs/system-ui.md "Reference driver workflow"):
@@ -401,6 +409,75 @@ static void test_battle_driver(Game *g)
     }
 }
 
+/* --prof: per-phase wall-clock split of the main loop (0 update, 1 draw, 2 trace, 3 overlays, 4 present, 5 audio) */
+static int g_prof;
+static int g_max_battles; /* --max-battles N: stop after N finished battles (smoke tier) */
+static int g_ro_data;     /* --ro-data: data dir read-only, saves in a per-run temp dir (tools/regress.py) */
+static Uint64 g_prof_t, g_prof_acc[8];
+#define PROF_LAP(i) do { if (g_prof) { Uint64 n_ = SDL_GetPerformanceCounter(); g_prof_acc[i] += n_ - g_prof_t; g_prof_t = n_; } } while (0)
+
+/* --ro-data: the game dir is only ever read.  SAVE/* is copied once into a fresh per-run temp dir (the original files stay
+ * visible to the game, as in a full data copy) and every save / load / COMPLETE.FLG path is pointed there.  FARLAND_SAVE_DIR
+ * names that temp dir when set (tools/regress.py gives each run its own); otherwise a unique one under $TEMP is made. */
+static void ro_mkdir(const char *path)
+{
+    char b[1200];
+    snprintf(b, sizeof b, "%s", path);
+    for (char *p = b + 1; *p; p++)
+        if (*p == '/') {
+            *p = 0;
+            MKDIR_(b);
+            *p = '/';
+        }
+    MKDIR_(b);
+}
+
+static int ro_data_setup(void)
+{
+    char tmp[1024], sav[1100], dst[1200], rel[64];
+    const char *e = getenv("FARLAND_SAVE_DIR");
+    if (e && e[0])
+        snprintf(tmp, sizeof tmp, "%s", e);
+    else {
+        const char *t = getenv("TEMP");
+        snprintf(tmp, sizeof tmp, "%s/farland_ro_%u", t && t[0] ? t : ".", (unsigned)SDL_GetPerformanceCounter());
+    }
+    for (char *p = tmp; *p; p++)
+        if (*p == '\\')
+            *p = '/';
+    if (res_path_in_data(tmp)) {
+        fprintf(stderr, "ro-data: save dir %s is inside the data dir\n", tmp);
+        return -1;
+    }
+    snprintf(sav, sizeof sav, "%s/SAVE", tmp);
+    ro_mkdir(sav);
+    /* seed with the data dir's own saves (<= 32 slots of ~5 KB, plus COMPLETE.FLG) */
+    for (int i = -1; i < 32; i++) {
+        size_t n = 0;
+        if (i < 0)
+            snprintf(rel, sizeof rel, "SAVE/COMPLETE.FLG");
+        else
+            snprintf(rel, sizeof rel, "SAVE/SAVE%02d.DAT", i);
+        uint8_t *d = res_load(rel, &n);
+        if (!d)
+            continue;
+        if (i < 0)
+            snprintf(dst, sizeof dst, "%s/COMPLETE.FLG", sav);
+        else
+            snprintf(dst, sizeof dst, "%s/SAVE%02d.DAT", sav, i);
+        FILE *fo = fopen(dst, "wb");
+        if (fo) {
+            fwrite(d, 1, n, fo);
+            fclose(fo);
+        }
+        free(d);
+    }
+    res_set_save_overlay(sav);
+    save_set_root(tmp); /* COMPLETE.FLG etc: <tmp>/SAVE/... */
+    SDL_setenv("FARLAND_SAVE_DIR", sav, 1);
+    return 0;
+}
+
 static void run_event(int game_no, int event_no, const char *label, int autoplay, const char *shots_dir,
                       int shots_ms, int max_ms)
 {
@@ -454,10 +531,13 @@ static void run_event(int game_no, int event_no, const char *label, int autoplay
     }
     SDL_Surface *scr = video_screen();
     Uint32 t0 = SDL_GetTicks(), next_shot = t0;
-    int shot_no = 0;
+    int shot_no = 0, nbattles = 0, prev_mode = g.mode;
+    static int fm_on;
+    fm_on = SDL_getenv("FARLAND_FRAMEMS") != NULL;
     int test_ep_done = 0; /* test aid FS2_TEST_EP=N: after 1.5 s in the episode chooser press Down N-1 times, then Enter */
     while (!g_quit) {
         SDL_Event e;
+        PROF_LAP(6);
         if (g_ninp) {
             int q = 0;
             input_pump(SDL_GetTicks() - t0, &q);
@@ -539,7 +619,7 @@ static void run_event(int game_no, int event_no, const char *label, int autoplay
                 else if (e.button.button == SDL_BUTTON_LEFT || e.button.button == SDL_BUTTON_RIGHT)
                     game_click(&g);
             } else if (e.type == SDL_MOUSEBUTTONUP && g.mode == 1) {
-                battle_mouse_up(&g, e.button.x, e.button.y, e.button.button);
+                battle_mouse_up(&g, e.button.x, e.button.y, e.button.button, tnow);
             } else if (e.type == SDL_MOUSEMOTION && g.mode == 1) {
                 battle_motion(&g, e.motion.x, e.motion.y);
             }
@@ -559,19 +639,68 @@ static void run_event(int game_no, int event_no, const char *label, int autoplay
         } else {
             game_update(&g, now);
         }
+        Uint32 fm_a = SDL_GetTicks();
+        PROF_LAP(0);
+        if (g_max_battles) { /* a battle was finished by game_update (mode 1 -> 0 with BS_DONE; battle hooks also leave mode 1 but not in BS_DONE) */
+            if (prev_mode == 1 && g.mode != 1 && g.battle.state == BS_DONE && ++nbattles >= g_max_battles) {
+                fprintf(stderr, "event %d: max-battles %d reached (%u ms)\n", event_no, nbattles, now - t0);
+                break;
+            }
+            prev_mode = g.mode;
+        }
         test_battle_driver(&g);
-        update_cursor(&g, now);
-        if (g_uilog_on)
-            uilog_reset();
-        game_draw(&g, scr, now);
-        g_opt_on = g_opt != NULL;
+        Uint32 fm_b = SDL_GetTicks();
+        if (farland_nodraw) {
+            /* soak mode: nothing is rendered.  The scene player is advanced by game_update (WAIT_SCENE); the palette fade
+             * (palfx_tick) and field_draw's weather / highlight state still run; everything else in game_draw is pure
+             * drawing (checked identical by tools/regress.py --verify-nodraw: every frame of the state trace). */
+            if (!g.scene) {
+                palfx_tick(now);
+                if (!g.blank && !g.picture && g.have_field)
+                    field_draw(&g.field, scr, now); /* returns after its state updates (weather palette flashes) */
+            }
+        } else {
+            update_cursor(&g, now);
+            if (g_uilog_on)
+                uilog_reset();
+            game_draw(&g, scr, now);
+            g_opt_on = g_opt != NULL;
+        }
+        Uint32 fm_c = SDL_GetTicks();
+        PROF_LAP(1);
         trace_frame(&g, now);
+        PROF_LAP(2);
         if (g_opt)
             options_draw(g_opt, scr, now);
         if (g_ninp)
             input_shots(now - t0, scr);
+        {   /* test aid FARLAND_FRAMEMS=1: frame time statistics (ms per frame, once a second) */
+            static Uint32 fm_t0, fm_n, fm_max, fm_last;
+            if (fm_on) {
+                Uint32 tn = SDL_GetTicks();
+                if (fm_last) {
+                    Uint32 d = tn - fm_last;
+                    fm_n++;
+                    if (d > fm_max)
+                        fm_max = d;
+                }
+                fm_last = tn;
+                if (tn - fm_t0 >= 1000) {
+                    fprintf(stderr, "frames %u in %u ms, max frame %u ms\n", fm_n, tn - fm_t0, fm_max);
+                    fm_t0 = tn;
+                    fm_n = fm_max = 0;
+                }
+            }
+        }
+        PROF_LAP(3);
+        Uint32 fm_d = SDL_GetTicks();
         video_present(g.scene ? 256 : g.brightness); /* scenes fade themselves */
+        Uint32 fm_e = SDL_GetTicks();
+        PROF_LAP(4);
         audio_update();
+        PROF_LAP(5);
+        if (fm_on && SDL_GetTicks() - fm_a > 60)
+            fprintf(stderr, "slow frame: update %u draw %u present %u audio %u (ms)\n", fm_b - fm_a, fm_c - fm_b, fm_e - fm_d, SDL_GetTicks() - fm_e);
         farland_clock_advance(FARLAND_TURBO_STEP_MS); /* turbo: one fixed frame per iteration */
         if (g_ctl) {
             int q = 0;
@@ -641,6 +770,12 @@ static void run_event(int game_no, int event_no, const char *label, int autoplay
             fprintf(stderr, "event %d: time limit at pc=%d wait=%d\n", event_no, g.pc, g.wait);
             break;
         }
+    }
+    if (g_prof) {
+        const char *nm[] = {"update+events", "draw", "trace", "overlay/shots", "present", "audio", "loop-head"};
+        double f = 1000.0 / (double)SDL_GetPerformanceFrequency();
+        for (int i = 0; i < 7; i++)
+            fprintf(stderr, "[prof] %-14s %9.1f ms\n", nm[i], g_prof_acc[i] * f);
     }
     game_shutdown(&g);
 }
@@ -776,6 +911,23 @@ int main(int argc, char **argv)
         }
         if (strcmp(argv[a], "--end-turn-once") == 0) {
             g_end_turn_once = 1;
+            SDL_setenv("FARLAND_NO_BANNER", "1", 1); /* the scripted key presses must not be eaten by the turn banner's modal wait */
+            continue;
+        }
+        if (strcmp(argv[a], "--nodraw") == 0 || strcmp(argv[a], "--headless-fast") == 0) {
+            farland_nodraw = 1;
+            continue;
+        }
+        if (strcmp(argv[a], "--ro-data") == 0) {
+            g_ro_data = 1;
+            continue;
+        }
+        if (strcmp(argv[a], "--max-battles") == 0 && a + 1 < argc) {
+            g_max_battles = atoi(argv[++a]);
+            continue;
+        }
+        if (strcmp(argv[a], "--prof") == 0) {
+            g_prof = 1;
             continue;
         }
         if (strcmp(argv[a], "--turbo") == 0) {
@@ -799,6 +951,7 @@ int main(int argc, char **argv)
         }
         if (strcmp(argv[a], "--end-turn") == 0) {
             g_endturn = 1;
+            SDL_setenv("FARLAND_NO_BANNER", "1", 1);
             continue;
         }
         if (strcmp(argv[a], "--save-at-start") == 0 && a + 1 < argc) {
@@ -873,6 +1026,8 @@ int main(int argc, char **argv)
         return 1;
     }
     save_set_root(game_dir);
+    if (g_ro_data && ro_data_setup() != 0)
+        return 1;
     save_set_fs2(game_no == 2);
     if (decode_game) {
         /* test: decode every event script, print instruction counts */

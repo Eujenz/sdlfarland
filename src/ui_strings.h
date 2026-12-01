@@ -21,7 +21,8 @@
 #define UI_FOUND "\xb5" "o" "\xb2" "{" "\xa4" "F" "\xa4" "\xb0" "\xbb" "\xf2" "\xa1" "I" /* 發現了什麼！ */
 #define UI_GOT_ITEM "\xb1" "o" "\xa8" "\xec" "\xa4" "F" /* 得到了 */
 #define UI_NO_UNIT "\xa8" "S" "\xa6" "\xb3" "\xa5" "i" "\xa6" "\xe6" "\xb0" "\xca" "\xaa" "\xba" "\xa8" "\xa4" "\xa6" "\xe2" /* 沒有可行動的角色 */
-#define UI_TURN_FMT "\xb2" "\xc4" "%" "d" "\xa6" "^" "\xa6" "X" /* 第%d回合 */
+#define UI_TURN_FMT "\xb2" "\xc4" " " "%" "d" " " "\xa6" "^" "\xa6" "X" /* 第 %d 回合 */
+#define UI_TURN_FMT2 "\xb2" "\xc4" " " "%" "d" "\xa6" "^" "\xa6" "X" /* 第 %d回合 */
 #define UI_NO_TARGET "\xa8" "S" "\xa6" "\xb3" "\xa5" "i" "\xa5" "H" "\xa7" "\xf0" "\xc0" "\xbb" "\xaa" "\xba" "\xb9" "\xef" "\xb6" "H" /* 沒有可以攻擊的對象 */
 #define UI_HP "H" "P" /* HP */
 #define UI_MP "M" "P" /* MP */

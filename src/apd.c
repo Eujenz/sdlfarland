@@ -103,7 +103,9 @@ static int parse_script(const ApdSrc *sc, const char *txt, int len, ApdOp *out, 
             }
         } else if (c == 'M') {
             int dx = 0, dy = 0;
-            sscanf(line + 1, "%d,%d", &dx, &dy);
+            /* battle sprites (CHAR_xxB) write "M,-32,16" with a leading comma: the move was parsed as 0,0 and the walk
+             * hopped from tile to tile instead of sliding (item 3) */
+            sscanf(line[1] == ',' ? line + 2 : line + 1, "%d,%d", &dx, &dy);
             if (n < cap)
                 out[n++] = (ApdOp){APD_OP_MOVE, (int16_t)dx, (int16_t)dy};
             *pending = 0;
