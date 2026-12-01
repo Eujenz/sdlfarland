@@ -9,13 +9,14 @@
 | 資源格式（SZDD、BMP、WAV、MIDI、FM2、APD、EVENT、STAGE、資料表） | 完成 |
 | 1 代劇情、戰鬥、系統（商店、角色一覽、存讀檔、標題、選項） | 完成；50 話全數驗證（`campaign-report.md`） |
 | 1 代戰鬥特效 | 完成；法術 29 變色、35 波紋照原版；法術 30 的 10 ms 震動不可見，未做 |
-| 2 代劇情、城鎮、存讀檔、右鍵選單與快捷鍵 | 完成；18 話全數驗證（`fs2-verify-report.md`） |
+| 2 代劇情、城鎮、存讀檔與商店對話框、職員名單、右鍵選單與快捷鍵 | 完成；18 話全數驗證（`fs2-verify-report.md`） |
 | 2 代劇本 SYS 子指令 | 完成；調色盤依原版索引範圍漸變 |
 | 音樂 | Windows：winmm（MIDI、CD）；其他平台：SDL2_mixer |
 | 打包 | `tools/package.ps1` → `dist/farland/` 與 `dist/farland-win64-<日期>.zip`（Windows，只含引擎與必要 DLL，不含遊戲資料）；解壓後在不含 MSYS2 的 PATH 下實測可啟動 FS1／FS2 |
-| 自動回歸 | `tools/regress.py`：1 代 50 話＋2 代 18 話共 68 個起始事件 68/68 通過；系統畫面流程測試（`tools/uiflow`）177 通過／0 失敗 |
-| 原版交叉驗證 | V1–V12 已執行（結果見下表與 `docs/verify/`）；剩餘差異列於下方「剩餘工作」 |
+| 自動回歸 | `tools/regress.py --full`：1 代 50 話＋2 代 18 話共 68 個起始事件 68/68 通過，約 30 秒（原 66 分鐘）；系統畫面流程測試（`tools/uiflow`）177 通過／0 失敗 |
+| 原版交叉驗證 | V1–V12 已執行（結果見下表與 `docs/verify/`）；擁有者回報的 2 代存檔欄位 2 錯誤已修（`docs/verify/v12-owner-slot2.md`）；剩餘差異列於下方「剩餘工作」 |
 | 測試工具 | 規則測試（3555 項）、`--autoplay --autobattle`、`--turbo` 加速（固定 16 ms 步進，結果與即時一致） |
+| 程式碼規模 | 追蹤的文字檔 42,964 行（原 60,767）：src 25,315、tools 10,734、tests 791、docs 5,925 |
 
 ## 里程碑
 
@@ -32,9 +33,8 @@
 1. **擁有者人工驗證**：`manual_verify/驗證清單_精簡.md`（34 項，只剩外觀、時間感、游標形狀、滑鼠懸停、指標跳動、動畫、1 代商店與 2 代城鎮），原版與重構版並排比對；回報的差異再修正。
 2. **Linux/macOS 與 CI（依擁有者指示留到最後）**：CI 設定暫放 `tools/ci/build.yml.disabled`；程式碼已可攜但沒有實機建置驗證，SDL2_mixer 是否真的出聲未實聽。
 3. **2 代有目標的法術**：與原版的逐項比對未完成（原版驅動不到目標選擇），見 `docs/verify/v3-v5-battle.md` 9。
-4. **2 代片尾 STAFF_ROLL 23..31 / 33 的圖片**、2 代存檔／商店對話框的原版擷取，見 `docs/verify/v6-v11.md`。
-5. **授權**：倉庫尚無 LICENSE 檔；公開發行前由擁有者決定引擎程式碼的授權（目前 `LICENSE-NOTE.txt` 註明未指定）。
-6. 已知且不處理：法術 30 的 10 ms 震動不可見；自動戰鬥（測試工具）不購物，2 代第 3 話單人戰與少數戰鬥打不贏屬測試工具弱點，原版可贏（`docs/verify/v2-scripted-defeats.md`、`fs2-losses.md`）。
+4. **授權**：由擁有者決定（GPLv3／MIT／不指定）；倉庫尚無 LICENSE 檔（目前 `LICENSE-NOTE.txt` 註明未指定）。
+5. 已知且不處理：法術 30 的 10 ms 震動不可見；自動戰鬥（測試工具）不購物，2 代第 3 話單人戰與少數戰鬥打不贏屬測試工具弱點，原版可贏（`docs/verify/v2-scripted-defeats.md`、`fs2-losses.md`）。
 
 ## 原版交叉驗證清單（2026-12-01 起）
 
