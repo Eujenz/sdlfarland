@@ -17,6 +17,35 @@
 #endif
 
 static char g_root[1024];
+static char g_save_overlay[1024]; /* "" = none; else directory that stands in for <root>/SAVE */
+
+int res_set_save_overlay(const char *dir)
+{
+    size_t n = dir ? strlen(dir) : 0;
+    if (n == 0 || n >= sizeof(g_save_overlay) - 2)
+        return -1;
+    memcpy(g_save_overlay, dir, n + 1);
+    while (n > 1 && (g_save_overlay[n - 1] == '/' || g_save_overlay[n - 1] == '\\'))
+        g_save_overlay[--n] = '\0';
+    return 0;
+}
+
+int res_path_in_data(const char *path)
+{
+    size_t n = strlen(g_root);
+    if (n == 0 || strlen(path) < n)
+        return 0;
+    for (size_t i = 0; i < n; i++) {
+        char a = path[i], b = g_root[i];
+        if (a == '\\') a = '/';
+        if (b == '\\') b = '/';
+        if (a >= 'A' && a <= 'Z') a += 32;
+        if (b >= 'A' && b <= 'Z') b += 32;
+        if (a != b)
+            return 0;
+    }
+    return 1;
+}
 
 int res_init(const char *game_dir)
 {
@@ -79,6 +108,11 @@ uint8_t *res_szdd_decompress(const uint8_t *in, size_t in_size, size_t *out_size
  * case-sensitive filesystems; the original data uses upper-case 8.3 names). */
 int res_resolve(const char *relpath, char *out, size_t out_cap)
 {
+    if (g_save_overlay[0] && (strncmp(relpath, "SAVE", 4) == 0) && (relpath[4] == '\0' || relpath[4] == '/')) {
+        /* read-only data mode: SAVE/* lives in the per-run overlay directory */
+        int n = snprintf(out, out_cap, "%s%s", g_save_overlay, relpath + 4);
+        return (n > 0 && (size_t)n < out_cap) ? 0 : -1;
+    }
 #ifdef _WIN32
     int n = snprintf(out, out_cap, "%s%s", g_root, relpath);
     return (n > 0 && (size_t)n < out_cap) ? 0 : -1;

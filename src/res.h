@@ -19,6 +19,12 @@ uint8_t *res_load(const char *relpath, size_t *out_size);
  * case-insensitively (missing components keep the spelling given). 0 on success. */
 int res_resolve(const char *relpath, char *out, size_t out_cap);
 
+/* Read-only data mode (test soaks, --ro-data): the data dir is never written.  Every path under "SAVE" (SAVE/SAVE30.DAT ...)
+ * resolves inside `dir` instead, which the caller has seeded with a copy of the data dir's SAVE files.  Returns 0 on success. */
+int res_set_save_overlay(const char *dir);
+/* 1 if `path` lies inside the game data root (used to assert that a read-only run never writes there). */
+int res_path_in_data(const char *path);
+
 /* Decompress an SZDD buffer. Returns malloc'd buffer or NULL. */
 uint8_t *res_szdd_decompress(const uint8_t *in, size_t in_size, size_t *out_size);
 

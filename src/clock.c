@@ -4,6 +4,7 @@
 #undef SDL_GetTicks
 
 int farland_turbo;
+int farland_nodraw;
 static Uint32 g_virt;
 
 void farland_turbo_init(int flag)
