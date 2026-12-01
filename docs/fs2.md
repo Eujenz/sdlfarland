@@ -24,6 +24,8 @@ Shapes: `I` int, `U` unit id (int), `S` NUL string. Reading the real grammar par
 byte except event98** with 0 boundary mismatches (`tools/re` style check; 1535 SYS commands: counts in the last column).
 `src/fs2.c: fs2_sys_shape()` holds the table.
 
+**Op 0x21 RELOAD_SPRITE `U` in FS2 (0x411390)** differs from FS1: when the unit id is unknown it *creates* a script record (race 7, mode word 1, exp -100) and gives it the last loaded row (0x466314 = the row of the last SET_VARIANT / op 13), then makes a fresh instance without animation (FS1 skips the op). EVENT00 uses it for the smoke / sword effect unit 100 (`SET_VARIANT 2 "c"; 21 100; TELEPORT 100 11 21; ... ANIM 100 "f.smoke"`: the `F.SMOKE` / `F.SWORD` anims live in Karen's `CHAR_01C`). Port: `OP_RELOAD_SPRITE` spawns a script sprite with `Game.last_sprite` (the FS2 commit after cac83ec).
+
 | n | args | handler | behaviour | uses |
 |---|---|---|---|---|
 | 1 | - | 41329b | free every unit of kind 1 (script sprites); precedes `CLEAR_SCENE` | 71 |
@@ -51,7 +53,7 @@ byte except event98** with 0 boundary mismatches (`tools/re` style check; 1535 S
 | 23 | I | 413caa | `[0x46f1a4] := I` (flag) | 10 |
 | 24 | I | 413cc1 | screen filled with entry 0x10 (SetRect 640x480 + 0x408fd3, flip), then 0x408df0(NULL, 0x10, 0x10, speed I): only the UI palette comes back | 41 |
 | 25 | I | 413d1f | 0x20..0xd0 R x1.2 (clamped), G / B x0.8 from the master, 0x10..0x20 and 0xd0..0xf0 rewritten from the master (one 0x408df0 call over 0x10..0xf0, speed I) | 1 |
-| 26 | U S | 413e23 | play named animation S on unit (0x418f82/0x419377); observed in the original: unit 2 `f.event04` in EVENT00 is h-flipped (flip 1, other screen position) although the SYS has no flip argument (the port plays it unflipped): **open** | 1 |
+| 26 | U S | 413e23 | play named animation S on unit (0x418f82/0x419377); the effect engine takes the unit's facing (+6) from 0x419222: facing 1 / 2 draw the anim mirrored (Karen in EVENT00 has facing 1: `F.EVENT04`, flip 1) and the unit's own instance does not move by the anim's M steps (traced: sx / sy stay (352,240) for the whole anim); port: `APD_HFLIP` by facing + `APD_STILL`. Fixed in the FS2 commit after cac83ec | 1 |
 | 27 | - | 413e8c | `timeGetTime` stamp 0x465e90 | 2 |
 | 28 | I | 413e9c | wait until stamp + I s (the instruction re-runs until then) | 10 |
 | 29 | I I | 413ee8 | **0x44602e(0xd0, 0x20, pct b, speed a)**: generic-unit palette 0xd0..0xf0 (`SYS 29 0 100` reset, `29 16 60` dim) | 4 |

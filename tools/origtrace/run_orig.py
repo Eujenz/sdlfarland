@@ -90,7 +90,7 @@ class Driver:
         key = (s['mode_raw'], s.get('pc'), s['ui'], s['turn'], s['ev'], s.get('say'))
         if key != getattr(self, 'stall_key', None):
             self.stall_key, self.stall_t = key, t
-        elif t - self.stall_t > 150:
+        elif t - self.stall_t > float(os.environ.get("ORIG_STALL", "150")):
             print('STALL: no state change for 150 s at mode %s ev %s pc %s' % (s['mode_raw'], s['ev'], s.get('pc')),
                   file=sys.stderr)
             return False

@@ -1017,7 +1017,11 @@ static void run(Game *g, Uint32 now)
         case OP_RELOAD_SPRITE: { /* 0x21 U (0x40cf22): the unit takes the last loaded row (0x4542f8, set by SET_VARIANT / op 13)
                                   * and gets a fresh instance without an animation, like SET_VARIANT (EVENT10 `21 91; 21 99`) */
             Unit *u = unit_of(g, a[0]);
-            if (u && u->is_char && g->last_sprite[0]) {
+            /* FS2 0x411390: an unknown unit id is created first (race 7 / mode 1 script record: EVENT00 `21 100`
+             * makes the F.SMOKE / F.SWORD effect unit with Karen's CHAR_01C row); FS1 skips the op */
+            if (!u && g->game == 2 && g->have_field && g->last_sprite[0])
+                u = field_spawn(f, g->last_sprite, a[0], 0, 0);
+            if (u && (u->is_char || u->race == 68) && g->last_sprite[0]) {
                 Apd *ap = apd_get(g->last_sprite);
                 if (ap) {
                     u->apd = ap;

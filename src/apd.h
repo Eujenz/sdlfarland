@@ -93,6 +93,7 @@ void apd_draw_pattern_lvl(const Apd *a, int p, SDL_Surface *dst, int x, int y, i
 #define APD_RUN 0x01
 #define APD_LOOP 0x02
 #define APD_HFLIP 0x10
+#define APD_STILL 0x80 /* ignore the anim's M (move) steps: FS2 SYS 26 effect anims stay on the unit's tile */
 #define APD_KEEP_OFFSET 0x40
 
 typedef struct {
