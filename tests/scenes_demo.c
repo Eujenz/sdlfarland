@@ -3,6 +3,7 @@
  * Run: timeout 120 out/scenes_demo.exe [GAME_DIR] [n ...] [-d]
  *   GAME_DIR default ../extracted/TGL/FS (a first argument that is not a number); n default 0..11
  *   -d : dense mode, 24 frames per scene instead of 12.
+ *   -s<ms> : write every frame at that spacing instead of the evenly spaced ones
  *   -t<ms> : (repeatable) also write a frame at exactly <ms>, e.g. -t139500
  * For every scene n it first finds the finish time (stepping scene_draw), then writes
  * out/scene_<n>_<ms>.bmp at evenly spaced timestamps (plus two early frames) and prints the duration. */
@@ -17,15 +18,55 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* out/scene_<n>_<ms>.bmp (built by hand: the SDL-wrapped snprintf of this toolchain truncates the name) */
+static void mkpath(char *p, int n, Uint32 ms)
+{
+    char a[16], b[16];
+    int i = 0, j = 0;
+    unsigned v;
+    v = (unsigned)n;
+    do { a[i++] = (char)('0' + v % 10); v /= 10; } while (v);
+    v = ms;
+    do { b[j++] = (char)('0' + v % 10); v /= 10; } while (v);
+    strcpy(p, "out/scene_");
+    p += strlen(p);
+    while (i) *p++ = a[--i];
+    *p++ = 0x5f;
+    while (j) *p++ = b[--j];
+    strcpy(p, ".bmp");
+}
+
+/* 24-bit BMP of an ARGB surface (the SDL_SaveBMP of the sdl2-compat layer mangles / empties files in this toolchain) */
+static void save_bmp(SDL_Surface *su, const char *path)
+{
+    FILE *fo = fopen(path, "wb");
+    int w = su->w, h = su->h, y, x, stride = (w * 3 + 3) & ~3;
+    unsigned char hd[54] = {'B', 'M'}, *row = (unsigned char *)calloc(1, (size_t)stride);
+    unsigned long sz = 54ul + (unsigned long)stride * (unsigned long)h;
+    if (!fo || !row) { if (fo) fclose(fo); free(row); return; }
+    hd[2] = (unsigned char)sz; hd[3] = (unsigned char)(sz >> 8); hd[4] = (unsigned char)(sz >> 16); hd[5] = (unsigned char)(sz >> 24);
+    hd[10] = 54; hd[14] = 40; hd[18] = (unsigned char)w; hd[19] = (unsigned char)(w >> 8); hd[22] = (unsigned char)h; hd[23] = (unsigned char)(h >> 8);
+    hd[26] = 1; hd[28] = 24;
+    fwrite(hd, 1, 54, fo);
+    for (y = h - 1; y >= 0; y--) {
+        const Uint32 *sp = (const Uint32 *)((const Uint8 *)su->pixels + (size_t)y * su->pitch);
+        for (x = 0; x < w; x++) { row[x * 3] = (unsigned char)sp[x]; row[x * 3 + 1] = (unsigned char)(sp[x] >> 8); row[x * 3 + 2] = (unsigned char)(sp[x] >> 16); }
+        fwrite(row, 1, (size_t)stride, fo);
+    }
+    fclose(fo);
+    free(row);
+}
+
 int main(int argc, char **argv)
 {
     const char *game = "../extracted/TGL/FS";
-    int list[12], nl = 0, dense = 0, i, k, nx = 0;
+    int list[12], nl = 0, dense = 0, i, k, nx = 0, step = 0;
     Uint32 extra[16];
     SDL_Surface *scr;
 
     for (i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "-d")) dense = 1;
+        else if (!strncmp(argv[i], "-s", 2)) step = atoi(argv[i] + 2);
         else if (!strncmp(argv[i], "-t", 2) && nx < 16) extra[nx++] = (Uint32)atoi(argv[i] + 2);
         else if (isdigit((unsigned char)argv[i][0]) && nl < 12) list[nl++] = atoi(argv[i]);
         else game = argv[i];
@@ -50,6 +91,17 @@ int main(int argc, char **argv)
             if (scene_draw(s, NULL, t)) { dur = t; break; }
         printf("n=%d finishes at ~%u ms\n", n, (unsigned)dur);
         scene_free(s);
+        if (step > 0) { /* -s<ms>: every frame at <ms> spacing (scene 0 .. its end) */
+            s = scene_open(n);
+            for (t = 0; t <= dur; t += (Uint32)step) {
+                char path[128];
+                scene_draw(s, scr, t);
+                mkpath(path, n, t);
+                save_bmp(scr, path);
+            }
+            scene_free(s);
+            continue;
+        }
         for (f = 0; f < nframes + 2 + nx; f++) {
             char path[128];
             Uint32 at;
@@ -64,8 +116,8 @@ int main(int argc, char **argv)
             else at = extra[f - nframes - 2];
             at -= at % 100;
             scene_draw(s, scr, at);
-            snprintf(path, sizeof path, "out/scene_%d_%u.bmp", n, (unsigned)at);
-            SDL_SaveBMP(scr, path);
+            mkpath(path, n, at);
+            save_bmp(scr, path);
         }
         scene_free(s);
     }

@@ -111,6 +111,13 @@ struct Scene {
     int fs2end;
     SDL_Surface *f2pic[12];    /* VED00A..C, VED01A..I as ARGB */
 
+    /* FS2 STAFF_ROLL 23..31 / 33 (groups 3..11 / 13 of FS2.EXE, pictures listed in DATA/VSLLST.DAT) */
+    int f2g;                   /* group = n - 20, 0 when not one of them */
+    int snd_done;              /* bit per one-shot wave already played */
+    struct { char name[16]; SDL_Surface *s; } f2c[48];
+    struct { char name[16]; SDL_Surface *s; } f2r[4];   /* 8-bit originals (palette cycling) */
+    SDL_Surface *f2star;       /* STAR.BMP as ARGB (8 cells of 16 x 16) */
+
     /* misc per-handler flags */
     int flag_a, flag_b;
 
@@ -1446,12 +1453,403 @@ static int f2end_draw(Scene *s, SDL_Surface *dst, Uint32 el)
     return s->done;
 }
 
+/* ------------------------------------------------------------------------------------------------------ */
+/* FS2 STAFF_ROLL 23..31 / 33: groups 3..11 / 13 of FS2.EXE (handlers 0x4539f8 .. 0x454aae, 0x455474).      */
+/* Same layer engine as FS1 (FS2 0x4482cb = layer rect + picture window, 0x448b60 = layer motion, 0x44981c / */
+/* 0x4498d4 = sprite from a picture list / a sprite sheet, 0x447b13 = fade, 0x44e317 = "ms since the scene     */
+/* engine init" (0x44f86c resets it at every STAFF_ROLL); each handler is a short state machine, replayed here  */
+/* as a closed-form function of the elapsed time.  Overlay pictures use colour key 249.  Layer order: 0x44851b. */
+/* ------------------------------------------------------------------------------------------------------ */
+
+static SDL_Surface *f2g_pic(Scene *s, const char *name)
+{
+    int i;
+    for (i = 0; i < 48 && s->f2c[i].name[0]; i++)
+        if (!strcmp(s->f2c[i].name, name)) return s->f2c[i].s;
+    if (i >= 48) return NULL;
+    {
+        char path[48];
+        SDL_Surface *raw;
+        snprintf(path, sizeof path, "BMP/%s.BMP", name);
+        raw = video_load_bmp(path);
+        snprintf(s->f2c[i].name, sizeof s->f2c[i].name, "%s", name);
+        if (raw) {
+            s->f2c[i].s = video_to_argb(raw, KEY_F9);
+            SDL_FreeSurface(raw);
+            if (s->f2c[i].s) SDL_SetSurfaceBlendMode(s->f2c[i].s, SDL_BLENDMODE_BLEND);
+        }
+        return s->f2c[i].s;
+    }
+}
+
+/* layer rect (lx,ly,lw,lh) showing the picture from source pixel (sx,sy) at the rect origin (0x4482cb / 0x448b60) */
+static void f2g_layer(SDL_Surface *dst, SDL_Surface *p, int lx, int ly, int lw, int lh, int sx, int sy)
+{
+    SDL_Rect clip, dr;
+    if (!p) return;
+    clip.x = lx; clip.y = ly; clip.w = lw; clip.h = lh;
+    dr.x = lx - sx; dr.y = ly - sy; dr.w = p->w; dr.h = p->h;
+    SDL_SetClipRect(dst, &clip);
+    SDL_BlitSurface(p, NULL, dst, &dr);
+    SDL_SetClipRect(dst, NULL);
+}
+
+/* tile (w x h) number k of a sprite sheet (row-major, 0x4498d4) at screen (x,y) */
+static void f2g_tile(SDL_Surface *dst, SDL_Surface *p, int k, int w, int h, int x, int y)
+{
+    SDL_Rect sr, dr;
+    int cols;
+    if (!p || w <= 0 || h <= 0) return;
+    cols = (p->w + w - 1) / w;
+    sr.x = (k % cols) * w; sr.y = (k / cols) * h; sr.w = w; sr.h = h;
+    dr.x = x; dr.y = y; dr.w = w; dr.h = h;
+    SDL_BlitSurface(p, &sr, dst, &dr);
+}
+
+/* frame index of a sprite that started at t0 (-1 = not started); loops 0 = forever.  *done = finished (last frame stays) */
+static int f2g_spr(int el, int t0, int frames, int delay, int loops, int *done)
+{
+    int k;
+    if (done) *done = 0;
+    if (t0 < 0 || el < t0) return -1;
+    k = (el - t0) / delay;
+    if (loops > 0 && k >= frames * loops) {
+        if (done) *done = 1;
+        return frames - 1;
+    }
+    return k % frames;
+}
+
+static void f2g_dim(SDL_Surface *dst, int lvl) /* brightness lvl 0..256 */
+{
+    int x, y;
+    if (lvl >= 256) return;
+    if (lvl < 0) lvl = 0;
+    for (y = 0; y < dst->h; y++) {
+        Uint32 *p = (Uint32 *)((Uint8 *)dst->pixels + (size_t)y * dst->pitch);
+        for (x = 0; x < dst->w; x++) {
+            Uint32 v = p[x];
+            p[x] = 0xFF000000u | ((((v >> 16) & 255) * lvl >> 8) << 16) | ((((v >> 8) & 255) * lvl >> 8) << 8) | ((v & 255) * lvl >> 8);
+        }
+    }
+}
+
+static int f2g_in(int el, int v) { return v <= 0 || el >= 128 * v ? 256 : (int)((long long)el * 256 / (128 * v)); }
+static int f2g_out(int el, int t0, int v) { return el <= t0 ? 256 : (el - t0 >= 128 * v ? 0 : 256 - (int)((long long)(el - t0) * 256 / (128 * v))); }
+static int imin(int a, int b) { return a < b ? a : b; }
+static int imax(int a, int b) { return a > b ? a : b; }
+
+static void f2g_sfx(Scene *s, int bit, const char *rel)
+{
+    if (s->snd_done & bit) return;
+    s->snd_done |= bit;
+    if (s->audio_on) audio_play_sfx(rel);
+}
+
+
+/* the 8-bit picture itself (palette cycling, FS2 0x447fed: entries first .. first+count-1 rotate) */
+static SDL_Surface *f2g_raw(Scene *s, const char *name)
+{
+    int i;
+    for (i = 0; i < 4 && s->f2r[i].name[0]; i++)
+        if (!strcmp(s->f2r[i].name, name)) return s->f2r[i].s;
+    if (i >= 4) return NULL;
+    {
+        char path[48];
+        snprintf(path, sizeof path, "BMP/%s.BMP", name);
+        snprintf(s->f2r[i].name, sizeof s->f2r[i].name, "%s", name);
+        s->f2r[i].s = video_load_bmp(path);
+        return s->f2r[i].s;
+    }
+}
+
+/* the picture shown with its palette entries [first, first+count) rotated down by `shift` (entry i takes the colour of i + shift) */
+static void f2g_cycle(Scene *s, SDL_Surface *dst, const char *name, int first, int count, int shift)
+{
+    SDL_Surface *raw = f2g_raw(s, name);
+    SDL_Color orig[256], cur[256];
+    int i;
+    if (!raw || !raw->format->palette || count <= 0) return;
+    memcpy(orig, raw->format->palette->colors, sizeof orig);
+    memcpy(cur, orig, sizeof cur);
+    for (i = 0; i < count; i++) cur[first + i] = orig[first + (i + shift) % count];
+    SDL_SetColorKey(raw, SDL_FALSE, 0);
+    SDL_SetSurfaceBlendMode(raw, SDL_BLENDMODE_NONE);
+    SDL_SetPaletteColors(raw->format->palette, cur, 0, 256);
+    SDL_BlitSurface(raw, NULL, dst, NULL);
+    SDL_SetPaletteColors(raw->format->palette, orig, 0, 256);
+}
+
+static unsigned f2g_hash(unsigned a, unsigned b)
+{
+    unsigned h = a * 2654435761u ^ (b + 0x9e3779b9u) * 2246822519u;
+    h ^= h >> 15; h *= 2246822519u; h ^= h >> 13;
+    return h;
+}
+
+/* FS2 0x44efd1 / 0x44f04e / 0x44ed8b: 80 stars of STAR.BMP in perspective, z += 20 every 20 ms, respawned at z > 400 (z -= 300) */
+static void f2g_stars(Scene *s, SDL_Surface *dst, int el)
+{
+    int i;
+    if (!s->f2star) {
+        SDL_Surface *raw = video_load_bmp("BMP/STAR.BMP");
+        if (raw) {
+            s->f2star = video_to_argb(raw, raw->format->palette ? ((Uint8 *)raw->pixels)[0] : -1);
+            SDL_FreeSurface(raw);
+            if (s->f2star) SDL_SetSurfaceBlendMode(s->f2star, SDL_BLENDMODE_BLEND);
+        }
+    }
+    if (!s->f2star) return;
+    for (i = 0; i < 80; i++) {
+        int z0 = (int)(f2g_hash((unsigned)i, 3) % 300u), z = z0 + 20 * (el / 20), cyc = 0, sx, sy, x, y, f;
+        unsigned hx, hy;
+        SDL_Rect src, dr;
+        if (z > 400) {
+            cyc = 1 + (z - 401) / 300;
+            z = 100 + (z - 101) % 300 + 1;
+        }
+        hx = f2g_hash((unsigned)i, 10u + (unsigned)cyc);
+        hy = f2g_hash((unsigned)i, 5000u + (unsigned)cyc);
+        if (!cyc) { sx = (int)(hx % 0x500u) - 0x280; sy = (int)(hy % 0x3c0u) - 0x1e0; }
+        else { sx = (int)(hx % 0x780u) - 0x3c0; sy = (int)(hy % 0x5a0u) - 0x2d0; }
+        x = sx * 100 / (z + 100) + 320;
+        y = sy * 100 / (z + 100) + 240;
+        f = (z - 100) / 25;
+        if (f > 7) f = 7;
+        if (f < 0) f = 0;
+        if (x < 0 || y < 0 || x > 640 || y > 480) continue;
+        src.x = (7 - f) * 16; src.y = 0; src.w = 16; src.h = 16;
+        dr.x = x - 8; dr.y = y - 8; dr.w = 16; dr.h = 16;
+        SDL_BlitSurface(s->f2star, &src, dst, &dr);
+    }
+}
+
+static void f2g_to_white(SDL_Surface *dst, int w) /* blend towards white, w 0..256 */
+{
+    int x, y;
+    if (w <= 0) return;
+    for (y = 0; y < dst->h; y++) {
+        Uint32 *p = (Uint32 *)((Uint8 *)dst->pixels + (size_t)y * dst->pitch);
+        for (x = 0; x < dst->w; x++) {
+            Uint32 v = p[x];
+            int r = (int)((v >> 16) & 255), g = (int)((v >> 8) & 255), b = (int)(v & 255);
+            r += (255 - r) * w >> 8; g += (255 - g) * w >> 8; b += (255 - b) * w >> 8;
+            p[x] = 0xFF000000u | ((Uint32)r << 16) | ((Uint32)g << 8) | (Uint32)b;
+        }
+    }
+}
+
+/* n = 33 (group 13, state machine 0x455474): six sub-scenes on the engine timer E (ms since STAFF_ROLL), each ending at
+ * 10 / 23 / 29 / 45 / 53 / 60 s with a 256 ms fade to black (0x447b13(2, 2)) and starting with a fade-in (S0: 8, others 2):
+ *  S0 stars only; S1 / S4 the V05 collage (V05A hero, V05B girls + thief, V05E fairy, V05D wings) drifting upwards for 15 s;
+ *  S2 / S5 V08A seen through the keyed V08B (eye with a tear); S3 white glow by palette cycling of V02B / V02A (4 s each), then the
+ *  boy V02C / V02D (frames from E = 40 s, 50 ms); the end: wave MAGIC20 and 16-speed fades to white and to black. */
+static int f2g_g13(Scene *s, SDL_Surface *dst, int el)
+{
+    static const int T[6] = {10000, 23000, 29000, 45000, 53000, 60000};
+    int end = T[5] + 2 * 2048, sub = 0, lvl, st, u, k;
+    for (k = 0; k < 5; k++)
+        if (el >= T[k] + 256) sub = k + 1;
+    st = sub == 0 ? 0 : T[sub - 1] + 256;      /* sub-scene start */
+    u = el - st;
+    if (el >= T[5]) {                          /* the end: last frame of S5, wave, fades */
+        f2g_sfx(s, 1, "WAVE/MAGIC20.WAV");
+        u = T[5] - (T[4] + 256);
+    }
+    lvl = imin(f2g_in(u, sub == 0 ? 8 : 2), f2g_out(el, T[sub], 2));
+    if (!dst) return end;
+    SDL_FillRect(dst, NULL, 0xFF000000u);
+    switch (sub) {
+    case 0:
+        f2g_stars(s, dst, el);
+        break;
+    case 1:
+    case 4: {
+        int t = u > 15000 ? 15000 : u;
+        f2g_layer(dst, f2g_pic(s, "V05D"), 200, -20 - 40 * t / 15000, 224, 296, 0, 0);
+        f2g_layer(dst, f2g_pic(s, "V05E"), 400, 0 - 60 * t / 15000, 250, 296, 0, 0);
+        f2g_layer(dst, f2g_pic(s, "V05B"), 0, 40 - 80 * t / 15000, 640, 547, 0, 0);
+        f2g_layer(dst, f2g_pic(s, "V05A"), 0, 100 - 150 * t / 15000, 640, 536, 0, 0);
+        break;
+    }
+    case 2:
+    case 5:
+        f2g_layer(dst, f2g_pic(s, "V08A"), 176, 104, 328, 232, 0, 0);
+        f2g_layer(dst, f2g_pic(s, "V08B"), 0, 0, 640, 480, 0, 0);
+        break;
+    case 3: {
+        const int c1 = 256, c2 = 256 + 8000;               /* glow cycles: 0.256 .. 4.256 s and .. 8.256 s of the sub-scene */
+        if (u < c1) f2g_cycle(s, dst, "V02B", 0x20, 0xb4, 0);
+        else if (u < c1 + 4000) f2g_cycle(s, dst, "V02B", 0x20, 0xb4, 0xb4 * (u - c1) / 4000);
+        else if (u < c2) f2g_cycle(s, dst, "V02A", 0x21, 0x96, 0x96 * (u - c1 - 4000) / 4000);
+        if (u < c2) f2g_stars(s, dst, el);
+        else {
+            char nm[16];
+            int frame = el < 40000 ? 0 : (el - 40000) / 50 > 11 ? 11 : (el - 40000) / 50;
+            int ru = u - c2;                               /* layer 4 reveal over 1 s (0x448876) */
+            SDL_Surface *boy;
+            snprintf(nm, sizeof nm, "V02C%02d", frame);
+            f2g_layer(dst, f2g_pic(s, nm), 128, 0, 384, 480, 0, 0);
+            f2g_stars(s, dst, el);
+            snprintf(nm, sizeof nm, "V02D%02d", frame);
+            boy = f2g_pic(s, nm);
+            if (boy) {
+                SDL_Rect clip;
+                clip.x = 160; clip.y = 32; clip.w = 320; clip.h = ru >= 1000 ? 448 : 448 * ru / 1000;
+                SDL_SetClipRect(dst, &clip);
+                f2g_layer(dst, boy, 160, 32, 320, 448, 0, 0);
+                SDL_SetClipRect(dst, NULL);
+            }
+        }
+        break;
+    }
+    }
+    if (el >= T[5]) {                                      /* 16-speed fade to white, then to black */
+        int a = el - T[5];
+        f2g_to_white(dst, a >= 2048 ? 256 : a * 256 / 2048);
+        if (a >= 2048) f2g_dim(dst, f2g_out(a, 2048, 16));
+        return end;
+    }
+    f2g_dim(dst, lvl);
+    return end;
+}
+
+/* draws frame `el` into dst (NULL: only the one-shot waves) and returns the scene end time (ms) */
+static int f2g_run(Scene *s, SDL_Surface *dst, int el)
+{
+    int end = 0, lvl = 256, done, k;
+    if (s->f2g == 13) return f2g_g13(s, dst, el);
+    if (dst) SDL_FillRect(dst, NULL, 0xFF000000u);
+    switch (s->f2g) {
+    case 3: { /* n = 23: rocket (V03B sheet 5x2 of 80x176 at (288,160), 200 ms), burst (V03C00..04 full screen, 200 ms), 1.5 s, fade 16 */
+        int T1 = 1024, T2 = T1 + 2000, T3 = T2 + 1000, T4 = T3 + 1500;
+        end = T4 + 2048;
+        lvl = imin(f2g_in(el, 8), f2g_out(el, T4, 16));
+        if (el >= T1) f2g_sfx(s, 1, "WAVE/ROCKET1.WAV");
+        if (el >= T2) f2g_sfx(s, 2, "WAVE/ROCKET2.WAV");
+        if (dst) {
+            if (el < T2) {
+                f2g_layer(dst, f2g_pic(s, "V03A"), 0, 0, 640, 480, 0, 0);
+                k = f2g_spr(el, T1, 10, 200, 1, &done);
+                if (k >= 0) f2g_tile(dst, f2g_pic(s, "V03B"), k, 80, 176, 288, 160);
+            } else {
+                char nm[16];
+                k = f2g_spr(el, T2, 5, 200, 1, &done);
+                snprintf(nm, sizeof nm, "V03C%02d", k < 0 ? 0 : k);
+                f2g_layer(dst, f2g_pic(s, nm), 0, 0, 640, 480, 0, 0);
+            }
+        }
+        break;
+    }
+    case 4: { /* n = 24: V04A, V04B (448x464, colour key) drifting from (416,16) by (-640,+128) per 15 s; 10 s, fade 8 */
+        int T4 = 10000;
+        end = T4 + 1024;
+        lvl = imin(f2g_in(el, 8), f2g_out(el, T4, 8));
+        if (dst) {
+            int ex = el > 15000 ? 15000 : el;
+            f2g_layer(dst, f2g_pic(s, "V04A"), 0, 0, 640, 480, 0, 0);
+            f2g_layer(dst, f2g_pic(s, "V04B"), 416 - 640 * ex / 15000, 16 + 128 * ex / 15000, 448, 464, 0, 0);
+        }
+        break;
+    }
+    case 6: { /* n = 26: V01A; at 2 s V01B burst (sheet 7x2 of 144x176 at (336,48), 100 ms); small figure (V06C/V06D/V06E 80x112 at (144,224)) */
+        int T1 = 2000, T2 = T1 + 1400, T3 = T2 + 150;
+        end = imax(T3 + 17, 6000);
+        lvl = f2g_in(el, 3);
+        if (el >= T1) f2g_sfx(s, 1, "WAVE/BURST.WAV");
+        if (dst) {
+            f2g_layer(dst, f2g_pic(s, "V01A"), 0, 0, 640, 480, 0, 0);
+            k = f2g_spr(el, T1, 14, 100, 1, &done);
+            if (k >= 0) f2g_tile(dst, f2g_pic(s, "V01B"), k, 144, 176, 336, 48);
+            if (el < T2) f2g_tile(dst, f2g_pic(s, "V06C"), (el / 150) % 3, 80, 112, 144, 224);
+            else if (el < T3) f2g_tile(dst, f2g_pic(s, "V06D"), 0, 80, 112, 144, 224);
+            else f2g_tile(dst, f2g_pic(s, "V06E"), ((el - T3) / 150) % 3, 80, 112, 144, 224);
+        }
+        break;
+    }
+    case 7: { /* n = 27: V07B00..06 full screen, 150 ms each, once; ends when the BGM timer passed 3 s */
+        end = imax(7 * 150, 3000);
+        if (dst) {
+            char nm[16];
+            k = f2g_spr(el, 0, 7, 150, 1, &done);
+            snprintf(nm, sizeof nm, "V07B%02d", k < 0 ? 0 : k);
+            f2g_layer(dst, f2g_pic(s, nm), 0, 0, 640, 480, 0, 0);
+        }
+        break;
+    }
+    case 9: { /* n = 29: V09A + V09B00..02 (640x185 at (0,27)) cycling 1,2,3,2 every 200 ms; until the BGM timer is 8 s, fade 8 */
+        int T4 = 8000;
+        static const int seq[4] = {0, 1, 2, 1};
+        end = T4 + 1024;
+        lvl = imin(f2g_in(el, 8), f2g_out(el, T4, 8));
+        if (dst) {
+            char nm[16];
+            snprintf(nm, sizeof nm, "V09B%02d", seq[(el / 200) % 4]);
+            f2g_layer(dst, f2g_pic(s, "V09A"), 0, 0, 640, 480, 0, 0);
+            f2g_layer(dst, f2g_pic(s, nm), 0, 27, 640, 185, 0, 0);
+        }
+        break;
+    }
+    case 10: { /* n = 30: three layers whose screen offset moves right over 4 s (motion flag 0x20 = x is the layer origin, the picture
+                * is not scrolled): V10A -128 -> -96, V10B (couple, colour key, y 72: SYS-style 0x4485e7(3,0,0x48)) -192 -> -144, V10C (girl) 80 -> 224; fade-in 8 */
+        end = 4000;
+        lvl = f2g_in(el, 8);
+        if (dst) {
+            int ex = el > 4000 ? 4000 : el;
+            f2g_layer(dst, f2g_pic(s, "V10A"), -128 + 32 * ex / 4000, 0, 400, 480, 0, 0);
+            f2g_layer(dst, f2g_pic(s, "V10B"), -192 + 48 * ex / 4000, 72, 400, 408, 0, 0);
+            f2g_layer(dst, f2g_pic(s, "V10C"), 80 + 144 * ex / 4000, 0, 592, 480, 0, 0);
+        }
+        break;
+    }
+    case 11: { /* n = 31: V10A / V11B / V11C (128x120 at (104,0), 150 ms from 3 s) / V11D00..10 (416x480 at (224,0), 100 ms from 2 s); fade 16 at +1 s */
+        int T5 = 3000 + 450 + 1000;
+        end = T5 + 2048;
+        lvl = f2g_out(el, T5, 16);
+        if (dst) {
+            char nm[16];
+            int d2;
+            f2g_layer(dst, f2g_pic(s, "V10A"), -96, 0, 400, 480, 0, 0);
+            f2g_layer(dst, f2g_pic(s, "V11B"), -144, 72, 400, 408, 0, 0);
+            k = f2g_spr(el, 3000, 3, 150, 1, &d2);
+            snprintf(nm, sizeof nm, "V11C%02d", k < 0 ? 0 : k);
+            f2g_layer(dst, f2g_pic(s, nm), 104, 88, 128, 120, 0, 0);
+            k = f2g_spr(el, 2000, 11, 100, 1, &d2);
+            snprintf(nm, sizeof nm, "V11D%02d", k < 0 ? 0 : k);
+            f2g_layer(dst, f2g_pic(s, nm), 224, 0, 416, 480, 0, 0);
+        }
+        break;
+    }
+    default:
+        end = 0;
+        break;
+    }
+    if (dst) f2g_dim(dst, lvl);
+    return end;
+}
+
+static int f2g_draw(Scene *s, SDL_Surface *dst, Uint32 el)
+{
+    int end = f2g_run(s, dst, (int)el);
+    if ((int)el >= end) s->done = 1;
+    return s->done;
+}
+
 Scene *scene_open(int n)
 {
     Scene *s;
     uint8_t *raw;
     size_t sz = 0;
     int i;
+    if (n == 23 || n == 24 || n == 26 || n == 27 || n == 29 || n == 30 || n == 31 || n == 33) { /* FS2 story pictures (f2g_run) */
+        s = (Scene *)calloc(1, sizeof *s);
+        if (!s) return NULL;
+        s->n = n;
+        s->g = n - 20;
+        s->f2g = n - 20;
+        s->audio_on = 1;
+        return s;
+    }
     if (n == 32) { /* FS2 ending: its own sequence, no GRPLIST pictures */
         s = (Scene *)calloc(1, sizeof *s);
         if (!s) return NULL;
@@ -1500,6 +1898,7 @@ int scene_draw(Scene *s, SDL_Surface *dst, Uint32 elapsed_ms)
     if (!s) return 1;
     if (s->skipped) { if (dst) { SDL_FillRect(dst, NULL, 0xFF000000u); } return 1; }
     if (s->fs2end) return f2end_draw(s, dst, elapsed_ms);
+    if (s->f2g) return f2g_draw(s, dst, elapsed_ms);
     if (s->started && elapsed_ms < s->simt) {   /* rewind: replay from 0 (BGM not restarted) */
         reset_engine(s);
         s->started = 0;
@@ -1531,6 +1930,13 @@ void scene_free(Scene *s)
     if (s->cr) credits_free(s->cr);
     if (s->fs2end) {
         for (i = 0; i < 12; i++) if (s->f2pic[i]) SDL_FreeSurface(s->f2pic[i]);
+        free(s);
+        return;
+    }
+    if (s->f2g) {
+        for (i = 0; i < 48; i++) if (s->f2c[i].s) SDL_FreeSurface(s->f2c[i].s);
+        for (i = 0; i < 4; i++) if (s->f2r[i].s) SDL_FreeSurface(s->f2r[i].s);
+        if (s->f2star) SDL_FreeSurface(s->f2star);
         free(s);
         return;
     }

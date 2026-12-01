@@ -148,3 +148,37 @@ Use `video_present(256)` as usual (the scene does its own fades in the palette).
 * g5 is 0x44508b (ending, n=9, three chained subs) and g6 is 0x444f7a (n=10, V_050_BG only); the jump table order is g5 -> 0x44332b, g6 -> 0x443319.
 * ENDING.TXT is the crawl of n=9 sub0 (not n=10); the picture `v_16_ff` is an APD particle sheet used by n=1 / n=9 sub1, not a final picture; the final image is TGLLOGO + the Big5 distributor lines.
 * n=1 and n=2 are g1 sub 0 / sub 1; n=0 is the only sequence with a scrolling-text-controlled background change (one `/M` mark).
+
+## 7. FS2 STAFF_ROLL 23..31 / 33 (`FS2.EXE` groups 3..11 / 13)
+
+FS2 has its own scene system (`0x44f83x` engine init, `0x44fc20` group dispatcher, pictures listed in `DATA/VSLLST.DAT`, 30-byte records like GRPLIST;
+group 0 = the opening `VOP*`, groups 1..13 = `V01A`..). `STAFF_ROLL n` -> word table `0x4612e8` (n 0..17 = group 0 sub n, 21..33 = group n - 20).
+Used by the scripts: 0 (opening), 23 EVENT13, 24 EVENT15, 26 EVENT10, 27 EVENT07, 29 EVENT02, 30 / 31 EVENT15, 32 EVENT17 (ending, section 6 of
+docs/verify/v6-v11.md), 33 EVENT16; 21 (EVENT98 only), 22, 25, 28 are never called and not implemented. Same layer engine as FS1 with other addresses:
+`0x4482cb(layer, x, y, pic, sx, sy, w, h)` layer rect + picture window, `0x448b60` layer motion (pic -1 or flag 0x10: the layer moves, its (x0, y0) is *added* to the
+rect; flag 0x20: x is the layer's screen origin and the picture is not scrolled; plain: the picture scrolls), `0x44981c` / `0x4498d4` sprite from a picture list /
+a sheet (row-major tiles), `0x4485e7(layer, x, y)` layer origin, `0x447b13(v, 1|2|4)` fade in / out / to white (`128 * v` ms), `0x44e317(ms)` = "scene engine
+time <= ms" (the timer is reset by the engine init at every STAFF_ROLL, **not** by the BGM: the scene timers are scene-relative), palette cycling `0x447fed`.
+Implemented in `scenes.c` (`f2g_run`, `f2g_g13`) as closed-form functions of the elapsed time; waves ROCKET1 / ROCKET2 (n 23), BURST (26), MAGIC20 (33).
+
+| n | group | script | content and timeline (ms) | port length | original |
+|---|---|---|---|---|---|
+| 23 | 3 | EV13 end | fade 8; V03A night sky; at 1024 rocket sheet V03B (5x2 tiles 80x176 at (288,160), 200 ms) + ROCKET1; at 3024 V03C00..04 full screen 200 ms + ROCKET2; 1.5 s hold; fade 16 | 7.6 s | 8.00 / 8.06 s |
+| 24 | 4 | EV15 | V04A + V04B (448x464, key 249) drifting from (416,16) by (-640,+128) per 15 s; fade 8 in, at 10 s fade 8 out | 11.0 s | 11.27 s |
+| 26 | 6 | EV10 | fade 3; V01A, small figure V06C (3 frames, 150 ms) at (144,224); at 2 s burst sheet V01B (7x2 tiles 144x176 at (336,48), 100 ms) + BURST, then V06D, V06E; ends at scene time 6 s | 6.0 s | 5.90 / 5.97 s |
+| 27 | 7 | EV07 | V07B00..06 full screen, 150 ms, no fade; ends at 3 s | 3.0 s | 2.94 s |
+| 29 | 9 | EV02 | V09A + V09B00..02 (640x185 at (0,27)) cycling 1,2,3,2 every 200 ms, fade 8 in, ends at 8 s with fade 8 out | 9.0 s | 8.96 / 8.94 s |
+| 30 | 10 | EV15 | three layers sliding right over 4 s (flag 0x20: V10A -128 -> -96, V10B couple -192 -> -144 at y 72, V10C girl 80 -> 224); fade 8 in | 4.0 s | 4.30 s |
+| 31 | 11 | EV15 | V10A / V11B (y 72) / V11C00..02 (y 88, 150 ms from 3 s) / V11D00..10 (50 ... 100 ms from 2 s); 1 s after the last sprite fade 16 | 6.5 s | 7.27 s |
+| 33 | 13 | EV16 | six sub-scenes ending at 10 / 23 / 29 / 45 / 53 / 60 s (256 ms fade between): stars, V05 collage (parallax 15 s), V08 eye, V02 glow (palette cycling 2 x 4 s) + the boy (V02C / V02D frames from 40 s), V05 again, V08 again; MAGIC20 + fade 16 to white and to black | 64.1 s | 65.3 s (screenshots slow the guest) |
+
+Verification (original on a hidden desktop: `tools/origtrace/mkscene2.py` writes an injection dir whose EVENT13 `restart` label runs `FADE_OUT 16; WAIT_FX; STAFF_ROLL n` for the
+requested scenes; `run_orig.py --game 2 --inject-dir D --after-keys "F10 WAIT700 A+Y"`, `ORIG_SHOT_EVERY` for Ctrl+F5 frames; **screenshots every <= 3 s slow the guest**
+and stall it at 1 s, so timing runs use none): per-scene lengths above are the mode-8 intervals of the sampler (+-0.1 s; the original runs at ~7 frames per second here, each
+state change of a handler costs one frame, hence +0.2..0.4 s on the longer chains and +0.77 s for n 31 against the 60 Hz model). Frames: every captured frame of n 23 / 26 / 29 is
+pixel identical to the port frame at the matching time (mean |diff| <= 0.01 of 255, 160x120 downscale); n 24 differs by the 100 ms grid only (V04B positions
+(374,24) (272,44) (174,64) (82,82) (-10,100) at the shots, the model's line); n 30 / 31 after the layer fixes 0.14 / 0.17 (layer origins measured by correlation: `0x4485e7(3, 0, 0x48)` and
+`(1, 0, 0x58)` put V10B / V11B at y 72 and V11C at y 88); n 33: V05 / V08 / V02D frames within 0.0-5 (collage), the glow (palette-cycled V02B then V02A, unverified
+speed / direction) and the stars (the exe's `0x44efd1` field of 80 STAR.BMP sprites; the port's positions are its own hash) are approximate.
+`tools/origtrace/mkscene2.py`, `tests/scenes_demo.c -s<ms>` (build target `scenesdump`: `ninja -C build scenesdump`) are the tools; run with `/c/msys64/ucrt64/bin` **first** in `PATH`
+(an earlier `SDL2.dll` on the Windows PATH truncates every file name SDL opens to half its length: no fonts, wrong shot names).

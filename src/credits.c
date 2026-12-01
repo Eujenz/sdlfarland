@@ -165,7 +165,26 @@ static void layout_rich(Credits *c, const uint8_t *b, int n)
         }
         if (len == 0) continue;           /* blank lines in the file are ignored */
         if (only_dir && i >= len) continue;
-        add_line(c, s + i, len - i, y, size, posx, rich_color(fontcol), 0, 0, gothic);
+        {
+            /* Shift-JIS pairs inside the Big5 text (0x8160 after the title, 0x9861 0x8e7d / 0x91d7 0x96ab as the indent of two
+             * names, 0x8140 ...) have no Big5 glyph: the original (CP950 + MingLiU) draws them as a blank full-width cell (captured:
+             * `神奇傳說～時光道標～  工作人員` has a gap, the indented names align with their neighbours).  Draw them as the Big5
+             * ideographic space 0xa140. */
+            uint8_t lb[512];
+            int n = len - i, k;
+            if (n > (int)sizeof lb) n = (int)sizeof lb;
+            memcpy(lb, s + i, (size_t)n);
+            for (k = 0; k + 1 < n; k++) {
+                if (lb[k] >= 0x81 && lb[k] <= 0xA0) {
+                    lb[k] = 0xA1;
+                    lb[k + 1] = 0x40;
+                    k++;
+                } else if (lb[k] >= 0x80) {
+                    k++;
+                }
+            }
+            add_line(c, lb, n, y, size, posx, rich_color(fontcol), 0, 0, gothic);
+        }
         y += size + linespace;
     }
     c->total_h = y;

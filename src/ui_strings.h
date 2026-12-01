@@ -52,6 +52,10 @@
 #define UI_HELD_GOLD "\xab" "\xf9" "\xa6" "\xb3" "\xaa" "\xf7" /* 持有金 */
 #define UI_BUY "\xc1" "\xca" "\xb6" "R" /* 購買 */
 #define UI_LEAVE_SHOP "\xa8" "\xab" "\xa5" "X" "\xb0" "\xd3" "\xa9" "\xb1" /* 走出商店 */
+#define UI_PARTY_LIST "\xa4" "H" "\xaa" "\xab" "\xa4" "@" "\xc4" "\xfd" /* 人物一覽 */
+#define UI_OK_FS2 "\xa8" "M" "\xa9" "w" /* 決定 */
+#define UI_HELD_GOLD_FS2 "\xa9" "\xd2" "\xab" "\xf9" "\xaa" "\xf7" "\xc3" "B" /* 所持金額 */
+#define UI_SHOP_HINT_FS2 "\xbd" "\xd0" "\xa6" "b" "\xb1" "\xfd" "\xc1" "\xca" "\xb6" "R" "\xb0" "\xd3" "\xab" "~" "\xaa" "\xba" "\xbf" "\xef" "\xb6" "\xb5" "\xa4" "W" "\xb3" "s" "\xc4" "\xf2" "\xab" "\xf6" "\xa8" "\xe2" "\xa4" "U" "\xb7" "\xc6" "\xb9" "\xab" "\xb6" "s" /* 請在欲購買商品的選項上連續按兩下滑鼠鈕 */
 #define UI_BOUGHT "\xb6" "R" "\xa4" "F" "\xa1" "I" /* 買了！ */
 #define UI_WHO_BUYS "\xbd" "\xd0" "\xb0" "\xdd" "\xac" "O" "\xbd" "\xd6" "\xad" "n" "\xb6" "R" "\xa9" "O" "\xa1" "H" /* 請問是誰要買呢？ */
 #define UI_HOW_MANY "\xbd" "\xd0" "\xb0" "\xdd" "\xad" "n" "\xb6" "R" "\xb4" "X" "\xad" "\xd3" "\xa9" "O" "\xa1" "H" /* 請問要買幾個呢？ */
