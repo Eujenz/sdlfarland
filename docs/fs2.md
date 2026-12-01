@@ -292,7 +292,8 @@ loads its own images.
   then for k = 1.. raise the lowest k rows by min(rest / k, exp[k] - exp[k-1]) (leftover < k goes +1 to the lowest), and when everybody is level
   share the rest evenly (remainder +1 from the lowest). 公平: pool / n each, remainder +1 from the first row. 決定 adds the allocations; then
   every record with exp >= level * 100 gains levels (message per record). Port: `fs2.c` `M_EXP` (mouse + keys B / E / Enter, drawn with the port's
-  window style, no portraits); **autoplay / turbo take the default = the balanced split**, which is also what a player who just presses 決定 gets.
+  window style, no portraits); **autoplay / turbo take the default = the balanced split**, which is also what a player who just presses 決定 gets. `--autobattle` (the soak harness, which cannot play tactically) keeps the earlier behaviour on purpose: every record gets the whole pool, so the 60-minute chains
+  keep a party that can win (with the balanced split the event 11 chain stalemates in the event 12 boss fight: weaker party, boss heals, required killer unit 11 never arrives).
 * **LOAD_MAP** (0x41b97b) stores 0 in both scroll words (0x41bbee): scenes that do not say SCROLL_TILE / SCROLL_UNIT / CAM_PAN show the map
   from 0,0. The port used to keep the previous scene's scroll (V1 FS2 C2: events 3, 4, 5, 9, 17).
 * **State 9** records (an away party member, a reinforcement not revealed yet) get no sprite row loaded in the exe (the traces show `sprite none`,

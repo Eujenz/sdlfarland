@@ -54,6 +54,7 @@ enum { M_NONE, M_TOWN, M_MSG, M_CONFIRM, M_TITLE, M_EXP };
 
 static void exp_begin(Game *g, int pool);
 static int exp_event(Game *g, const SDL_Event *e);
+static void exp_commit(Game *g);
 static void exp_after_modal(Game *g, int was); /* SYS 9 reward chain (gold message -> EXP split dialog -> level-up messages) */
 
 static struct {
@@ -1333,6 +1334,18 @@ static void exp_open(Game *g, Uint32 now)
         X.scale = 1;
     if (X.n == 0) /* nobody to pay */
         return;
+    if (g->autobattle) { /* soak harness only (--autobattle cannot play tactically): every record gets the whole pool, as before the dialog existed, so
+                          * the long chains keep their party strength; autoplay without --autobattle takes the balanced default below */
+        for (int k = 0; k < X.n; k++)
+            X.alloc[k] = X.pool;
+        X.pending = 0;
+        exp_commit(g);
+        if (X.msgpos < X.nmsg) {
+            snprintf(S.msg, sizeof(S.msg), "%s", X.msg[X.msgpos++]);
+            modal(g, M_MSG, now);
+        }
+        return;
+    }
     exp_balance(); /* 0x4150b1 presses balance (0x455) right after the dialog opens: Enter alone takes the balanced split */
     modal(g, M_EXP, now);
 }
