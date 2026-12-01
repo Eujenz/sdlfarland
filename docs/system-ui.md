@@ -265,7 +265,7 @@ text for OPENING.TXT and STAFFLST.TXT.
 
 ### 7.5 Port implementation
 `src/credits.c` (`credits_load/draw/free`, `credits_marks` for the "/M" times, `credits_duration`) renders all four
-formats; see its header. Test: `tests/credits_demo.c`. Backgrounds, BGM and the g1..g5 picture timelines are NOT part
+formats; see its header. Backgrounds, BGM and the g1..g5 picture timelines are NOT part
 of it (hard-coded sequences, a port needs its own scripts using GRPLIST names).
 
 ## 8. Game state needed by these screens

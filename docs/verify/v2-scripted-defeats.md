@@ -151,7 +151,7 @@ unit NN (full list: `docs/verify/v2-evidence/hooks_scan.txt`).
 | src/battle.c | FS2 beat/after/assist hook loop (party targets included, `ASSIST<actor>`) | 0x403d3c..0x403e3b |
 | src/game.c | test aid `FARLAND_STOP_AT_BATTLE=N` (save at the N-th battle start) | - |
 | src/battle.c | test aids `FARLAND_TEST_PASS=1`, `FARLAND_TEST_HP="slot:hp,..."` | - |
-| tools/origtrace | `v2run.py`, `v2hunt.py`, `v2dmg.py`, `v2sum.py`, `probe.py`, `kbd.py`, `keyprobe.py`, `curpoke.py`, `relaunch.py`, `killhunt.py`; `guestmem.locate` tolerates one differing `.text` page (a relaunched game) | - |
+| tools/origtrace | `v2run.py`, `v2hunt.py`, `v2dmg.py`, `v2sum.py`, `probe.py` (the one-off `kbd`, `keyprobe`, `curpoke`, `relaunch`, `killhunt` helpers were later removed); `guestmem.locate` tolerates one differing `.text` page (a relaunched game) | - |
 | tools | `scan_defeat_hooks.py` (`v2_soak.sh` was later removed; `tools/soak.py` replaces it) | - |
 
 `tests/rules_test.c`: 3555 checks passed (no rules change).
