@@ -1,6 +1,4 @@
 /* Test harness only (--autoplay / --autobattle): shop like a sensible player. See autoplay_shop.h. */
-#include <stdio.h>
-#include <string.h>
 #include <SDL.h>
 #include "autoplay_shop.h"
 #include "rules.h"
@@ -68,8 +66,6 @@ static void buy_equip(Game *g, Unit *u, int slot, int it)
     u->equip[slot] = (int16_t)it;
     if (u->id > 0 && u->id < 32 && slot < 2)
         s_bought[u->id][slot] = (int16_t)it;
-    if (SDL_getenv("FARLAND_SHOPLOG"))
-        fprintf(stderr, "autoplay shop: unit %d buys item %d (slot %d), gold left %d\n", u->id, it, slot, g->gold);
 }
 
 void autoplay_shop(Game *g, const int *items, int n)

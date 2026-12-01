@@ -4047,13 +4047,6 @@ static int seq_update(Game *g, Uint32 now)
         return 0;
     if (g_seq_run) {
         if (b->state != BS_PLAYER || b->pop || b->dlg || now < b->msg_until) {
-            if (SDL_getenv("FARLAND_DBG_SEQ") && (now / 2000) != (g_seq_idle / 2000 + 1000000)) {
-                static Uint32 lastp;
-                if (now - lastp > 2000) {
-                    lastp = now;
-                    fprintf(stderr, "SEQRUN state %d stage %d pop %d dlg %d\n", (int)b->state, (int)b->act.stage, b->pop != 0, b->dlg != 0);
-                }
-            }
             g_seq_idle = 0;
             return 1;
         }
@@ -4090,10 +4083,6 @@ static int seq_update(Game *g, Uint32 now)
         return 1;
     }
     if (b->state != BS_PLAYER || b->pop || b->dlg || now < b->msg_until + 1000) {
-        if (SDL_getenv("FARLAND_DBG_SEQ") && (now / 2000) != (g_seq_idle / 2000)) {
-            g_seq_idle = now;
-            fprintf(stderr, "SEQWAIT state %d pop %d dlg %d msg %d\n", (int)b->state, b->pop != 0, b->dlg != 0, (int)((Sint32)(b->msg_until - now)));
-        }
         return 1;
     }
     SeqStep *s = &g_seq[g_seq_i];
@@ -4214,13 +4203,6 @@ void battle_update(Game *g, Uint32 now)
         if ((Sint32)(now - b->msg_until) < 0)
             return;
         b->banner = 0;
-    }
-    if (SDL_getenv("FARLAND_DBG_SEQ")) {
-        static Uint32 lq;
-        if (now - lq > 2000) {
-            lq = now;
-            fprintf(stderr, "BSTATE %d\n", (int)b->state);
-        }
     }
     /* Phase 2 (choose the facing, FS.EXE 0x41f353 / FS1 0x4180ff): the map palette entries 0x20..0x90 drop to 80 %
      * at once (units 0x90..0xd0 and the UI stay); leaving the phase (0x41dae5 / 0x41f4ed) restores 100 %. */
@@ -4562,13 +4544,6 @@ void battle_draw(Game *g, SDL_Surface *dst, Uint32 now)
                 seq = g_act_seq;
                 k = 0;
                 last = now - 100;
-            }
-            if (SDL_getenv("FARLAND_ATKOFF") && b->act.u && b->act.u->anim.anim >= 0) { /* test aid */
-                int ox, oy;
-                apd_player_offset(&b->act.u->anim, now, &ox, &oy);
-                fprintf(stderr, "atkoff #%d unit %d %s step %d off %d,%d fin %d t=%d\n", g_act_seq, b->act.u->id,
-                        b->act.u->apd->anims[b->act.u->anim.anim].name, b->act.u->anim.step, ox, oy,
-                        b->act.u->anim.finished, (int)(now - b->act.t));
             }
             if (now - last >= 100) {
                 char path[256];

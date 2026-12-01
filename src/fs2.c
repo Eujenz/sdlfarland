@@ -1127,7 +1127,7 @@ void fs2_town_update(Game *g, Uint32 now)
             modal_close(g);
         break;
     case M_EXP: /* autoplay: Enter on the dialog's default (the balanced split) */
-        if (!SDL_getenv("FS2_TEST_EXPHOLD") && (g->fast || (g->autoplay && now - S.t0 > 600)))
+        if (g->fast || (g->autoplay && now - S.t0 > 600))
             modal_close(g);
         break;
     case M_CONFIRM:
