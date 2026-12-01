@@ -7,7 +7,6 @@
  *   +6 spell id   +8 weapon target-table index + 1   +0xc/+0x10 spell cast tile
  * Target table (0x453ad0, 16 bytes each): best attack tile + score + unit per hostile unit. */
 #include <stdlib.h>
-#include <string.h>
 
 #include "ai.h"
 #include "rules.h"
