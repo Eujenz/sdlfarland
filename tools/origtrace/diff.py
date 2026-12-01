@@ -78,13 +78,22 @@ def battle_snaps(tr):
     out, seen = [], set()
     stretch = None          # [key, last_record, first_t]
     prev_enemy = None
+    best = {}                # key -> index in `out` and the stretch length: a transient player-phase flash at the start of the
+                             # battle script (before the HP/MP refill of PLAYER_PHASE settles) must not hide the real one
     def close():
         nonlocal stretch
-        if stretch and stretch[0] not in seen:
-            seen.add(stretch[0])
-            out.append((stretch[0], stretch[1], stretch[2], stretch[3]))
-            if prev_enemy is not None:
-                out.append((('enemy-end', stretch[0][1], stretch[0][2]), prev_enemy, prev_enemy['t'], prev_enemy.get('evt')))
+        if stretch:
+            length = stretch[1]['t'] - stretch[2]
+            if stretch[0] not in seen:
+                seen.add(stretch[0])
+                best[stretch[0]] = (len(out), length)
+                out.append((stretch[0], stretch[1], stretch[2], stretch[3]))
+                if prev_enemy is not None:
+                    out.append((('enemy-end', stretch[0][1], stretch[0][2]), prev_enemy, prev_enemy['t'], prev_enemy.get('evt')))
+            elif length > best[stretch[0]][1] + 1000:
+                i = best[stretch[0]][0]
+                out[i] = (stretch[0], stretch[1], stretch[2], stretch[3])
+                best[stretch[0]] = (i, length)
         stretch = None
     for r in tr:
         if r.get('mode') != 'battle':
@@ -167,9 +176,12 @@ def cmp_units(o, p, opts, diffs, cat):
             if a.get('flip') != b.get('flip'):
                 bits.append('flip %s!=%s' % (a.get('flip'), b.get('flip')))
                 cat['u.flip'] += 1
-            if a['x'] == b['x'] and a['y'] == b['y'] and (abs(a.get('sx', 0) - b.get('sx', 0)) > PX_TOL
-                                                          or abs(a.get('sy', 0) - b.get('sy', 0)) > PX_TOL):
-                bits.append('px (%s,%s)!=(%s,%s)' % (a.get('sx'), a.get('sy'), b.get('sx'), b.get('sy')))
+            # sprite position in WORLD pixels (screen + camera): the camera is compared on its own, with a tolerance
+            co, cp = o.get('cam') or (0, 0), p.get('cam') or (0, 0)
+            if a['x'] == b['x'] and a['y'] == b['y'] and (abs(a.get('sx', 0) + co[0] - b.get('sx', 0) - cp[0]) > PX_TOL
+                                                          or abs(a.get('sy', 0) + co[1] - b.get('sy', 0) - cp[1]) > PX_TOL):
+                bits.append('px (%s,%s)!=(%s,%s)' % (a.get('sx', 0) + co[0], a.get('sy', 0) + co[1],
+                                                     b.get('sx', 0) + cp[0], b.get('sy', 0) + cp[1]))
                 cat['u.px'] += 1
         elif ('anim' in a) != ('anim' in b):
             bits.append('sprite %s in orig / %s in port' % ('present' if 'anim' in a else 'none',

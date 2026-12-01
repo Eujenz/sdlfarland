@@ -1,0 +1,90 @@
+== STORY PAGES: 29 in original, 29 in port
+-- ev24 complete pc2772 face7 "凱薩哥哥．．．為什麼！？」�v" (orig t=9.5s, port t=7.9s)
+     unit 13: hp 253!=255, maxhp 253!=255, mp 148!=144
+-- ev24 complete pc2820 face13 "梨安．．．對不起」�v" (orig t=10.4s, port t=10.4s)
+     unit 13: hp 253!=255, maxhp 253!=255, mp 148!=144
+-- ev24 complete pc2924 face1 "凱薩．．．你原來就打算打敗戰吧！" (orig t=11.4s, port t=12.9s)
+     unit 13: hp 253!=255, maxhp 253!=255, mp 148!=144
+-- ev24 complete pc3024 face13 "別斷然下評語．．．" (orig t=12.4s, port t=15.4s)
+     unit 13: hp 253!=255, maxhp 253!=255, mp 148!=144
+-- ev24 complete pc3155 face7 "凱薩哥哥，我們回去吧！回到我們的家。" (orig t=15.5s, port t=19.9s)
+     unit 13: hp 253!=255, maxhp 253!=255, mp 148!=144
+-- ev24 complete pc3197 face13 "梨安．．．」�v" (orig t=16.4s, port t=22.4s)
+     unit 13: hp 253!=255, maxhp 253!=255, mp 148!=144
+-- ev24 complete pc3327 face9 "怎．怎麼了！？這個轟然響聲是．．．？」�A�v" (orig t=20.4s, port t=26.9s)
+     unit 13: hp 253!=255, maxhp 253!=255, mp 148!=144
+-- ev24 complete pc3375 face2 "是地．地震啊！！」�v" (orig t=21.3s, port t=29.2s)
+     unit 13: hp 253!=255, maxhp 253!=255, mp 148!=144
+-- ev24 complete pc3431 face8 "不，不是．．．難不成！？」�v" (orig t=22.4s, port t=30.7s)
+     unit 13: hp 253!=255, maxhp 253!=255, mp 148!=144
+-- ev25 begin pc163 face1 "巴路卡！？你還活著！？」�v" (orig t=29.2s, port t=38.3s)
+     unit 14: hp 154!=156, maxhp 154!=156, mp 72!=76
+-- ev25 begin pc287 face14 "哼哼哼．．．我是無藥可救．．．" (orig t=30.0s, port t=40.5s)
+     unit 14: hp 154!=156, maxhp 154!=156, mp 72!=76
+-- ev25 begin pc376 face8 "莫非，利用自己的生命！？" (orig t=31.0s, port t=43.0s)
+     unit 14: hp 154!=156, maxhp 154!=156, mp 72!=76
+-- ev25 begin pc482 face14 "太慢了！要你們死無葬身之地！" (orig t=32.2s, port t=45.5s)
+     unit 14: hp 154!=156, maxhp 154!=156, mp 72!=76
+-- ev25 begin pc673 face5 "這裡是．．．哪裡？」�v" (orig t=52.5s, port t=64.5s) : identical
+-- ev25 begin pc732 face9 "好像處在宇宙間．．．」�v" (orig t=53.3s, port t=66.3s) : identical
+-- ev25 begin pc800 face8 "這裡．．．" (orig t=54.4s, port t=67.8s) : identical
+-- ev25 begin pc875 face6 "什麼！？受不了．．．這種壓迫感！」�v" (orig t=55.4s, port t=70.3s) : identical
+-- ev25 begin pc963 face2 "我也是．．．而且，" (orig t=56.5s, port t=72.9s) : identical
+-- ev25 begin pc1022 face3 "爺爺！好可怕喔！」�v" (orig t=57.5s, port t=75.4s) : identical
+-- ev25 begin pc1085 face4 "卡羚！可別任意離開！」�v" (orig t=58.6s, port t=77.9s) : identical
+-- ev25 begin pc1166 face1 "什麼東西？．．．好像有東西接近過來了？」�v" (orig t=59.6s, port t=80.2s) : identical
+-- ev25 begin pc1233 face7 "危險！！大家趕快趴下！！」�v" (orig t=60.7s, port t=82.3s) : identical
+-- ev25 begin pc1492 face6 "這．這是．．．什麼東西！？」�v" (orig t=74.3s, port t=96.0s)
+     unit 25: hp 404!=407, maxhp 404!=407, mp 166!=181, flip 0!=1
+     unit 26: hp 323!=332, maxhp 323!=332, mp 162!=169, flip 0!=1
+     unit 27: hp 335!=325, maxhp 335!=325, mp 178!=163, flip 0!=1
+-- ev25 begin pc1546 face9 "好．．．好大啊．．．！」�v" (orig t=75.2s, port t=98.1s)
+     unit 25: hp 404!=407, maxhp 404!=407, mp 166!=181, flip 0!=1
+     unit 26: hp 323!=332, maxhp 323!=332, mp 162!=169, flip 0!=1
+     unit 27: hp 335!=325, maxhp 335!=325, mp 178!=163, flip 0!=1
+-- ev25 begin pc1598 face8 "這是．．．魔神．．．」�v" (orig t=76.3s, port t=99.9s)
+     unit 25: hp 404!=407, maxhp 404!=407, mp 166!=181, flip 0!=1
+     unit 26: hp 323!=332, maxhp 323!=332, mp 162!=169, flip 0!=1
+     unit 27: hp 335!=325, maxhp 335!=325, mp 178!=163, flip 0!=1, px (448,480)!=(448,472)
+-- ev25 begin pc1650 face1 "是鐵拉保克！？．．．」�v" (orig t=77.3s, port t=102.0s)
+     unit 25: hp 404!=407, maxhp 404!=407, mp 166!=181, flip 0!=1
+     unit 26: hp 323!=332, maxhp 323!=332, mp 162!=169, flip 0!=1
+     unit 27: hp 335!=325, maxhp 335!=325, mp 178!=163, flip 0!=1
+-- ev25 begin pc1719 face2 "這．這種魔物要取勝於它" (orig t=78.4s, port t=102.9s)
+     unit 25: hp 404!=407, maxhp 404!=407, mp 166!=181, flip 0!=1
+     unit 26: hp 323!=332, maxhp 323!=332, mp 162!=169, flip 0!=1
+     unit 27: hp 335!=325, maxhp 335!=325, mp 178!=163, flip 0!=1, px (448,480)!=(448,473)
+-- ev25 begin pc1818 face4 "但是．．．如果不打倒它的話，" (orig t=79.5s, port t=105.5s)
+     unit 25: hp 404!=407, maxhp 404!=407, mp 166!=181, flip 0!=1
+     unit 26: hp 323!=332, maxhp 323!=332, mp 162!=169, flip 0!=1
+     unit 27: hp 335!=325, maxhp 335!=325, mp 178!=163, flip 0!=1, px (448,480)!=(448,472)
+-- ev25 begin pc1866 face5 "那就傾盡全力吧！」�v" (orig t=80.5s, port t=108.0s)
+     unit 25: hp 404!=407, maxhp 404!=407, mp 166!=181, flip 0!=1
+     unit 26: hp 323!=332, maxhp 323!=332, mp 162!=169, flip 0!=1
+     unit 27: hp 335!=325, maxhp 335!=325, mp 178!=163, flip 0!=1
+   29 scenes compared, 20 with differences
+== BATTLE: 5 in original, 1 in port
+-- player ev24 turn 24 (orig t=0.0s, port t=1.3s)
+     cam [576, 448]!=[448, 448]
+-- ONLY IN ORIGINAL: ('player', 24, 0)
+-- ONLY IN ORIGINAL: ('player', 25, 0)
+-- ONLY IN ORIGINAL: ('player', 25, 1)
+-- ONLY IN ORIGINAL: ('enemy-end', 25, 1)
+   1 scenes compared, 1 with differences
+== ENEMY PHASE ACTIONS (order of acting units, moves, hp changes)
+-- ev25 turn 1: DIFFERENT (orig 14 actions, port 0)
+     -hp 1 126 -> 75
+     -hp 1 75 -> 19
+     -hp 2 152 -> 88
+     -hp 2 88 -> 19
+     -hp 3 3 -> 0
+     -hp 3 93 -> 3
+     -hp 4 134 -> 77
+     -hp 4 77 -> 14
+     -hp 5 123 -> 64
+     -hp 5 64 -> 0
+     -hp 6 122 -> 63
+     -hp 6 63 -> 0
+     -hp 8 112 -> 31
+     -hp 8 31 -> 0
+== summary by category: u.hp=34, u.maxhp=34, u.mp=34, u.flip=21, page-missing-in-port=4, u.px=3, cam=1, enemy-actions=1
