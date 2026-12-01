@@ -71,3 +71,7 @@ FS2, 18 start events (60 virtual min): 175 won; the only losses are still the 4 
 ## 2026-12-01 — after battle UI/controls parity (merge of 371a1f8, d3950f0)
 
 FS1, 50 events (30 virtual min, offscreen): 309 won, 0 lost, 0 crashes, 0 stalemates. FS2, start events 1-17 (60 virtual min): 152 won; the only losses are the 3 runs reaching the event 3 solo battle (known). Event 18 does not exist (start 0 was not run this time). The EXP dialog after every rewarded attack (~0.4 s) makes battles slightly longer, so fewer are played within the limit.
+
+## 2026-12-01 — after spell confirm, enemy dialog, scrolling, cursors (merge of 50cdcb7)
+
+FS1, 50 events: 309 won, 0 lost, 0 crashes, 0 stalemates. FS2, start events 0-17: 160 won; the only losses are the 4 runs reaching the event 3 solo battle (known; to be checked against the original as V2).
