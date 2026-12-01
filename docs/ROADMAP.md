@@ -59,4 +59,4 @@
 
 ## 2026-12-02 pass
 
-FS2 enemy-phase camera (end target, battle start, follow), FIELD_UI reload, FS2 ending scene (STAFF_ROLL 32, 200 s), FS1 scene fade-out, save list and shop as Win95 dialogs: `docs/verify/v1-fs2.md` section 8, `v6-v11.md` "Fourth pass". Open: FS2 STAFF_ROLL 23..31 / 33 pictures, FS2 save / shop dialogs not captured, FS2 spells with a target (`v3-v5-battle.md` 9).
+FS2 enemy-phase camera (end target, battle start, follow), FIELD_UI reload, FS2 ending scene (STAFF_ROLL 32, 200 s), FS1 scene fade-out, save list and shop as Win95 dialogs: `docs/verify/v1-fs2.md` section 8, `v6-v11.md` "Fourth pass". Fifth pass (`v6-v11.md`): FS2 STAFF_ROLL 23 24 26 27 29 30 31 33 (`scenes.md` section 7), STAFF.LST Shift-JIS blanks, FS2 save list / shop captured and fixed (third shop button 人物一覽). Open: the a11 unit-8 state-9 records (not isolated, `v1-fs2.md` section 8), n33 glow / stars approximate, FS2 spells with a target (`v3-v5-battle.md` 9).
