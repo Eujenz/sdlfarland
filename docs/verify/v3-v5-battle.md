@@ -34,17 +34,7 @@ problem of section 6 is solved by injecting the popup's `WM_COMMAND` (docs/state
 
 ## 3. V5 numbers - FS1 weapon attacks (event 15 layout, original vs port replay)
 
-| step | attacker (id) | original target HP | EXP | port replay | verdict |
-|---|---|---|---|---|---|
-| 1 | 1 | 108 -> 59 (49) | +7 | 49, exp 7 (74/81 offsets; the rest: miss or crit) | same |
-| 2 | 2 | 108 -> 53 (55) | +8 | 55, exp 8 | same |
-| 3 | 4 (area weapon, 2 targets) | 108 -> 68 and 108 -> 68 (40 each) | +12 | 40 / 40, exp 12 | same |
-| 4 | 6 | 108 -> 77 (31) | +4 | same | same |
-| 5 | 5 | 108 -> 67 (41) | +6 | same | same |
-| 6 | 3 | 108 -> 107 (1) | +1 | same | same |
-| 7 | 8 | 108 -> 64 (44) | +7 | same | same |
-| 8 | 9 | 108 -> 92 (16) | +2 | same | same |
-| 9 | 7 | 108 -> 107 (1) | +1 | same | same |
+Nine steps, one attacker each (ids 1, 2, 4 (area weapon, 2 targets), 6, 5, 3, 8, 9, 7) against a 108-HP target. Original damage / EXP: 49 / +7, 55 / +8, 40 + 40 / +12, 31 / +4, 41 / +6, 1 / +1, 44 / +7, 16 / +2, 1 / +1. The port replay gives the same numbers in every step (step 1: 74 of 81 offsets, the rest miss or crit).
 
 `v3cmp.py out/v3/o_fs1.log out/v3/p_fs1.log`: 9 / 9 steps matched; damage, hit list (spear / area weapon hits both units), EXP formula
 (`exp_for_results`, 0x402f51 path) and the "1 damage" minimum agree. The deterministic part of the weapon formula (7.1 including facing
@@ -217,3 +207,7 @@ This also explains autobattle losses / stalemates of unknown cause after the her
 Open (V4): FS2 enemies of ev 5 / 12 diverge at turn 3-4 once HP results differ (RNG); stationary enemies that turn toward the nearest hostile
 in the original (FS1 ev 10: 2 of 24 per turn) are not reproduced (the leftover value is stack garbage); FS1 ev 5 turn 5 and later drift the same way.
 
+
+## 9. FS2 spells with a target (2026-12-02, item 5: partly explained, not solved)
+
+The injected WM_COMMAND runs the exe's range-map builder (0x40211b stores 21 x 21 dwords at [0x46290c]; nonzero = reachable, the centre ring excluded). Read live (`v3drive.py --adapt`): spell 1 of unit 1 has 79 reachable tiles (diamond radius ~6, hole radius ~2), so the old layout (dummy at distance 3 in a fixed direction) is often outside it. A tile inside the map was accepted in a probe (the cast popup opened). With `--adapt` the dummy is moved to a reachable tile, but in the full run ENTER was still refused (0x4013f8 also tests the cell attributes) and the guest stayed in "cast here" UI 3; no FS2 spell damage was compared. No port change.

@@ -101,64 +101,73 @@ static SDL_Keycode key_from_arg(const char *arg)
     return SDL_GetKeyFromName(n);
 }
 
+/* inject one event (shared by --input and --ctl); returns 1 when the command was understood */
+static int ev_push(const char *cmd, const char *arg, int x, int y, int *quit)
+{
+    SDL_Event ev;
+    memset(&ev, 0, sizeof ev);
+    int btn = arg[0] == 'R' ? SDL_BUTTON_RIGHT : arg[0] == 'M' ? SDL_BUTTON_MIDDLE : SDL_BUTTON_LEFT;
+    if (!strcmp(cmd, "move")) {
+        ev.type = SDL_MOUSEMOTION;
+        ev.motion.x = x;
+        ev.motion.y = y;
+        SDL_PushEvent(&ev);
+    } else if (!strcmp(cmd, "down") || !strcmp(cmd, "click")) {
+        ev.type = SDL_MOUSEMOTION;
+        ev.motion.x = x;
+        ev.motion.y = y;
+        SDL_PushEvent(&ev);
+        ev.type = SDL_MOUSEBUTTONDOWN;
+        ev.button.button = (Uint8)btn;
+        ev.button.state = SDL_PRESSED;
+        ev.button.x = x;
+        ev.button.y = y;
+        SDL_PushEvent(&ev);
+        if (!strcmp(cmd, "click")) {
+            ev.type = SDL_MOUSEBUTTONUP;
+            ev.button.state = SDL_RELEASED;
+            SDL_PushEvent(&ev);
+        }
+    } else if (!strcmp(cmd, "up")) {
+        ev.type = SDL_MOUSEBUTTONUP;
+        ev.button.button = (Uint8)btn;
+        ev.button.x = x;
+        ev.button.y = y;
+        SDL_PushEvent(&ev);
+    } else if (!strcmp(cmd, "key")) {
+        SDL_Keycode k = key_from_arg(arg);
+        ev.type = SDL_KEYDOWN;
+        ev.key.keysym.sym = k;
+        ev.key.keysym.scancode = SDL_GetScancodeFromKey(k);
+        ev.key.state = SDL_PRESSED;
+        SDL_PushEvent(&ev);
+        ev.type = SDL_KEYUP;
+        ev.key.state = SDL_RELEASED;
+        SDL_PushEvent(&ev);
+    } else if (!strcmp(cmd, "keydown") || !strcmp(cmd, "keyup")) {
+        SDL_Keycode k = key_from_arg(arg);
+        ev.type = cmd[3] == 'd' ? SDL_KEYDOWN : SDL_KEYUP;
+        ev.key.keysym.sym = k;
+        ev.key.keysym.scancode = SDL_GetScancodeFromKey(k);
+        ev.key.state = cmd[3] == 'd' ? SDL_PRESSED : SDL_RELEASED;
+        SDL_PushEvent(&ev);
+    } else if (!strcmp(cmd, "quit"))
+        *quit = 1;
+    else
+        return 0;
+    return 1;
+}
+
 static void input_pump(Uint32 t, int *quit)
 {
     for (int i = 0; i < g_ninp; i++) {
         InputEv *e = &g_inp[i];
         if (e->done || (Sint32)(t - e->ms) < 0)
             continue;
-        SDL_Event ev;
-        memset(&ev, 0, sizeof ev);
-        int btn = e->arg[0] == 'R' ? SDL_BUTTON_RIGHT : SDL_BUTTON_LEFT;
         if (!strcmp(e->cmd, "shot"))
             continue; /* handled after drawing */
         e->done = 1;
-        if (!strcmp(e->cmd, "move")) {
-            ev.type = SDL_MOUSEMOTION;
-            ev.motion.x = e->x;
-            ev.motion.y = e->y;
-            SDL_PushEvent(&ev);
-        } else if (!strcmp(e->cmd, "down") || !strcmp(e->cmd, "click")) {
-            ev.type = SDL_MOUSEMOTION;
-            ev.motion.x = e->x;
-            ev.motion.y = e->y;
-            SDL_PushEvent(&ev);
-            ev.type = SDL_MOUSEBUTTONDOWN;
-            ev.button.button = (Uint8)btn;
-            ev.button.state = SDL_PRESSED;
-            ev.button.x = e->x;
-            ev.button.y = e->y;
-            SDL_PushEvent(&ev);
-            if (!strcmp(e->cmd, "click")) {
-                ev.type = SDL_MOUSEBUTTONUP;
-                ev.button.state = SDL_RELEASED;
-                SDL_PushEvent(&ev);
-            }
-        } else if (!strcmp(e->cmd, "up")) {
-            ev.type = SDL_MOUSEBUTTONUP;
-            ev.button.button = (Uint8)btn;
-            ev.button.x = e->x;
-            ev.button.y = e->y;
-            SDL_PushEvent(&ev);
-        } else if (!strcmp(e->cmd, "key")) {
-            SDL_Keycode k = key_from_arg(e->arg);
-            ev.type = SDL_KEYDOWN;
-            ev.key.keysym.sym = k;
-            ev.key.keysym.scancode = SDL_GetScancodeFromKey(k);
-            ev.key.state = SDL_PRESSED;
-            SDL_PushEvent(&ev);
-            ev.type = SDL_KEYUP;
-            ev.key.state = SDL_RELEASED;
-            SDL_PushEvent(&ev);
-        } else if (!strcmp(e->cmd, "keydown") || !strcmp(e->cmd, "keyup")) {
-            SDL_Keycode k = key_from_arg(e->arg);
-            ev.type = e->cmd[3] == 'd' ? SDL_KEYDOWN : SDL_KEYUP;
-            ev.key.keysym.sym = k;
-            ev.key.keysym.scancode = SDL_GetScancodeFromKey(k);
-            ev.key.state = e->cmd[3] == 'd' ? SDL_PRESSED : SDL_RELEASED;
-            SDL_PushEvent(&ev);
-        } else if (!strcmp(e->cmd, "quit"))
-            *quit = 1;
+        ev_push(e->cmd, e->arg, e->x, e->y, quit);
     }
 }
 
@@ -172,6 +181,120 @@ static void input_shots(Uint32 t, SDL_Surface *scr)
         snprintf(path, sizeof path, "%s/%s.bmp", g_shot_dir, e->arg);
         SDL_SaveBMP(scr, path);
         e->done = 1;
+    }
+}
+
+/* test aid: --ctl, a synchronous driver on stdin / stdout for tools/uiflow (docs/ui-flows.md).  Needs --turbo (virtual
+ * clock: one frame = FARLAND_TURBO_STEP_MS, fully deterministic).  Commands, one per line, every reply line starts with "@ ":
+ *   run N [emit]      run N frames (with emit: one state record per frame, then "@ done")
+ *   state             one state record now (JSON, trace schema + the "p" probe object)
+ *   click|down|up|move L|R X Y, key|keydown|keyup NAME   inject input (queued, consumed by the next frame)
+ *   shot PATH         save the current screen as BMP
+ *   textlog 0|1       record text / control rectangles ("texts", "rects" in "p")
+ *   quit */
+static int g_ctl, g_ctl_run, g_ctl_emit, g_opt_on;
+
+static void ctl_state(Game *g, Uint32 now)
+{
+    char extra[64];
+    snprintf(extra, sizeof extra, "\"opt\":%d", g_opt_on);
+    char *j = trace_probe(g, now, extra);
+    printf("@ %s\n", j);
+    free(j);
+    fflush(stdout);
+}
+
+/* called once per frame after drawing; reads commands until one starts a run */
+static void ctl_frame(Game *g, SDL_Surface *scr, Uint32 now, int *quit)
+{
+    if (g_ctl_run > 0) {
+        if (g_ctl_emit)
+            ctl_state(g, now);
+        if (--g_ctl_run > 0)
+            return;
+        printf("@ done\n");
+        fflush(stdout);
+    }
+    char line[512];
+    for (;;) {
+        if (!fgets(line, sizeof line, stdin)) {
+            *quit = 1;
+            return;
+        }
+        char cmd[16] = "", a1[256] = "";
+        int x = 0, y = 0, n = 0;
+        if (sscanf(line, "%15s", cmd) < 1)
+            continue;
+        const char *rest = line + strlen(cmd);
+        if (!strcmp(cmd, "run")) {
+            char em[16] = "";
+            sscanf(rest, "%d %15s", &n, em);
+            g_ctl_run = n > 0 ? n : 1;
+            g_ctl_emit = !strcmp(em, "emit");
+            return;
+        } else if (!strcmp(cmd, "state")) {
+            ctl_state(g, now);
+        } else if (!strcmp(cmd, "shot")) {
+            while (*rest == ' ')
+                rest++;
+            snprintf(a1, sizeof a1, "%s", rest); /* the path may hold spaces: the rest of the line */
+            a1[strcspn(a1, "\r\n")] = 0;
+            SDL_SaveBMP(scr, a1);
+            printf("@ ok\n");
+            fflush(stdout);
+        } else if (!strcmp(cmd, "textlog")) {
+            sscanf(rest, "%d", &n);
+            g_uilog_on = n;
+            printf("@ ok\n");
+            fflush(stdout);
+        } else if (!strcmp(cmd, "click") || !strcmp(cmd, "down") || !strcmp(cmd, "up")) {
+            sscanf(rest, "%255s %d %d", a1, &x, &y);
+            ev_push(cmd, a1, x, y, quit);
+            printf("@ ok\n");
+            fflush(stdout);
+        } else if (!strcmp(cmd, "move")) {
+            sscanf(rest, "%d %d", &x, &y);
+            ev_push(cmd, "", x, y, quit);
+            printf("@ ok\n");
+            fflush(stdout);
+        } else if (!strcmp(cmd, "key") || !strcmp(cmd, "keydown") || !strcmp(cmd, "keyup")) {
+            sscanf(rest, "%255s", a1);
+            ev_push(cmd, a1, 0, 0, quit);
+            printf("@ ok\n");
+            fflush(stdout);
+        } else if (!strcmp(cmd, "set")) { /* set SLOT FIELD VALUE: hp mp st x y f moved acted (then the idle pose is refreshed) */
+            char fld[16] = "";
+            int slot = -1, v = 0;
+            sscanf(rest, "%d %15s %d", &slot, fld, &v);
+            if (slot >= 0 && slot < MAX_UNITS && g->have_field && g->field.stage.units[slot].used) {
+                Unit *u = &g->field.stage.units[slot];
+                if (!strcmp(fld, "hp")) u->hp = (int16_t)v;
+                else if (!strcmp(fld, "mp")) u->mp = (int16_t)v;
+                else if (!strcmp(fld, "st")) u->state = (int16_t)v;
+                else if (!strcmp(fld, "x")) u->x = v;
+                else if (!strcmp(fld, "y")) u->y = v;
+                else if (!strcmp(fld, "f")) u->facing = (int16_t)v;
+                else if (!strcmp(fld, "moved")) u->moved = v;
+                else if (!strcmp(fld, "acted")) u->acted = v;
+                unit_refresh(u, now);
+                printf("@ ok\n");
+            } else
+                printf("@ err no such unit\n");
+            fflush(stdout);
+        } else if (!strcmp(cmd, "tile")) { /* screen centre of tile X Y: "@ T sx sy" (sy = -9999 when there is no map) */
+            sscanf(rest, "%d %d", &x, &y);
+            int wx = 0, wy = -9999;
+            if (g->have_field && g->field.map)
+                map_tile_world(g->field.map, x, y, &wx, &wy);
+            printf("@ T %d %d\n", wx - g->field.scroll_x, wy == -9999 ? wy : wy - g->field.scroll_y);
+            fflush(stdout);
+        } else if (!strcmp(cmd, "quit")) {
+            *quit = 1;
+            return;
+        } else {
+            printf("@ err unknown command\n");
+            fflush(stdout);
+        }
     }
 }
 
@@ -534,7 +657,10 @@ static void run_event(int game_no, int event_no, const char *label, int autoplay
             }
         } else {
             update_cursor(&g, now);
+            if (g_uilog_on)
+                uilog_reset();
             game_draw(&g, scr, now);
+            g_opt_on = g_opt != NULL;
         }
         PROF_LAP(1);
         trace_frame(&g, now);
@@ -549,6 +675,12 @@ static void run_event(int game_no, int event_no, const char *label, int autoplay
         audio_update();
         PROF_LAP(5);
         farland_clock_advance(FARLAND_TURBO_STEP_MS); /* turbo: one fixed frame per iteration */
+        if (g_ctl) {
+            int q = 0;
+            ctl_frame(&g, scr, farland_ticks(), &q);
+            if (q)
+                g_quit = 1;
+        }
         if (shots_dir && (Sint32)(now - next_shot) >= 0 && (SDL_getenv("FS2_SHOT_FROM") && now - t0 < (Uint32)atoi(SDL_getenv("FS2_SHOT_FROM")))) {
             next_shot = now + (Uint32)shots_ms;
             shot_no++; /* test aid FS2_SHOT_FROM=ms: frames before that time are not written (numbering continues) */
@@ -816,6 +948,10 @@ int main(int argc, char **argv)
         }
         if (strcmp(argv[a], "--max-ms") == 0 && a + 1 < argc) {
             max_ms = atoi(argv[++a]);
+            continue;
+        }
+        if (strcmp(argv[a], "--ctl") == 0) { /* test aid: stdin / stdout driver (tools/uiflow) */
+            g_ctl = 1;
             continue;
         }
         if (strcmp(argv[a], "--input") == 0 && a + 1 < argc) {

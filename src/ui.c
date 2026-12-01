@@ -25,9 +25,17 @@
 #define COL_SHADOW 0x201010u
 #define COL_HI 0x3050B0u
 #define COL_WARN 0xFF8878u
+#define RC_TEXT 0x000000u /* Win95 dialog text */
+#define RC_DIM 0x808080u
+static int g_push_size = 12; /* button font: 12 px in the 9 pt dialog 143, 13 px in the 10 pt shop dialog */
+/* forward declarations of the Win95 helpers shared with the save dialog (defined below) */
+static void frame95(SDL_Surface *d, SDL_Rect r, uint32_t tl0, uint32_t tl1, uint32_t br0, uint32_t br1);
+static void push95(SDL_Surface *d, SDL_Rect r, const char *label, int enabled, int def);
+static void sbar95(SDL_Surface *d, int x, int y, int h, int total, int vis, int top);
+
 
 #define GOLD_MAX 999999
-#define SHOP_ROWS 10
+#define SHOP_ROWS 12 /* full rows of the 252 px list box (the 13th shows 8 px) */
 #define MAX_SHOP_ITEMS 64
 
 enum { K_SHOP, K_ROSTER, K_SLOTS, K_LIST, K_UNIT };
@@ -61,6 +69,7 @@ struct UiScreen {
     SDL_Rect win; /* K_UNIT: window rect and client origin */
     int pmx, pmy; /* K_UNIT: pointer position when the dialog opened (restored by the close button, 0x43cd19) */
     int ox, oy;
+    int fs2; /* K_SLOTS: FS2 template (wider list, other button positions) */
     char msg[128];
     Uint32 msg_until;
     Menu menu;
@@ -136,11 +145,12 @@ static void fill_alpha(SDL_Surface *d, SDL_Rect r, uint32_t rgb, int a)
 }
 
 static int g_plain; /* Win95 dialogs: text without the game's shadow */
+static int g_text_size; /* override of the text size (0 = default) */
 
 static TextStyle tstyle(uint32_t col)
 {
     TextStyle st = text_style_default();
-    st.size = g_plain ? 15 : 16; /* Win95 dialogs: 11 pt PMingLiU = 15 px (embedded bitmap strike) */
+    st.size = g_text_size ? g_text_size : g_plain ? 15 : 16; /* Win95 dialogs: 11 pt PMingLiU = 15 px (embedded bitmap strike) */
     st.ui = g_plain; /* the game-styled panels keep the game font */
     st.color = col;
     st.effect = g_plain ? TEXT_PLAIN : TEXT_SHADOW;
@@ -475,9 +485,61 @@ static void holdings_box(UiScreen *s, SDL_Surface *d, const Unit *u, int x, int 
     (void)s;
 }
 
+static void who_draw(UiScreen *s, SDL_Surface *d)
+{
+    Menu *m = &s->menu;
+    SDL_Rect win = mkr(151, 121, 338, 209);
+    int cx = win.x + 3, cy = win.y + 22;
+    g_plain = 1;
+    w95_window_cap(d, win, m->title, 12, 0);
+    SDL_Rect lb = mkr(cx, cy, 144, 184);
+    frame95(d, lb, 0x808080u, 0x000000u, 0xFFFFFFu, 0xC0C0C0u);
+    w95_wall(d, mkr(lb.x + 2, lb.y + 2, lb.w - 4, lb.h - 4));
+    for (int i = 0; i < m->n; i++) {
+        SDL_Rect r = mkr(lb.x + 2, lb.y + 2 + i * 20, lb.w - 4, 20);
+        if (i == m->cur)
+            w95_wall_sel(d, r);
+        TextStyle st = tstyle(m->it[i].enabled ? RC_TEXT : RC_DIM);
+        st.size = 16;
+        text_draw(d, r.x + 6, r.y + 2, (const uint8_t *)m->it[i].label, (int)strlen(m->it[i].label), &st);
+    }
+    /* group box "現在的持有品" */
+    SDL_Rect gb = mkr(cx + 152, cy + 7, 176, 150);
+    frame95(d, gb, 0x808080u, 0xFFFFFFu, 0xFFFFFFu, 0x808080u);
+    fillr_rgb(d, mkr(gb.x + 8, gb.y - 6, tw(UI_CURRENT_HOLD) + 4, 14), 0xC0C0C0u);
+    T(d, gb.x + 10, gb.y - 8, RC_TEXT, UI_CURRENT_HOLD);
+    const Unit *u = m->n > 0 ? m->it[m->cur].unit : NULL;
+    if (u) {
+        int ly = cy + 23;
+        for (int k = 0; k < 4; k++)
+            if (u->equip[k]) {
+                T(d, cx + 160, ly, RC_TEXT, item_name(u->equip[k]));
+                ly += 18;
+            }
+        for (int k = 0; k < 4; k++)
+            if (u->pack[k]) {
+                T(d, cx + 160, ly, RC_TEXT, item_name(u->pack[k]));
+                ly += 18;
+            }
+    }
+    g_push_size = 15;
+    push95(d, mkr(cx + 154, cy + 156, 82, 26), UI_BOUGHT, m->n > 0 && m->it[m->cur].enabled, 1);
+    push95(d, mkr(cx + 244, cy + 156, 82, 26), "\xa4\xa3\xc1\xca", 1, 0);
+    g_push_size = 12;
+    g_plain = 0;
+}
+
 static void menu_draw(UiScreen *s, SDL_Surface *d)
 {
     Menu *m = &s->menu;
+    if (m->tag == MT_WHO) {
+        who_draw(s, d);
+        return;
+    }
+    if (m->tag == MT_LEAVE) { /* dialog 126: the 確認 box of the F10 confirm, 是(Y) / 否(N) */
+        w95_dialog_draw(d, UI_D_CONFIRM, m->title, m->cur == 0 ? 0 : 1, 0);
+        return;
+    }
     SDL_Rect b = menu_box(m);
     popup_panel(d, b.x, b.y, b.w, b.h);
     T(d, b.x + 20, b.y + 18, COL_GOLD, m->title);
@@ -532,15 +594,15 @@ static int menu_event(UiScreen *s, const SDL_Event *e, int *id)
     return 0;
 }
 
-#define QTY_X 170
-#define QTY_Y 130
+#define QTY_X 178 /* client origin of the Win95 dialog (window 175, 157) */
+#define QTY_Y 179
 static SDL_Rect qty_rect(int i)
 {
     switch (i) {
-    case 0: return mkr(QTY_X + 130, QTY_Y + 84, 28, 26); /* - */
-    case 1: return mkr(QTY_X + 206, QTY_Y + 84, 28, 26); /* + */
-    case 2: return mkr(QTY_X + 30, QTY_Y + 168, 110, 28); /* ok */
-    default: return mkr(QTY_X + 160, QTY_Y + 168, 110, 28); /* cancel */
+    case 0: return mkr(QTY_X + 118, QTY_Y + 47, 13, 11); /* spin down */
+    case 1: return mkr(QTY_X + 118, QTY_Y + 36, 13, 11); /* spin up */
+    case 2: return mkr(QTY_X + 164, QTY_Y + 36, 100, 26); /* ok */
+    default: return mkr(QTY_X + 164, QTY_Y + 73, 100, 26); /* cancel */
     }
 }
 
@@ -556,22 +618,38 @@ static void qty_set(Qty *q, int n)
 static void qty_draw(UiScreen *s, Game *g, SDL_Surface *d)
 {
     Qty *q = &s->qty;
-    popup_panel(d, QTY_X, QTY_Y, 300, 214);
-    T(d, QTY_X + 22, QTY_Y + 20, COL_GOLD, q->mode ? UI_SELL_HOW_MANY : UI_HOW_MANY);
-    T(d, QTY_X + 22, QTY_Y + 50, COL_TEXT, item_name(q->item));
-    T(d, QTY_X + 22, QTY_Y + 86, COL_TEXT, UI_QTY);
-    button(s, d, qty_rect(0), "-", q->n > 1);
-    button(s, d, qty_rect(1), "+", q->n < q->max);
-    char b[16];
-    snprintf(b, sizeof b, "%2d", q->n);
-    SDL_Rect nr = mkr(QTY_X + 160, QTY_Y + 84, 44, 26);
-    Tc(d, nr, COL_TEXT, b);
-    T(d, QTY_X + 22, QTY_Y + 120, COL_TEXT, UI_AMOUNT);
-    Tf(d, QTY_X + 100, QTY_Y + 120, COL_GOLD, "%7d", q->n * q->price);
-    T(d, QTY_X + 22, QTY_Y + 142, COL_TEXT, UI_HELD_GOLD);
-    Tf(d, QTY_X + 100, QTY_Y + 142, COL_TEXT, "%7d", g->gold);
-    button(s, d, qty_rect(2), q->mode ? UI_SELL : UI_BOUGHT, q->max >= 1);
-    button(s, d, qty_rect(3), UI_CANCEL, 1);
+    SDL_Rect win = mkr(175, 157, 290, 138);
+    g_plain = 1;
+    w95_window_cap(d, win, q->mode ? UI_SELL_HOW_MANY : UI_HOW_MANY, 12, 0);
+    char b[96];
+    snprintf(b, sizeof b, "%s" "\xab\xf9\xa6\xb3" "%d" "\xad\xd3", item_name(q->item), inv_owned(g, q->item));
+    T(d, QTY_X + 8, QTY_Y + 5, RC_TEXT, b); /* "<item>持有N個" */
+    T(d, QTY_X + 20, QTY_Y + 38, RC_TEXT, UI_QTY);
+    SDL_Rect ed = mkr(QTY_X + 60, QTY_Y + 36, 72, 23);
+    fillr_rgb(d, ed, 0xFFFFFFu);
+    frame95(d, ed, 0x808080u, 0x000000u, 0xFFFFFFu, 0xC0C0C0u);
+    snprintf(b, sizeof b, "%d", q->n);
+    T(d, ed.x + 4, ed.y + 3, RC_TEXT, b);
+    SDL_Rect up = qty_rect(1), dn = qty_rect(0);
+    SDL_Rect *sp[2] = {&up, &dn};
+    for (int i = 0; i < 2; i++) { /* the spin buttons: small raised buttons with a 3 / 1 px arrow */
+        fillr_rgb(d, *sp[i], 0xC0C0C0u);
+        frame95(d, *sp[i], 0xC0C0C0u, 0xFFFFFFu, 0x000000u, 0x808080u);
+        int ax = sp[i]->x + 6, ay = sp[i]->y + 4;
+        fillr_rgb(d, mkr(ax - (i ? 1 : 0), ay + (i ? 0 : 1), i ? 3 : 1, 1), 0x000000u);
+        fillr_rgb(d, mkr(ax - (i ? 0 : 1), ay + (i ? 1 : 0), i ? 1 : 3, 1), 0x000000u);
+    }
+    T(d, QTY_X + 20, QTY_Y + 66, RC_TEXT, UI_HELD_GOLD);
+    snprintf(b, sizeof b, "%d", g->gold);
+    Tr(d, QTY_X + 132, QTY_Y + 66, RC_TEXT, b);
+    T(d, QTY_X + 20, QTY_Y + 88, RC_TEXT, UI_AMOUNT);
+    snprintf(b, sizeof b, "%d", q->n * q->price);
+    Tr(d, QTY_X + 132, QTY_Y + 88, RC_TEXT, b);
+    g_push_size = 15;
+    push95(d, qty_rect(2), q->mode ? UI_SELL : UI_BOUGHT, q->max >= 1, 1);
+    push95(d, qty_rect(3), "\xa4\xa3\xc1\xca", 1, 0); /* 不買 */
+    g_push_size = 12;
+    g_plain = 0;
 }
 
 /* 0 nothing, 1 ok, 2 cancel */
@@ -621,9 +699,47 @@ static int qty_event(UiScreen *s, const SDL_Event *e)
 /* shop                                                                    */
 /* ---------------------------------------------------------------------- */
 
-static SDL_Rect shop_row(int i) { return mkr(44, 54 + i * 22, 540, 22); }
-static SDL_Rect shop_buy_btn(void) { return mkr(340, 424, 110, 28); }
-static SDL_Rect shop_leave_btn(void) { return mkr(470, 424, 120, 28); }
+/* Dialog 150 (物品目錄): a 10 pt template, 2 px per dialog unit both ways; FS1 207 x 205, FS2 207 x 213 (layout measured on the
+ * original: window x 110, y 8; client origin = window + (3, 22)). */
+static void sh_geom(const UiScreen *s, SDL_Rect *win, int *cx, int *cy)
+{
+    win->w = 207 * 2 + 6;
+    win->h = (s->fs2 ? 213 : 205) * 2 + 25;
+    win->x = (640 - win->w) / 2;
+    win->y = 8;
+    *cx = win->x + 3;
+    *cy = win->y + 22;
+}
+
+static SDL_Rect sh_list(const UiScreen *s)
+{
+    SDL_Rect w;
+    int cx, cy;
+    sh_geom(s, &w, &cx, &cy);
+    return mkr(cx, cy + 50, 414, 252);
+}
+
+static SDL_Rect shop_row_s(const UiScreen *s, int i)
+{
+    SDL_Rect l = sh_list(s);
+    return mkr(l.x + 2, l.y + 2 + i * 20, l.w - 4 - 18, 20);
+}
+
+static SDL_Rect shop_buy_btn_s(const UiScreen *s)
+{
+    SDL_Rect w;
+    int cx, cy;
+    sh_geom(s, &w, &cx, &cy);
+    return s->fs2 ? mkr(cx + 296, cy + 338, 112, 26) : mkr(cx + 302, cy + 338, 100, 28);
+}
+
+static SDL_Rect shop_leave_btn_s(const UiScreen *s)
+{
+    SDL_Rect w;
+    int cx, cy;
+    sh_geom(s, &w, &cx, &cy);
+    return s->fs2 ? mkr(cx + 296, cy + 398, 112, 26) : mkr(cx + 302, cy + 374, 100, 28);
+}
 
 static UiScreen *screen_new(int kind)
 {
@@ -638,10 +754,10 @@ static UiScreen *screen_new(int kind)
 
 UiScreen *ui_shop_open(Game *g, const int *items, int n)
 {
-    (void)g;
     UiScreen *s = screen_new(K_SHOP);
     if (!s)
         return NULL;
+    s->fs2 = g && g->game == 2;
     for (int i = 0; i < n && s->nitems < MAX_SHOP_ITEMS; i++)
         if (item_valid(items[i]))
             s->items[s->nitems++] = items[i];
@@ -736,7 +852,7 @@ static void shop_event(UiScreen *s, Game *g, const SDL_Event *e)
         shop_scroll_fix(s);
     } else if (e->type == SDL_MOUSEMOTION) {
         for (int i = 0; i < SHOP_ROWS && s->top + i < s->nitems; i++) {
-            SDL_Rect r = shop_row(i);
+            SDL_Rect r = shop_row_s(s, i);
             if (inr(&r, e->motion.x, e->motion.y))
                 s->cur = s->top + i;
         }
@@ -748,9 +864,9 @@ static void shop_event(UiScreen *s, Game *g, const SDL_Event *e)
         }
         if (e->button.button != SDL_BUTTON_LEFT)
             return;
-        SDL_Rect bb = shop_buy_btn(), lb = shop_leave_btn();
+        SDL_Rect bb = shop_buy_btn_s(s), lb = shop_leave_btn_s(s);
         for (int i = 0; i < SHOP_ROWS && s->top + i < s->nitems; i++) {
-            SDL_Rect r = shop_row(i);
+            SDL_Rect r = shop_row_s(s, i);
             if (inr(&r, x, y)) {
                 s->cur = s->top + i;
                 if (e->button.clicks >= 2)
@@ -766,38 +882,92 @@ static void shop_event(UiScreen *s, Game *g, const SDL_Event *e)
 
 static void shop_draw(UiScreen *s, Game *g, SDL_Surface *d)
 {
-    panel(d, 24, 10, 592, 284);
-    T(d, 44, 24, COL_GOLD, UI_SHOP_TITLE);
-    T(d, 130, 28, COL_GOLD, UI_HDR_NAME);
-    Tr(d, 584, 28, COL_GOLD, UI_HDR_PRICE);
-    for (int i = 0; i < SHOP_ROWS; i++) {
+    SDL_Rect win;
+    int cx, cy;
+    sh_geom(s, &win, &cx, &cy);
+    int inactive = s->qty.active || s->menu.tag != MT_NONE; /* a sub dialog is up: the caption turns grey */
+    g_plain = 1;
+    w95_window_cap(d, win, UI_SHOP_TITLE, 12, 0);
+    if (inactive)
+        fillr_rgb(d, mkr(win.x + 3, win.y + 3, win.w - 6, 18), 0x808080u);
+    if (inactive) { /* redraw the caption text over the grey bar */
+        TextStyle st = tstyle(0xC0C0C0u);
+        st.size = 12;
+        text_draw(d, win.x + 5, win.y + 6, (const uint8_t *)UI_SHOP_TITLE, (int)strlen(UI_SHOP_TITLE), &st);
+    }
+    /* header box: sunken, textured, the column titles */
+    SDL_Rect hb = mkr(cx, cy + 8, 414, 30);
+    frame95(d, hb, 0x808080u, 0x000000u, 0xFFFFFFu, 0xC0C0C0u);
+    w95_wall(d, mkr(hb.x + 2, hb.y + 2, hb.w - 4, hb.h - 4));
+    {
+        TextStyle st = tstyle(RC_TEXT);
+        st.size = 16;
+        text_draw(d, cx + 44, hb.y + 5, (const uint8_t *)UI_HDR_NAME, (int)strlen(UI_HDR_NAME), &st);
+        text_draw(d, cx + 268, hb.y + 5, (const uint8_t *)UI_HDR_PRICE, (int)strlen(UI_HDR_PRICE), &st);
+    }
+    /* the list */
+    SDL_Rect l = sh_list(s);
+    frame95(d, l, 0x808080u, 0x000000u, 0xFFFFFFu, 0xC0C0C0u);
+    w95_wall(d, mkr(l.x + 2, l.y + 2, l.w - 4, l.h - 4));
+    SDL_Rect clip0;
+    SDL_GetClipRect(d, &clip0);
+    SDL_Rect lc = mkr(l.x + 2, l.y + 2, l.w - 4, l.h - 4);
+    SDL_SetClipRect(d, &lc);
+    for (int i = 0; i <= SHOP_ROWS; i++) {
         int k = s->top + i;
         if (k >= s->nitems)
             break;
-        SDL_Rect r = shop_row(i);
-        int afford = shop_price(s, k) <= g->gold;
+        SDL_Rect r = shop_row_s(s, i);
         if (k == s->cur)
-            row_cursor(d, r);
-        w95_item_icon(d, s->items[k], g->game == 2, r.x + 6, r.y + 3);
-        T(d, r.x + 28, r.y + 2, afford ? COL_TEXT : COL_DIM, item_name(s->items[k]));
+            w95_wall_sel(d, r);
+        w95_item_icon(d, s->items[k], g->game == 2, r.x + 12, r.y + 2);
+        TextStyle st = tstyle(RC_TEXT);
+        st.size = 16;
+        const char *nm = item_name(s->items[k]);
+        text_draw(d, r.x + 41, r.y + 2, (const uint8_t *)nm, (int)strlen(nm), &st);
         char b[16];
-        snprintf(b, sizeof b, "%6d", shop_price(s, k));
-        Tr(d, r.x + r.w - 6, r.y + 2, afford ? COL_GOLD : COL_DIM, b);
+        snprintf(b, sizeof b, "%d", shop_price(s, k));
+        int pw = (int)strlen(b) * 8; /* bold sans numerals, 8 px each, right edge at the end of the price column */
+        int px = r.x + 296 - pw;
+        for (int q = 0; b[q]; q++) {
+            char one[2] = {b[q], 0};
+            Tbold(d, px + q * 8, r.y + 4, RC_TEXT, one);
+            Tbold(d, px + q * 8 + 1, r.y + 4, RC_TEXT, one);
+        }
     }
-    if (s->nitems > SHOP_ROWS) { /* scroll thumb */
-        int th = 220 * SHOP_ROWS / s->nitems;
-        int ty = 54 + (220 - th) * s->top / (s->nitems - SHOP_ROWS);
-        fill_alpha(d, mkr(588, 54, 4, 220), 0x000000u, 120);
-        fill_alpha(d, mkr(588, ty, 4, th), 0xB8C0E8u, 220);
-    }
-    panel(d, 24, 300, 592, 170);
+    SDL_SetClipRect(d, &clip0);
+    sbar95(d, l.x + l.w - 2 - 18, l.y + 2, l.h - 4, s->nitems, SHOP_ROWS, s->top);
+    /* description box (sunken static) */
+    SDL_Rect db = mkr(cx, cy + 310, 286, s->fs2 ? 114 : 94);
+    fillr_rgb(d, db, 0xC0C0C0u);
+    fillr_rgb(d, mkr(db.x, db.y, db.w, 1), 0x808080u);
+    fillr_rgb(d, mkr(db.x, db.y, 1, db.h), 0x808080u);
+    fillr_rgb(d, mkr(db.x, db.y + db.h - 1, db.w, 1), 0xFFFFFFu);
+    fillr_rgb(d, mkr(db.x + db.w - 1, db.y, 1, db.h), 0xFFFFFFu);
     if (s->nitems) {
-        draw_text_block(d, 44, 318, 540, 4, 20, COL_TEXT, com_text(0, s->items[s->cur]));
+        g_text_size = 15;
+        draw_text_block(d, db.x + 3, db.y + 1, db.w - 6, 5, 18, RC_TEXT, com_text(0, s->items[s->cur]));
+        g_text_size = 0;
     }
-    T(d, 44, 430, COL_TEXT, UI_HELD_GOLD);
-    Tf(d, 124, 430, COL_GOLD, "%7d", g->gold);
-    button(s, d, shop_buy_btn(), UI_BUY, s->nitems && shop_price(s, s->cur) <= g->gold);
-    button(s, d, shop_leave_btn(), UI_LEAVE_SHOP, 1);
+    /* 持有金 and the gold amount */
+    {
+        TextStyle st = tstyle(RC_TEXT);
+        text_draw(d, cx + 296, cy + 311, (const uint8_t *)UI_HELD_GOLD, (int)strlen(UI_HELD_GOLD), &st);
+        char b[16];
+        snprintf(b, sizeof b, "%d", g->gold);
+        int pw = (int)strlen(b) * 8, px = cx + 348 + 56 - 2 - pw;
+        for (int q = 0; b[q]; q++) {
+            char one[2] = {b[q], 0};
+            Tbold(d, px + q * 8, cy + 313, RC_TEXT, one);
+            Tbold(d, px + q * 8 + 1, cy + 313, RC_TEXT, one);
+        }
+    }
+    int can = s->nitems && shop_price(s, s->cur) <= g->gold;
+    g_push_size = 15;
+    push95(d, shop_buy_btn_s(s), UI_BUY "(B)", can, 1);
+    push95(d, shop_leave_btn_s(s), UI_LEAVE_SHOP "(R)", 1, 0);
+    g_push_size = 12;
+    g_plain = 0;
 }
 
 static void menu_done_shop(UiScreen *s, Game *g, int tag, int arg, int id)
@@ -1177,9 +1347,6 @@ static const char *state_text(int st)
     static const char *n[9] = {UI_STATE0, UI_STATE1, UI_STATE2, UI_STATE3, UI_STATE4, UI_STATE5, UI_STATE6, UI_STATE7, UI_STATE8};
     return st >= 0 && st < 9 ? n[st] : n[0];
 }
-
-#define RC_TEXT 0x000000u
-#define RC_DIM 0x808080u
 
 static void sunken(SDL_Surface *d, SDL_Rect r)
 {
@@ -1588,20 +1755,160 @@ static void unit_event(UiScreen *s, const SDL_Event *e)
 }
 
 /* ---------------------------------------------------------------------- */
-/* save slots                                                              */
+/* save slots (dialog 143, a Win95 dialog: layout measured on the original) */
 /* ---------------------------------------------------------------------- */
 
-#define SL_VIS 13
+/* Dialog units -> pixels, the 9 pt font's base units 6 x 12 (MulDiv rounding): the template is 275 x 227 (FS2 333 x 227). */
+static int dux(int v) { return (v * 6 + 2) / 4; }
+static int duy(int v) { return (v * 12 + 4) / 8; }
 
-static SDL_Rect sl_row(int i) { return mkr(46, 58 + i * 24, 548, 24); }
-static SDL_Rect sl_btn(const UiScreen *s, int which) /* 0 ok, 1 new game, 2 cancel */
+#define SL_VIS 15
+#define SL_ROW 20
+#define D95_LIGHT 0xC0C0C0u /* the 256-colour screen maps the 3D light grey (DFDFDF) to C0C0C0 */
+
+/* the window and client origin of the dialog (FS1 110,43 419 x 366; client at +3, +22) */
+static void sl_geom(const UiScreen *s, SDL_Rect *win, int *cx, int *cy)
 {
-    if (s->mode == 0) {
-        /* the original's order: 確定, 取消, 重新開始 (dialog 143: IDOK, IDCANCEL, then the new-game button) */
-        static const int xs[3] = {120, 400, 260};
-        return mkr(xs[which], 410, 120, 30);
+    int cw = dux(s->fs2 ? 333 : 275);
+    win->w = cw + 6;
+    win->h = duy(227) + 25;
+    win->x = (640 - win->w) / 2;
+    win->y = 43;
+    *cx = win->x + 3;
+    *cy = win->y + 22;
+}
+
+static SDL_Rect sl_list(const UiScreen *s)
+{
+    SDL_Rect w;
+    int cx, cy;
+    sl_geom(s, &w, &cx, &cy);
+    return s->fs2 ? mkr(cx + dux(7), cy, dux(319), duy(203)) : mkr(cx, cy, dux(276), duy(203));
+}
+
+/* content rows of the list box (inside the sunken frame, left of the scroll bar) */
+static SDL_Rect sl_row(const UiScreen *s, int i)
+{
+    SDL_Rect l = sl_list(s);
+    return mkr(l.x + 2, l.y + 2 + i * SL_ROW, l.w - 4 - 18, SL_ROW);
+}
+
+static SDL_Rect sl_btn(const UiScreen *s, int which) /* 0 ok, 1 cancel, 2 new game */
+{
+    SDL_Rect w;
+    int cx, cy;
+    sl_geom(s, &w, &cx, &cy);
+    static const int x1[3] = {144, 188, 232}, x2[3] = {184, 232, 279};
+    const int *xs = s->fs2 ? x2 : x1;
+    return mkr(cx + dux(xs[which]), cy + duy(208), which == 2 && s->fs2 ? dux(47) : dux(40), duy(16));
+}
+
+/* 3D frame: top / left outer + inner colours, bottom / right outer + inner */
+static void frame95(SDL_Surface *d, SDL_Rect r, uint32_t tl0, uint32_t tl1, uint32_t br0, uint32_t br1)
+{
+    fillr_rgb(d, mkr(r.x, r.y, r.w - 1, 1), tl0);
+    fillr_rgb(d, mkr(r.x, r.y, 1, r.h - 1), tl0);
+    fillr_rgb(d, mkr(r.x, r.y + r.h - 1, r.w, 1), br0);
+    fillr_rgb(d, mkr(r.x + r.w - 1, r.y, 1, r.h), br0);
+    fillr_rgb(d, mkr(r.x + 1, r.y + 1, r.w - 3, 1), tl1);
+    fillr_rgb(d, mkr(r.x + 1, r.y + 1, 1, r.h - 3), tl1);
+    fillr_rgb(d, mkr(r.x + 1, r.y + r.h - 2, r.w - 2, 1), br1);
+    fillr_rgb(d, mkr(r.x + r.w - 2, r.y + 1, 1, r.h - 2), br1);
+}
+
+/* push button: white / light then grey / black, the default button has a black outline */
+static void push95(SDL_Surface *d, SDL_Rect r, const char *label, int enabled, int def)
+{
+    SDL_Rect in = r;
+    if (def) {
+        fillr_rgb(d, r, 0x000000u);
+        in = mkr(r.x + 1, r.y + 1, r.w - 2, r.h - 2);
     }
-    return mkr(which == 0 ? 200 : 340, 410, 120, 30);
+    fillr_rgb(d, in, D95_LIGHT);
+    frame95(d, in, 0xFFFFFFu, D95_LIGHT, 0x000000u, 0x808080u);
+    SDL_Rect clip0;
+    SDL_GetClipRect(d, &clip0);
+    SDL_Rect cr = mkr(in.x + 2, in.y + 2, in.w - 4, in.h - 4); /* FS1's 重新開始(I) is wider than its button: clipped */
+    SDL_SetClipRect(d, &cr);
+    TextStyle st = tstyle(enabled ? RC_TEXT : RC_DIM);
+    st.size = g_push_size;
+    int lw = text_measure((const uint8_t *)label, (int)strlen(label), &st, NULL);
+    int tx = in.x + (in.w - lw) / 2, ty = in.y + (in.h - 12) / 2 - 1;
+    int nb = (int)strlen(label);
+    if (lw > in.w - 2) { /* too wide for the button (FS1 重新開始(I)): the glyphs that do not fit are cut off */
+        tx = in.x + 2;
+        while (nb > 0 && text_measure((const uint8_t *)label, nb, &st, NULL) > in.w - 4)
+            nb -= (unsigned char)label[nb - 1] >= 0x80 || (nb > 1 && (unsigned char)label[nb - 2] >= 0x80) ? 2 : 1;
+    }
+    if (!enabled) { /* disabled: the grey text sits on a white copy 1 px lower right (Win95 emboss) */
+        TextStyle sw = st;
+        sw.color = 0xFFFFFFu;
+        text_draw(d, tx + 1, ty + 1, (const uint8_t *)label, nb, &sw);
+    }
+    text_draw(d, tx, ty, (const uint8_t *)label, nb, &st);
+    const char *hk = strrchr(label, '(');
+    if (hk && hk[1] && hk[2] == ')') { /* "(D)": the letter is underlined */
+        char pre[64], one[2] = {hk[1], 0};
+        snprintf(pre, sizeof pre, "%.*s(", (int)(hk - label), label);
+        int px = tx + text_measure((const uint8_t *)pre, (int)strlen(pre), &st, NULL);
+        int pw = text_measure((const uint8_t *)one, 1, &st, NULL);
+        fillr_rgb(d, mkr(px, ty + 12, pw, 1), enabled ? RC_TEXT : RC_DIM);
+    }
+    SDL_SetClipRect(d, &clip0);
+}
+
+/* vertical scroll bar (18 px wide: 18 x 18 arrow buttons, dithered track, raised thumb) */
+static void sbar95(SDL_Surface *d, int x, int y, int h, int total, int vis, int top)
+{
+    SDL_Rect up = mkr(x, y, 18, 18), dn = mkr(x, y + h - 18, 18, 18);
+    int trk0 = y + 18, trk = h - 36;
+    for (int yy = 0; yy < trk; yy++) /* dither: alternate white / light, shifted per row */
+        for (int xx = 0; xx < 18; xx++)
+            fillr_rgb(d, mkr(x + xx, trk0 + yy, 1, 1), ((xx + yy) & 1) ? 0xFFFFFFu : D95_LIGHT);
+    SDL_Rect *bt[2] = {&up, &dn};
+    for (int i = 0; i < 2; i++) {
+        fillr_rgb(d, *bt[i], D95_LIGHT);
+        frame95(d, *bt[i], D95_LIGHT, 0xFFFFFFu, 0x000000u, 0x808080u);
+        int ax = bt[i]->x + 9, ay = bt[i]->y + (i ? 8 : 6); /* 7-wide arrow, 4 rows */
+        for (int r = 0; r < 4; r++) {
+            int hw = i ? 3 - r : r;
+            fillr_rgb(d, mkr(ax - hw, ay + r, hw * 2 + 1, 1), 0x000000u);
+        }
+    }
+    if (total > vis) {
+        int th = (trk * vis + total - 1) / total;
+        if (th < 8)
+            th = 8;
+        int ty = trk0 + (trk - th) * top / (total - vis);
+        SDL_Rect t = mkr(x, ty, 18, th);
+        fillr_rgb(d, t, D95_LIGHT);
+        frame95(d, t, D95_LIGHT, 0xFFFFFFu, 0x000000u, 0x808080u);
+    }
+}
+
+/* one owner-draw row text: ASCII in the bold sans face (digit 8 px, space / colon 4 px), the rest in the 15 px MingLiU */
+static void lb_text(SDL_Surface *d, int x, int y, uint32_t col, const char *s)
+{
+    for (const unsigned char *p = (const unsigned char *)s; *p;) {
+        if (*p >= 0x80 && p[1]) {
+            char c[3] = {(char)p[0], (char)p[1], 0};
+            TextStyle st = tstyle(col);
+            st.size = 16; /* the list's font: the 16 px MingLiU strike */
+            text_draw(d, x, y, (const uint8_t *)c, 2, &st);
+            x += 16;
+            p += 2;
+        } else {
+            char c[2] = {(char)*p, 0};
+            if (*p == ' ')
+                x += 4;
+            else {
+                Tbold(d, x, y + 2, col, c); /* synthetic bold: drawn twice, 1 px apart */
+                Tbold(d, x + 1, y + 2, col, c);
+                x += *p == ':' ? 4 : (*p >= '0' && *p <= '9') ? 8 : 7;
+            }
+            p++;
+        }
+    }
 }
 
 static void slots_refresh_one(UiScreen *s, int i)
@@ -1614,10 +1921,10 @@ static void slots_refresh_one(UiScreen *s, int i)
 
 UiScreen *ui_slots_open(Game *g, int mode)
 {
-    (void)g;
     UiScreen *s = screen_new(K_SLOTS);
     if (!s)
         return NULL;
+    s->fs2 = g && g->game == 2;
     s->mode = mode ? 1 : 0;
     s->nslots = mode ? 30 : SAVE_SLOTS;
     for (int i = 0; i < s->nslots; i++)
@@ -1684,12 +1991,12 @@ static void slots_event(UiScreen *s, Game *g, const SDL_Event *e)
             s->cur = 0;
         else if (k == SDLK_END)
             s->cur = s->nslots - 1;
-        else if (k == SDLK_RETURN || k == SDLK_KP_ENTER || k == SDLK_z)
+        else if (k == SDLK_RETURN || k == SDLK_KP_ENTER || k == SDLK_z || k == SDLK_d)
             slots_confirm(s, g);
-        else if (k == SDLK_ESCAPE || k == SDLK_x) {
+        else if (k == SDLK_ESCAPE || k == SDLK_x || k == SDLK_c) {
             s->done = 1;
             s->result = -1;
-        } else if (k == SDLK_n && s->mode == 0) {
+        } else if ((k == SDLK_n || k == SDLK_i) && s->mode == 0) {
             s->done = 1;
             s->result = -2;
         }
@@ -1697,12 +2004,6 @@ static void slots_event(UiScreen *s, Game *g, const SDL_Event *e)
     } else if (e->type == SDL_MOUSEWHEEL) {
         s->cur -= e->wheel.y > 0 ? 1 : -1;
         slots_fix(s);
-    } else if (e->type == SDL_MOUSEMOTION) {
-        for (int i = 0; i < SL_VIS && s->top + i < s->nslots; i++) {
-            SDL_Rect r = sl_row(i);
-            if (inr(&r, e->motion.x, e->motion.y))
-                s->cur = s->top + i;
-        }
     } else if (e->type == SDL_MOUSEBUTTONDOWN) {
         int x = e->button.x, y = e->button.y;
         if (e->button.button == SDL_BUTTON_RIGHT) {
@@ -1713,14 +2014,24 @@ static void slots_event(UiScreen *s, Game *g, const SDL_Event *e)
         if (e->button.button != SDL_BUTTON_LEFT)
             return;
         for (int i = 0; i < SL_VIS && s->top + i < s->nslots; i++) {
-            SDL_Rect r = sl_row(i);
+            SDL_Rect r = sl_row(s, i);
             if (inr(&r, x, y)) {
                 s->cur = s->top + i;
                 if (e->button.clicks >= 2)
                     slots_confirm(s, g);
             }
         }
-        SDL_Rect ok = sl_btn(s, 0), nw = sl_btn(s, 1), ca = sl_btn(s, s->mode == 0 ? 2 : 1);
+        SDL_Rect l = sl_list(s);
+        if (x >= l.x + l.w - 20 && x < l.x + l.w - 2 && y >= l.y + 2 && y < l.y + l.h - 2) { /* scroll bar: arrows, page */
+            if (y < l.y + 20)
+                s->cur--;
+            else if (y >= l.y + l.h - 20)
+                s->cur++;
+            else
+                s->cur += y < l.y + 20 + (l.h - 40) * (s->top + SL_VIS / 2) / (s->nslots ? s->nslots : 1) ? -SL_VIS : SL_VIS;
+            slots_fix(s);
+        }
+        SDL_Rect ok = sl_btn(s, 0), ca = sl_btn(s, 1), nw = sl_btn(s, 2);
         if (inr(&ok, x, y))
             slots_confirm(s, g);
         else if (s->mode == 0 && inr(&nw, x, y)) {
@@ -1735,35 +2046,44 @@ static void slots_event(UiScreen *s, Game *g, const SDL_Event *e)
 
 static void slots_draw(UiScreen *s, SDL_Surface *d)
 {
-    panel(d, 24, 16, 592, 384);
-    T(d, 44, 30, COL_GOLD, UI_SLOT_TITLE);
-    T(d, 44, 376, COL_TEXT, s->mode ? UI_SLOT_PROMPT_SAVE : UI_SLOT_PROMPT_LOAD); /* the original's prompt line */
+    SDL_Rect win;
+    int cx, cy;
+    sl_geom(s, &win, &cx, &cy);
+    g_plain = 1;
+    w95_window_cap(d, win, UI_SLOT_TITLE, 12, 0);
+    SDL_Rect l = sl_list(s);
+    frame95(d, l, 0x808080u, 0x000000u, 0xFFFFFFu, D95_LIGHT);
+    w95_wall(d, mkr(l.x + 2, l.y + 2, l.w - 4, l.h - 4));
     for (int i = 0; i < SL_VIS && s->top + i < s->nslots; i++) {
         int k = s->top + i;
-        SDL_Rect r = sl_row(i);
+        SDL_Rect r = sl_row(s, i);
         if (k == s->cur)
-            row_cursor(d, r);
-        uint32_t col = (s->mode || s->filled[k]) ? COL_TEXT : COL_DIM;
+            w95_wall_sel(d, r);
+        uint32_t col = RC_TEXT;
         char *tab = strchr(s->desc[k], '\t'); /* FS2 lines: "text<TAB>date", the date column at x=0x160 */
+        int tx = r.x + 9, ty = r.y + 2;
+        /* the unregistered / registered text starts after "%2d:" + padding: the label is a few pixels left of it */
         if (tab) {
             char left[128];
             snprintf(left, sizeof left, "%.*s", (int)(tab - s->desc[k]), s->desc[k]);
-            T(d, r.x + 6, r.y + 3, col, left);
-            T(d, r.x + 6 + 0x160, r.y + 3, col, tab + 1);
+            lb_text(d, tx, ty, col, left);
+            lb_text(d, r.x + 0x160, ty, col, tab + 1);
         } else
-            T(d, r.x + 6, r.y + 3, col, s->desc[k]);
+            lb_text(d, tx, ty, col, s->desc[k]);
     }
-    if (s->nslots > SL_VIS) {
-        int th = 312 * SL_VIS / s->nslots;
-        int ty = 58 + (312 - th) * s->top / (s->nslots - SL_VIS);
-        fill_alpha(d, mkr(598, 58, 4, 312), 0x000000u, 120);
-        fill_alpha(d, mkr(598, ty, 4, th), 0xB8C0E8u, 220);
+    sbar95(d, l.x + l.w - 2 - 18, l.y + 2, l.h - 4, s->nslots, SL_VIS, s->top);
+    {
+        TextStyle st = tstyle(RC_TEXT);
+        st.size = 12;
+        const char *pr = s->mode ? UI_SLOT_PROMPT_SAVE : UI_SLOT_PROMPT_LOAD;
+        text_draw(d, cx + dux(8), cy + duy(211), (const uint8_t *)pr, (int)strlen(pr), &st);
     }
     int ok_en = s->mode ? 1 : s->filled[s->cur];
-    button(s, d, sl_btn(s, 0), UI_OK, ok_en && !s->done_at);
+    push95(d, sl_btn(s, 0), UI_OK "(D)", ok_en && !s->done_at, 0);
+    push95(d, sl_btn(s, 1), UI_CANCEL "(C)", !s->done_at, 1);
     if (s->mode == 0)
-        button(s, d, sl_btn(s, 1), UI_NEW_GAME, 1);
-    button(s, d, sl_btn(s, s->mode == 0 ? 2 : 1), UI_CANCEL, !s->done_at);
+        push95(d, sl_btn(s, 2), UI_NEW_GAME "(I)", 1, 0);
+    g_plain = 0;
 }
 
 /* ---------------------------------------------------------------------- */
@@ -1777,6 +2097,17 @@ static void slots_draw(UiScreen *s, SDL_Surface *d)
  * Episode (proc 0x4291e2): the 17 titles of table 0x45f1ac ("NN:title"), item 0 selected at first, OK / double
  * click returns the number NN parsed from the first two characters, Cancel returns 0. */
 #define LS_VIS 13
+
+static SDL_Rect ls_row(int i) { return mkr(46, 58 + i * 24, 548, 24); }
+static SDL_Rect ls_btn(const UiScreen *s, int which) /* 0 ok, 1 cancel (BGM list: wider spread) */
+{
+    if (s->mode == 0) {
+        static const int xs[2] = {120, 400};
+        return mkr(xs[which], 410, 120, 30);
+    }
+    return mkr(which == 0 ? 200 : 340, 410, 120, 30);
+}
+
 #define LS_BGM_N 25
 #define LS_EP_N 17
 #define LS_BGM_TABLE 0x45e8a8u
@@ -1882,14 +2213,14 @@ static void list_event(UiScreen *s, Game *g, const SDL_Event *e)
         if (e->button.button != SDL_BUTTON_LEFT)
             return;
         for (int i = 0; i < LS_VIS && s->top + i < s->nslots; i++) {
-            SDL_Rect r = sl_row(i);
+            SDL_Rect r = ls_row(i);
             if (inr(&r, x, y)) {
                 list_select(s, g, s->top + i);
                 if (e->button.clicks >= 2 && s->mode == 1) /* LBN_DBLCLK acts as OK */
                     list_finish(s, g, 1);
             }
         }
-        SDL_Rect ok = sl_btn(s, 0), ca = sl_btn(s, 1);
+        SDL_Rect ok = ls_btn(s, 0), ca = ls_btn(s, 1);
         if (inr(&ok, x, y))
             list_finish(s, g, 1);
         else if (inr(&ca, x, y))
@@ -1904,7 +2235,7 @@ static void list_draw(UiScreen *s, SDL_Surface *d)
     T(d, 44, 30, COL_GOLD, s->mode ? "\xbf\xef\xbe\xdc\xc3\xf6\xa5\x64" : "\xbf\xef\xbe\xdc" "BGM");
     for (int i = 0; i < LS_VIS && s->top + i < s->nslots; i++) {
         int k = s->top + i;
-        SDL_Rect r = sl_row(i);
+        SDL_Rect r = ls_row(i);
         if (k == s->cur)
             row_cursor(d, r);
         T(d, r.x + 6, r.y + 3, COL_TEXT, s->lname[k]);
@@ -1915,8 +2246,8 @@ static void list_draw(UiScreen *s, SDL_Surface *d)
         fill_alpha(d, mkr(598, 58, 4, 312), 0x000000u, 120);
         fill_alpha(d, mkr(598, ty, 4, th), 0xB8C0E8u, 220);
     }
-    button(s, d, sl_btn(s, 0), UI_OK, 1);
-    button(s, d, sl_btn(s, 1), UI_CANCEL, 1);
+    button(s, d, ls_btn(s, 0), UI_OK, 1);
+    button(s, d, ls_btn(s, 1), UI_CANCEL, 1);
 }
 
 /* ---------------------------------------------------------------------- */
@@ -2002,7 +2333,7 @@ void ui_draw(UiScreen *s, Game *g, SDL_Surface *dst, Uint32 now)
         return;
     s->now = now;
     refresh(s, g);
-    if (s->kind != K_ROSTER && s->kind != K_UNIT) /* these are windows of their own, the battle stays visible */
+    if (s->kind != K_ROSTER && s->kind != K_UNIT && s->kind != K_SLOTS) /* these are windows of their own, the battle stays visible */
         fill_alpha(dst, mkr(0, 0, dst->w, dst->h), 0x000000u, 150);
     switch (s->kind) {
     case K_SHOP: shop_draw(s, g, dst); break;

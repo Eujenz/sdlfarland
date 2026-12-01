@@ -62,8 +62,42 @@ def sets_apply(o, sets):
             o.uw(sl, off, val, '<H' if fld in ('lv', 'st') else '<h')
 
 
+def adapt_target(o, st, L, n):
+    """FS2: the injected target ENTER is accepted only on a tile of the spell's range map ([0x46290c]: 21 x 21 dwords around the
+    caster, nonzero = reachable; the popup's own range-map call builds it in the WM_COMMAND handler already).  Pick the reachable
+    tile whose Manhattan distance is closest to the step's intended distance, move the dummy target there and return it."""
+    import struct
+    ax, ay = st['ax'], st['ay']
+    want = abs(st['tx'] - ax) + abs(st['ty'] - ay)
+    rp = o.m.u32(0x46290c)
+    if not rp:
+        return st['tx'], st['ty']
+    w = struct.unpack('<441I', o.m.read(rp, 0x6e4))
+    occ = {(struct.unpack_from('<i', o.unit(k), 8)[0], struct.unpack_from('<i', o.unit(k), 0xc)[0]) for k in range(50)
+           if struct.unpack_from('<H', o.unit(k), 0)[0]}
+    cand = []
+    for i in range(441):
+        if not w[i]:
+            continue
+        dx, dy = i % 21 - 10, i // 21 - 10
+        if (dx, dy) == (0, 0) or (ax + dx, ay + dy) in occ:
+            continue
+        cand.append((abs(abs(dx) + abs(dy) - want), abs(dx) + abs(dy), dy, dx))
+    if not cand:
+        L('ADAPT %d no reachable tile' % n)
+        return st['tx'], st['ty']
+    cand.sort()
+    dx, dy = cand[0][3], cand[0][2]
+    tx, ty = ax + dx, ay + dy
+    o.uw(st['tslot'], 8, tx, '<i')
+    o.uw(st['tslot'], 0xc, ty, '<i')
+    L('ADAPT %d %s target %d,%d (offset %d,%d, intended distance %d, %d reachable tiles)' % (n, st['name'], tx, ty, dx, dy, want, sum(1 for v in w if v)))
+    return tx, ty
+
+
 def main():
     ap = argparse.ArgumentParser()
+    ap.add_argument('--adapt', action='store_true', help='FS2: pick the spell target from the range map and record it')
     ap.add_argument('--inst', type=int, default=11)
     ap.add_argument('--game', type=int, default=1)
     ap.add_argument('--steps', required=True)
@@ -141,7 +175,8 @@ def main():
             time.sleep(1.5)
             want = 3 if st['kind'] == 's' else 4
             if o.m.u16(0x47020c if a.game == 2 else 0x45de6c) and o.ui() == want:
-                o.cursor(st['tx'], st['ty'])
+                tx, ty = adapt_target(o, st, L, n) if a.adapt and st['kind'] == 's' else (st['tx'], st['ty'])
+                o.cursor(tx, ty)
                 o.keys('ENTER')
                 time.sleep(1.5)
             # else: self-centred spell (range type 3 / 4): the cast question is already open (memory unreadable)

@@ -1,15 +1,18 @@
 /* State trace (--trace FILE): one JSON object per line whenever the observable game state changes, same field names
  * and units as tools/origtrace (which reads the original game's memory).  Schema: docs/state-trace.md. */
 #include "trace.h"
+#include "scenes.h"
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 #include "battle.h"
+#include "bui.h"
 #include "fs2.h"
 #include "game.h"
 #include "palfx.h"
+#include "apd.h"
 
 static FILE *g_tf;
 static char *g_prev;
@@ -116,7 +119,7 @@ static int ui_state(const Battle *b)
     }
 }
 
-static void emit_units(Sb *o, Game *g)
+static void emit_units(Sb *o, Game *g, int probe)
 {
     int first = 1;
     sb_add(o, ",\"units\":[");
@@ -130,12 +133,22 @@ static void emit_units(Sb *o, Game *g)
                first ? "" : ",", i, u->id, u->race, u->level, u->x, u->y, u->facing, u->state, u->mode, u->hp,
                u->maxhp, u->mp, u->maxmp, u->exp, u->moved, u->acted, (u->apd && !u->hidden) ? 1 : 0);
         first = 0;
+        if (probe)
+            sb_add(o, ",\"una\":%d,\"stale\":%d,\"hid\":%d,\"mv\":%d,\"pp\":%d,\"pl\":%d,\"fin\":%d", u->unanimated,
+                   u->stale_row, u->hidden, u->moving, u->path_pos, u->path_len, u->anim.finished);
         if (u->apd) {
             int sx = 0, sy = 0;
             field_unit_screen(&g->field, u, &sx, &sy);
             sb_add(o, ",\"sx\":%d,\"sy\":%d,\"pat\":%d,\"flip\":%d,\"anim\":%d,\"apd\":[%d,%d]", sx, sy,
                    apd_player_pattern(&u->anim), (u->anim.flags & APD_HFLIP) ? 1 : 0, u->anim.anim, u->apd->nanims,
                    u->apd->npatterns);
+            if (probe && u->anim.anim >= 0 && u->anim.anim < u->apd->nanims) {
+                const ApdAnim *an = &u->apd->anims[u->anim.anim];
+                int ams = 0;
+                for (int k = 0; k < an->nentries; k++)
+                    ams += an->entries[k].delay;
+                sb_add(o, ",\"ams\":%d,\"asteps\":%d", an->nsteps > 0 ? an->steps[0].duration : ams, an->nsteps);
+            }
             if (u->anim.anim >= 0 && u->anim.anim < u->apd->nanims) {
                 sb_add(o, ",\"aname\":");
                 sb_str(o, u->apd->anims[u->anim.anim].name);
@@ -193,18 +206,140 @@ static void emit_palette(Sb *o)
 
 static int unit_id_of(const Unit *u) { return u ? u->id : 0; }
 
-void trace_frame(Game *g, Uint32 now)
-{
-    if (!g_tf)
-        return;
-    if (!g_t0_set) {
-        g_t0 = now;
-        g_t0_set = 1;
-    }
-    if ((Sint32)(now - g_last) < 33)
-        return;
-    g_last = now;
 
+/* ---- ui log (text / control rectangles of the frame) + probe fields for tools/uiflow ---------------------------------- */
+int g_uilog_on;
+#define UL_TEXTS 600
+#define UL_RECTS 400
+static struct {
+    int x, y, w, h, ui;
+    char s[48];
+} g_ul_t[UL_TEXTS];
+static int g_ul_nt;
+static struct {
+    int kind, x, y, w, h;
+} g_ul_r[UL_RECTS];
+static int g_ul_nr;
+
+void uilog_reset(void) { g_ul_nt = g_ul_nr = 0; }
+
+void uilog_text(int x, int y, int w, int h, const char *s, int len, int ui)
+{
+    if (g_ul_nt >= UL_TEXTS)
+        return;
+    g_ul_t[g_ul_nt].x = x;
+    g_ul_t[g_ul_nt].y = y;
+    g_ul_t[g_ul_nt].w = w;
+    g_ul_t[g_ul_nt].h = h;
+    g_ul_t[g_ul_nt].ui = ui;
+    if (len > 47)
+        len = 47;
+    memcpy(g_ul_t[g_ul_nt].s, s, (size_t)len);
+    g_ul_t[g_ul_nt].s[len] = 0;
+    g_ul_nt++;
+}
+
+void uilog_rect(int kind, int x, int y, int w, int h)
+{
+    if (!g_uilog_on || g_ul_nr >= UL_RECTS)
+        return;
+    g_ul_r[g_ul_nr].kind = kind;
+    g_ul_r[g_ul_nr].x = x;
+    g_ul_r[g_ul_nr].y = y;
+    g_ul_r[g_ul_nr].w = w;
+    g_ul_r[g_ul_nr].h = h;
+    g_ul_nr++;
+}
+
+static void emit_probe(Sb *o, Game *g, Uint32 now, const char *extra)
+{
+    sb_add(o, ",\"p\":{\"now\":%u,\"uis\":%d", (unsigned)now, g->ui_screen ? g->ui_kind : -1);
+    if (g->mode == 1) {
+        Battle *b = &g->battle;
+        Field *f = &g->field;
+        int hl1 = 0, hl2 = 0;
+        if (f->hl && f->map)
+            for (int i = 0; i < f->map->n * f->map->n; i++) {
+                hl1 += f->hl[i] == 1;
+                hl2 += f->hl[i] == 2;
+            }
+        sb_add(o, ",\"bs\":%d,\"dlg\":%d,\"dfocus\":%d,\"dpress\":%d,\"castpop\":%d,\"sat\":%d,\"fdir\":%d,\"pend\":%d,\"vm\":%d,"
+                  "\"hl1\":%d,\"hl2\":%d,\"mx\":%d,\"my\":%d,\"drag\":%d,\"shift\":%d,\"inv\":%d,\"expon\":%d,\"fx\":%d,\"seq\":%d,"
+                  "\"astage\":%d,\"sqk\":%d,\"res\":%d,\"turnraw\":%d,\"cur\":[%d,%d,%d],\"scr\":[%d,%d]",
+               b->state, b->dlg, b->dlg_focus, b->dlg_pressed, b->cast_pop, b->satellite, b->fdir, b->pending_action, b->vmoved,
+               hl1, hl2, b->mx, b->my, b->drag, b->shift, 0, b->exp.on, b->nfx, b->sq.kind, b->act.stage, b->sq.kind, b->result,
+               b->turn, f->cursor_on, f->cursor_x, f->cursor_y, f->scroll_x, f->scroll_y);
+        sb_add(o, ",\"msg\":");
+        sb_str(o, b->msg);
+        sb_add(o, ",\"msgleft\":%d,\"hint\":", (int)(b->msg_until - now) > 0 ? (int)(b->msg_until - now) : 0);
+        sb_str(o, b->hint);
+        sb_add(o, ",\"pops\":[");
+        for (int i = 0; i < b->npops; i++) {
+            sb_add(o, "%s{\"u\":%d,\"s\":%d,\"t0\":%u,\"nd\":%d,\"txt\":", i ? "," : "", unit_id_of(b->pops[i].u),
+                   b->pops[i].u ? (int)(b->pops[i].u - f->stage.units) : -1, (unsigned)b->pops[i].t0, b->pops[i].ndig);
+            sb_str(o, b->pops[i].txt);
+            if (b->pops[i].ndig > 0) { /* the number is drawn from NUMBER.APD anims "B_POP_n" (damage) / "POP_n" (healing) */
+                const Apd *num = apd_get("NUMBER");
+                char dg[8] = "";
+                int heal = 0;
+                for (int k = 0; num && k < b->pops[i].ndig && k < 5; k++) {
+                    int an = b->pops[i].dig[k].anim;
+                    if (an >= 0 && an < num->nanims) {
+                        const char *nm = num->anims[an].name;
+                        size_t l = strlen(nm);
+                        dg[k] = l ? nm[l - 1] : '?';
+                        heal = strncmp(nm, "B_", 2) != 0;
+                    }
+                }
+                sb_add(o, ",\"val\":\"%s\",\"heal\":%d", dg, heal);
+            }
+            sb_add(o, "}");
+        }
+        sb_add(o, "]");
+        if (b->pop) {
+            char *buf = malloc(32768);
+            w95_popup_dump(b->pop, buf, 32768);
+            sb_add(o, ",\"pop\":%s", buf);
+            free(buf);
+        }
+        sb_add(o, ",\"popunit\":%d", unit_id_of(b->pop_unit));
+        if (f->hl && f->map && (hl1 + hl2) < 400) {
+            sb_add(o, ",\"hl\":[");
+            int first = 1;
+            for (int ty = 0; ty < f->map->n; ty++)
+                for (int tx = 0; tx < f->map->n; tx++) {
+                    uint32_t k = f->hl[ty * f->map->n + tx];
+                    if (!k)
+                        continue;
+                    int wx, wy;
+                    map_tile_world(f->map, tx, ty, &wx, &wy);
+                    sb_add(o, "%s[%d,%d,%u,%d,%d]", first ? "" : ",", tx, ty, (unsigned)k, wx - f->scroll_x, wy - f->scroll_y);
+                    first = 0;
+                }
+            sb_add(o, "]");
+        }
+    }
+    if (extra && extra[0])
+        sb_add(o, ",%s", extra);
+    if (g_uilog_on) {
+        sb_add(o, ",\"texts\":[");
+        for (int i = 0; i < g_ul_nt; i++) {
+            sb_add(o, "%s[%d,%d,%d,%d,%d,", i ? "," : "", g_ul_t[i].x, g_ul_t[i].y, g_ul_t[i].w, g_ul_t[i].h, g_ul_t[i].ui);
+            sb_str(o, g_ul_t[i].s);
+            sb_add(o, "]");
+        }
+        sb_add(o, "],\"rects\":[");
+        for (int i = 0; i < g_ul_nr; i++)
+            sb_add(o, "%s[%d,%d,%d,%d,%d]", i ? "," : "", g_ul_r[i].kind, g_ul_r[i].x, g_ul_r[i].y, g_ul_r[i].w, g_ul_r[i].h);
+        sb_add(o, "]");
+    }
+    sb_add(o, "}");
+}
+
+/* the state record of this frame (heap string "{...}"); probe = also the extra fields of the ui-flow harness */
+static char *state_json(Game *g, Uint32 now, int probe, const char *extra)
+{
+    (void)now;
     Sb o = {malloc(8192), 0, 8192};
     const char *mode = g->scene ? "scene" : g->ui_screen ? "ui" : g->mode == 1 ? "battle" : "script";
     Fs2TownTrace tt;
@@ -213,6 +348,8 @@ void trace_frame(Game *g, Uint32 now)
         mode = "town";
     sb_add(&o, "{\"game\":%d,\"mode\":\"%s\",\"ev\":%d,\"turn\":%d,\"ui\":%d", g->game, mode, g->event_no,
            g->mode == 1 && g->battle.turn > 0 ? g->battle.turn - 1 : 0, g->mode == 1 ? ui_state(&g->battle) : 0);
+    if (g->scene)
+        sb_add(&o, ",\"scn\":%d", scene_number(g->scene));
     if (g->mode == 0 && !g->scene && g->script) {
         const Inst *in = cur_inst(g);
         if (in) {
@@ -256,13 +393,45 @@ void trace_frame(Game *g, Uint32 now)
             sb_add(&o, ",\"act\":{\"u\":%d,\"a\":%d,\"tg\":[", g->battle.act.u->id, g->battle.act.action);
             for (int i = 0; i < g->battle.act.ntargets; i++)
                 sb_add(&o, "%s%d", i ? "," : "", unit_id_of(g->battle.act.targets[i]));
-            sb_add(&o, "]}");
+            sb_add(&o, "]");
+            if (probe) {
+                sb_add(&o, ",\"us\":%d,\"tgs\":[", (int)(g->battle.act.u - g->field.stage.units));
+                for (int i = 0; i < g->battle.act.ntargets; i++)
+                    sb_add(&o, "%s%d", i ? "," : "", g->battle.act.targets[i] ? (int)(g->battle.act.targets[i] - g->field.stage.units) : -1);
+                sb_add(&o, "]");
+            }
+            sb_add(&o, "}");
         }
     }
+    if (probe && g->mode == 1 && g->battle.act.u) { /* the latest action (stays after it ended; `t` identifies it) */
+        const Battle *b = &g->battle;
+        sb_add(&o, ",\"pact\":{\"us\":%d,\"a\":%d,\"t\":%u,\"stage\":%d,\"tgs\":[", (int)(b->act.u - g->field.stage.units), b->act.action,
+               (unsigned)b->act.t, b->act.stage);
+        for (int i = 0; i < b->act.ntargets; i++)
+            sb_add(&o, "%s%d", i ? "," : "", b->act.targets[i] ? (int)(b->act.targets[i] - g->field.stage.units) : -1);
+        sb_add(&o, "]}");
+    }
     if (g->have_field)
-        emit_units(&o, g);
+        emit_units(&o, g, probe);
+    if (probe)
+        emit_probe(&o, g, now, extra);
     sb_add(&o, "}");
+    return o.p;
+}
 
+void trace_frame(Game *g, Uint32 now)
+{
+    if (!g_tf)
+        return;
+    if (!g_t0_set) {
+        g_t0 = now;
+        g_t0_set = 1;
+    }
+    if ((Sint32)(now - g_last) < 33)
+        return;
+    g_last = now;
+
+    Sb o = {state_json(g, now, 0, NULL), 0, 0};
     if (g->event_no != g_ev_cur) {
         g_ev_cur = g->event_no;
         g_ev_t0 = now;
@@ -275,3 +444,5 @@ void trace_frame(Game *g, Uint32 now)
         free(o.p);
     }
 }
+
+char *trace_probe(Game *g, Uint32 now, const char *extra) { return state_json(g, now, 1, extra); }

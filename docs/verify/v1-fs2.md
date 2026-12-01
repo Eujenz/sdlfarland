@@ -72,57 +72,8 @@ V1_21, a08 V1_25, a09 V1_29, a10 V1_31, a11 V1_34, a12 V1_39, a13 V1_42, a14 V1_
 Failed boots ("could not locate the game in guest memory", 3 times: b10, b17, b03r) were rerun except b03r (b03 is from the first
 harness: its port never ended its turn, so its battle part is not valid).
 
-| segment | events | pages orig / port | aligned | differing | only orig | only port | battle |
-|---|---|---|---|---|---|---|---|
-| a01 | 1 | 110 / 110 | 109 | 55 | 1 | 1 | 1 / 3 / 1 / 0 |
-| b01r | 1 | 30 / 34 | 30 | 30 | 0 | 4 | 3 / 3 / 3 / 1 |
-| a02 | 2 | 109 / 199 | 109 | 109 | 0 | 90 | 0 / 1 / 0 / 0 |
-| b02 | 2,3 | 7 / 6 | 6 | 6 | 1 | 0 | 1 / 3 / 1 / 0 |
-| a03r | 3 | 64 / 64 | 63 | 62 | 1 | 1 | 1 / 3 / 1 / 1 |
-| b03 | 3 | 31 / 31 | 31 | 31 | 0 | 0 | 3 / 1 / 1 / 1 |
-| b04 | 3 | 1 / 0 | 0 | 0 | 1 | 0 | 1 / 1 / 1 / 1 |
-| b04b | 3 | 1 / 1 | 1 | 1 | 0 | 0 | 4 / 3 / 3 / 3 |
-| b05 | 3 | 18 / 18 | 18 | 18 | 0 | 0 | 1 / 1 / 1 / 1 |
-| a04 | 3,4,0 | 147 / 147 | 147 | 23 | 0 | 0 | 1 / 3 / 1 / 1 |
-| b06 | 4 | 1 / 9 | 1 | 1 | 0 | 8 | 3 / 3 / 3 / 2 |
-| a05 | 4,5 | 85 / 85 | 84 | 13 | 1 | 1 | 3 / 3 / 3 / 3 |
-| a06 | 5 | 10 / 10 | 10 | 1 | 0 | 0 | 3 / 3 / 3 / 3 |
-| b07 | 5 | 16 / 16 | 16 | 16 | 0 | 0 | 3 / 3 / 3 / 2 |
-| b08 | 5 | 32 / 22 | 22 | 22 | 10 | 0 | 1 / 3 / 1 / 1 |
-| b09 | 5 | 33 / 55 | 32 | 32 | 1 | 23 | 3 / 3 / 1 / 1 |
-| b10r | 6,7 | 56 / 20 | 19 | 19 | 37 | 1 | 1 / 3 / 1 / 0 |
-| a08 | 7 | 36 / 36 | 36 | 7 | 0 | 0 | 1 / 3 / 1 / 1 |
-| b11 | 7 | 8 / 8 | 8 | 8 | 0 | 0 | 1 / 3 / 1 / 1 |
-| b12 | 7 | 22 / 77 | 22 | 15 | 0 | 55 | 3 / 5 / 3 / 2 |
-| b13 | 8 | 49 / 72 | 48 | 9 | 1 | 24 | 3 / 3 / 3 / 3 |
-| a09 | 8,9 | 105 / 105 | 104 | 71 | 1 | 1 | 3 / 3 / 3 / 3 |
-| b14 | 9 | 17 / 17 | 17 | 17 | 0 | 0 | 3 / 3 / 3 / 3 |
-| a10 | 10 | 44 / 44 | 44 | 14 | 0 | 0 | 3 / 3 / 3 / 3 |
-| b15 | 10,0 | 9 / 8 | 8 | 8 | 1 | 0 | 5 / 3 / 3 / 3 |
-| a11 | 11,0 | 101 / 101 | 97 | 22 | 4 | 4 | 1 / 3 / 1 / 1 |
-| b16 | 11 | 11 / 4 | 4 | 4 | 7 | 0 | 1 / 3 / 1 / 1 |
-| a12 | 11,12 | 82 / 82 | 82 | 82 | 0 | 0 | 3 / 3 / 3 / 3 |
-| b17r | 12 | 11 / 11 | 11 | 11 | 0 | 0 | 1 / 3 / 1 / 0 |
-| b18 | 12,13 | 68 / 8 | 8 | 8 | 60 | 0 | 4 / 3 / 3 / 2 |
-| a13 | 13 | 60 / 60 | 60 | 34 | 0 | 0 | 1 / 3 / 1 / 1 |
-| b19 | 13 | 8 / 8 | 8 | 8 | 0 | 0 | 3 / 3 / 3 / 3 |
-| b20 | 13 | 4 / 4 | 4 | 4 | 0 | 0 | 1 / 3 / 1 / 1 |
-| b21 | - | 0 / 1 | 0 | 0 | 0 | 1 | 3 / 3 / 3 / 3 |
-| a14 | 13,14 | 9 / 9 | 9 | 1 | 0 | 0 | 3 / 3 / 3 / 3 |
-| b22 | 14,15 | 30 / 30 | 30 | 30 | 0 | 0 | 5 / 5 / 5 / 5 |
-| a15 | 15 | 60 / 60 | 60 | 21 | 0 | 0 | 1 / 3 / 1 / 1 |
-| b23 | 15 | 66 / 6 | 6 | 6 | 60 | 0 | 1 / 3 / 1 / 1 |
-| b24 | 15 | 4 / 4 | 4 | 4 | 0 | 0 | 1 / 3 / 1 / 1 |
-| b25 | 15 | 31 / 31 | 30 | 30 | 1 | 1 | 3 / 3 / 3 / 3 |
-| b26 | 15 | 7 / 7 | 7 | 7 | 0 | 0 | 1 / 3 / 1 / 1 |
-| b27 | 15 | 9 / 9 | 9 | 9 | 0 | 0 | 3 / 3 / 3 / 3 |
-| b28 | 15 | 15 / 39 | 15 | 15 | 0 | 24 | 1 / 3 / 1 / 1 |
-| b29 | 15 | 9 / 59 | 9 | 9 | 0 | 50 | 1 / 5 / 1 / 1 |
-| b30 | 16 | 3 / 43 | 3 | 3 | 0 | 40 | 1 / 3 / 1 / 1 |
-| a17 | 17 | 88 / 88 | 86 | 86 | 2 | 2 | 1 / 3 / 1 / 1 |
-| b31 | 17 | 9 / 9 | 9 | 9 | 0 | 0 | 1 / 3 / 1 / 1 |
-| b32 | 17 | 12 / 12 | 12 | 12 | 0 | 0 | 3 / 3 / 3 / 3 |
-
+Per-segment table (47 segments: pages orig / port, aligned, differing, only orig / only port, battle snapshots orig / port / compared / differing)
+removed; it is the raw `diff.py` output per segment and can be regenerated with the commands in section 6. Totals per event are in section 2.
 
 ## 4. Differences by cause
 
@@ -320,3 +271,9 @@ Remaining diffs of the re-run segments are the known tool limits (stop asymmetry
 
 No crashes (rc 0 everywhere), no new losses or stalemates; the six losses are the same in both (event 3 solo duel on starts 0-3, and the event 5 / 15 ones already on master). Starts 8 / 12 differ by one won battle (virtual time budget).
 `--autobattle` gives every record the whole SYS 9 pool (see docs/fs2.md section 7); with the balanced split alone the event 11 chain stalemated in the event 12 boss fight (weaker party), so the soak harness keeps the old economy. rules_test: 3555 checks passed.
+
+## 8. Remaining-differences pass (2026-12-02)
+
+* **Event 11 `outfield` party letter (`..A` vs `..V`): driver artefact, port correct.** The town click handler calls 0x43cf45(0), which runs 0x43feb6 (frees every unit sprite and the race-row cache 0x475194) before RunEvent; entering the town (OP36 -> 0x43cf45(1)) reloads all units in mode 9 (letter `a`). The injected pick of `run_orig.py` skips the click handler, so the hub's `a` rows survive into `outfield` (no CLEAR_SCENE before its LOAD_UNITS). A real click frees them and LOAD_UNITS loads `v` like the port. A real difference found in the same trace: FIELD_UI (op 0x30, FS2 0x412823) sets mode word 1 and reloads all units, so rows are `a` with battle poses (COMPLETE / DEAD), no SET pose; the port now does that for FS2 (the a11 sprite diffs after FIELD_UI are gone).
+* **Camera, enemy phase (item 2).** FS2 end of the enemy phase centres on the first slot whose state is not in {1,3,4,5,8,9} (0x4229b6..0x422a48); FS1 on slot 0 (0x41b4f0); battle start (op 1D 0x4121d7) on the first slot whose state is not 9; an FS2 `AUTOSAVE; END` battle start centres on that unit as well (a11 `[0,208]`, was the scene's `[176,200]`; FS1 keeps the script camera, V1 D6). While an enemy walks the camera follows it every step (original: 8 px per step along the path, jump to the next unit's tile at the start of its step); the port jumped once per unit. Implemented in `battle.c` (`camera_unit`, follow in `BS_ACTING`). FS1 not re-traced (same code shape). The a11 enemy-end sample is mid-pan in the original (sampling).
+* a11 still shows the unit-8 state-9 records (`state 0 hp 1` in the original, `9 / 0` in the port); not touched.

@@ -48,6 +48,8 @@ void w95_popup_set_minw(W95Popup *p, int w);
 int w95_popup_mouse(W95Popup *p, int x, int y, int button /* 0 move, 1 left down, 3 right down */, int *id);
 int w95_popup_key(W95Popup *p, SDL_Keycode key, int *id);
 void w95_popup_draw(const W95Popup *p, SDL_Surface *dst);
+/* test hook (tools/uiflow): items + hit rectangles as JSON, returns the length */
+int w95_popup_dump(const W95Popup *p, char *buf, size_t cap);
 
 /* Yes/No dialog (resource 126): returns the rects of the two buttons for hit testing; draws with the focus on `focus`. */
 SDL_Rect w95_dialog_button(int which);
@@ -55,6 +57,8 @@ void w95_dialog_draw(SDL_Surface *dst, const char *title, const char *text, int 
 
 /* Windows-95 dialog frame + title bar, client area grey; used by the roster. Returns the client origin. */
 void w95_window(SDL_Surface *dst, SDL_Rect outer, const char *title);
+/* Same with the caption font size and weight (dialog 143's caption is the 12 px regular face). */
+void w95_window_cap(SDL_Surface *dst, SDL_Rect outer, const char *title, int size, int bold);
 void w95_bevel(SDL_Surface *dst, SDL_Rect r, int sunken);
 /* 12 px black text used by every Win95 control. */
 int w95_text(SDL_Surface *dst, int x, int y, uint32_t rgb, const char *s);
