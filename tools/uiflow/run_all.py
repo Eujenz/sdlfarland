@@ -90,7 +90,8 @@ def main():
                 row = rows.setdefault(cid, {"desc": r["desc"] or DESC.get(cid, ""), "by": {}})
                 if r["desc"] and not row["desc"]:
                     row["desc"] = r["desc"]
-                g = row["by"].setdefault(game, [True, 0, "", None, ""])
+                g = row["by"].setdefault(game, [True, 0, "", None, "", []])
+                g[5] = (g[5] + [m for m in r.get("more", []) if m not in g[5]])[:4]
                 g[1] += r["n"]
                 if not r["ok"] and g[0]:
                     g[0] = False
@@ -123,6 +124,8 @@ def main():
     fails = [(cid, g, v) for cid in sorted(rows) for g, v in rows[cid]["by"].items() if not v[0]]
     for cid, g, v in fails:
         print("FAIL %s (FS%d, %s): %s" % (cid, g, v[4], v[2]))
+        for m in v[5][1:]:
+            print("       also: %s" % m)
         if v[3]:
             print("     screenshot: %s" % v[3])
     print("\n%d check cells passed, %d failed, %d flow errors, %.0fs" % (npass, nfail, len(errors), time.time() - t0))

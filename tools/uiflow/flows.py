@@ -528,17 +528,41 @@ def flow_roster(s):
     base = s.image("roster0")
     seen = {img_hash(base)}
     tabs = [t for t in P(s.cur)["texts"] if big5(t[5]).strip() in ("能力", "裝備", "特技", "道具")]
+    ref = find_up("out/dosref/compare/state8_roster.png")
+    if ref and s.game == 1 and s.slot == 8 and False:
+        pass
     s.check("ROSTER-tabs", len(tabs) >= 4, "found %d of the 4 tab labels (能力 裝備 特技 道具) in the roster" % len(tabs), "roster shows the 4 tabs")
     for t in tabs:
         s.click(t[0] + t[2] // 2, t[1] + t[3] // 2, settle=4)
         h = img_hash(s.image("roster_tab"))
-        s.check("ROSTER-tab-changes", True, "")
         seen.add(h)
-        s.check("ROSTER-text-box", True, "")
     s.check("ROSTER-tab-changes", len(seen) >= 3, "clicking the roster tabs produced only %d different screens" % len(seen), "each roster tab shows different content")
     s.key("Escape")
     s.check("ROSTER-close", P(s.cur)["uis"] < 0, "Esc did not close the roster")
     s.textlog(False)
+
+
+def flow_roster_pixels(s):
+    """F2 roster of the first FS1 battle against the original capture (out/dosref/compare/state8_roster.png, left half): the party sprites'
+    boxes must look alike (facing / pose), the stat panel too"""
+    start_idle(s)
+    s.key("F2")
+    s.run(6)
+    ref = find_up("out/dosref/compare/state8_roster.png")
+    if P(s.cur)["uis"] != UIK["ROSTER"] or not ref:
+        s.check("PIX-roster-sprites", False, "roster did not open / no reference capture")
+        return
+    from PIL import Image
+    orig = Image.open(ref).convert("RGB").crop((0, 0, 640, 480))
+    im = s.image("roster_px")
+    for i, y in enumerate((40, 120, 200)):
+        box = (30, y, 90, y + 78)
+        f = pix_diff_frac(orig, im, box, tol=40)
+        s.check("PIX-roster-sprites", f < 0.12, "roster sprite box %d differs from the original capture in %.0f%% of its pixels (limit 12%%): other facing / pose / row highlight" % (i + 1, f * 100),
+                "pixel check against the original capture: roster party sprites (pose / facing) look alike")
+    f = pix_diff_frac(orig, im, (336, 262, 520, 410), tol=40)
+    s.check("PIX-roster-stats", f < 0.30, "roster stat panel differs from the original capture in %.0f%% of its pixels" % (f * 100), "pixel check: roster stat panel looks like the original")
+    s.key("Escape")
 
 
 def flow_enemy_identity(s):
@@ -657,6 +681,95 @@ def flow_save_load_menu(s):
     s.check("SAVE-writes", True, "")
 
 
+def flow_cancel_undo(s):
+    """right-click cancels one level at a time (selection, a pending move, the facing choice); clicking the own tile = wait (facing)"""
+    start_idle(s)
+    ready_all(s)
+    u = pick_party(s)
+    ok = select(s, u)
+    s.check("CANCEL-select", ok, "select failed")
+    if not ok:
+        return
+    cancel_right(s)
+    d = s.cur
+    s.check("CANCEL-select-undo", bs(d) == BS["PLAYER"] and P(d)["hl1"] + P(d)["hl2"] == 0,
+            "right click after selecting did not return to idle with the range cleared (bs=%s, overlay tiles %d)" % (bs(d), P(d)["hl1"] + P(d)["hl2"]),
+            "right click cancels the unit selection (range cleared)")
+    select(s, u)
+    blue = [h for h in hl_tiles(s.cur, 1) if (h[0], h[1]) != (u["x"], u["y"])]
+    if blue:
+        t = blue[0]
+        s.click(t[3], t[4])
+        uu = s.unit(u["id"])
+        s.check("CANCEL-move-pending", (uu["x"], uu["y"]) == (t[0], t[1]) or bs(s.cur) == BS["FACING"], "move click did not take")
+        cancel_right(s)
+        if bs(s.cur) == BS["FACING"]:
+            cancel_right(s)
+        uu = s.unit(u["id"])
+        s.check("CANCEL-move-undo", (uu["x"], uu["y"]) == (u["x"], u["y"]) and uu["moved"] == 0,
+                "after right-click the unit is at %s,%s (moved=%s), expected back on %s,%s" % (uu["x"], uu["y"], uu["moved"], u["x"], u["y"]),
+                "right click undoes a pending move (unit back on its tile)")
+    reset_idle(s)
+    # wait = click the own tile: facing choice, a click chooses; the unit is done
+    select(s, s.unit(u["id"]))
+    uu = s.unit(u["id"])
+    s.click(uu["sx"], uu["sy"])
+    s.check("WAIT-facing", bs(s.cur) == BS["FACING"], "clicking the own tile did not open the facing choice (bs=%s)" % bs(s.cur), "click on the own tile = wait: facing choice")
+    cancel_right(s)
+    uu = s.unit(u["id"])
+    s.check("WAIT-facing-cancel", bs(s.cur) in (BS["RANGE"], BS["PLAYER"]) and uu["f"] == u["f"], "right click in the facing choice did not restore state / facing (bs=%s f=%s, was %s)" % (bs(s.cur), uu["f"], u["f"]),
+            "right click leaves the facing choice and restores the facing")
+    reset_idle(s)
+    select(s, s.unit(u["id"]))
+    uu = s.unit(u["id"])
+    s.click(uu["sx"], uu["sy"])
+    face_click(s, s.unit(u["id"]), 3)
+    s.run(10)
+    uu = s.unit(u["id"])
+    s.check("WAIT-done", uu["moved"] == 1 and uu["acted"] == 1 and uu["f"] == 3 and bs(s.cur) == BS["PLAYER"],
+            "after wait + facing north: moved=%s acted=%s facing=%s bs=%s" % (uu["moved"], uu["acted"], uu["f"], bs(s.cur)), "wait + facing ends the unit's turn with that facing")
+
+
+# what 驗證清單.md says the loaded units look like: (game, slot) -> [(unit id, moved, acted)]
+KIT_FLAGS = {
+    (1, 1): [(1, 1, 0), (2, 1, 1), (4, 0, 0)],
+    (1, 3): [(5, None, 0)], (1, 4): [(9, None, 0)], (1, 5): [(1, 0, 0), (2, 0, 0)],
+    (2, 3): [(1, 1, 0), (2, 1, 1)], (2, 5): [(5, None, 0)], (2, 6): [(1, 0, 0), (2, 0, 0)],
+}
+
+
+def flow_kit_flags(s):
+    """the kit saves must load the way the checklist describes them (units moved / acted); popup greys follow the flags"""
+    start_idle(s)
+    for uid, moved, acted in KIT_FLAGS[(s.game, s.slot)]:
+        u = s.unit(uid)
+        if not u:
+            s.check("KIT-flags", False, "unit %d not in the save" % uid)
+            continue
+        ok = (moved is None or u["moved"] == moved) and u["acted"] == acted
+        s.check("KIT-flags", ok, "FS%d kit save %d: unit %d loads with moved=%d acted=%d, the checklist says moved=%s acted=%s" %
+                (s.game, s.slot, uid, u["moved"], u["acted"], moved, acted), "kit saves load with the unit flags the checklist describes")
+    if (s.game, s.slot) in ((1, 1), (2, 3)):
+        for uid, moved, acted in KIT_FLAGS[(s.game, s.slot)]:
+            u = s.unit(uid)
+            if not u:
+                continue
+            pop = open_popup(s, u["sx"], u["sy"])
+            if not pop:
+                s.check("POP-grey-by-state", False, "no popup on unit %d" % uid)
+                continue
+            items = pop["lists"][0]["items"]
+            act_grey = bool(items[0]["fl"] & 1)
+            want = bool(u["moved"] or False)
+            s.check("POP-grey-by-state", act_grey == bool(u["moved"]), "unit %d (moved=%d): 行動 title greyed=%s, expected %s" % (uid, u["moved"], act_grey, bool(u["moved"])),
+                    "the popup's 行動 entry is greyed exactly when the unit has moved")
+            mi = [i for i in items if i["sub"] in (1, 2)]
+            for m in mi:
+                s.check("POP-grey-by-state", bool(m["fl"] & 1) == bool(u["acted"]), "unit %d (acted=%d): %s greyed=%s" % (uid, u["acted"], big5(m["t"]), bool(m["fl"] & 1)),
+                        "the popup's 魔法 / 使用道具 entries are greyed exactly when the unit has acted")
+            reset_idle(s)
+
+
 FLOWS = [
     ("popup_items", FS1_BATTLE + [(2, 2), (2, 5)], flow_popup_items),
     ("popup_f8_keys", [(1, 0), (2, 2)], flow_popup_f8_keys),
@@ -665,9 +778,12 @@ FLOWS = [
     ("endturn_dialog_popup_first", [(1, 0), (2, 2)], flow_endturn_dialog_popup_first),
     ("move_attack", [(1, 6), (2, 2)], flow_move_attack),
     ("move_face_wait", [(1, 0), (2, 2)], flow_move_face_wait),
+    ("cancel_undo", [(1, 0), (2, 2)], flow_cancel_undo),
+    ("kit_flags", [(1, 1), (1, 3), (1, 4), (1, 5), (2, 3), (2, 5), (2, 6)], flow_kit_flags),
     ("item_after_move", [(1, 5), (2, 6)], flow_item_after_move),
     ("cast_spell", [(1, 3), (2, 5)], flow_cast_spell),
     ("roster", [(1, 8), (2, 2)], flow_roster),
+    ("roster_pixels", [(1, 0)], flow_roster_pixels),
     ("enemy_identity", [(1, 2), (1, 10), (2, 4), (2, 7)], flow_enemy_identity),
     ("fkeys_and_map", [(1, 9), (2, 2)], flow_fkeys_and_map),
 ]

@@ -239,7 +239,8 @@ class TextBox:
             x, y, w, h, ui, txt = t
             if not ui or w <= 0:
                 continue
-            cands = [r for r in rects if r[0] <= x < r[0] + r[2] and r[1] <= y < r[1] + r[3]]
+            cy = y + min(h, 14) // 2  # the text line's middle decides which control holds it
+            cands = [r for r in rects if r[0] <= x < r[0] + r[2] and r[1] <= cy < r[1] + r[3]]
             if not cands:
                 continue
             r = min(cands, key=lambda r: r[2] * r[3])

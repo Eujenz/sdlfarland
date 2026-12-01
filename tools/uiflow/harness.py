@@ -58,7 +58,7 @@ class Session:
         for f in kit_saves(game).glob("*"):
             if f.is_file():
                 shutil.copy(f, self.out / "saves" / f.name)
-        exe = exe or (ROOT / "build" / ("farland.exe" if os.name == "nt" else "farland"))
+        exe = exe or os.environ.get("FARLAND_EXE") or (ROOT / "build" / ("farland.exe" if os.name == "nt" else "farland"))
         env = dict(os.environ, SDL_VIDEODRIVER="offscreen", SDL_AUDIODRIVER="dummy", FARLAND_SAVE_DIR=str((self.out / "saves").resolve()))
         env.pop("FARLAND_UNITS", None)
         if os.name == "nt":
@@ -287,6 +287,8 @@ class Session:
         r["n"] += 1
         if desc and not r["desc"]:
             r["desc"] = desc
+        if not ok and len(r.setdefault("more", [])) < 4 and msg not in r["more"]:
+            r["more"].append(msg)
         if not ok and r["ok"]:
             r["ok"] = False
             r["msg"] = msg
