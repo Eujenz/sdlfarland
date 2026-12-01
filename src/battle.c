@@ -2442,9 +2442,14 @@ static void auto_party_plan(Game *g, Unit *u, AiPlan *p)
             int score = av - pen - (abs(x - u->x) + abs(y - u->y)) / 2;
             /* required-killer boss: do not wall it in, the killer needs a free tile next to it */
             for (int i = 0; i < g->req_n; i++)
-                if (g->req_killer[i] != u && g->req_tgt[i]->used && g->req_tgt[i]->hp > 0 &&
-                    abs(g->req_tgt[i]->x - x) + abs(g->req_tgt[i]->y - y) <= 1)
-                    score -= 60;
+                if (g->req_killer[i] != u && g->req_tgt[i]->used && g->req_tgt[i]->hp > 0) {
+                    int dd = abs(g->req_tgt[i]->x - x) + abs(g->req_tgt[i]->y - y);
+                    /* late in a long fight also keep the approach (2 tiles) free: FS2 ev 14 deadlocked with a unit on the ramp tile */
+                    if (dd <= 1)
+                        score -= 60;
+                    else if (dd == 2 && b->turn >= 8)
+                        score -= 25;
+                }
             if (av == 0 && !u->acted)
                 score -= dist && dist[y * n + x] >= 0 ? dist[y * n + x] * 6 : 400;
             if (here)

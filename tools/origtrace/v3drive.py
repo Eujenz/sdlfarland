@@ -74,6 +74,7 @@ def main():
     steps = json.load(open(a.steps))
     only = {int(x) for x in a.only.split(',')} if a.only else None
     o = Orig(a.inst, a.game, out=a.out + '.jsonl')
+    o.hook_install()
     log = open(a.out + '.log', 'a')
 
     def L(s):
@@ -108,17 +109,6 @@ def main():
         o.restore()
         sets_apply(o, st['sets'])
         ai = st['actor']
-        helper = None
-        if st['kind'] != 'w':
-            # F8 skips the unit it selected last: first select a helper unit H (all others done), close its popup, then
-            # hand the turn to the actor (H done, actor ready)
-            for k in range(10):
-                if k != ai and o.m.u16(o.a['units'] + 0x7c * k):
-                    helper = helper if helper is not None else k
-            for k in range(10):
-                if k != helper and o.m.u16(o.a['units'] + 0x7c * k):
-                    o.uw(k, 0x5c, 1, '<i')
-                    o.uw(k, 0x60, 1, '<i')
         time.sleep(0.3)
         pre = o.snap()
         o.step = n
@@ -137,35 +127,27 @@ def main():
             o.rng_set(*rng)
             o.keys('ENTER')
         else:
-            # no helper trick (it lost sync): every other party unit is done, so F8 selects the actor as long as the previous
-            # step used another unit (the step list alternates actors)
-            for k in range(10):
-                if k != ai and o.m.u16(o.a['units'] + 0x7c * k):
-                    o.uw(k, 0x5c, 1, '<i')
-                    o.uw(k, 0x60, 1, '<i')
-            o.uw(ai, 0x5c, 0, '<i')
-            o.uw(ai, 0x60, 0, '<i')
-            o.rng_set(*rng)
-            o.keys('F8')
-            time.sleep(0.6)
-            seq = ['DOWN', 'DOWN', 'RIGHT'] + ['DOWN'] * st['spell_idx'] if st['kind'] == 's' else ['DOWN', 'DOWN', 'DOWN', 'RIGHT']
-            for key in seq:                       # the guest memory is unreadable while the popup is open: blind keys, paced
-                o.keys(key)
-                time.sleep(0.45)
+            # spell / item: enter the actor's move mode with the cursor + ENTER (selects the unit), then send the WM_COMMAND the popup
+            # would send (5000 + spell, 6000 + item) through the injected key hook (VK_END), see state-trace.md 11
+            o.cursor(st['ax'], st['ay'])
             o.keys('ENTER')
-            time.sleep(0.8)
-            o.readable(8)
-            want = 3 if st['kind'] == 's' else 4
-            wait_ui(o, want, 8)
-            if o.ui() != want:
-                L('step %d: target mode not reached (ui %d)' % (n, o.ui()))
+            wait_ui(o, 1)
+            if o.ui() != 1:
+                L('step %d: unit not selected (ui %d)' % (n, o.ui()))
                 o.keys('ESC')
                 continue
-            o.cursor(st['tx'], st['ty'])
-            o.keys('ENTER')
+            o.rng_set(*rng)
+            o.post_cmd((5000 if st['kind'] == 's' else 6000) + st['id'])
+            time.sleep(1.5)
+            want = 3 if st['kind'] == 's' else 4
+            if o.m.u16(0x47020c if a.game == 2 else 0x45de6c) and o.ui() == want:
+                o.cursor(st['tx'], st['ty'])
+                o.keys('ENTER')
+                time.sleep(1.5)
+            # else: self-centred spell (range type 3 / 4): the cast question is already open (memory unreadable)
             if st['kind'] == 's':
-                time.sleep(1.0)
                 o.keys('C')
+                time.sleep(1.0)
         time.sleep(2.0)
         done = o.wait_idle(90, 1.5)
         post = o.snap()
