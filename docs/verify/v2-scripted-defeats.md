@@ -40,7 +40,7 @@ Nothing in either game continues the story after a lost battle.
 * Port: `farland <copy of FS2> --fs2 --load 30 --autoplay --turbo --trace`, test aids `FARLAND_TEST_PASS=1` (the party never acts,
   every player phase is ended = F10 + yes) and `FARLAND_TEST_HP="slot:hp,..."` (lowers HP at the battle start; same pokes as above).
 * Traces (JSONL, not committed, in `out/v2/`): original `o_*.jsonl`, port `p_*.jsonl`; condensed with `tools/origtrace/v2sum.py`
-  (`docs/verify/v2-evidence/sum_*.txt`; the main traces are kept as `*.jsonl.gz` there). Scan: `tools/scan_defeat_hooks.py` -> `docs/verify/v2-evidence/hooks_scan.txt`.
+  (the main traces are kept as `docs/verify/v2-evidence/*.jsonl.gz`; the per-trace summaries `sum_*.txt` were removed, regenerate with `v2sum.py <trace>`). Scan: `tools/scan_defeat_hooks.py` -> `docs/verify/v2-evidence/hooks_scan.txt`.
 
 ## 2. Exe addresses (FS2 `FS.EXE`, image base 0x400000)
 
@@ -75,7 +75,7 @@ second game over of the session showed the same dialog). Pressing Enter on that 
 returns to the battle. So: **game over, then the title**. The story does not continue.
 
 Port before: the same sequence up to `END`, then `OP_END` fell through to the FS2 hub rule (`game_run_event(event, "town")`):
-`script 0 day`, town map, autoplay picked `outfield`, the first battle of episode 3 started again (`docs/verify/v2-evidence/sum_p_ev3b2_before.txt`: rows `gameover`, `abnormal`, `day`, town, `outfield`, a fresh battle). Port after (`p_ev3b2_b.jsonl.gz`): `event 3 finished: GAME OVER (title)`.
+`script 0 day`, town map, autoplay picked `outfield`, the first battle of episode 3 started again (summary rows: `gameover`, `abnormal`, `day`, town, `outfield`, a fresh battle). Port after (`p_ev3b2_b.jsonl.gz`): `event 3 finished: GAME OVER (title)`.
 
 `tools/origtrace/diff.py` original vs port (clean runs): see section 7.
 
@@ -93,7 +93,7 @@ Fix (src/game.c, src/game.h): `Game.game_over` is set when the defeat starts `GA
 * Win flow in the original (`o_ev3b2_win.jsonl`, enemy HP poked, Eru kills Sala with real key presses): Sala state 1 ->
   `script ev3 beat04` (pc 12536) -> `complete` (pc 9091) -> `v.s.sala` (pc 13146) -> `sala2` with units 1 and 3 revealed (state 0).
   The port with the same pokes (`FARLAND_TEST_HP=10:0,11:0,12:1`, autobattle): `beat04` -> `complete` -> `v.s.sala` -> `sala2`, same
-  order (`sum_p_ev3b2_win.txt`). Difference seen only in the unit table: the original turns the dead Sala record into id 8
+  order. Difference seen only in the unit table: the original turns the dead Sala record into id 8
   (generic) and then an object (id 14), the port keeps id 4 until the scene replaces it; no effect on flow.
 
 Verdict: **winnable, no scripted defeat**; the port's autobattle failure is a harness weakness (no shopping).
@@ -132,9 +132,9 @@ unit NN (full list: `docs/verify/v2-evidence/hooks_scan.txt`).
   It is **not** a story continuation: it is the cut scene in front of the standard game over, because unit 3 is set to state 8 (in
   the disabled set) so the engine's defeat count becomes 0. Verified live: units 1, 2 HP 1, passive turns; unit 2 fell with no script
   (unit 1 still alive), when unit 1 fell `script ev2 gameover` (pc 22473) ran, unit 3 became state 8, then `script ev0 gameover`
-  (EVENT00, pc 3748) and the title (`sum_o_ev2_loss.txt`). **The port did not run this**: its hook loop skipped party targets (the FS1
+  (EVENT00, pc 3748) and the title. **The port did not run this**: its hook loop skipped party targets (the FS1
   rule), so unit 3 kept fighting alone (seen in this session with the pre-change build, commit eb9cae2 plus the test aids: units 1, 2 state 1 at 8.4 s virtual, no `script ev2`, battle turns 1..9 go on with unit 3; trace not kept). Fixed: FS2 hook loop (section 2, src/battle.c); port after: `script ev2
-  gameover` (pc 22473) -> unit 3 state 8 -> `script ev0 gameover` -> `GAME OVER (title)` (`sum_p_ev2_loss.txt`).
+  gameover` (pc 22473) -> unit 3 state 8 -> `script ev0 gameover` -> `GAME OVER (title)`.
   `assist03` (EVENT02) is the only `ASSIST` label of both games (flavour line when party unit 3 acts on another party unit);
   now run by the port as well.
 * **FS2 other events**: hooks on enemies only: EV3 `beat04/18/19`, EV4 / 6 `beat20`, EV7 `beat21`, EV10 `beat23`, EV11
@@ -152,13 +152,13 @@ unit NN (full list: `docs/verify/v2-evidence/hooks_scan.txt`).
 | src/game.c | test aid `FARLAND_STOP_AT_BATTLE=N` (save at the N-th battle start) | - |
 | src/battle.c | test aids `FARLAND_TEST_PASS=1`, `FARLAND_TEST_HP="slot:hp,..."` | - |
 | tools/origtrace | `v2run.py`, `v2hunt.py`, `v2dmg.py`, `v2sum.py`, `probe.py`, `kbd.py`, `keyprobe.py`, `curpoke.py`, `relaunch.py`, `killhunt.py`; `guestmem.locate` tolerates one differing `.text` page (a relaunched game) | - |
-| tools | `scan_defeat_hooks.py`, `v2_soak.sh` | - |
+| tools | `scan_defeat_hooks.py` (`v2_soak.sh` was later removed; `tools/soak.py` replaces it) | - |
 
 `tests/rules_test.c`: 3555 checks passed (no rules change).
 
 ## 7. Diff original vs port (EV3 loss, `tools/origtrace/diff.py`)
 
-`python tools/origtrace/diff.py o_ev3b2_clean.jsonl p_ev3b2_b.jsonl` (`docs/verify/v2-evidence/diff_ev3b2_loss_orig_vs_port.txt`):
+`python tools/origtrace/diff.py o_ev3b2_clean.jsonl p_ev3b2_b.jsonl` (output not kept; regenerate from `o_ev3b2_clean` / `p_ev3b2_b` in `v2-evidence/`):
 the battle outcome is identical (same pre-attack hook `battle18`, Eru 66 -> 20 -> 0, `gameover` at the same script offset
 within the label, `abnormal`). Differences listed are the known ones of the state-trace work (palette excursions and the
 first-sample camera / sprite pixel offsets of the loaded save, BGM timing 24 s because the original waits for the click, enemy moves
@@ -166,10 +166,10 @@ first-sample camera / sprite pixel offsets of the loaded save, BGM timing 24 s b
 bucketed under `ev0` in the original because the sampler keeps reading the stale battle after the game over, under `ev3` in the port)).
 None of them touches the defeat logic.
 
-## 8. Soak after the change (final build, offscreen, `tools/v2_soak.sh`)
+## 8. Soak after the change (final build, offscreen, formerly `tools/v2_soak.sh`, now `tools/soak.py`)
 
 `farland <copy of gamedata/FS2 under out/> --fs2 --event N --autoplay --autobattle --turbo --max-ms 3600000`, `timeout 1500`,
-6 runs in parallel, every copy deleted afterwards; logs `docs/verify/v2-evidence/soak_start*.log`.
+6 runs in parallel, every copy deleted afterwards; the per-run logs were removed (results below).
 
 | start | won | lost | end | rc |
 |---|---|---|---|---|
