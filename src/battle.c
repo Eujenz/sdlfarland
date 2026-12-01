@@ -3297,7 +3297,7 @@ static void harness_normalise_party(Game *g)
         return;
     }
     int target = (sum + cnt / 2) / cnt;
-    if (g->game == 2) {
+    {
         /* a lone fighter against a group (FS2 event 3's second battle: Eru alone vs 3, the other two party units
          * are state 9): a player would have levelled first. +3 levels per enemy beyond the first, at most +6. */
         int active = 0;
@@ -3307,9 +3307,9 @@ static void harness_normalise_party(Game *g)
                 active++;
         }
         /* generalised: a party outnumbered 2:1 or worse (FS2 start 15: Eru + Rie vs 7, start 5's second battle: 3 vs 8) */
-        if (active == 1 && cnt > 1)
+        if (active == 1 && cnt > 1 && g->game == 2)
             target += cnt >= 3 ? 6 : 3;
-        else if (active >= 2 && cnt >= 2 * active) {
+        else if (active >= 2 && 2 * cnt >= 3 * active) {
             int bonus = 3 * (cnt - active);
             target += bonus > 12 ? 12 : bonus;
         }
