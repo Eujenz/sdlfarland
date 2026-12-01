@@ -306,6 +306,11 @@ def _fs2_methods():
         self.town_t = None
 
     def fs2_pick(self, s):
+        hp = os.environ.get('ORIG_HUB_PICK')      # "ev:label": run this label instead of a town location (once), e.g. 17:comp_sornvice
+        if hp and not getattr(self, 'hub_pick_done', False):
+            self.hub_pick_done = True
+            e, lab = hp.split(':', 1)
+            return (-1, lab, int(e))
         en = s['town']['en']
         episode = s['vars'][0]
         labels = self.reader.hot_labels()

@@ -903,6 +903,13 @@ static void run(Game *g, Uint32 now)
                  * one, 'a' otherwise), the rest of the race shares it (V1 P3: party / story actors are `..V` again
                  * after a battle or a CLEAR_SCENE). FS2 (0x43e311) uses the same rule with its own plain races. */
                 field_rows_clear(0);
+                /* FIELD_UI (op 0x30, FS2 0x412823) sets the mode word to 1 before the reload-all (FS1 0x40e2bf restores the
+                 * caller's mode): the rows load with the non-script letter 'a', so the party / actors stand as `..A` in the
+                 * battle-field pose from here to the battle (V1 FS2 a11: after FIELD_UI at pc 10964 the original shows
+                 * [25,30] sprites, the port showed the script variants) */
+                int sm_saved = f->script_mode;
+                if (g->game == 2 && in->op == OP_FIELD_UI)
+                    f->script_mode = 0;
                 for (int k = 0; k < BATTLE_SLOTS && k < f->stage.nunits; k++) {
                     Unit *u = &f->stage.units[k];
                     if (!u->used || u->race == 68 || u->race < 0 || u->race >= race_count())
@@ -911,6 +918,10 @@ static void run(Game *g, Uint32 now)
                     if (u->is_char && u->variant != rl)
                         unit_set_variant(f, u, rl, now);
                 }
+                f->script_mode = sm_saved;
+                int gm_saved = g_unit_script_mode;
+                if (g->game == 2 && in->op == OP_FIELD_UI)
+                    g_unit_script_mode = 0; /* the SET pose rule needs mode word 4: the reload poses are the battle ones */
                 for (int k = 0; k < f->stage.nunits; k++) {
                     Unit *u = &f->stage.units[k];
                     if (!u->used)
@@ -926,6 +937,7 @@ static void run(Game *g, Uint32 now)
                         unit_refresh(u, now);
                     }
                 }
+                g_unit_script_mode = gm_saved;
             }
             break;
         case OP_SPAWN:
@@ -1222,7 +1234,9 @@ static void run(Game *g, Uint32 now)
              * from (0x40e57d: [0x454294] -> [0x45de6c]) = the field battle (V1 D6) */
             if (g->chain && g->have_field && !g->resume_battle) {
                 g->resume_battle = 1;
-                g->keep_camera = 1;
+                /* FS1: the script's camera stays (V1 D6); FS2: the battle start centres on the first unit (V1 FS2 a11 traced:
+                 * the original shows the camera of unit slot 0, [0,208], not the CAM_PAN view of the scene, [176,200]) */
+                g->keep_camera = g->game == 1;
             }
             break;
         case OP_PLAYER_PHASE:

@@ -28,6 +28,9 @@ int scene_draw(Scene *s, SDL_Surface *dst_argb, Uint32 elapsed_ms);
 /* Make scene_draw() report "finished" immediately (also stops the scene's BGM). */
 void scene_skip_to_end(Scene *s);
 
+/* The sequence number n the scene was opened with (state traces). */
+int scene_number(const Scene *s);
+
 void scene_free(Scene *s);
 
 /* The g0 and g5 sequences wait for the BGM to finish (FS.EXE polls the MIDI player). When no audio device

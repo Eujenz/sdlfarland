@@ -2535,7 +2535,30 @@ static int plan_and_start(Game *g, Unit *u, int who, Uint32 now)
     return 1;
 }
 
-static void begin_player_phase(Game *g, Uint32 now)
+/* Camera target at the start of a player phase, from the exe:
+ * - battle start (op 1D, FS1 0x40daca / FS2 0x4121d7): the first slot whose state is not 9;
+ * - end of the enemy phase: FS1 0x41b4f0 centres on slot 0 unconditionally; FS2 0x4229b6..0x422a48 on the first slot whose
+ *   state is not in {1, 3, 4, 5, 8, 9} (dead / asleep / stone / frozen / paralysed units are skipped).
+ * Falls back to the first party unit. */
+static Unit *camera_unit(Game *g, int battle_start)
+{
+    Stage *st = &g->field.stage;
+    if (!battle_start && g->game != 2 && st->units[0].used)
+        return &st->units[0];
+    for (int k = 0; k < BATTLE_SLOTS; k++) {
+        const Unit *u = &st->units[k];
+        if (!u->used || u->state == ST_9)
+            continue;
+        if (!battle_start && g->game == 2 &&
+            (u->state == ST_DEAD || u->state == ST_SLEEP || u->state == ST_STONE || u->state == ST_FROZEN ||
+             u->state == ST_PARALYSIS))
+            continue;
+        return &st->units[k];
+    }
+    return first_party(st);
+}
+
+static void begin_player_phase(Game *g, Uint32 now, int battle_start)
 {
     Battle *b = &g->battle;
     Field *f = &g->field;
@@ -2654,9 +2677,10 @@ static void begin_player_phase(Game *g, Uint32 now)
         if (f->stage.units[k].used)
             status_tick(&f->stage.units[k]);
     Unit *p = first_party(&f->stage);
+    Unit *cam = camera_unit(g, battle_start);
     if (p) {
         if (!g->keep_camera) /* the AUTOSAVE;END entry has no 1D: the script's camera stays (V1 D6, original traced) */
-            field_center_on(f, p->x, p->y);
+            field_center_on(f, cam->x, cam->y);
         g->keep_camera = 0;
         f->cursor_x = p->x;
         f->cursor_y = p->y;
@@ -2752,7 +2776,7 @@ static void enemy_update(Game *g, Uint32 now)
     for (int k = 0; k < MAX_UNITS; k++)
         if (f->stage.units[k].used && f->stage.units[k].is_char)
             unit_refresh(&f->stage.units[k], now);
-    begin_player_phase(g, now);
+    begin_player_phase(g, now, 0);
 }
 
 /* ---------------------------------------------------------------------- */
@@ -3184,7 +3208,7 @@ void battle_start(Game *g, Uint32 now)
                 f->stage.units[sl].hp = (int16_t)hp;
         }
     }
-    begin_player_phase(g, now);
+    begin_player_phase(g, now, 1);
     if (SDL_getenv("FARLAND_TEST_UNITINFO")) /* test aid: open the unit detail dialog of this slot (UI captures) */
         game_open_unit_info(g, &f->stage.units[atoi(SDL_getenv("FARLAND_TEST_UNITINFO")) % MAX_UNITS]);
 }
@@ -4048,6 +4072,18 @@ void battle_update(Game *g, Uint32 now)
     switch (b->state) {
     case BS_ACTING:
         act_update(g, now);
+        /* enemy phase: the camera follows the walking unit every animation step (original traced, V1 FS2 a11: the view
+         * slides 8 px / step along the unit's path, then jumps to the next acting unit's tile at the start of its step) */
+        if (b->ai_unit && b->ai_unit->moving && b->ai_unit->used && f->map) {
+            const Unit *wu = b->ai_unit;
+            int wx, wy, sx, sy;
+            map_tile_world(f->map, wu->x, wu->y, &wx, &wy);
+            field_unit_screen(f, wu, &sx, &sy);
+            int ox = sx - (wx - f->scroll_x), oy = sy - (wy - f->scroll_y);
+            f->scroll_x = wx + ox - SCREEN_W / 2;
+            f->scroll_y = wy + oy - SCREEN_H / 2;
+            map_clamp_scroll(f->map, &f->scroll_x, &f->scroll_y);
+        }
         break;
     case BS_ENEMY:
         enemy_update(g, now);

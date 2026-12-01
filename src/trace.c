@@ -1,6 +1,7 @@
 /* State trace (--trace FILE): one JSON object per line whenever the observable game state changes, same field names
  * and units as tools/origtrace (which reads the original game's memory).  Schema: docs/state-trace.md. */
 #include "trace.h"
+#include "scenes.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -213,6 +214,8 @@ void trace_frame(Game *g, Uint32 now)
         mode = "town";
     sb_add(&o, "{\"game\":%d,\"mode\":\"%s\",\"ev\":%d,\"turn\":%d,\"ui\":%d", g->game, mode, g->event_no,
            g->mode == 1 && g->battle.turn > 0 ? g->battle.turn - 1 : 0, g->mode == 1 ? ui_state(&g->battle) : 0);
+    if (g->scene)
+        sb_add(&o, ",\"scn\":%d", scene_number(g->scene));
     if (g->mode == 0 && !g->scene && g->script) {
         const Inst *in = cur_inst(g);
         if (in) {

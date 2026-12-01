@@ -1417,6 +1417,11 @@ void scene_skip_to_end(Scene *s)
 
 void scene_set_assumed_bgm_length(Scene *s, Uint32 ms) { if (s) s->bgm_assumed = ms; }
 
+int scene_number(const Scene *s)
+{
+    return s ? s->n : -1;
+}
+
 void scene_free(Scene *s)
 {
     int i;
