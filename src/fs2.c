@@ -345,6 +345,14 @@ void fs2_sys(Game *g, const Inst *in, Uint32 now)
             sys_sweat(g, u, now);
         break;
     }
+    case 12: /* 0x4137e6: free every record of slots 10..49 with id 8, 0x18 or > 0x1e unless it has hp and state 1 (defeated): the story's
+            * enemies leave the field (`complete`, and the beat hooks of the boss fights: the victory check then passes) */
+        for (int k = PARTY_SLOTS; g->have_field && k < BATTLE_SLOTS && k < f->stage.nunits; k++) {
+            Unit *u = &f->stage.units[k];
+            if (u->used && (u->id == 8 || u->id == 0x18 || u->id > 0x1e) && !(u->hp != 0 && u->state == ST_DEAD))
+                u->used = 0;
+        }
+        break;
     case 13: /* U I: sprite dissolves away over I ms (0x43bc6b to level 8) */
     case 14: { /* U I: sprite dissolves in over I ms (level 8 -> 0) */
         Unit *u = unit_of(g, a[0]);
