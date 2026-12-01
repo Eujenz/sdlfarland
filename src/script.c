@@ -285,4 +285,3 @@ int script_find_label(const Script *s, const char *name)
             return s->labels[k].inst;
     return -1;
 }
-
