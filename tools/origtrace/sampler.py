@@ -19,6 +19,7 @@ class Sampler:
         self.r = reader
         self.f = open(path, 'w', encoding='utf-8')
         self.period = 1.0 / hz
+        self.hz = hz
         self.n = self.written = 0
         self.t0 = time.time()
         self.last = None
@@ -61,13 +62,16 @@ class Sampler:
         self.last_s = s
         return s, changed
 
-    def run(self, seconds, on_sample=None):
+    def run(self, seconds, on_sample=None, on_fail=None):
         end = time.time() + seconds
         nxt = time.time()
         while time.time() < end:
             s, ch = self.step()
             if s is None and on_sample and hasattr(on_sample, 'fail'):
                 on_sample.fail(time.time() - self.t0)      # unreadable (modal dialog / torn state): let the driver act anyway
+            if s is None and on_fail and self.fail_run and self.fail_run % int(8 * self.hz) == 0:
+                if on_fail(time.time() - self.t0) is False:     # modal Win32 dialog (shop, confirm...) = the reader sees no game
+                    break
             if s is not None and on_sample:
                 if on_sample(s, time.time() - self.t0) is False:
                     break

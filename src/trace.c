@@ -13,6 +13,7 @@
 
 static FILE *g_tf;
 static char *g_prev;
+int g_trace_step; /* test aid (V3-V5): number of the running scripted test step, 0 = none */
 static Uint32 g_t0, g_last;
 static int g_t0_set;
 static int g_ev_cur = -1;
@@ -236,6 +237,8 @@ void trace_frame(Game *g, Uint32 now)
     if (town)
         sb_add(&o, ",\"town\":{\"m\":%d,\"en\":%d,\"all\":%d,\"night\":%d,\"dark\":%d,\"lamp\":%d,\"hov\":%d}", tt.mode,
                tt.enabled, tt.show_all, tt.phase == 2, tt.phase == 3, tt.lamp, tt.hover);
+    if (g_trace_step > 0)
+        sb_add(&o, ",\"step\":%d", g_trace_step);
     if (g->mode == 1) {
         const char *ph = "player";
         switch (g->battle.state) {
