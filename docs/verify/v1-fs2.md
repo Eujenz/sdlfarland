@@ -310,3 +310,13 @@ Segments run: a01 (V1_01, events 1), a02 (V1_04: ev1 -> 2), a05 (ev5), a09 (ev9)
 | C12 palette 119 % | **not a grade**: the unit class (0xd0..0xef) reads 119 % in 44 of 141 battle samples of the original (a01 `palg`), 100 % in the port. It is the highlight palette cycle (0x41b873, docs/battle.md "Battle overlays and battle palette": 0xd0..0xdf are rotated every >= 60 ms in the phases 1-4 and 7); the port draws the same rotation inside the APD sheets (`apd_hl_cycle`), so its palfx class grade stays 100 %. No palfx change needed. |
 
 Remaining diffs of the re-run segments are the known tool limits (stop asymmetry, enemy HP rolls, timing, first-poll map -1 glitch).
+
+### Soak vs master c1b58c9 (offscreen, `--turbo --max-ms 3600000`, data copies, timeout 1500, 4 parallel; won / lost per start event 0..17)
+
+| start | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | total |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| master c1b58c9 | 3/1 | 3/1 | 2/1 | 1/1 | 8/0 | 1/1 | 6/0 | 7/0 | 12/0 | 10/0 | 12/0 | 13/0 | 11/0 | 11/0 | 9/0 | 0/1 | 2/0 | 1/0 | 112 / 6 |
+| this branch | 3/1 | 3/1 | 2/1 | 1/1 | 8/0 | 1/1 | 6/0 | 7/0 | 11/0 | 10/0 | 12/0 | 13/0 | 12/0 | 11/0 | 9/0 | 0/1 | 2/0 | 1/0 | 112 / 6 |
+
+No crashes (rc 0 everywhere), no new losses or stalemates; the six losses are the same in both (event 3 solo duel on starts 0-3, and the event 5 / 15 ones already on master). Starts 8 / 12 differ by one won battle (virtual time budget).
+`--autobattle` gives every record the whole SYS 9 pool (see docs/fs2.md section 7); with the balanced split alone the event 11 chain stalemated in the event 12 boss fight (weaker party), so the soak harness keeps the old economy. rules_test: 3555 checks passed.
