@@ -46,6 +46,8 @@ typedef struct {
     char variant;            /* letter for CHAR_%02d? sprites */
     int is_char;             /* sprite is CHAR_<race><variant> */
     int hidden;
+    int stale_row;           /* another unit of the race was SET_VARIANTed: the shared APD row it points to is freed (0x436722) = invisible until a stance refresh / reload-all */
+    int unanimated;          /* SET_VARIANT / RELOAD_SPRITE (0x40cf4f): fresh sprite instance without an animation = invisible until ANIM / PATH / SET_SIDE */
     Apd *apd;
     ApdPlayer anim;
     char anim_base[32];

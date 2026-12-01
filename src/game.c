@@ -583,9 +583,15 @@ static void sys_op(Game *g, const Inst *in, Uint32 now)
         if (g->gold < 0)
             g->gold = 0;
         break;
-    case 47: /* 0x41107c: palette reset, "game ends" message, the window is destroyed after the click */
+    case 47: /* 0x41107c: palette reset, SaveGame(-1) = the save dialog (the player saves after the ending, V1 D6),
+              * then the "game ends" message; the window is destroyed after the click */
         palfx_set_all(0xa, 0xec, palfx_op_master(), 0, now);
-        fs1_message(g, "\xb9\x43\xc0\xb8\xb5\xb2\xa7\xf4\xa1\x43\xa8\xaf\xad\x57\xa4\x46", 1, now);
+        if (!g->autoplay) {
+            g->sys47_save = 1;
+            game_open_ui(g, UIK_SAVE, NULL, 0);
+            g->wait = WAIT_UI;
+        } else
+            fs1_message(g, "\xb9\x43\xc0\xb8\xb5\xb2\xa7\xf4\xa1\x43\xa8\xaf\xad\x57\xa4\x46", 1, now);
         break;
     case 48: /* I: 0x20..0xf0 to 60 % at speed I (0x411114) */
         fs1_grade_range(0x20, 0xd0, 60, a[0], now);
@@ -663,9 +669,22 @@ static void sys_op(Game *g, const Inst *in, Uint32 now)
     case 11: /* black screen */
         break;
     case 15: { /* solo scene */
+        /* 0x410035 (V1 D1): EVERY used unit goes to tile (15,24) facing 2; the argument unit is shown (0x4366a8),
+         * all others lose their sprites. A missing argument unit leaves everything untouched. */
+        Unit *solo = unit_of(g, a[0]);
+        if (!solo)
+            break;
         for (int k = 0; k < f->stage.nunits; k++) {
             Unit *u = &f->stage.units[k];
-            if (u->used && u->id != a[0])
+            if (!u->used)
+                continue;
+            u->x = 15;
+            u->y = 24;
+            u->facing = 2;
+            if (u == solo) {
+                u->hidden = 0;
+                unit_set_facing(u, 2, now);
+            } else
                 u->hidden = 1;
         }
         break;
@@ -686,9 +705,41 @@ static void sys_op(Game *g, const Inst *in, Uint32 now)
     }
 }
 
+/* 0x40daca (1D) / 0x40db7a (AUTOSAVE): refill every used unit */
+static void refill_units(Game *g)
+{
+    if (!g->have_field)
+        return;
+    for (int k = 0; k < BATTLE_SLOTS; k++) {
+        Unit *u = &g->field.stage.units[k];
+        if (!u->used)
+            continue;
+        u->hp = u->maxhp;
+        u->mp = (int16_t)(u->maxmp / 2);
+        /* FS2 (0x412194): a state-9 unit (not revealed yet, see SYS 15) keeps its state */
+        if (u->state != ST_HIDDEN && !(g->game == 2 && u->state == ST_9))
+            u->state = 0;
+        u->moved = u->acted = u->charged = 0;
+    }
+}
+
+/* 0x436777 (END handler, battle start): every unit re-fetches its race's sprite row */
+static void unstale_all(Game *g)
+{
+    if (!g->have_field)
+        return;
+    for (int k = 0; k < g->field.stage.nunits; k++)
+        unit_unstale(&g->field.stage.units[k]);
+}
+
 /* Execute instructions until one yields (script-semantics.md section 7). */
 static void run(Game *g, Uint32 now)
 {
+    if (g->sys47_save == 2) {
+        g->sys47_save = 0;
+        fs1_message(g, "\xb9\x43\xc0\xb8\xb5\xb2\xa7\xf4\xa1\x43\xa8\xaf\xad\x57\xa4\x46", 1, now);
+        return;
+    }
     if (g->msg_box) { /* the click closed the SYS 51 / 47 / 55 message frame */
         SDL_FillRect(g->ui, &g->msg_rect, 0);
         g->msg_box = 0;
@@ -832,8 +883,10 @@ static void run(Game *g, Uint32 now)
                         continue;
                     if (!u->is_char) /* script sprites are freed */
                         u->used = 0;
-                    else
+                    else {
+                        unit_unstale(u);
                         unit_refresh(u, now);
+                    }
                 }
             break;
         case OP_SPAWN:
@@ -882,6 +935,7 @@ static void run(Game *g, Uint32 now)
                 apd_play(&u->anim, u->apd, ai, flags, now);
                 u->anim_base[0] = 0;
                 u->hidden = 0;
+                u->unanimated = 0;
             }
             break;
         }
@@ -919,9 +973,24 @@ static void run(Game *g, Uint32 now)
         case OP_SET_VARIANT: {
             Unit *u = unit_of(g, a[0]);
             if (u && in->nstrs) {
-                if (u->is_char)
+                if (u->is_char) {
                     unit_set_variant(f, u, in->strs[0][0], now);
-                else if (u->race < 0) {
+                    /* 0x40cf31: the handler frees the sprite and creates a new instance with no animation
+                     * (vis 0, pattern 0xffff) until an ANIM / PATH / SET_SIDE starts one (V1 item 4) */
+                    if (u->apd) {
+                        u->unanimated = 1;
+                        u->hidden = 1;
+                    }
+                    /* the sprite rows are cached per race (0x462b70[race]): SET_VARIANT frees the row, so the
+                     * other units of the race keep a dangling row = invisible placeholder (V1 item 3) */
+                    for (int k = 0; k < f->stage.nunits; k++) {
+                        Unit *v = &f->stage.units[k];
+                        if (v != u && v->used && v->is_char && v->race == u->race && v->apd && !v->hidden) {
+                            v->stale_row = 1;
+                            v->hidden = 1;
+                        }
+                    }
+                } else if (u->race < 0) {
                     /* script sprite: CHAR_<race>? not known; ignore */
                 }
             }
@@ -1028,6 +1097,14 @@ static void run(Game *g, Uint32 now)
             break;
         }
         case OP_PICTURE_END:
+            /* FS2 0x4129fd: 0x43ff90(1) shows the body and shadow sprite of every unit again (a unit hidden by
+             * SYS 15 reappears; V1 item 5, EVENT01 `gohome` unit 14 after the vis00a picture) */
+            if (g->game == 2 && g->have_field)
+                for (int k = 0; k < f->stage.nunits; k++) {
+                    Unit *u = &f->stage.units[k];
+                    if (u->used && u->apd && u->state != ST_HIDDEN && u->state != ST_9)
+                        u->hidden = 0;
+                }
             SDL_FreeSurface(g->picture);
             SDL_FreeSurface(g->picture_raw);
             g->picture = g->picture_raw = NULL;
@@ -1058,27 +1135,22 @@ static void run(Game *g, Uint32 now)
             memset(g->vars, 0, sizeof(g->vars));
             break;
         case OP_AUTOSAVE:
+            /* 0x40db7a does the same per-unit refill as 1D (HP := max, MP := max / 2, state := 0, flags cleared)
+             * before SaveGame(30): the AUTOSAVE;END battle entries show half MP in the first player phase (V1 D6) */
+            refill_units(g);
             game_save(g, 30);
             /* FS2 battle intro scenes without op 1D (EVENT05/11/15/17 `OBJECTIVE; AUTOSAVE; END`): the END
              * after the autosave enters the field battle instead of returning to the town hub */
-            if (g->game == 2 && g->chain && g->have_field && !g->resume_battle)
+            /* FS1 EVENT25/50 `... AUTOSAVE; END` behave alike: END restores the mode the script was started
+             * from (0x40e57d: [0x454294] -> [0x45de6c]) = the field battle (V1 D6) */
+            if (g->chain && g->have_field && !g->resume_battle) {
                 g->resume_battle = 1;
+                g->keep_camera = 1;
+            }
             break;
         case OP_PLAYER_PHASE:
             /* 0x40daca: refill, reset flags, start the battle */
-            if (g->have_field) {
-                for (int k = 0; k < BATTLE_SLOTS; k++) {
-                    Unit *u = &f->stage.units[k];
-                    if (!u->used)
-                        continue;
-                    u->hp = u->maxhp;
-                    u->mp = (int16_t)(u->maxmp / 2);
-                    /* FS2 (0x412194): a state-9 unit (not revealed yet, see SYS 15) keeps its state */
-                    if (u->state != ST_HIDDEN && !(g->game == 2 && u->state == ST_9))
-                        u->state = 0;
-                    u->moved = u->acted = u->charged = 0;
-                }
-            }
+            refill_units(g);
             if (!g->chain || !g->have_field) {
                 g->finished = 1;
                 snprintf(g->status, sizeof(g->status), "PLAYER_PHASE (battle starts)");
@@ -1095,6 +1167,8 @@ static void run(Game *g, Uint32 now)
                 }
             }
             g->resume_battle = 0; /* an FS2 AUTOSAVE before 1D must not restart the battle at a later END */
+            g->keep_camera = 0;
+            unstale_all(g);
             g->mode = 1;
             battle_start(g, now);
             return;
@@ -1110,6 +1184,7 @@ static void run(Game *g, Uint32 now)
             }
             if (g->resume_battle && g->have_field) {
                 g->resume_battle = 0;
+                unstale_all(g);
                 g->mode = 1;
                 SDL_FillRect(g->ui, NULL, 0);
                 game_clear_faces(g);
@@ -1362,6 +1437,10 @@ static void ui_finished(Game *g, int r)
     g->ui_screen = NULL;
     if (kind == UIK_SHOP && g->wait == WAIT_UI)
         g->wait = WAIT_NONE;
+    if (kind == UIK_SAVE && g->sys47_save && g->wait == WAIT_UI) {
+        g->wait = WAIT_NONE;
+        g->sys47_save = 2; /* run() shows the closing message */
+    }
     if (kind == UIK_LOAD && r >= 0)
         game_load(g, r);
     if (kind == UIK_EPISODE) {

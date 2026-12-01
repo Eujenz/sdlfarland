@@ -2591,7 +2591,9 @@ static void begin_player_phase(Game *g, Uint32 now)
             status_tick(&f->stage.units[k]);
     Unit *p = first_party(&f->stage);
     if (p) {
-        field_center_on(f, p->x, p->y);
+        if (!g->keep_camera) /* the AUTOSAVE;END entry has no 1D: the script's camera stays (V1 D6, original traced) */
+            field_center_on(f, p->x, p->y);
+        g->keep_camera = 0;
         f->cursor_x = p->x;
         f->cursor_y = p->y;
     }

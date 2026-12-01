@@ -100,10 +100,24 @@ void unit_refresh(Unit *u, Uint32 now)
     unit_idle(u, now);
 }
 
+/* 0x4366a8 / 0x436777 re-fetch the race's cached sprite row: a stale unit shows again */
+void unit_unstale(Unit *u)
+{
+    if (u->stale_row) {
+        u->stale_row = 0;
+        u->hidden = 0;
+    }
+}
+
 void unit_set_facing(Unit *u, int facing, Uint32 now)
 {
     if (facing != 4)
         u->facing = facing;
+    unit_unstale(u);
+    if (u->unanimated) { /* 0x4366a8 starts the idle animation again */
+        u->unanimated = 0;
+        u->hidden = 0;
+    }
     unit_refresh(u, now);
 }
 
@@ -135,6 +149,8 @@ static void unit_setup(Field *f, Unit *u, Uint32 now)
 {
     u->apd = NULL;
     u->is_char = 0;
+    u->unanimated = 0;
+    u->stale_row = 0;
     if (u->race == 68 || u->race >= race_count() || (u->state == 10 && u->mode != 7)) {
         u->hidden = 1; /* invisible placeholder */
         return;
@@ -155,12 +171,20 @@ static void unit_setup(Field *f, Unit *u, Uint32 now)
 
 void unit_start_path(Unit *u, const char *action, const char *path, Uint32 now)
 {
+    if (u->unanimated) {
+        u->unanimated = 0;
+        u->hidden = 0;
+    }
     snprintf(u->action, sizeof(u->action), "%s", action);
     snprintf(u->path, sizeof(u->path), "%s", path);
     u->path_len = (int)strlen(u->path);
     u->path_pos = 0;
     u->walk_phase = 0;
     u->moving = u->path_len > 0;
+    /* a finished one-shot anim (ANIM ... 0) must not count as a completed first step (FS2 EVENT01 gohome:
+     * the cafe NPC jumped a tile without walking and kept the old facing) */
+    if (u->moving && u->anim.anim >= 0 && !(u->anim.flags & APD_LOOP))
+        u->anim.anim = -1;
     (void)now;
 }
 
