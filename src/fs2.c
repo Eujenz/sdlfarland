@@ -545,6 +545,7 @@ void fs2_sys(Game *g, const Inst *in, Uint32 now)
             if (d) {
                 d->hp = 1;
                 d->state = ST_OK;
+                d->hidden = 0; /* a revived state-9 record gets its sprite shown (V1 C6) */
                 int i = 0; /* harness: remember who may finish this unit (autobattle only reads it) */
                 while (i < g->req_n && g->req_tgt[i] != d)
                     i++;
@@ -569,6 +570,7 @@ void fs2_sys(Game *g, const Inst *in, Uint32 now)
         if (u) {
             u->hp = u->maxhp;
             u->state = ST_OK;
+            u->hidden = 0;
         }
         break;
     }

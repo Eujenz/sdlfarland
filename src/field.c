@@ -103,7 +103,7 @@ static void unit_idle(Unit *u, Uint32 now)
  * V1 FS2 C6) keeps no visible sprite until something shows it again (SYS 15 / 18 revive a state-9 record first) */
 int unit_absent(const Unit *u)
 {
-    return (u->state == ST_HIDDEN && u->mode != 7) || (tables_game() == 2 && u->state == ST_9 && u->mode == 0);
+    return (u->state == ST_HIDDEN && u->mode != 7) || (tables_game() == 2 && u->state == ST_9);
 }
 
 void unit_refresh(Unit *u, Uint32 now)

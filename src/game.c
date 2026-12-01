@@ -877,6 +877,7 @@ static void run(Game *g, Uint32 now)
                             continue;
                         int v = u->id != generic_id() && u->id < 30 && !script_plain_race(u->race);
                         unit_set_variant(f, u, v ? 'V' : 'A', now);
+                        u->hidden = unit_absent(u); /* loaded records: state 9 / 10 have no visible sprite */
                     }
                 }
                 if (g->game == 2)
