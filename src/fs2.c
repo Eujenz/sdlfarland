@@ -1123,7 +1123,7 @@ void fs2_town_update(Game *g, Uint32 now)
             modal_close(g);
         break;
     case M_EXP: /* autoplay: Enter on the dialog's default (the balanced split) */
-        if (g->fast || (g->autoplay && now - S.t0 > 600))
+        if (!SDL_getenv("FS2_TEST_EXPHOLD") && (g->fast || (g->autoplay && now - S.t0 > 600)))
             modal_close(g);
         break;
     case M_CONFIRM:
@@ -1301,6 +1301,18 @@ static void exp_drag_to(int row, int mx)
     }
 }
 
+/* 0x43e957: the record's name = the speaker table entry for story ids (< 30, not 8), else the race name */
+static const char *exp_name(const Unit *u)
+{
+    if (u->id != 8 && u->id < 30) {
+        exe_load();
+        const char *n = exe_string_table(0x45fb0c, u->id);
+        if (n && n[0])
+            return n;
+    }
+    return u->name[0] ? u->name : race_name(u->race);
+}
+
 static void exp_open(Game *g, Uint32 now)
 {
     X.n = 0;
@@ -1340,7 +1352,7 @@ static void exp_commit(Game *g)
         if (gained > 0) {
             lvup = 1;
             if (X.nmsg < (int)(sizeof(X.msg) / sizeof(X.msg[0]))) {
-                const char *nm = u->name[0] ? u->name : race_name(u->race);
+                const char *nm = exp_name(u);
                 snprintf(X.msg[X.nmsg++], sizeof(X.msg[0]), exe_fmt(0x45e548, "sd", EXP_LV_FMT), nm, lv0 + gained);
             }
         }
@@ -1423,7 +1435,7 @@ static void draw_exp(Game *g, SDL_Surface *dst)
     for (int i = 0; i < X.n; i++) {
         Unit *u = &g->field.stage.units[X.unit[i]];
         SDL_Rect r = exp_bar(i);
-        const char *nm = u->name[0] ? u->name : race_name(u->race);
+        const char *nm = exp_name(u);
         draw_text_left(dst, r.x, r.y - 20, nm, 14, 0xFCFCFC);
         SDL_FillRect(dst, &r, 0xFF101028u);
         int w0 = r.w * X.exp0[i] / X.scale, w1 = r.w * (X.exp0[i] + X.alloc[i]) / X.scale;
