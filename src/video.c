@@ -55,6 +55,32 @@ void video_set_scale(int scale)
     SDL_SetWindowPosition(g_window, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
 }
 
+void video_mouse_pos(int *x, int *y)
+{
+    int wx, wy;
+    float lx = 0, ly = 0;
+    SDL_GetMouseState(&wx, &wy);
+    if (g_renderer)
+        SDL_RenderWindowToLogical(g_renderer, wx, wy, &lx, &ly);
+    *x = (int)lx;
+    *y = (int)ly;
+}
+
+void video_warp_mouse(int x, int y)
+{
+    float wx = (float)x, wy = (float)y;
+    int ix, iy;
+    if (!g_window)
+        return;
+    if (g_renderer)
+        SDL_RenderLogicalToWindow(g_renderer, (float)x, (float)y, &ix, &iy);
+    else {
+        ix = (int)wx;
+        iy = (int)wy;
+    }
+    SDL_WarpMouseInWindow(g_window, ix, iy);
+}
+
 void video_shutdown(void)
 {
     SDL_FreeSurface(g_screen);

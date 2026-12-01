@@ -40,6 +40,7 @@ int w95_text(SDL_Surface *d, int x, int y, uint32_t rgb, const char *s)
 {
     TextStyle st = text_style_default();
     st.size = 12;
+    st.ui = 1;
     st.color = rgb;
     st.effect = TEXT_PLAIN;
     return text_draw(d, x, y, (const uint8_t *)s, (int)strlen(s), &st);
@@ -49,6 +50,7 @@ int w95_text_w(const char *s)
 {
     TextStyle st = text_style_default();
     st.size = 12;
+    st.ui = 1;
     return text_measure((const uint8_t *)s, (int)strlen(s), &st, NULL);
 }
 
@@ -254,8 +256,15 @@ void w95_window(SDL_Surface *d, SDL_Rect o, const char *title)
     fillr(d, o.x + 1, o.y + o.h - 2, o.w - 2, 1, C_SHADOW);
     fillr(d, o.x + o.w - 2, o.y + 1, 1, o.h - 2, C_SHADOW);
     fillr(d, o.x + 3, o.y + 3, o.w - 6, 18, C_NAVY);
-    w95_text(d, o.x + 5, o.y + 4, C_WHITE, title);
-    w95_text(d, o.x + 6, o.y + 4, C_WHITE, title); /* the caption font is bold */
+    { /* the caption font is the 11 px bold bitmap face (synthetic bold = the glyph drawn twice, 1 px apart) */
+        TextStyle st = text_style_default();
+        st.size = 11;
+        st.ui = 1;
+        st.color = C_WHITE;
+        st.effect = TEXT_PLAIN;
+        text_draw(d, o.x + 5, o.y + 6, (const uint8_t *)title, (int)strlen(title), &st);
+        text_draw(d, o.x + 6, o.y + 6, (const uint8_t *)title, (int)strlen(title), &st);
+    }
 }
 
 /* BMP/WALL.BMP is the sheet of the original's dialog art: (0,0,320,80) the list background, (0,80,320,80) the same in
@@ -339,6 +348,7 @@ int w95_text16(SDL_Surface *d, int x, int y, uint32_t rgb, const char *s)
 {
     TextStyle st = text_style_default();
     st.size = 16;
+    st.ui = 1;
     st.color = rgb;
     st.effect = TEXT_PLAIN;
     return text_draw(d, x, y, (const uint8_t *)s, (int)strlen(s), &st);
@@ -348,6 +358,7 @@ int w95_text16_w(const char *s)
 {
     TextStyle st = text_style_default();
     st.size = 16;
+    st.ui = 1;
     return text_measure((const uint8_t *)s, (int)strlen(s), &st, NULL);
 }
 
@@ -427,14 +438,15 @@ static void layout(W95Popup *p, int which, int x, int y)
         l->rh[i] = (l->it[i].flags & W95_SEP) ? 9 : 18;
         h += l->rh[i];
     }
-    int w = 22 + tw + (aw ? 8 + aw : 0) + 14 + (which == 0 || has_sub ? 0 : 0);
+    int w = 24 + tw + (aw ? 8 + aw : 0) + 23; /* measured on the original: text at +24, 180 px for the F8 popup */
+    (void)has_sub;
     if (which == 0 && w < p->minw)
         w = p->minw;
     l->box.x = x;
     l->box.y = y;
     l->box.w = w;
     l->box.h = h + 6;
-    l->accel_x = x + 22 + tw + 8;
+    l->accel_x = x + 24 + tw + 8;
     int yy = y + 3;
     for (int i = 0; i < l->n; i++) {
         l->ry[i] = yy;
@@ -628,7 +640,7 @@ static void draw_list(const W95Popup *p, int which, SDL_Surface *d)
             fillr(d, x0, ry, w, rh, C_NAVY);
             col = C_WHITE;
         }
-        int tx = l->box.x + 22, ty = ry + 2;
+        int tx = l->box.x + 24, ty = ry + 2;
         if (it->flags & W95_GREY) {
             if (!hot) {
                 w95_text(d, tx + 1, ty + 1, C_WHITE, it->text);
@@ -698,10 +710,10 @@ void w95_dialog_draw(SDL_Surface *dst, const char *title, const char *text, int 
     }
     w95_window(dst, DLG, title);
     if (what) {
-        SDL_Rect dr = {DLG.x + 13, DLG.y + 24, 0, 0};
+        SDL_Rect dr = {DLG.x + 12, DLG.y + 25, 0, 0};
         SDL_BlitSurface(what, NULL, dst, &dr);
     }
-    w95_text(dst, DLG.x + 88, DLG.y + 32, C_BLACK, text);
+    w95_text(dst, DLG.x + 87, DLG.y + 34, C_BLACK, text);
     static const char *lbl[2] = {UI_D_YES "(Y)", UI_D_NO "(N)"};
     for (int b = 0; b < 2; b++) {
         SDL_Rect r = w95_dialog_button(b);

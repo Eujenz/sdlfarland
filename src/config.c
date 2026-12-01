@@ -116,6 +116,7 @@ int config_load(Config *c, const char *path)
         else if (!strcmp(k, "disable_effect_anim")) c->disable_effect_anim = parse_bool(v);
         else if (!strcmp(k, "see_through")) c->see_through = parse_bool(v);
         else if (!strcmp(k, "font")) copy_str(c->font, sizeof c->font, v);
+        else if (!strcmp(k, "ui_font")) copy_str(c->ui_font, sizeof c->ui_font, v);
     }
     fclose(f);
     config_sanitize(c);
@@ -138,6 +139,7 @@ int config_save(const Config *c, const char *path)
             c->swap_mouse, c->disable_zoom, c->skip_battle_anim_friend, c->skip_battle_anim_enemy);
     fprintf(f, "disable_palette_fx=%d\ndisable_effect_anim=%d\nsee_through=%d\nfont=%s\n", c->disable_palette_fx,
             c->disable_effect_anim, c->see_through, c->font);
+    fprintf(f, "ui_font=%s\n", c->ui_font);
     return fclose(f) == 0 ? 0 : -1;
 }
 

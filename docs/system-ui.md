@@ -399,6 +399,10 @@ dialogs and menus (roster, shops, save list, options, popups) show the plain sys
 pointer is not part of the offscreen frame). The live DOSBox captures do contain the guest pointer: the arrow of the
 battle map (cursor 102) matches the exe resource pixel for pixel (`out\dosref\compare\cursors_exe_vs_original.png`).
 
+Verified (owner question, V9): with `FARLAND_CURSOR=1` a scripted drag on empty ground logs `cursor 105 built` (the exe's open hand,
+not an SDL system cursor), the idle map `102`, the open popup / dialogs / roster `0` (system arrow), Shift held `105`; the only SDL system
+cursor in use is `WAITARROW` for the script / title / loading state, as in the original (0x7f81).
+
 ### 10.4 Unit detail dialog (left click on a hostile unit, `0x43c777`, procedure `0x43c7cf`) [H layout, M details]
 
 `DialogBoxParam` of resource **144** for generic units (unit id 10) and ids >= 30, **145** for named units (id < 30); modal,
@@ -429,6 +433,47 @@ Not ported / known differences: the debug menu, and the fullscreen item (the ori
 port toggles). The F8 popup of the original opens at the **pointer** (GetCursorPos, seen live), the port's at the unit (V7: now at the pointer too). The roster's
 裝備 / 特技 / 道具 pages keep the port's own layout inside the original window frame (not captured from the original). The port
 no longer shows turn / phase banners (the original has no such text).
+
+### 10.5 UI font (MingLiU bitmaps) and text layout [H, measured on the live captures]
+
+The Win95 chrome of the original (popups, the confirm dialog, the roster, the 身份 dialogs) is drawn by GDI with the Chinese
+system fonts at small pixel sizes, where MingLiU / PMingLiU use their **embedded bitmap strikes** (11 12 13 15 16 20 px;
+no strike at 14 and 17..19). Sizes measured on the captures (`out\dosref\compare`): menus (popups) **12 px**, dialog
+captions **11 px bold** (synthetic bold: the glyph drawn twice, 1 px apart), dialog text of the 11 pt 新細明體 templates
+**15 px**, small static labels (equipment slots, 持有物, 持有金) 12 px. The "HP" / "MP" labels of the roster rows and the item
+counts are a bold sans face (not MingLiU).
+
+Port: `text.c` has a second face, `TextStyle.ui = 1`, opened from `C:/Windows/Fonts/mingliu.ttc` (face 1 = PMingLiU) with
+normal hinting so FreeType takes the embedded strike when the size has one; glyphs the face lacks fall back to the game
+font. `farland.cfg` key `ui_font`: empty or `auto` = the Windows file above, `off` = the game font everywhere, or a TTF / TTC
+path. No Windows font is bundled; on other platforms (or when the file is missing) the UI falls back to the game font and
+the layout is only approximately right. Used by `w95_text` (12 px), the window caption (11 px bold), `ui.c`'s `tstyle()` for
+the Windows-style dialogs (`g_plain`, 15 px), `T12` (12 px labels) and nothing of the game-styled panels (shop, save list).
+The 15 px size matters for the wrapping of the racial description (below): **the original does no wrapping of its own**.
+`RACECOM.DAT` / `ITEMCOM.DAT` / `MAGICCOM.DAT` strings already contain the line breaks (`
+`) that fit the static control at
+15 px (11 full-width chars = 165 px in the 170 px wide control 1068); the port's old 16 px glyphs made the 11th character
+overflow, which wrapped "…獨自 / 的 / 力量…". With 15 px the stored lines are reproduced verbatim (`text_wrap` still wraps
+longer lines at the control width).
+
+Measured offsets (original, 640 x 480): popup text at box x + 24, first row at box y + 5, width = 24 + text + 8 + accelerator +
+23 (the F8 popup is 180 x 168); roster stat rows y = 270 + 18.83 k, labels x 342, values right at 475, name row text at
+(342, 244); confirm dialog message at (DLG.x + 87, DLG.y + 34).
+
+### 10.6 Popup commands and pointer warps
+
+The popup commands are the menu resource ids (40009 end turn, 40010 roster, 40003 full screen, 40004 quit, 40012 options,
+40028 load, 40029 save, 40030 map, 40032 objective); the unit's magic / item entries are `CMD_MAGIC + id` (5000..) and
+`CMD_ITEM + id` (6000..). The first port version tested `id >= CMD_ITEM`, which swallowed every 4xxxx command, so each item
+(even with the mouse) just opened the item-target prompt; fixed to the ranges 5000..6999. Mouse: motion highlights the row
+(Win95 navy bar) and opens the submenu under it, a click runs the item; the keyboard path is unchanged.
+
+`SetCursorPos` call sites of FS.EXE (IAT 0x44b28c): 0x43c963 (unit dialog WM_INITDIALOG: after saving GetCursorPos into
+0x45f8b8, the pointer goes to the centre of the close button, control 0x428) and 0x43cd19 (the button's command: pointer back
+to the saved position, then EndDialog); 0x40e5bb, 0x4186a6 and 0x43f1dc call GetCursorPos and SetCursorPos with the same
+point (a no-op that only refreshes the cursor shape), so no warp. Port: `video_warp_mouse()` / `video_mouse_pos()` convert
+through the renderer's logical size, so window scaling and fullscreen letterboxing are respected; Esc closes the dialog without
+restoring the pointer (the exe handles only the button command).
 
 ## 11. Reference driver workflow (live original under DOSBox)
 

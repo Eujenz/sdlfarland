@@ -2945,7 +2945,7 @@ static void popup_command(Game *g, int id, Uint32 now)
         }
         return;
     }
-    if (id >= CMD_ITEM || (id >= CMD_MAGIC && id < CMD_ITEM)) {
+    if (id >= CMD_MAGIC && id < CMD_ITEM + 1000) { /* magic 5000.., items 6000.. (the menu commands are 40000+) */
         if (!u)
             return;
         b->sel = u;

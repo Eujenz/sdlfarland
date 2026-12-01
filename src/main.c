@@ -772,6 +772,7 @@ int main(int argc, char **argv)
 
     tables_load(game_no);
     text_init(g_cfg.font[0] ? g_cfg.font : NULL);
+    text_init_ui(g_cfg.ui_font);
     if (farland_turbo)
         audio_init_offline(); /* silent; mixer position follows the virtual clock (audio_update) */
     else

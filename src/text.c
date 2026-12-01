@@ -13,7 +13,9 @@ typedef struct {
     uint8_t *alpha;      /* w*h; NULL if the glyph is blank / missing */
 } Glyph;
 
-static TTF_Font *fonts[MAX_SIZE + 1];
+static TTF_Font *fonts[2][MAX_SIZE + 1];
+static char ui_file[512];
+static int ui_index = 1; /* PMingLiU inside mingliu.ttc */
 static char font_file[512];
 static int font_index = 0;
 static int ttf_inited = 0;
@@ -84,7 +86,7 @@ void text_set_palette_color(int idx, uint32_t rgb)
 
 TextStyle text_style_default(void)
 {
-    TextStyle s = { 16, 0xFFFFFF, TEXT_SHADOW, 0x000000, 0 };
+    TextStyle s = { 16, 0xFFFFFF, TEXT_SHADOW, 0x000000, 0, 0 };
     return s;
 }
 
@@ -145,8 +147,9 @@ static void cache_flush(void)
 void text_shutdown(void)
 {
     if (cache) { cache_flush(); free(cache); cache = NULL; }
-    for (int i = 0; i <= MAX_SIZE; i++)
-        if (fonts[i]) { TTF_CloseFont(fonts[i]); fonts[i] = NULL; }
+    for (int u = 0; u < 2; u++)
+        for (int i = 0; i <= MAX_SIZE; i++)
+            if (fonts[u][i]) { TTF_CloseFont(fonts[u][i]); fonts[u][i] = NULL; }
     if (ttf_inited) { TTF_Quit(); ttf_inited = 0; }
 }
 
@@ -156,37 +159,80 @@ static int clamp_size(int size)
     return size > MAX_SIZE ? MAX_SIZE : size;
 }
 
-static TTF_Font *get_font(int size)
+/* ui = 1 and a UI face loaded: that face; otherwise the game font. The UI face is opened with normal hinting so that
+ * FreeType takes the embedded bitmap strike when the size has one (PMingLiU: 11 12 13 15 16 20 px). */
+static TTF_Font *get_font(int size, int ui)
 {
     size = clamp_size(size);
-    if (!fonts[size]) {
-        fonts[size] = TTF_OpenFontIndex(font_file, size, font_index);
-        if (fonts[size]) TTF_SetFontHinting(fonts[size], TTF_HINTING_LIGHT);
+    ui = ui && ui_file[0];
+    if (!fonts[ui][size]) {
+        if (ui) {
+            fonts[1][size] = TTF_OpenFontIndex(ui_file, size, ui_index);
+            if (fonts[1][size]) TTF_SetFontHinting(fonts[1][size], TTF_HINTING_NORMAL);
+        } else {
+            fonts[0][size] = TTF_OpenFontIndex(font_file, size, font_index);
+            if (fonts[0][size]) TTF_SetFontHinting(fonts[0][size], TTF_HINTING_LIGHT);
+        }
     }
-    return fonts[size];
+    return fonts[ui][size];
 }
 
-int text_line_height(int size)
+int text_line_height_ui(int size, int ui)
 {
-    TTF_Font *f = get_font(size);
+    TTF_Font *f = get_font(size, ui);
     return f ? TTF_FontLineSkip(f) : clamp_size(size);
 }
 
-/* ---------- glyph cache (key = size, outline flag, codepoint) ---------- */
+int text_line_height(int size) { return text_line_height_ui(size, 0); }
 
-static uint32_t make_key(int size, int outline, uint32_t cp)
+int text_init_ui(const char *spec)
 {
-    return (((uint32_t)size << 17) | ((uint32_t)outline << 16) | (cp & 0xFFFF)) + 1;
+    ui_file[0] = 0;
+    for (int u = 0; u < 2; u++)
+        for (int i = 0; i <= MAX_SIZE; i++)
+            if (fonts[u][i]) { TTF_CloseFont(fonts[u][i]); fonts[u][i] = NULL; }
+    if (cache) cache_flush();
+    if (!ttf_inited && TTF_Init() == 0) ttf_inited = 1;
+    if (!ttf_inited || (spec && !SDL_strcasecmp(spec, "off"))) return 0;
+    const char *cand = NULL;
+    int idx = 1;
+    if (spec && *spec && SDL_strcasecmp(spec, "auto")) {
+        cand = spec;
+        idx = 0;
+    } else {
+        static const char *win = "C:/Windows/Fonts/mingliu.ttc";
+        cand = win;
+    }
+    TTF_Font *f = TTF_OpenFontIndex(cand, 15, idx);
+    if (!f && idx) { idx = 0; f = TTF_OpenFontIndex(cand, 15, 0); }
+    if (!f) return 0;
+    TTF_CloseFont(f);
+    SDL_strlcpy(ui_file, cand, sizeof ui_file);
+    ui_index = idx;
+    return 1;
 }
 
-static void render_glyph(Glyph *g, int size, int outline, uint32_t cp)
+const char *text_ui_font_path(void) { return ui_file; }
+
+/* ---------- glyph cache (key = size, outline flag, codepoint) ---------- */
+
+static uint32_t make_key(int ui, int size, int outline, uint32_t cp)
 {
-    TTF_Font *f = get_font(size);
+    return (((uint32_t)ui << 24) | ((uint32_t)size << 17) | ((uint32_t)outline << 16) | (cp & 0xFFFF)) + 1;
+}
+
+static void render_glyph(Glyph *g, int ui, int size, int outline, uint32_t cp)
+{
+    TTF_Font *f = get_font(size, ui);
     int minx, maxx, miny, maxy, adv;
     g->w = g->h = g->ox = g->oy = 0;
     g->alpha = NULL;
     g->adv = size;
     if (!f) return;
+    if (ui && ui_file[0] && cp != ' ' && !TTF_GlyphIsProvided32(f, cp)) { /* not in the UI face: the game font draws it */
+        f = get_font(size, 0);
+        if (!f) return;
+    }
     if (TTF_GlyphIsProvided32(f, cp) && TTF_GlyphMetrics32(f, cp, &minx, &maxx, &miny, &maxy, &adv) == 0)
         g->adv = adv;
     else if (cp != ' ')
@@ -212,15 +258,16 @@ static void render_glyph(Glyph *g, int size, int outline, uint32_t cp)
     SDL_FreeSurface(c);
 }
 
-static const Glyph *get_glyph(int size, int outline, uint32_t cp)
+static const Glyph *get_glyph(int ui, int size, int outline, uint32_t cp)
 {
     size = clamp_size(size);
-    uint32_t key = make_key(size, outline, cp);
+    ui = ui && ui_file[0];
+    uint32_t key = make_key(ui, size, outline, cp);
     if (cache_used > CACHE_SLOTS * 3 / 4) cache_flush();
     uint32_t h = (key * 2654435761u) % CACHE_SLOTS;
     while (cache[h].key && cache[h].key != key) h = (h + 1) % CACHE_SLOTS;
     if (!cache[h].key) {
-        render_glyph(&cache[h], size, outline, cp);
+        render_glyph(&cache[h], ui, size, outline, cp);
         cache[h].key = key;
         cache_used++;
     }
@@ -278,7 +325,7 @@ static void apply_code(TextStyle *st, int letter, int num)
 
 static int glyph_adv(const TextStyle *st, uint32_t cp)
 {
-    return get_glyph(st->size, 0, cp)->adv + st->spacing;
+    return get_glyph(st->ui, st->size, 0, cp)->adv + st->spacing;
 }
 
 /* ---------- draw / measure ---------- */
@@ -297,7 +344,7 @@ int text_draw(SDL_Surface *dst, int x, int y, const uint8_t *s, int len, const T
         if (s[i] == '\n' || s[i] == '\r') { i++; continue; }
         i += decode_one(s, i, len, &cp);
         if (st.effect == TEXT_SHADOW) {
-            const Glyph *g = get_glyph(st.size, 0, cp);
+            const Glyph *g = get_glyph(st.ui, st.size, 0, cp);
             /* FS.EXE 0x43d654 style 1: the shadow-colour copies are blitted at (2,2) (2,1) (1,2) (2,3) (3,2) and then
              * the whole block is moved by (-1,-1) before the glyph is laid over it at (1,1): a 4-neighbour outline
              * (offsets (0,-1) (-1,0) (0,1) (1,0) around the glyph), not a drop shadow. */
@@ -306,9 +353,9 @@ int text_draw(SDL_Surface *dst, int x, int y, const uint8_t *s, int len, const T
             blit_mask(dst, pen, y + 1, g, st.effect_color);
             blit_mask(dst, pen + 1, y, g, st.effect_color);
         } else if (st.effect == TEXT_OUTLINE) {
-            blit_mask(dst, pen, y, get_glyph(st.size, 1, cp), st.effect_color);
+            blit_mask(dst, pen, y, get_glyph(st.ui, st.size, 1, cp), st.effect_color);
         }
-        blit_mask(dst, pen, y, get_glyph(st.size, 0, cp), st.color);
+        blit_mask(dst, pen, y, get_glyph(st.ui, st.size, 0, cp), st.color);
         pen += glyph_adv(&st, cp);
     }
     return pen - x;
@@ -319,7 +366,7 @@ int text_measure(const uint8_t *s, int len, const TextStyle *style, int *out_h)
     TextStyle st = style ? *style : text_style_default();
     int w = 0, i = 0, h;
     if (!cache) return 0;
-    h = text_line_height(st.size);
+    h = text_line_height_ui(st.size, st.ui);
     while (i < len) {
         uint32_t cp;
         if (s[i] == '[') {
@@ -327,7 +374,7 @@ int text_measure(const uint8_t *s, int len, const TextStyle *style, int *out_h)
             if (k) {
                 apply_code(&st, l, n);
                 i += k;
-                if (text_line_height(st.size) > h) h = text_line_height(st.size);
+                if (text_line_height_ui(st.size, st.ui) > h) h = text_line_height_ui(st.size, st.ui);
                 continue;
             }
         }

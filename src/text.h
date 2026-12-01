@@ -17,6 +17,7 @@ typedef struct {
     TextEffect effect;
     uint32_t effect_color;  /* shadow / outline colour, 0xRRGGBB */
     int spacing;            /* extra pixels added after every glyph */
+    int ui;                 /* 1 = the Win95 UI face (PMingLiU, embedded bitmaps; see text_init_ui), 0 = the game font */
 } TextStyle;
 
 /* white, 16px, black shadow */
@@ -27,6 +28,11 @@ TextStyle text_style_default(void);
 int  text_init(const char *font_path_or_NULL);
 void text_shutdown(void);
 const char *text_font_path(void); /* the font actually loaded */
+/* The UI face used by styles with .ui = 1: spec "auto" (Windows: C:/Windows/Fonts/mingliu.ttc, face PMingLiU), "off" (use the
+ * game font), or a TTF/TTC path. Never bundled; when nothing is found the game font is used. Returns 1 if a UI face is active. */
+int  text_init_ui(const char *spec);
+const char *text_ui_font_path(void); /* "" when the game font stands in */
+int  text_line_height_ui(int size, int ui);
 
 /* Game bytes -> Unicode codepoints (BMP only). Per character: ASCII, else try Big5 pair, then
  * Shift-JIS pair, else a lone half-width katakana byte (A1..DF), else U+FFFD. Inline codes are
