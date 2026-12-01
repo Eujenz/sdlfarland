@@ -59,6 +59,7 @@ void unit_unstale(Unit *u);
 void field_rows_clear(int from_race);
 void field_row_set(int race, char letter);
 char unit_row_letter(const Field *f, const Unit *u);
+int unit_absent(const Unit *u); /* no visible sprite until shown: state-10 placeholder, FS2 state-9 party record */
 extern int g_unit_script_mode; /* 1 while the script (game mode 4) runs: units with the turn-done flags rest on SET */
 void unit_set_facing(Unit *u, int facing, Uint32 now); /* 4 = keep; always refreshes */
 /* Reload the idle pose (SET in script mode, else state anim). */

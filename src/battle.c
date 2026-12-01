@@ -3102,7 +3102,7 @@ void battle_start(Game *g, Uint32 now)
             unit_enemy_spells(u); /* loaded saves lose the list (save.c writes a name there) */
         if (u->is_char) {
             unit_set_variant(f, u, 'A', now);
-            if (!(u->state == ST_HIDDEN && u->mode != 7))
+            if (!unit_absent(u))
                 u->hidden = 0; /* END's reload-all (0x40e5c6) shows every sprite again (STAFF_ROLL / SYS 5 hides) */
         }
     }

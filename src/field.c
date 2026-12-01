@@ -99,6 +99,13 @@ static void unit_idle(Unit *u, Uint32 now)
     }
 }
 
+/* a hidden placeholder (state 10) or, in FS2, a party record that is away (state 9, mode 0: the exe loads no sprite row for it,
+ * V1 FS2 C6) keeps no visible sprite until something shows it again (SYS 15 / 18 revive a state-9 record first) */
+int unit_absent(const Unit *u)
+{
+    return (u->state == ST_HIDDEN && u->mode != 7) || (tables_game() == 2 && u->state == ST_9 && u->mode == 0);
+}
+
 void unit_refresh(Unit *u, Uint32 now)
 {
     if (!u->is_char)
@@ -106,7 +113,7 @@ void unit_refresh(Unit *u, Uint32 now)
     /* The reload (FS.EXE 0x4366a8 -> 0x435ee0) always sets the body and
      * shadow sprites visible (0x433c31(sprite, 1)), so a unit hidden by
      * SYS 5 reappears on 1F / WAIT_UNIT / CLEAR_SCENE (EVENT02 princess). */
-    if (!(u->state == ST_HIDDEN && u->mode != 7))
+    if (!unit_absent(u))
         u->hidden = 0;
     unit_idle(u, now);
 }
@@ -135,7 +142,8 @@ void unit_set_facing(Unit *u, int facing, Uint32 now)
     unit_unstale(u);
     if (u->unanimated) { /* 0x4366a8 starts the idle animation again */
         u->unanimated = 0;
-        u->hidden = 0;
+        if (!unit_absent(u))
+            u->hidden = 0;
     }
     unit_refresh(u, now);
 }
@@ -206,7 +214,7 @@ static void unit_setup(Field *f, Unit *u, Uint32 now)
         return;
     }
     u->is_char = 1;
-    u->hidden = 0; /* (re)loaded units are visible (party slots keep old flags) */
+    u->hidden = unit_absent(u); /* (re)loaded units are visible (party slots keep old flags) */
     load_char_sprite(u, letter);
     if (!u->apd)
         return;
