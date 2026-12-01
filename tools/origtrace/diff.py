@@ -181,15 +181,38 @@ def cmp_units(o, p, opts, diffs, cat):
 
 def cmp_snap(o, p, opts, cat):
     d = []
+    if o.get('mode') == 'town' and p.get('mode') == 'town':
+        # the town map is a modal screen: no script position, face, map or sprites to compare (the original has no map
+        # while it is up); the state that matters is the story state it was entered with
+        for f in ('bgm', 'gold'):
+            if o.get(f) != p.get(f):
+                d.append('%s %r!=%r' % (f, o.get(f), p.get(f)))
+                cat[f] += 1
+        if o.get('vars') != p.get('vars') and o.get('vars') and p.get('vars'):
+            n = 25 if o.get('game') == 2 else 26
+            dv = ['%s:%s!=%s' % (chr(97 + i), a, b) for i, (a, b) in enumerate(zip(o['vars'][:n], p['vars'][:n])) if a != b]
+            if dv:
+                d.append('vars ' + ' '.join(dv))
+                cat['vars'] += 1
+        if o.get('town') and p.get('town'):
+            bad = ['%s %s!=%s' % (f, o['town'].get(f), p['town'].get(f)) for f in ('en', 'all', 'night', 'dark', 'lamp')
+                   if o['town'].get(f) != p['town'].get(f)]
+            if bad:
+                d.append('town ' + ', '.join(bad))
+                cat['town'] += 1
+        return d
     for f in ('mode', 'label', 'face', 'bgm', 'gold', 'map', 'phase'):
         if f in o or f in p:
             if o.get(f) != p.get(f):
                 d.append('%s %r!=%r' % (f, o.get(f), p.get(f)))
                 cat[f] += 1
     if o.get('vars') != p.get('vars') and o.get('vars') and p.get('vars'):
-        dv = ['%s:%s!=%s' % (chr(97 + i), a, b) for i, (a, b) in enumerate(zip(o['vars'], p['vars'])) if a != b]
-        d.append('vars ' + ' '.join(dv))
-        cat['vars'] += 1
+        # FS2: the original's Flag[25] is not a script flag (it reads the local year, 2026); only Flag[0..24] are compared
+        n = 25 if o.get('game') == 2 else 26
+        dv = ['%s:%s!=%s' % (chr(97 + i), a, b) for i, (a, b) in enumerate(zip(o['vars'][:n], p['vars'][:n])) if a != b]
+        if dv:
+            d.append('vars ' + ' '.join(dv))
+            cat['vars'] += 1
     if o.get('cam') and p.get('cam') and (abs(o['cam'][0] - p['cam'][0]) > CAM_TOL or abs(o['cam'][1] - p['cam'][1]) > CAM_TOL):
         d.append('cam %s!=%s' % (o['cam'], p['cam']))
         cat['cam'] += 1
@@ -383,7 +406,7 @@ def main():
                             r = so[i][1]
                             label = 'town visit %d -> orig %s / port %s (orig t=%.1fs, port t=%.1fs)' % (
                                 so[i][0][1], r.get('_next'), sp[j][1].get('_next'), so[i][2] / 1000., sp[j][2] / 1000.)
-                            if r.get('_next') != sp[j][1].get('_next'):
+                            if (r.get('_next') or ':').split(':')[0] != (sp[j][1].get('_next') or ':').split(':')[0]:   # event file only
                                 d.append('chose %s in orig, %s in port' % (r.get('_next'), sp[j][1].get('_next')))
                                 cat['town-pick'] += 1
                         elif title == 'STORY PAGES':

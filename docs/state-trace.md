@@ -168,3 +168,45 @@ action / targets per turn), **ENEMY PHASE ACTIONS**.
 * Mouse-only states are not reachable (battle selection, popup menus, town hover); the town pick is injected, see section 3.
 * Win32 popup menus / dialogs, floating damage numbers, DirectSound state and the cursor are not readable.
 * `label` = '' / bgm 0 for one poll appear while an event file is swapped (a torn read between free and load).
+
+## 6. FS2 proof run (2026-12-01)
+
+Commands (port data = a scratch copy of `gamedata/FS2`; the original runs in its own DOSBox copy):
+
+```
+python tools/origtrace/run_orig.py --inst 7 --game 2 --new --settle 2 --until battle --out o.jsonl
+SDL_VIDEODRIVER=offscreen farland <copy of FS2> --fs2 --event 0 --play --autoplay --turbo --trace p.jsonl --max-ms 900000
+python tools/origtrace/diff.py o.jsonl p.jsonl [--pal-detail] [--tol-ms 1500]
+```
+
+* **New game to the first battle** (event 0 `begin` -> hub -> inn / guild twice -> `welcome` -> `outfield`): both sides
+  produce **127 story pages, all aligned**, and the same five hub visits (inn, guild, inn, guild, outfield; the original's
+  were injected by the rule above, the port's by `--autoplay`).  Differences found (all listed by diff.py):
+  * **Opening timing**: the original's opening scene lasts ~170 s before `begin`, the port's 120 s virtual (the first BGM change
+    after it: orig 175 s, port 126 s).  Later pages take 2-4 s longer in the original (both drivers add their own dwell); one
+    page differs by 24 s (cafe scene, the page at `gohome` pc 6368) and the first page after each fade by ~1 s.  BGM change times
+    inside an event file agree within 5 s except that long opening and one change 19 s apart (`ev1 bgm -> 1`, orig 245 s, port 226 s).
+  * **Unit 2 (Karen) at the first pages of event 0**: in the original her sprite is hidden (`vis 0`, pattern 0xffff, no anim)
+    from SET_VARIANT 2 "c" until `ANIM 2 "f.event05"`; the port shows her with `B.SET` all the time.  Candidate port
+    difference (not fixed: needs a visual check against a screenshot).
+  * Unit 10 (cafe NPC) faces 0 in the original and 3 in the port for the pages `pc 3684..5259` of event 1; unit 14 is visible in the
+    original and hidden in the port at `pc 6368..6493`; unit 1 / 15 flagged hidden for one page at event 0 `pc 1857` (probably a
+    sample during a SYS 15 transition).  Unit 2's APD after a CLEAR_SCENE is the default `V` variant in the original and the
+    old `C` in the port while she is not on the map (invisible on both sides, so the diff ignores it).
+  * One page is split differently (`我不是叔叔．．．` vs the port's page that also contains the previous SAY line): the
+    original reader only joins SAY lines that touch each other, the port's `last_say` joins all lines since the last click.
+  * FS2 original script sprites are race 7 / exp -100, the port's race 68; the diff treats both as script sprites and lists
+    "script sprite missing in port" for effect sprites (F.SMOKE, F.SWORD) the port does not keep in its unit table.
+  * Palette: the port's grade is applied to all classes at once; the original fades UI / map / characters with separate
+    calls (the excursion list shows e.g. dims of 3-5 s in the original where the port has 1-2 s at the same spots).
+* **First battle start** (hub save injected into the original, same save loaded by the port with `--load 29`, both pick
+  `outfield`): story pages, battle snapshot (player phase, turn 0, 8 units: tile, facing, hp, mp, level, exp, sprite file, anim
+  name, camera, map, BGM 6, palette grade, town state) are **identical**; the only difference is the port's initial fade-in
+  from black that the late-attached sampler did not see.  The original's `Flag[25]` reads 2026 (the local year, not a script
+  flag), so the FS2 diff compares Flag[0..24].
+* **Limit seen**: in the new-game run the original *exited to the Win95 desktop* right after `LOAD_MAP 49` of the first battle
+  (the same battle loaded fine from the hub save with a single injected pick).  The injected town pick does not run the click
+  handler's cleanup (0x43cf45(0): 5 town surfaces at 0x471660, 0x43feb6: free unit sprites), so after several picks the
+  surfaces are still allocated (suspected video-memory exhaustion, vmemsize 8; not proven).  For battle sweeps load a hub or
+  battle save instead of playing through many picks.  Local DOSBox: `SYS 8` confirm boxes have **No** as default button; the
+  driver answers Alt+Y.

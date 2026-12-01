@@ -30,16 +30,20 @@ class ApdIndex:
 
     def __init__(self, sprite_dir):
         self.by = {}
-        for p in sorted(glob.glob(os.path.join(sprite_dir, '*.APD')) + glob.glob(os.path.join(sprite_dir, '*.apd'))):
+        for p in sorted({os.path.normcase(x): x for x in glob.glob(os.path.join(sprite_dir, '*.[Aa][Pp][Dd]'))}.values()):
             r = parse_apd(p)
             if r:
                 self.by.setdefault(r[:3], []).append((os.path.basename(p).upper(), r[3]))
 
-    def name(self, nf, npat, nan, local):
-        """Anim name for a local index, '' if unknown; 'a|b' when candidate files disagree."""
+    def name(self, nf, npat, nan, local, race=None):
+        """Anim name for a local index, '' if unknown; 'a|b' when candidate files disagree.  `race` narrows the candidates
+        to CHAR_<race><variant>.APD when such a file matches (character sprites are named by race)."""
         c = self.by.get((nf, npat, nan))
         if not c or not (0 <= local < nan):
             return ''
+        if race is not None:
+            cr = [x for x in c if x[0].startswith('CHAR_%02d' % race)]
+            c = cr or c
         ns = sorted({names[local] for _, names in c})
         return '|'.join(ns)
 

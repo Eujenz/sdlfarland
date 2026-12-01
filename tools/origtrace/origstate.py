@@ -113,7 +113,7 @@ class Reader:
         self._labels = {}
         self.stats = {}
         self.fp = event_fingerprints(game) if game == 2 else {}
-        self.last_ev = None
+        self.last_ev = 0 if game == 2 else None      # a game loaded into the town hub has no event buffer yet: event 0
         self.apd = ApdIndex(os.path.join(BASE, 'gamedata', 'FS2' if game == 2 else 'FS', 'SPRITE'))
         self.prev_pal = None
         self.hotlabels = None
@@ -247,7 +247,7 @@ class Reader:
                     fb, nf, pb, npt, ab, na = rows.get(row, (0, 0, 0, 0, 0, 0))
                     u['anim'] = ganim - ab
                     u['apd'] = [na, npt]
-                    nm = self.apd.name(nf, npt, na, u['anim'])
+                    nm = self.apd.name(nf, npt, na, u['anim'], race)
                     if nm:
                         u['aname'] = nm
             out.append(u)
