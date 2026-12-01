@@ -19,6 +19,8 @@ void bui_hint(SDL_Surface *dst, const char *text, int fixed_cells);
 /* Centred message frame (0x43e614, frame at y 210). */
 void bui_message(SDL_Surface *dst, const char *text);
 const char *bui_unit_name(const Unit *u);
+/* The unit's front stand pose with its feet at (x, y). */
+void bui_unit_sprite(SDL_Surface *dst, const Unit *u, int x, int y);
 /* Unit information panel (0x436d31): bottom left for the player's side, bottom right otherwise. */
 void bui_unit_panel(SDL_Surface *dst, const Unit *u, Uint32 now);
 /* EXP dialog (0x403d9e): frame 19 x 4 cells at (160, 300), text, 300 px meter; pct_* are the exp percent 0..100 of the
@@ -38,6 +40,8 @@ void w95_popup_free(W95Popup *p);
 void w95_popup_add(W95Popup *p, int list, const char *text, const char *accel, int id, int flags, int sub);
 /* Show at (x, y) = the mouse position, shifted to stay on screen. */
 void w95_popup_open(W95Popup *p, int x, int y);
+/* Minimum width of the main list in pixels (default 150, the action popup; 0 = by text). Call before w95_popup_open. */
+void w95_popup_set_minw(W95Popup *p, int w);
 /* Returns 0 = nothing happened, 1 = consumed, 2 = an item was chosen (*id), 3 = dismissed. */
 int w95_popup_mouse(W95Popup *p, int x, int y, int button /* 0 move, 1 left down, 3 right down */, int *id);
 int w95_popup_key(W95Popup *p, SDL_Keycode key, int *id);

@@ -18,6 +18,7 @@
 
 #include "audio.h"
 #include "clock.h"
+#include "cursors.h"
 #include "field.h"
 #include "fs2.h"
 #include "game.h"
@@ -36,11 +37,11 @@
 static int g_quit;
 static const char *g_shot;
 /* test aid: --input FILE, a timed script of injected events (docs/system-ui.md "Reference driver workflow"):
- *   <ms> move X Y | down L|R X Y | up L|R X Y | click L|R X Y | key NAME | shot NAME | quit
+ *   <ms> move X Y | down L|R X Y | up L|R X Y | click L|R X Y | key NAME | keydown NAME | keyup NAME (NAME = SDL key name, "_" for a space) | shot NAME | quit
  * ms counts from the start of the run loop; `shot NAME` writes <shots dir or .>/NAME.bmp */
 typedef struct {
     Uint32 ms;
-    char cmd[8], arg[32];
+    char cmd[10], arg[32];
     int x, y;
     int done;
 } InputEv;
@@ -61,7 +62,7 @@ static void input_load(const char *path)
         unsigned ms;
         char a[32] = "", b[32] = "";
         memset(e, 0, sizeof *e);
-        if (line[0] == '#' || sscanf(line, "%u %7s", &ms, e->cmd) < 2)
+        if (line[0] == '#' || sscanf(line, "%u %9s", &ms, e->cmd) < 2)
             continue;
         e->ms = ms;
         const char *rest = strstr(line, e->cmd) + strlen(e->cmd);
@@ -80,6 +81,17 @@ static void input_load(const char *path)
 }
 
 /* push the events that are due; returns the index of a due `shot` (or -1) through *shot */
+/* SDL key name with '_' standing for a space in the script ("Left_Shift") */
+static SDL_Keycode key_from_arg(const char *arg)
+{
+    char n[32];
+    snprintf(n, sizeof n, "%s", arg);
+    for (char *c = n; *c; c++)
+        if (*c == '_')
+            *c = ' ';
+    return SDL_GetKeyFromName(n);
+}
+
 static void input_pump(Uint32 t, int *quit)
 {
     for (int i = 0; i < g_ninp; i++) {
@@ -120,7 +132,7 @@ static void input_pump(Uint32 t, int *quit)
             ev.button.y = e->y;
             SDL_PushEvent(&ev);
         } else if (!strcmp(e->cmd, "key")) {
-            SDL_Keycode k = SDL_GetKeyFromName(e->arg);
+            SDL_Keycode k = key_from_arg(e->arg);
             ev.type = SDL_KEYDOWN;
             ev.key.keysym.sym = k;
             ev.key.keysym.scancode = SDL_GetScancodeFromKey(k);
@@ -128,6 +140,13 @@ static void input_pump(Uint32 t, int *quit)
             SDL_PushEvent(&ev);
             ev.type = SDL_KEYUP;
             ev.key.state = SDL_RELEASED;
+            SDL_PushEvent(&ev);
+        } else if (!strcmp(e->cmd, "keydown") || !strcmp(e->cmd, "keyup")) {
+            SDL_Keycode k = key_from_arg(e->arg);
+            ev.type = e->cmd[3] == 'd' ? SDL_KEYDOWN : SDL_KEYUP;
+            ev.key.keysym.sym = k;
+            ev.key.keysym.scancode = SDL_GetScancodeFromKey(k);
+            ev.key.state = e->cmd[3] == 'd' ? SDL_PRESSED : SDL_RELEASED;
             SDL_PushEvent(&ev);
         } else if (!strcmp(e->cmd, "quit"))
             *quit = 1;
@@ -151,6 +170,26 @@ static int g_play, g_autobattle, g_load = -1;
 static int g_ffwd; /* test aid: --ffwd N fast-forwards (like Ctrl) while the script pc < N */
 static Config g_cfg;
 static OptionsScreen *g_opt; /* F11 options screen */
+static void update_cursor(Game *g, Uint32 now);
+
+/* The mouse cursor of the moment (FS.EXE's own: docs/system-ui.md "Mouse cursors"): battle map cursors come from
+ * battle.c, the script's click-wait hourglass blinks between two arrows every 600 ms (0x41165b), Windows dialogs and
+ * menus (options, roster, shops, save list) keep the system arrow, script mode shows the system "busy" arrow
+ * (0x7f81, as captured from the original); the FS2 town map sets its own. */
+static void update_cursor(Game *g, Uint32 now)
+{
+    if (g_opt || g->ui_screen)
+        cursor_set(CUR_SYSTEM);
+    else if (g->mode == 1)
+        cursor_set(battle_cursor(g));
+    else if (g->game == 2 && fs2_town_active(g))
+        return;
+    else if (g->wait == WAIT_CLICK)
+        cursor_set(((now - g->click_since) / 600) & 1 ? CUR_WAIT_B : CUR_WAIT_A);
+    else
+        cursor_set(CUR_BUSY);
+}
+
 static int g_cur_bgm_device = -1;
 static int g_shift_start; /* Shift held at launch (0x4298e7 GetAsyncKeyState(VK_SHIFT)); consumed by the first title */
 
@@ -250,6 +289,9 @@ static void run_event(int game_no, int event_no, const char *label, int autoplay
         }
         while (SDL_PollEvent(&e)) {
             Uint32 tnow = SDL_GetTicks();
+            if ((e.type == SDL_KEYDOWN || e.type == SDL_KEYUP) &&
+                (e.key.keysym.sym == SDLK_LSHIFT || e.key.keysym.sym == SDLK_RSHIFT))
+                battle_set_shift(&g, e.type == SDL_KEYDOWN); /* map drag mode */
             if (g_opt && e.type != SDL_QUIT) {
                 options_event(g_opt, &e);
                 continue;
@@ -305,6 +347,8 @@ static void run_event(int game_no, int event_no, const char *label, int autoplay
                     battle_mouse(&g, e.button.x, e.button.y, e.button.button, tnow);
                 else if (e.button.button == SDL_BUTTON_LEFT || e.button.button == SDL_BUTTON_RIGHT)
                     game_click(&g);
+            } else if (e.type == SDL_MOUSEBUTTONUP && g.mode == 1) {
+                battle_mouse_up(&g, e.button.x, e.button.y, e.button.button);
             } else if (e.type == SDL_MOUSEMOTION && g.mode == 1) {
                 battle_motion(&g, e.motion.x, e.motion.y);
             }
@@ -324,6 +368,7 @@ static void run_event(int game_no, int event_no, const char *label, int autoplay
         } else {
             game_update(&g, now);
         }
+        update_cursor(&g, now);
         game_draw(&g, scr, now);
         if (g_opt)
             options_draw(g_opt, scr, now);

@@ -1295,6 +1295,14 @@ void game_open_ui(Game *g, int kind, const int *items, int n)
     g->ui_kind = kind;
 }
 
+void game_open_unit_info(Game *g, Unit *u)
+{
+    if (g->ui_screen)
+        return;
+    g->ui_screen = ui_unit_open(g, u);
+    g->ui_kind = UIK_UNIT;
+}
+
 static int new_run(Game *g, int ev, const char *label)
 {
     if (g->have_field)

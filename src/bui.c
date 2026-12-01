@@ -2,6 +2,7 @@
  * a live DOSBox capture) and FS.EXE 0x403d9e (EXP dialog), 0x418018 (hint), 0x436d31 (unit panel), 0x417709 (arrows). */
 #include "bui.h"
 
+#include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -129,6 +130,20 @@ static void bar(SDL_Surface *d, int x, int y, int w, const uint32_t *col)
         return;
     for (int r = 0; r < 12; r++)
         fillr(d, x, y + r, w, 1, col[r]);
+}
+
+void bui_unit_sprite(SDL_Surface *dst, const Unit *u, int x, int y)
+{
+    if (!u->apd)
+        return;
+    static ApdPlayer pl;
+    int ai = apd_find_anim(u->apd, "F.STAND");
+    if (ai < 0)
+        ai = apd_find_anim(u->apd, "STAND");
+    if (ai >= 0) {
+        apd_play(&pl, u->apd, ai, 0, 0);
+        apd_player_draw(&pl, 0, dst, x, y);
+    }
 }
 
 void bui_unit_panel(SDL_Surface *dst, const Unit *u, Uint32 now)
@@ -335,17 +350,21 @@ struct W95Popup {
     int open;  /* sub-menu list currently shown (0 none) */
     int hot[4]; /* highlighted row per list, -1 none */
     int focus; /* list that has the keyboard focus */
+    int minw;  /* minimum width of the main list (the action popup is wide, the cast confirmation is not) */
 };
 
 W95Popup *w95_popup_new(void)
 {
     W95Popup *p = calloc(1, sizeof *p);
+    p->minw = 150;
     for (int i = 0; i < 4; i++)
         p->hot[i] = -1;
     return p;
 }
 
 void w95_popup_free(W95Popup *p) { free(p); }
+
+void w95_popup_set_minw(W95Popup *p, int w) { p->minw = w; }
 
 void w95_popup_add(W95Popup *p, int list, const char *text, const char *accel, int id, int flags, int sub)
 {
@@ -386,8 +405,8 @@ static void layout(W95Popup *p, int which, int x, int y)
         h += l->rh[i];
     }
     int w = 22 + tw + (aw ? 8 + aw : 0) + 14 + (which == 0 || has_sub ? 0 : 0);
-    if (which == 0 && w < 150)
-        w = 150;
+    if (which == 0 && w < p->minw)
+        w = p->minw;
     l->box.x = x;
     l->box.y = y;
     l->box.w = w;
@@ -543,6 +562,17 @@ int w95_popup_key(W95Popup *p, SDL_Keycode key, int *id)
         }
         *id = it->id;
         return 2;
+    }
+    if (key >= SDLK_a && key <= SDLK_z) { /* the underlined letter of an item chooses it */
+        for (int i = 0; i < l->n; i++) {
+            const PItem *it = &l->it[i];
+            if (it->ul >= 0 && tolower((unsigned char)it->text[it->ul]) == (int)key && !(it->flags & (W95_GREY | W95_SEP)) &&
+                it->sub == 0) {
+                *id = it->id;
+                return 2;
+            }
+        }
+        return 1;
     }
     if (key == SDLK_ESCAPE) {
         if (p->focus > 0) {

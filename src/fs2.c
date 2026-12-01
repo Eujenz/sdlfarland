@@ -8,6 +8,7 @@
 #include <string.h>
 
 #include "audio.h"
+#include "cursors.h"
 #include "exe.h"
 #include "game.h"
 #include "rules.h"
@@ -74,7 +75,6 @@ static struct {
     char title[64];            /* op 3B */
     char msg[256];             /* modal text (Big5 bytes) */
     int confirm_result;
-    SDL_Cursor *hand;
     int hot_loaded;
     int menu;                  /* right-click popup open */
     int menu_sub;              /* open submenu: 0 none, 1 move (locations), 2 system */
@@ -154,16 +154,10 @@ static void play_sfx(const char *name)
     audio_play_sfx(path);
 }
 
+/* The town map's pointer: the game's own arrow (resource 102), the pointing hand (161) over a place (0x43d5da). */
 static void set_cursor(int hand)
 {
-    if (hand) {
-        if (!S.hand)
-            S.hand = SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_HAND);
-        if (S.hand)
-            SDL_SetCursor(S.hand);
-    } else {
-        SDL_SetCursor(SDL_GetDefaultCursor());
-    }
+    cursor_set(hand ? CUR_TOWN : CUR_ARROW);
 }
 
 /* Start a modal screen: the script is paused until it closes. */

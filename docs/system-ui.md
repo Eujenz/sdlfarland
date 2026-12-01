@@ -296,8 +296,9 @@ right = 1 east, down = 0 south), Enter (Space = Enter) = left click on the curso
 the menu accelerators.
 
 * **Left click in state 0**: own unit (team 0, not state 7) that has not moved and is not in D -> command 0x66 at once
-  (no menu); moved or disabled -> 0x66 only if it can still attack (`0x402066`), else its popup. Enemy -> unit detail
-  dialog (0x43c777, not ported).
+  (no menu); moved or disabled -> 0x66 only if it can still attack (`0x402066`), else its popup. Hostile unit (mode
+  not 0 and not 7, found by `0x4374eb(5, x, y)`) -> unit detail dialog `0x43c777(unit)` (10.1). An empty tile, a chest
+  or no tile at all starts the map drag (10.2).
 * **Command 0x66 (0x417f1f)** = move/attack mode (state 1): nothing if moved and acted; range overlay; hint box text
   = `移動目的地` (only while `moved` = +0x5c is 0) + `或` / `欲攻擊的對象` (only if a target is reachable, `或` only when
   both) + `請按左鍵`. Left click in state 1: an enemy mark -> walk + attack; an empty reachable tile -> the unit is moved
@@ -337,11 +338,97 @@ the menu accelerators.
   tabs 能力 裝備 特技 道具, face 240 x 192 in a sunken frame, stat block `%3d/%3d`, `%3d(%c%2d)` (value, equipment part),
   經驗值 box, 屬性 box with element icons, buttons 移動(&M) / 關閉(&C).
 
-Not ported / known differences: the spell cast confirmation popups (menu 103 `魔法1` 施魔法 / 不施魔法, `魔法2`), the enemy
-detail dialog (left click on a hostile unit), Shift/drag map scrolling (cursor id 0x69), the Windows cursors (the port uses
-the system arrow / hand), the debug menu, and the fullscreen item (the original's is greyed under a windowed Win95; the
-port toggles). The roster's 裝備 / 特技 / 道具 pages keep the port's own layout inside the original window frame (not
-captured from the original). The port no longer shows turn / phase banners (the original has no such text).
+### 10.1 Spell cast confirmation (state 3, left click handler 0x416de8) [H]
+
+After a spell is chosen the overlay marks the castable tiles (state 3, hint `請指定施魔法的地點`). A left click on a
+marked tile (`0x40131d >= 0`; an unmarked tile or Shift pans the map instead, 10.2):
+
+1. the caster turns to the tile and the spell's target list is built (`0x401440`, dir by `0x43738d`; the old facing word
+   is saved in 0x45be10), the view is centred on the tile (`0x4154c8` + `0x415395`), the overlay is redrawn;
+2. hint box `DrawFrame(0, 0, 14, 1)` (fixed 14 cells) with `您確定要在這裡施魔法嗎？` (0x44d72c) at (16, 20);
+3. `0x418c08(index)` loads menu 103 and runs `TrackPopupMenu(sub-menu index, TPM_RIGHTBUTTON | TPM_RETURNCMD, mouse)`
+   **in a loop until it returns a command** (Esc or a click outside only reopens it: the popup cannot be dismissed).
+   Index 4 `魔法1` = `施魔法(&C)` (40024) / `不施魔法(&A)` (40025) when the target list is not empty, index 5 `魔法2` =
+   `沒有施魔法的對象` (40027, greyed) / `不施魔法(&A)` otherwise (`neg/sbb/add 5` on the count);
+4. 40024: the MP cost (`MAGIC+0x16`, absolute value) is subtracted from unit +0x2a and command 0x69 runs the cast
+   (the same path as every other action); anything else: state 0, overlays cleared (`0x4012f7`, `0x414288`), the saved
+   facing word is put back (unit +6), the unit stays selectable.
+
+Items (state 4, handler 0x417000) have no confirmation: a click on a marked tile executes at once. Port: `cast_confirm()`
+in `battle.c` (popup built with `w95_popup_*`, minimum width 0, letter keys C / A choose; the popup cannot be closed).
+Not verified live: the owner's save has no unit that knows a spell, so the original could not be driven into this popup.
+
+### 10.2 Map scrolling [H]
+
+There is **no screen-edge scrolling and no scroll timer** (the window procedure has no WM_TIMER and the only
+`GetCursorPos` callers are the click / motion code, popups and dialogs). The original scrolls in exactly three ways:
+
+* **Drag** (left button, 0x4171b6 / 0x4172f6 / 0x417271): in the idle state, the move / attack mode and the spell target
+  mode (states 0, 1, 3 - not facing, not the item target mode) a left click that does not act starts a drag: Shift held,
+  no tile under the pointer, in state 0 an empty tile or a chest, in states 1 / 3 an unmarked tile. Cursor 105 (hand),
+  `SetCapture`, the view centre (`0x45cff0/4`, scroll + (320, 240)) moves by the mouse delta each motion event
+  (`0x415395(cx + dx, cy + dy)`, clamped to the map), the tile cursor / panel are not updated while dragging, button up
+  = `ReleaseCapture`. Port: `want_pan()`, `battle_motion()`, `battle_mouse_up()`.
+* **Keyboard**: the four arrow keys (virtual keys 0x25..0x28 only; no PgUp / Home) step the tile cursor from the last
+  tile (`0x45d008/c`, set by the mouse or by F8; arrows and Enter do nothing before the first mouse move) in that
+  direction with `0x4371ff`, **skipping** tiles that cannot be selected (no cell, cell byte +3 != 0) and, outside the idle
+  state, tiles without an overlay mark, and stay put at the map edge; when the new tile's screen point (`0x415528`) leaves
+  x 0x20..0x25f / y 0x20..0x1bf the view is centred on it. Port: `key_step()`.
+* **Jumps**: F8 / a clicked or chosen unit centres on it, the whole-map view (F3) centres on a click, the roster's 移動
+  button, the spell target click (10.1).
+
+### 10.3 Mouse cursors [H]
+
+FS.EXE has six cursor resources (group ids 102 105 132 141 148 149; the FS2 exe adds 161), 32 x 32, 1 bit, AND / XOR
+masks, all black and white; the port builds them from the exe at run time (`exe_resource` in `exe.c`, `src/cursors.c`).
+The window class has no cursor (`hCursor = 0` in WinMain 0x421fb1): every state sets its own with `SetCursor`.
+
+| id | shape (hot spot) | used |
+|---|---|---|
+| 102 (0x66) | arrow (0, 0) | battle map: the normal pointer (0x417393); restored after the F3 view (0x43e8ce) and the staff / message waits (0x43e7a7) |
+| 105 (0x69) | open hand (16, 16) | battle map while Shift is held (GetAsyncKeyState 0x10 in the motion handler 0x417363) or a drag runs |
+| 132 / 141 (0x84, 0x8d) | down arrow over a bar, the second frame 10 px lower (10, 12) | script `HOURGLASS` and the timed message wait: swapped every 600 ms by the timer 0x41165b (index 0x4542f0 / 0x463468, ids tables 0x44d340 / 0x44f080) while the window is active and the pointer inside |
+| 148 / 149 (0x94 + PtInRect) | X (16, 16) / crosshair, inverted pixels (16, 16) | whole-map view (proc 0x43e820): 149 inside the map rectangle (0x463470), 148 outside |
+| 161 (0xa1, FS2) | pointing hand (11, 2) | FS2 town map, over an enabled place (0x43d5da); the rest of the time 102 |
+
+There is **no hand over targets**: the glove the port showed over attackable tiles was invented. Script mode, the title and
+loading use the system cursor `0x7f81` (set in the script window procedure 0x40c356 and by the load helper 0x445ed0): under
+Win95 it is the arrow with a small hourglass (visible in the live captures of the title), SDL's `WAITARROW`. Windows' own
+dialogs and menus (roster, shops, save list, options, popups) show the plain system arrow. Port: `update_cursor()` in
+`main.c` picks the cursor every frame (`battle_cursor()` on the battle map); `FARLAND_CURSOR=1` logs the changes (the
+pointer is not part of the offscreen frame). The live DOSBox captures do contain the guest pointer: the arrow of the
+battle map (cursor 102) matches the exe resource pixel for pixel (`out\dosref\compare\cursors_exe_vs_original.png`).
+
+### 10.4 Unit detail dialog (left click on a hostile unit, `0x43c777`, procedure `0x43c7cf`) [H layout, M details]
+
+`DialogBoxParam` of resource **144** for generic units (unit id 10) and ids >= 30, **145** for named units (id < 30); modal,
+`DS_MODALFRAME | DS_CENTER`, font 新細明體 11, caption `%s的身份` (0x44efa4) with the unit's name (face-name table
+0x44e65c by id, else the RACE name: `0x436c5a`). On open the pointer is warped onto the 關閉(&C) button (id 1064, the
+default button; the button's command 0x428 calls EndDialog and puts the pointer back), Esc / Enter / the button close it. The stat fields are
+filled by `0x438a1b` exactly as the roster's status page (117): name 1008 (145 only), race name 1010, `%3d/%3d` HP 1014 and MP
+1015, five stats `%3d(%c%2d)` 1016..1020, level `L%d` 1033, state text 1034 (0x44e638), elements 1029..1031 with the
+swatches 1044 / 1046 / 1048, EXP `%5d` 1032 (not on 144). Layout (dialog units; the port scales 2.0 x 1.95 px per unit):
+
+* **144**, 131 x 151: group box (2,0,127,60) holding the sprite box 1063 (5,7,35,50), race name 1010 (42,8), level 1033
+  (102,8), RACECOM text 1068 (42,21,85,33; `RACECOM.DAT[race + 1]`, same offset table as ITEMCOM); group box (2,58,91,76)
+  with the seven labels (6, 64 + 10k) and values (50, 64 + 10k); 狀態 box (98,58,31,29) with label (106,66) and state
+  text (102,76,23, centred); 屬性 box (98,85,31,49) with label (106,93) and the element rows (102 / 112, 104 + 10k);
+  關閉 (41,136,44,14). The sprite box is owner drawn (WM_DRAWITEM 0x427): filled with the 3D face colour, the unit's
+  stand pose (state forced to 0) drawn with its feet at (w / 2, h - 16).
+* **145**, 210 x 130: portrait 1011 (2,4,121,95) with the face bitmap `FACE%02dA.BMP` (drawn by 0x43879b; item 0x3f3), RACECOM
+  text 1068 (2,100,121,27); labels (128, 6..66 step 10) with values (172, ...); group box (124,0,84,77); name 1008
+  (159,80) and race 1010 (159,90); state 1034 (180,100, right aligned); level 1033 (161,101); 屬性 label (132,82) with the
+  rows (128 / 138, 93 + 10k); 關閉 (161,114,44,14).
+
+Port: `ui_unit_open()` (`ui.c`, screen kind `K_UNIT`, opened with `game_open_unit_info()`), the battle stays visible around the
+window. Layout taken from the resource templates (`tools/re` + a dialog-template dump); **not compared with a live capture**:
+the original can only be driven by keyboard and the arrow keys / Enter need a tile cursor that a mouse move creates
+(10.2), so the reference could not be put on an enemy (see section 11).
+
+Not ported / known differences: the debug menu, and the fullscreen item (the original's is greyed under a windowed Win95; the
+port toggles). The F8 popup of the original opens at the **pointer** (GetCursorPos, seen live), the port's at the unit. The roster's
+裝備 / 特技 / 道具 pages keep the port's own layout inside the original window frame (not captured from the original). The port
+no longer shows turn / phase banners (the original has no such text).
 
 ## 11. Reference driver workflow (live original under DOSBox)
 
@@ -359,8 +446,17 @@ DOSBox window) makes clicks arrive but not motion. Win95 MouseKeys is not instal
 captured live (F2 roster, F10 confirm, F3 whole map, F8 popup); the mouse-only states (range overlay, facing, EXP, popup on a
 unit) were compared with the owner's screenshots.
 
+**Two instances must not share a folder**: `pid.txt`, `c.img` and the `captures=` path in `ref.conf` are per folder, and a second
+`start` against the same folder overwrote `pid.txt` (the first agent's keys then went into the other's window) and put two
+VMs on one disk image (ScanDisk on the next boot). A second driver works from a copy: `out\dosref_b` with its own
+`DOSBox-Daum.exe`, `c.img` (800 MB), `ref.conf` (the `imgmount c` path and `captures=` edited) and `FARREF_DIR` set to it.
+Live captures show the guest pointer (arrow = cursor 102 on the battle map, arrow + hourglass in the title). In battle the
+keyboard tile cursor needs a first tile (`0x45d008 != 0`): after a load the arrow keys and Enter are ignored until F8 has
+selected a unit (its popup opens at the pointer, Esc closes it).
+
 Port side: `farland <dir> --load N --input FILE --shots DIR 100000 --max-ms MS` with `SDL_VIDEODRIVER=offscreen` replays a
-timed script (`<ms> move X Y | click L|R X Y | down/up L|R X Y | key NAME | shot NAME | quit`, ms from the start of the run
-loop) and writes `NAME.bmp` into DIR; `FARLAND_UNITS=1` prints every unit's tile and screen position at the start of a
+timed script (`<ms> move X Y | click L|R X Y | down/up L|R X Y | key NAME | keydown NAME | keyup NAME | shot NAME | quit`, ms from the
+start of the run loop; key names are SDL's with `_` for a space, e.g. `Left_Shift`; `FARLAND_TEST_SPELL=<id>` gives every party
+unit that spell so the cast popup can be captured; `FARLAND_TEST_UNITINFO=<slot>` opens the unit detail dialog of that unit at the start) and writes `NAME.bmp` into DIR; `FARLAND_UNITS=1` prints every unit's tile and screen position at the start of a
 player phase. The saves are the original format: copy the game data to a scratch folder and drop the owner's `Save30.dat`
 there as `SAVE/SAVE30.DAT` (slot 31 of the dialog = `--load 30`).

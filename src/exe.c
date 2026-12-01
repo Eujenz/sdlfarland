@@ -13,6 +13,7 @@ static struct {
     uint32_t va, vsize, raw, rsize;
 } g_sec[16];
 static int g_is_fs1;
+static uint32_t g_rsrc_rva; /* resource directory RVA (data directory 2) */
 
 static uint32_t rd32(const uint8_t *p)
 {
@@ -42,6 +43,7 @@ int exe_load(void)
         g_sec[i].rsize = rd32(s + 16);
         g_sec[i].raw = rd32(s + 20);
     }
+    g_rsrc_rva = rd32(g_exe + pe + 24 + 96 + 16);
     /* FS1 build: linked 2001-04-24, .text size 0x49d80 */
     g_is_fs1 = g_nsec > 0 && g_sec[0].vsize == 0x49d80;
     return 0;
@@ -92,4 +94,60 @@ const char *exe_speaker_name(int face_id)
     if (exe_load() != 0 || !g_is_fs1 || face_id < 1 || face_id > 29)
         return NULL;
     return exe_string_table(0x44e65c, face_id);
+}
+
+static const uint8_t *rva_ptr(uint32_t rva, size_t need)
+{
+    for (int i = 0; i < g_nsec; i++) {
+        uint32_t len = g_sec[i].rsize;
+        if (rva >= g_sec[i].va && rva < g_sec[i].va + len) {
+            uint32_t off = rva - g_sec[i].va + g_sec[i].raw;
+            if ((size_t)off + need > g_size)
+                return NULL;
+            return g_exe + off;
+        }
+    }
+    return NULL;
+}
+
+/* One level of the resource directory: the sub-entry whose id is `id` (-1 = the first entry). Returns the 32-bit
+ * offset field (high bit set = another directory, relative to the resource section start), or 0xFFFFFFFF. */
+static uint32_t rsrc_find(uint32_t dir_off, int id)
+{
+    const uint8_t *d = rva_ptr(g_rsrc_rva + dir_off, 16);
+    if (!d)
+        return 0xFFFFFFFFu;
+    int nnamed = d[12] | (d[13] << 8), nid = d[14] | (d[15] << 8);
+    for (int i = 0; i < nnamed + nid; i++) {
+        const uint8_t *e = rva_ptr(g_rsrc_rva + dir_off + 16 + 8u * (uint32_t)i, 8);
+        if (!e)
+            return 0xFFFFFFFFu;
+        uint32_t name = rd32(e);
+        if (id < 0 || (!(name & 0x80000000u) && (int)name == id))
+            return rd32(e + 4);
+    }
+    return 0xFFFFFFFFu;
+}
+
+const uint8_t *exe_resource(int type, int id, size_t *size)
+{
+    if (exe_load() != 0 || !g_rsrc_rva)
+        return NULL;
+    uint32_t t = rsrc_find(0, type);
+    if (!(t & 0x80000000u))
+        return NULL;
+    uint32_t n = rsrc_find(t & 0x7FFFFFFFu, id);
+    if (!(n & 0x80000000u))
+        return NULL;
+    uint32_t l = rsrc_find(n & 0x7FFFFFFFu, -1);
+    if (l == 0xFFFFFFFFu || (l & 0x80000000u))
+        return NULL;
+    const uint8_t *de = rva_ptr(g_rsrc_rva + l, 16);
+    if (!de)
+        return NULL;
+    uint32_t rva = rd32(de), sz = rd32(de + 4);
+    const uint8_t *p = rva_ptr(rva, sz);
+    if (p && size)
+        *size = sz;
+    return p;
 }
