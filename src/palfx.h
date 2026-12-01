@@ -49,7 +49,6 @@ extern int palfx_on; /* FS2 only; FS1 never grades */
 void palfx_reset(int black);
 void palfx_tick(Uint32 now);     /* advance the fade (the original pumps it every frame) */
 int palfx_busy(void);            /* a fade is running (0x408ba8) */
-int palfx_identity(void);        /* every entry shows its master colour (graded surfaces may be pristine) */
 uint32_t palfx_serial(void);     /* changes whenever any displayed colour may have changed */
 
 PalOp palfx_op_master(void);

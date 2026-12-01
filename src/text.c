@@ -53,17 +53,6 @@ static int decode_one(const uint8_t *s, int i, int len, uint32_t *cp)
     return 1;
 }
 
-int text_decode_game(const uint8_t *s, int len, uint32_t *out, int cap)
-{
-    int i = 0, n = 0;
-    while (i < len && n < cap) {
-        uint32_t cp;
-        i += decode_one(s, i, len, &cp);
-        out[n++] = cp;
-    }
-    return n;
-}
-
 /* ---------- palette ---------- */
 
 uint32_t text_palette_color(int idx)
@@ -136,8 +125,6 @@ int text_init(const char *font_path)
     return cache ? 0 : -1;
 }
 
-const char *text_font_path(void) { return font_file; }
-
 static void cache_flush(void)
 {
     for (int i = 0; i < CACHE_SLOTS; i++) free(cache[i].alpha);
@@ -184,8 +171,6 @@ int text_line_height_ui(int size, int ui)
     return f ? TTF_FontLineSkip(f) : clamp_size(size);
 }
 
-int text_line_height(int size) { return text_line_height_ui(size, 0); }
-
 int text_init_ui(const char *spec)
 {
     ui_file[0] = 0;
@@ -212,8 +197,6 @@ int text_init_ui(const char *spec)
     ui_index = idx;
     return 1;
 }
-
-const char *text_ui_font_path(void) { return ui_file; }
 
 /* ---------- glyph cache (key = size, outline flag, codepoint) ---------- */
 

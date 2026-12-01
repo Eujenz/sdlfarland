@@ -17,7 +17,6 @@ static int g_L = 128;       /* 0x45e33c */
 static int g_speed;         /* 0x463228 */
 static Uint32 g_t0;         /* 0x46374c */
 static uint32_t g_serial = 1;
-static int g_ident = 1;
 
 PalOp palfx_op_master(void)
 {
@@ -88,19 +87,6 @@ static void apply(const PalOp *o, const int in[3], int out[3])
     }
 }
 
-static int is_master(const PalOp *o)
-{
-    return o->kind == PO_SCALE && o->pct[0] == 100 && o->pct[1] == 100 && o->pct[2] == 100;
-}
-
-static void recompute_ident(void)
-{
-    g_ident = g_L == 128;
-    for (int i = 0; i < 256 && g_ident; i++)
-        if (!is_master(&g_to[i]))
-            g_ident = 0;
-}
-
 void palfx_reset(int black)
 {
     PalOp m = palfx_op_master(), b = palfx_op_scale(0, 0, 0);
@@ -110,7 +96,6 @@ void palfx_reset(int black)
     g_L = 128;
     g_speed = 0;
     g_serial++;
-    recompute_ident();
 }
 
 void palfx_tick(Uint32 now)
@@ -125,7 +110,6 @@ void palfx_tick(Uint32 now)
         g_serial++;
         if (g_L == 128) {
             memcpy(g_from, g_to, sizeof(g_from)); /* 0x408c87: from := target for every entry */
-            recompute_ident();
         }
     }
 }
@@ -133,11 +117,6 @@ void palfx_tick(Uint32 now)
 int palfx_busy(void)
 {
     return g_L != 128;
-}
-
-int palfx_identity(void)
-{
-    return g_ident;
 }
 
 uint32_t palfx_serial(void)
@@ -172,7 +151,6 @@ void palfx_set(int start, int count, const PalOp *ops, int speed, Uint32 now)
         g_t0 = now;
     }
     g_serial++;
-    recompute_ident();
 }
 
 void palfx_set_all(int start, int count, PalOp op, int speed, Uint32 now)

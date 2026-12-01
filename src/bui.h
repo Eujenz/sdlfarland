@@ -73,7 +73,5 @@ void w95_sheet_blit(SDL_Surface *dst, SDL_Rect src, int x, int y);
 void w95_item_icon(SDL_Surface *dst, int item, int fs2, int x, int y);
 /* status bars: kind 0 HP green, 1 HP lost (red), 2 MP, 3 EXP meter fill; 12 rows high */
 void bui_bar(SDL_Surface *dst, int x, int y, int w, int kind);
-int w95_text16(SDL_Surface *dst, int x, int y, uint32_t rgb, const char *s);
-int w95_text16_w(const char *s);
 
 #endif

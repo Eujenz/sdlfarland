@@ -239,7 +239,6 @@ void credits_free(Credits *c)
 Uint32 credits_duration(const Credits *c) { return c ? c->dur : 0; }
 void credits_set_duration(Credits *c, Uint32 ms) { if (c) c->dur = ms; }
 void credits_set_distance(Credits *c, int px) { if (c && px > 0) c->dist = px; }
-int credits_line_count(const Credits *c) { return c ? c->n : 0; }
 int credits_scroll_distance(const Credits *c) { return c ? c->dist : 0; }
 
 int credits_marks(const Credits *c, Uint32 *out_ms, int cap)

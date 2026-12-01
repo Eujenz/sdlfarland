@@ -338,13 +338,6 @@ Apd *apd_get(const char *name)
     return a;
 }
 
-void apd_cache_clear(void)
-{
-    for (int k = 0; k < g_ncache; k++)
-        apd_free(g_cache[k]);
-    g_ncache = 0;
-}
-
 int apd_find_anim(const Apd *a, const char *anim_name)
 {
     for (int k = 0; k < a->nanims; k++)

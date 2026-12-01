@@ -368,24 +368,6 @@ void bui_bar(SDL_Surface *d, int x, int y, int w, int kind)
     bar(d, x, y, w, c[kind & 3]);
 }
 
-int w95_text16(SDL_Surface *d, int x, int y, uint32_t rgb, const char *s)
-{
-    TextStyle st = text_style_default();
-    st.size = 16;
-    st.ui = 1;
-    st.color = rgb;
-    st.effect = TEXT_PLAIN;
-    return text_draw(d, x, y, (const uint8_t *)s, (int)strlen(s), &st);
-}
-
-int w95_text16_w(const char *s)
-{
-    TextStyle st = text_style_default();
-    st.size = 16;
-    st.ui = 1;
-    return text_measure((const uint8_t *)s, (int)strlen(s), &st, NULL);
-}
-
 /* ---- popup menu ------------------------------------------------------------------------------------------ */
 
 #define PI_MAX 16

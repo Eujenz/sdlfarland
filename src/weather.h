@@ -28,6 +28,5 @@ void weather_draw_back(SDL_Surface *dst);
 /* FS1: the particles over the finished frame */
 void weather_draw_front(SDL_Surface *dst);
 void weather_draw_stars(SDL_Surface *dst); /* map_draw hook: after the background, before tiles and sprites */
-int weather_has_back(void);
 
 #endif

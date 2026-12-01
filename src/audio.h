@@ -27,7 +27,6 @@ void audio_update(void);
 /* Voice: single channel, a new voice replaces the old one. relpath is
  * relative to the game dir, e.g. "WAVE/stage01/1-001.WAV". Returns 0 on success. */
 int  audio_play_voice(const char *relpath);
-void audio_stop_voice(void);
 int  audio_voice_playing(void);
 
 /* SFX: a few overlapping channels (oldest is stolen when full). */
@@ -36,11 +35,6 @@ int  audio_play_sfx(const char *relpath);
 /* CD image: parse CUE and stream the BIN from disk. NULL clears it.
  * Returns 0 on success. */
 int  audio_set_cd_image(const char *cue_path);
-int  audio_cd_track_count(void);                 /* tracks in CUE, 0 if none */
-/* LBA (sector) of INDEX 01 of 1-based track, -1 if absent. Offset in BIN = lba*2352. */
-int  audio_cd_track_lba(int track);
-/* Current stream position of CD BGM in sectors from track start, -1 if idle. */
-int  audio_cd_position(void);
 
 /* BGM: with a CD image -> CD track bgm_no+2; else MIDI MIDI/BGMnn_GS.MID
  * (falls back to BGMnn.MID). bgm_no < 0 stops. Returns 0 on success. */

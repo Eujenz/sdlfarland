@@ -78,8 +78,6 @@ void trace_close(void)
     g_prev = NULL;
 }
 
-int trace_on(void) { return g_tf != NULL; }
-
 /* script position = the next op to run (the original's pointer; a click wait has already stepped past its op) */
 static const Inst *cur_inst(const Game *g)
 {

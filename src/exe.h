@@ -8,7 +8,6 @@
 #include <stdint.h>
 
 int exe_load(void); /* loads FS.EXE from the game dir; 0 on success */
-void exe_free(void);
 
 /* Pointer to the bytes at virtual address va (NULL if unmapped). */
 const uint8_t *exe_va(uint32_t va, size_t *avail);

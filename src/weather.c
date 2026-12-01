@@ -264,8 +264,6 @@ void weather_update(Uint32 now, int battle)
     }
 }
 
-int weather_has_back(void) { return W.kind == WX_STORM || (W.kind == WX_STAR && W.map == 76); }
-
 /* 0x41a308: draw pass of the star field */
 static void star_draw(SDL_Surface *dst)
 {

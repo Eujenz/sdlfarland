@@ -285,24 +285,4 @@ int script_find_label(const Script *s, const char *name)
             return s->labels[k].inst;
     return -1;
 }
-
-const char *script_op_name(int op)
-{
-    switch (op) {
-    case OP_SYS: return "SYS";
-    case OP_WAIT: return "WAIT";
-    case OP_FADE_IN: return "FADE_IN";
-    case OP_FADE_OUT: return "FADE_OUT";
-    case OP_FACE_TOP: return "FACE_TOP";
-    case OP_FACE_BOTTOM: return "FACE_BOTTOM";
-    case OP_SAY: return "SAY";
-    case OP_ANIM: return "ANIM";
-    case OP_WAIT_FX: return "WAIT_FX";
-    case OP_LOAD_MAP: return "LOAD_MAP";
-    case OP_LOAD_UNITS: return "LOAD_UNITS";
-    case OP_PATH: return "PATH";
-    case OP_HOURGLASS: return "HOURGLASS";
-    case OP_END: return "END";
-    default: return "?";
-    }
-}
+

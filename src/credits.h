@@ -41,7 +41,6 @@ int credits_marks(const Credits *c, Uint32 *out_ms, int cap);
 void credits_set_distance(Credits *c, int px);
 
 /* Number of laid-out lines and total scroll distance in pixels (for tests/tools). */
-int credits_line_count(const Credits *c);
 int credits_scroll_distance(const Credits *c);
 
 #endif

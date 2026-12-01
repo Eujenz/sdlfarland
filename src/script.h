@@ -52,6 +52,5 @@ typedef struct {
 Script *script_load(int no, int game);
 void script_free(Script *s);
 int script_find_label(const Script *s, const char *name); /* instruction index or -1 */
-const char *script_op_name(int op);
 
 #endif

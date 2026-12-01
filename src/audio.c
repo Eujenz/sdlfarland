@@ -345,15 +345,6 @@ int audio_play_voice(const char *relpath)
     return 0;
 }
 
-void audio_stop_voice(void)
-{
-    if (!g_inited)
-        return;
-    SDL_LockMutex(g_lock);
-    g_voice.active = 0;
-    SDL_UnlockMutex(g_lock);
-}
-
 int audio_voice_playing(void)
 {
     if (!g_inited)
@@ -476,18 +467,6 @@ int audio_set_cd_image(const char *cue_path)
     g_lba[n + 1] = (int)total;
     SDL_UnlockMutex(g_lock);
     return 0;
-}
-
-int audio_cd_track_count(void) { return g_ntracks; }
-int audio_cd_track_lba(int t) { return (t >= 1 && t <= g_ntracks) ? g_lba[t] : -1; }
-int audio_cd_position(void)
-{
-    if (!g_cd_active)
-        return -1;
-    SDL_LockMutex(g_lock);
-    int r = (int)g_cd_sec - (g_cd_buf_n - g_cd_buf_i) / 588;
-    SDL_UnlockMutex(g_lock);
-    return r;
 }
 
 /* ---------- MIDI ---------- */

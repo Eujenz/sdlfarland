@@ -49,12 +49,6 @@ int exe_load(void)
     return 0;
 }
 
-void exe_free(void)
-{
-    free(g_exe);
-    g_exe = NULL;
-}
-
 const uint8_t *exe_va(uint32_t va, size_t *avail)
 {
     if (!g_exe || va < g_base)

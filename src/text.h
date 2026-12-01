@@ -27,17 +27,14 @@ TextStyle text_style_default(void);
  * font_path: explicit file (or NULL); then env FARLAND_FONT; then the built-in search list. */
 int  text_init(const char *font_path_or_NULL);
 void text_shutdown(void);
-const char *text_font_path(void); /* the font actually loaded */
 /* The UI face used by styles with .ui = 1: spec "auto" (Windows: C:/Windows/Fonts/mingliu.ttc, face PMingLiU), "off" (use the
  * game font), or a TTF/TTC path. Never bundled; when nothing is found the game font is used. Returns 1 if a UI face is active. */
 int  text_init_ui(const char *spec);
-const char *text_ui_font_path(void); /* "" when the game font stands in */
 int  text_line_height_ui(int size, int ui);
 
 /* Game bytes -> Unicode codepoints (BMP only). Per character: ASCII, else try Big5 pair, then
  * Shift-JIS pair, else a lone half-width katakana byte (A1..DF), else U+FFFD. Inline codes are
  * copied verbatim as ASCII. Returns the number of codepoints written (<= cap). */
-int  text_decode_game(const uint8_t *s, int len, uint32_t *out, int cap);
 
 /* Colour index of "[Cnn]" -> 0xRRGGBB. The palette mapping is UNKNOWN (the engine uses a
  * 256-colour DirectDraw palette index); the table is a GUESS: 30 = white, 205 = gold, rest white.
@@ -50,7 +47,6 @@ int  text_draw(SDL_Surface *dst_argb, int x, int y, const uint8_t *game_text, in
                const TextStyle *style);
 /* Width of one line of text in pixels (no wrapping, '\n' ignored); *out_h (optional) = line height. */
 int  text_measure(const uint8_t *game_text, int len, const TextStyle *style, int *out_h);
-int  text_line_height(int size);
 
 typedef struct {
     int start, len;         /* byte range in game_text (codes inside are kept) */

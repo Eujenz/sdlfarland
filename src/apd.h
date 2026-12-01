@@ -70,7 +70,6 @@ typedef struct {
 
 /* Load SPRITE/<name>.APD (name without extension). Cached; do not free. */
 Apd *apd_get(const char *name);
-void apd_cache_clear(void);
 
 int apd_find_anim(const Apd *a, const char *anim_name);
 
