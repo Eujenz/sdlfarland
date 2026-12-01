@@ -1,0 +1,47 @@
+"""Build the files injected into the original's guest to start FS1 event N from its `begin`.
+
+  python mkinject.py N OUTDIR [--port-exe build/farland.exe]  ->  OUTDIR/SAVE30.DAT (port-written original-format save of
+  event N's start, farland --event N --save-at-start 30) and OUTDIR/EVENTnn.DAT (the event file with the `restart` label
+  re-pointed to `begin`: loading a save runs label `restart`, which normally resumes the battle directly and would skip the
+  story scenes in front of it).  run_orig.py --inject-dir OUTDIR copies both into the guest before boot."""
+import argparse
+import os
+import struct
+import subprocess
+import sys
+
+BASE = os.environ.get('FS_BASE', r'C:\Users\USER\Documents\Farland Saga')
+
+
+def patch_event(src, dst):
+    d = bytearray(open(src, 'rb').read())
+    p, labels = 0, {}
+    while d[p] != 0xFF:
+        e = d.index(0, p)
+        labels[bytes(d[p:e]).decode('latin-1').lower()] = e + 1
+        p = e + 5
+    begin = struct.unpack_from('<I', d, labels['begin'])[0]
+    if 'restart' in labels:
+        struct.pack_into('<I', d, labels['restart'], begin)
+    open(dst, 'wb').write(d)
+    return begin, 'restart' in labels
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('event', type=int)
+    ap.add_argument('outdir')
+    ap.add_argument('--port-exe', default=os.path.join(os.path.dirname(__file__), '..', '..', 'build', 'farland.exe'))
+    a = ap.parse_args()
+    os.makedirs(a.outdir, exist_ok=True)
+    gd = os.path.join(BASE, 'gamedata', 'FS')
+    env = dict(os.environ, SDL_VIDEODRIVER='offscreen', FARLAND_SAVE_DIR=os.path.abspath(a.outdir),
+               PATH='C:/msys64/ucrt64/bin;' + os.environ['PATH'])
+    subprocess.run([a.port_exe, gd, '--event', str(a.event), '--save-at-start', '30', '--max-ms', '5000'], env=env,
+                   timeout=90, check=True)
+    n = 'EVENT%02d.DAT' % a.event
+    print('begin offset %d, restart relabelled: %s' % patch_event(os.path.join(gd, 'DATA', n), os.path.join(a.outdir, n)))
+
+
+if __name__ == '__main__':
+    main()

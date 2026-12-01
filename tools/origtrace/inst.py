@@ -30,7 +30,8 @@ OUT = os.environ.get('ORIGTRACE_OUT', os.path.join(REPO, 'out', 'origtrace'))
 
 
 class Instance:
-    def __init__(self, n, game=1, save=None, slot_name=None, keep=False):
+    def __init__(self, n, game=1, save=None, slot_name=None, keep=False, inject_dir=None):
+        self.inject_dir = inject_dir       # mkinject.py output: SAVExx.DAT -> guest save dir, EVENTnn.DAT -> guest data dir
         self.n, self.game, self.keep = n, game, keep
         self.dir = os.path.join(OUT, 'inst%d' % n)
         self.img = os.path.join(self.dir, 'c.img')
@@ -64,6 +65,15 @@ class Instance:
             shutil.copyfile(self.save, os.path.join(hostdir, self.slot_name))
             gd = r'c:\tgl\fs2\save' if self.game == 2 else r'c:\tgl\fs\save'
             ae += ['mount e "%s"' % hostdir, r'copy e:\%s %s\ ' % (self.slot_name, gd), 'mount -u e']
+        if self.inject_dir:
+            hostdir = os.path.join(self.dir, 'inject2')
+            shutil.copytree(self.inject_dir, hostdir)
+            g = r'c:\tgl\fs2' if self.game == 2 else r'c:\tgl\fs'
+            ae.append('mount e "%s"' % hostdir)
+            for f in sorted(os.listdir(hostdir)):
+                dst = g + (r'\save' if f.upper().startswith('SAVE') else r'\data')
+                ae.append(r'copy e:\%s %s\ ' % (f, dst))
+            ae.append('mount -u e')
         ae.append('boot -l c')
         self.conf = os.path.join(self.dir, 'ref.conf')
         open(self.conf, 'w', encoding='utf-8').write(conf + '\n'.join(ae) + '\n')

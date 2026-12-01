@@ -166,8 +166,13 @@ def cmp_snap(o, p, opts, cat):
     d = []
     for f in ('mode', 'label', 'face', 'bgm', 'gold', 'map', 'phase'):
         if f in o or f in p:
-            if o.get(f) != p.get(f):
-                d.append('%s %r!=%r' % (f, o.get(f), p.get(f)))
+            ov, pv = o.get(f), p.get(f)
+            if f == 'label':                       # V1 injection re-points `restart` to `begin` (mkinject.py): same code
+                ov, pv = ('begin' if ov == 'restart' else ov), ('begin' if pv == 'restart' else pv)
+            if f == 'phase' and {ov, pv} == {'enemy', 'act'}:
+                continue                           # end of an enemy phase: both mean "enemy side acting"
+            if ov != pv:
+                d.append('%s %r!=%r' % (f, ov, pv))
                 cat[f] += 1
     if o.get('vars') != p.get('vars') and o.get('vars') and p.get('vars'):
         dv = ['%s:%s!=%s' % (chr(97 + i), a, b) for i, (a, b) in enumerate(zip(o['vars'], p['vars'])) if a != b]
@@ -200,9 +205,11 @@ def enemy_actions(tr):
                 px, py, php = last.get(k, (x, y, hp))
                 nm = '%d#%d' % k if k[1] > 1 else str(k[0])
                 if (x, y) != (px, py):
-                    if cur and cur[-1].startswith('move %s ' % nm):
-                        cur[-1] = 'move %s %d,%d -> %d,%d' % (nm, int(cur[-1].split(' ')[2].split(',')[0]),
-                                                              int(cur[-1].split(' ')[2].split(',')[1]), x, y)
+                    # one move entry per unit and phase: first tile -> last tile (the port logs path segments separately)
+                    idx = next((i for i in range(len(cur) - 1, -1, -1) if cur[i].startswith('move %s ' % nm)), None)
+                    if idx is not None:
+                        a = cur[idx].split(' ')[2].split(',')
+                        cur[idx] = 'move %s %s,%s -> %d,%d' % (nm, a[0], a[1], x, y)
                     else:
                         cur.append('move %s %d,%d -> %d,%d' % (nm, px, py, x, y))
                 if hp != php:

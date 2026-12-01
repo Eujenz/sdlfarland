@@ -22,10 +22,13 @@ from sampler import Sampler     # noqa: E402
 
 
 class Driver:
-    def __init__(self, desk, adv_ms, after_keys, until, mem=None, skip_waits=False):
+    def __init__(self, desk, adv_ms, after_keys, until, mem=None, skip_waits=False, shots=False):
+        self.shots, self.shot_log, self.shot_pc = shots, [], None
         self.mem, self.skip = mem, skip_waits
         self.d, self.adv, self.after, self.until = desk, adv_ms / 1000.0, after_keys, until
         self.say_pc = None
+        self.stall0 = 0
+        self.pc_seen, self.pc_t, self.shop_t = None, 0, 0
         self.say_since = 0
         self.pressed = 0
         self.keys_sent = False
@@ -49,12 +52,24 @@ class Driver:
             self.turn0 = s['turn']
         if self.skip and s['mode_raw'] == 4 and s.get('op') == 1:
             self.mem.write(0x453e70, bytes(4))      # speed-up: expire the script WAIT deadline (timing only, no logic)
+        if s['mode_raw'] == 4 and s.get('pc') is not None and s['pc'] != self.pc_seen:
+            self.pc_seen, self.pc_t = s['pc'], t       # last time the script pointer moved (not reset by torn reads)
         if self.busy:
+            return True
+        if s['mode_raw'] == 4 and 'say' not in s and s.get('op') in (4, 5) and t - self.pc_t > 8 and t - self.shop_t > 6:
+            self.shop_t = t                          # stuck behind a modal shop (op 0x31): 走出商店(R), 是(Y)
+            print('stall: leave shop at t=%.1f pc=%s' % (t, s['pc']), file=sys.stderr)
+            self._press('ESC WAIT300 A+R WAIT600 A+Y')
+            return True
+        if self.shots and s['mode_raw'] == 4 and 'say' in s and s['pc'] == self.say_pc and s['pc'] != self.shot_pc                 and t - self.say_since >= 0.45:
+            self.shot_pc = s['pc']                  # Ctrl+F5 screen capture of every dialogue page (saved by --shots-dir)
+            self.shot_log.append((s['ev'], s['pc'], round(t, 2)))
+            self._press('C+F5')
             return True
         if s['mode_raw'] == 4 and ('say' in s or s.get('op') in (4, 5)):
             if s['pc'] != self.say_pc:
-                self.say_pc, self.say_since = s['pc'], t
-            elif t - self.say_since >= (self.adv if 'say' in s else 3.0):
+                self.say_pc, self.say_since, self.stall0 = s['pc'], t, t
+            elif t - self.say_since >= (self.adv if 'say' in s else 6.0):
                 self.say_since = t + 0.5          # next press no sooner than adv + 0.5 s
                 self._press('ENTER')
                 self.pressed += 1
@@ -101,6 +116,8 @@ def main():
     ap.add_argument('--adv', type=int, default=800)
     ap.add_argument('--after-keys', default='')
     ap.add_argument('--attach', nargs=2, metavar=('DESKTOP', 'PID'))
+    ap.add_argument('--inject-dir', help='mkinject.py output dir: save + patched EVENT file copied into the guest')
+    ap.add_argument('--shots-dir', help='save a screen capture of every dialogue page here (pageNN_evE_pcP.png)')
     ap.add_argument('--keep', action='store_true')
     ap.add_argument('--skip-waits', action='store_true', help='clear the script wait deadline (0x453e70) while a WAIT op runs')
     a = ap.parse_args()
@@ -113,7 +130,7 @@ def main():
         desk.attach(int(a.attach[1]))
         pid = int(a.attach[1])
     else:
-        I = instmod.Instance(a.inst, game=a.game, save=a.save, keep=a.keep)
+        I = instmod.Instance(a.inst, game=a.game, save=a.save, keep=a.keep, inject_dir=a.inject_dir)
         I.prepare()
         try:
             t0 = time.time()
@@ -141,7 +158,7 @@ def main():
             raise SystemExit('could not locate the game in guest memory')
         r = Reader(m, a.game)
         s = Sampler(r, a.out, relocate=lambda: m.locate(instmod.EXE[a.game]))
-        drv = Driver(desk, a.adv, a.after_keys, a.until, m, a.skip_waits)
+        drv = Driver(desk, a.adv, a.after_keys, a.until, m, a.skip_waits, bool(a.shots_dir))
         s.run(limit, drv)
         s.close()
         print('samples %d written %d errors %d (%s), %.1f s, %d advance presses' % (s.n, s.written, s.errors, s.last_err,
@@ -149,6 +166,12 @@ def main():
               file=sys.stderr)
     finally:
         if I:
+            if a.shots_dir and 'drv' in dir():
+                import shutil
+                os.makedirs(a.shots_dir, exist_ok=True)
+                caps = sorted(os.listdir(I.capture))
+                for (ev, pc, t), c in zip(drv.shot_log, caps):
+                    shutil.copyfile(os.path.join(I.capture, c), os.path.join(a.shots_dir, 'ev%d_pc%d.png' % (ev, pc)))
             I.stop()
 
 
