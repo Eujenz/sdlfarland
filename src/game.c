@@ -881,9 +881,12 @@ static void run(Game *g, Uint32 now)
                     Unit *u = &f->stage.units[k];
                     if (!u->used)
                         continue;
-                    if (!u->is_char) /* script sprites are freed */
+                    /* 0x40de89 frees only the script sprites (SPAWN_SPRITE handles, our slots >= 50) and reloads
+                     * every unit; party / enemy records, also hidden state-10 ones, stay in the table (V1 P4:
+                     * EVENT03 lost its party at the CLEAR_SCENE before LOAD_UNITS 94 and got authored stats) */
+                    if (!u->is_char && k >= BATTLE_SLOTS)
                         u->used = 0;
-                    else {
+                    else if (u->is_char) {
                         unit_unstale(u);
                         unit_refresh(u, now);
                     }
