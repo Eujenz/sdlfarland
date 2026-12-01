@@ -679,6 +679,10 @@ static void sq_react(Battle *b, Unit *att, Unit *only, Uint32 now)
             continue;
         if (r->value != RES_MISS && (r->value >= RES_STATUS || r->value <= 0))
             continue;
+        /* 0x4216c8: state 4 / 5 -> the state pose, else always F./B.MIDDLE_DAMAGE (traced in the original: the target holds it until the
+         * sequence ends; the weapon tag table 0x44dffc is not used by spells) */
+        if (result_is_hit(r) && r->target->is_char && r->target->apd && bat_play(r->target, "MIDDLE_DAMAGE", APD_RUN, -1, now))
+            continue;
         bat_react(r->target, att, 1, result_is_hit(r), now);
     }
 }
@@ -1751,7 +1755,7 @@ static void act_update(Game *g, Uint32 now)
                 continue;
             } else {
                 if (r->target->is_char && b->act.action != 0)
-                    unit_play(r->target, r->target->hp > 0 ? "S/DAMAGE" : "DOWN_DAMAGE", APD_RUN, now);
+                    unit_play(r->target, r->target->hp > 0 ? "MIDDLE_DAMAGE" : "DOWN_DAMAGE", APD_RUN, now);
                 audio_play_sfx("WAVE/BATTLE01.WAV");
                 add_num_pop(b, r->target, r->value, 0, now);
                 continue;
@@ -1773,7 +1777,9 @@ static void act_update(Game *g, Uint32 now)
         if (!b->act.hook_idx && b->act.action != 0) /* weapon hits: the damage pose stays until 0x402f86 (traced) */
             for (int k = 0; k < b->act.nres; k++) {
                 Unit *t = b->act.res[k].target;
-                if (t->hp > 0 && t->is_char && t->variant == 'A' && !t->moving)
+                /* spells too: a target that took damage holds F.MIDDLE_DAMAGE until the sequence ends (traced, V3) */
+                int dmg = b->act.res[k].value > 0 && b->act.res[k].value < RES_STATUS;
+                if (!dmg && t->hp > 0 && t->is_char && t->variant == 'A' && !t->moving)
                     unit_refresh(t, now);
             }
         while (b->act.hook_idx < b->act.nres) {
@@ -2443,9 +2449,14 @@ static void auto_party_plan(Game *g, Unit *u, AiPlan *p)
             int score = av - pen - (abs(x - u->x) + abs(y - u->y)) / 2;
             /* required-killer boss: do not wall it in, the killer needs a free tile next to it */
             for (int i = 0; i < g->req_n; i++)
-                if (g->req_killer[i] != u && g->req_tgt[i]->used && g->req_tgt[i]->hp > 0 &&
-                    abs(g->req_tgt[i]->x - x) + abs(g->req_tgt[i]->y - y) <= 1)
-                    score -= 60;
+                if (g->req_killer[i] != u && g->req_tgt[i]->used && g->req_tgt[i]->hp > 0) {
+                    int dd = abs(g->req_tgt[i]->x - x) + abs(g->req_tgt[i]->y - y);
+                    /* late in a long fight also keep the approach (2 tiles) free: FS2 ev 14 deadlocked with a unit on the ramp tile */
+                    if (dd <= 1)
+                        score -= 60;
+                    else if (dd == 2 && b->turn >= 8)
+                        score -= 25;
+                }
             if (av == 0 && !u->acted)
                 score -= dist && dist[y * n + x] >= 0 ? dist[y * n + x] * 6 : 400;
             if (here)
@@ -2566,6 +2577,33 @@ static void begin_player_phase(Game *g, Uint32 now)
             g_last_fight_turn = b->turn - 3; /* nothing else to wait for: play bold from here */
             if (SDL_getenv("FARLAND_DEBUG"))
                 fprintf(stderr, "autobattle: stalled, cleared %d enemy corpses\n", cleared);
+        }
+    }
+    if (b->auto_party && b->turn >= 16 && b->turn % 8 == 0) {
+        /* Harness only: the required killer of a boss (SYS 46) may be cut off (FS2 ev 12: unit 11 stands at (7,25), the boss at (16,14),
+         * the AI window is 10 tiles and nothing ever pulls it over). A human would walk it there: put it next to the boss. */
+        for (int i = 0; i < g->req_n; i++) {
+            Unit *k = (Unit *)g->req_killer[i], *bo = (Unit *)g->req_tgt[i];
+            if (!k->used || k->hp <= 0 || !bo->used || bo->hp <= 0 || abs(k->x - bo->x) + abs(k->y - bo->y) <= 6)
+                continue;
+            for (int r = 1; r <= 3; r++) {
+                int done = 0;
+                for (int dy = -r; dy <= r && !done; dy++)
+                    for (int dx = -r; dx <= r && !done; dx++) {
+                        int x = bo->x + dx, y = bo->y + dy;
+                        const MapCell *c = map_cell(f->map, x, y);
+                        if (abs(dx) + abs(dy) != r || !c || c->attr0 || unit_at(&f->stage, x, y))
+                            continue;
+                        k->x = x;
+                        k->y = y;
+                        unit_refresh(k, now);
+                        done = 1;
+                    }
+                if (done)
+                    break;
+            }
+            if (SDL_getenv("FARLAND_DEBUG"))
+                fprintf(stderr, "autobattle: required killer %d moved next to its boss\n", k->id);
         }
     }
     if (b->auto_party && b->turn >= 20 && b->turn % 4 == 0) {
@@ -3789,6 +3827,13 @@ static int seq_update(Game *g, Uint32 now)
         return 0;
     if (g_seq_run) {
         if (b->state != BS_PLAYER || b->pop || b->dlg || now < b->msg_until) {
+            if (SDL_getenv("FARLAND_DBG_SEQ") && (now / 2000) != (g_seq_idle / 2000 + 1000000)) {
+                static Uint32 lastp;
+                if (now - lastp > 2000) {
+                    lastp = now;
+                    fprintf(stderr, "SEQRUN state %d stage %d pop %d dlg %d\n", (int)b->state, (int)b->act.stage, b->pop != 0, b->dlg != 0);
+                }
+            }
             g_seq_idle = 0;
             return 1;
         }
@@ -3824,19 +3869,35 @@ static int seq_update(Game *g, Uint32 now)
         SDL_PushEvent(&qe);
         return 1;
     }
-    if (b->state != BS_PLAYER || b->pop || b->dlg || now < b->msg_until + 1000)
+    if (b->state != BS_PLAYER || b->pop || b->dlg || now < b->msg_until + 1000) {
+        if (SDL_getenv("FARLAND_DBG_SEQ") && (now / 2000) != (g_seq_idle / 2000)) {
+            g_seq_idle = now;
+            fprintf(stderr, "SEQWAIT state %d pop %d dlg %d msg %d\n", (int)b->state, b->pop != 0, b->dlg != 0, (int)((Sint32)(b->msg_until - now)));
+        }
         return 1;
+    }
     SeqStep *s = &g_seq[g_seq_i];
     static int16_t exp0[BATTLE_SLOTS];
     static int exp0_set;
+    static Unit base0[BATTLE_SLOTS]; /* level / stats as loaded: a level-up of an earlier step must not leak into the next one */
     for (int k = 0; k < BATTLE_SLOTS; k++) { /* restore */
         Unit *u = &st->units[k];
         if (!u->used || !u->id || u->maxhp <= 0)
             continue;
-        if (!exp0_set)
+        if (!exp0_set) {
             exp0[k] = u->exp;
-        else
+            base0[k] = *u;
+        } else {
             u->exp = exp0[k];
+            u->level = base0[k].level;
+            u->maxhp = base0[k].maxhp;
+            u->maxmp = base0[k].maxmp;
+            u->str = base0[k].str;
+            u->def = base0[k].def;
+            u->wis = base0[k].wis;
+            u->mgr = base0[k].mgr;
+            u->agr = base0[k].agr;
+        }
         u->hp = u->maxhp;
         u->mp = u->maxmp;
         if (u->state != ST_HIDDEN && u->state != ST_9)
@@ -3914,6 +3975,14 @@ static int seq_update(Game *g, Uint32 now)
     } else {
         start_action(g, u, NULL, 0, s->action, s->tx, s->ty, 0, now);
     }
+    if (b->state != BS_ACTING) { /* the action was refused (target not attackable from there): report and go on */
+        fprintf(stderr, "SEQ %d refused (state %d)\n", g_seq_i + 1, (int)b->state);
+        b->state = BS_PLAYER;
+        b->sel = NULL;
+        g_seq_run = 0;
+        g_seq_i++;
+        g_trace_step = 0;
+    }
     return 1;
 }
 
@@ -3921,6 +3990,13 @@ void battle_update(Game *g, Uint32 now)
 {
     Battle *b = &g->battle;
     Field *f = &g->field;
+    if (SDL_getenv("FARLAND_DBG_SEQ")) {
+        static Uint32 lq;
+        if (now - lq > 2000) {
+            lq = now;
+            fprintf(stderr, "BSTATE %d\n", (int)b->state);
+        }
+    }
     /* Phase 2 (choose the facing, FS.EXE 0x41f353 / FS1 0x4180ff): the map palette entries 0x20..0x90 drop to 80 %
      * at once (units 0x90..0xd0 and the UI stay); leaving the phase (0x41dae5 / 0x41f4ed) restores 100 %. */
     if (palfx_on && (b->state == BS_FACING) != b->dimmed) {

@@ -197,7 +197,7 @@ State machine in 0x41b484, variable 0x45cfdc (0x45be2c = "state to go to when th
 * Debug-menu items found: invincible (all party level 99, stats 999), rich, force-win (`complete`), restore turn (clear flags).
 
 ### 4.1 Team / hostility - H
-There is **no team field**. `0x4373f6(a, b)` (hostile?): false if a==b, or either has `mode == 7` or `state == 1`; otherwise `(a.mode != 0) != (b.mode != 0)` XOR `(a.state == 7)` (the test applies to a only). So the player team = `mode 0` (always in slots 0-9, all player-controlled), everything else is the enemy team. **Charm (state 7) flips the charmed unit's alliances**; a charmed party unit is then moved by the enemy AI (it is hostile to slot 0), a charmed enemy is skipped by the enemy phase. There are no AI-controlled allies. `mode 1` units are on the enemy team, can be attacked, never act and do not count for victory.
+There is **no team field**. `0x4373f6(a, b)` (hostile?): false if a==b, or either has `mode == 7` or `mode == 1` (both tests read +0x12, the mode word - **not** the state: dead units stay hostile, verified in the V4 traces; the older reading `state == 1` stopped the whole enemy phase once slot 0 died); otherwise `(a.mode != 0) != (b.mode != 0)` XOR `(a.state == 7)` (the test applies to a only). So the player team = `mode 0` (always in slots 0-9, all player-controlled), everything else is the enemy team. **Charm (state 7) flips the charmed unit's alliances**; a charmed party unit is then moved by the enemy AI (it is hostile to slot 0), a charmed enemy is skipped by the enemy phase. There are no AI-controlled allies. `mode 1` units are on the enemy team, can be attacked, never act and do not count for victory.
 
 ### 4.2 Victory / defeat - H (all in 0x402f51 state 8, run after every action)
 * Defeat: count party units (slots 0..9, id != 0) whose state is not in D. If 0: open label **`GAMEOVER` of EVENT99** (`0x40c0f0(0x63, "GAMEOVER")`). FS2: D includes 9, label `GAMEOVER` of EVENT00 (2.4).
@@ -304,7 +304,7 @@ then element step (7.5). **No facing/height/crit multiplier and no dodge** for s
 Same as 7.1's `atk`/`def`, `base = max(1, atk + v - def)`, element step, no multiplier. They are physical but never crit/dodge. Silence (state 6) blocks anything whose |cost| > 0, i.e. also skills (AI check).
 
 ### 7.4 Spell effects that are not plain damage (case table 0x40747f -> 0x40740f) - M
-Everything not listed is plain damage (7.2/7.3). **Every status spell (rows 5/51/74.. paralysis, 23, 24, 53, 11/12/72/78/84, 34/73/85, 50/75/87, 52/88) also deals the plain damage `max(1, wis + v - mgr)` (7.2, element step included)**: each status case computes its MagicHit and then - hit or miss - jumps to the common tail 0x4062a1 (jumps at 0x40494b, 0x404ba4, 0x405804, 0x40586c, 0x4059e1, 0x405b9f, 0x405d51, 0x405f03, 0x4060d1), which is the damage code of 7.2. Verified live: MARE (53) hit 7 targets for 1-70 HP plus sleep, poison breath 73 24 / 17 HP, FS1 events 32..47 (docs/verify/v1-fs1-26-50.md D2).
+Everything not listed is plain damage (7.2/7.3). **Every status spell (rows 5/51/74.. paralysis, 53, 11/12/72/78/84, 34/73/85, 50/75/87, 52/88) also deals the plain damage `max(1, wis + v - mgr)` (7.2, element step included)**: each status case computes its MagicHit and then - hit or miss - jumps to the common tail 0x4062a1 (jumps at 0x40494b, 0x404ba4, 0x405804, 0x40586c, 0x4059e1, 0x405b9f, 0x405d51, 0x405f03, 0x4060d1), which is the damage code of 7.2. Verified live: MARE (53) hit 7 targets for 1-70 HP plus sleep, poison breath 73 24 / 17 HP, FS1 events 32..47 (docs/verify/v1-fs1-26-50.md D2).
 | ids | effect |
 |---|---|
 | 1, 9 | thaw a frozen target (state 5 -> 0) then damage |
@@ -322,8 +322,10 @@ Everything not listed is plain damage (7.2/7.3). **Every status spell (rows 5/51
 | 63 滅神亂舞 | set `+0x64 = 1` on the caster |
 | 64 犧牲 | caster HP 0, state 1; target revived with `HP = min(wis_total/2, maxHP)` |
 | 5, 51, 74, 79, 82, 86, 89 | paralysis (8) |
-| 23 | silence (6) |
-| 24, 53 | sleep (3) |
+| 23 | silence (6), **pure status**: hit -> status, miss -> "miss", no damage (FS1 0x404e2c -> 0x404e61 -> 0x40732c, FS2 0x405188) |
+| 24 | sleep (3), **pure status** like 23 (FS1 0x404ff0 -> 0x40501b, FS2 0x405367) |
+| 53 | sleep (3) + damage (FS1); **FS2: random state ladder** after the hit (30 - d): d100 < 50 sleep, < 40 state 6, < 30 poison, < 20 state 8, < 10 state 7, < 5 frozen, < 1 petrify (FS2 0x406367, 0x40652e..0x40658e) |
+| FS2 only | 19 = freeze like 11 / 12, 26 = state 8 like 74 / 79, 82 = message only (0x406953) |
 | 11, 12, 72, 78, 84 | frozen (5) + damage (the status check runs first, damage after) |
 | 34, 73, 85 | poison (2) |
 | 50, 75, 87 | petrify (4) |
@@ -347,7 +349,7 @@ Shape `MAGIC.+0x32`:
 |---|---|
 | 0 | single chosen tile; castable tiles = distance `min..max` from caster |
 | 1 | area radius `tier` (0,1,2 from level - learn level) around the chosen tile; castable tiles `min..max` from caster |
-| 2 | line straight ahead of the caster, tiles `r = min..max`; ids 60 and 62 stop at height changes (M) |
+| 2 | line straight ahead of the caster (facing = toward the cursor), `r = 1..max`, counted from `min`. Per step (0x4371ff) the cell must exist and `attr0 == 0`, else the line ends before it. Id 60 also ends on `attr1 != 0` or any height change to the previous tile, id 62 on a tile higher than the caster's, id 77 on `attr1 != 0` or a rise; **id 62 hits only the first valid target** (a target more than 4 below the previous tile is skipped). FS1 0x401902..0x401b84, FS2 0x401a58.. (V3, traced against the original) |
 | 3 | diamond around the **caster**, radius `max`, excluding radius < `min` |
 | 4 | the whole battlefield |
 | 5 | the row/column through the caster along its facing (both directions), `min..max` |
