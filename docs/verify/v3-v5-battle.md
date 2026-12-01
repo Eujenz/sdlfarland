@@ -217,3 +217,7 @@ This also explains autobattle losses / stalemates of unknown cause after the her
 Open (V4): FS2 enemies of ev 5 / 12 diverge at turn 3-4 once HP results differ (RNG); stationary enemies that turn toward the nearest hostile
 in the original (FS1 ev 10: 2 of 24 per turn) are not reproduced (the leftover value is stack garbage); FS1 ev 5 turn 5 and later drift the same way.
 
+
+## 9. FS2 spells with a target (2026-12-02, item 5: partly explained, not solved)
+
+The injected WM_COMMAND runs the exe's range-map builder (0x40211b stores 21 x 21 dwords at [0x46290c]; nonzero = reachable, the centre ring excluded). Read live (`v3drive.py --adapt`): spell 1 of unit 1 has 79 reachable tiles (diamond radius ~6, hole radius ~2), so the old layout (dummy at distance 3 in a fixed direction) is often outside it. A tile inside the map was accepted in a probe (the cast popup opened). With `--adapt` the dummy is moved to a reachable tile, but in the full run ENTER was still refused (0x4013f8 also tests the cell attributes) and the guest stayed in "cast here" UI 3; no FS2 spell damage was compared. No port change.
