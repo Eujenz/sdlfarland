@@ -7,6 +7,7 @@
 #include <string.h>
 
 #include "audio.h"
+#include "bui.h"
 #include "autoplay_shop.h"
 #include "exe.h"
 #include "fs2.h"
@@ -29,41 +30,6 @@ static int g_trace;
 #define COL_TEXT 0xFCFCFCu   /* palette 30: dialogue text */
 #define COL_NAME 0xFCDC98u   /* palette 26: speaker name */
 #define COL_SHADOW 0x101010u /* palette 16: shadow */
-
-static SDL_Surface *system_sheet(void)
-{
-    Apd *sys = apd_get("SYSTEM");
-    return sys && sys->nsheets > 0 ? sys->sheets[0] : NULL;
-}
-
-/* 9-slice frame from SYSTEM.BMP (FS.EXE 0x41598a). x,y = DrawFrame args. */
-static void draw_frame(SDL_Surface *ui, int x, int y, int wcells, int hcells)
-{
-    SDL_Surface *s = system_sheet();
-    if (!s)
-        return;
-    SDL_SetColorKey(s, SDL_TRUE, 249);
-    x += 2;
-    y += 2;
-    static const SDL_Rect TL = {0, 0, 16, 16}, T = {16, 0, 16, 16}, TR = {48, 0, 16, 16};
-    static const SDL_Rect L = {0, 24, 16, 16}, F = {16, 16, 16, 16}, R = {48, 16, 16, 16};
-    static const SDL_Rect BL = {0, 40, 16, 24}, B = {24, 40, 16, 24}, BR = {48, 40, 16, 24};
-    for (int row = 0; row < hcells + 2; row++) {
-        for (int col = 0; col < wcells + 2; col++) {
-            const SDL_Rect *src;
-            int last_col = col == wcells + 1, last_row = row == hcells + 1;
-            if (row == 0)
-                src = col == 0 ? &TL : last_col ? &TR : &T;
-            else if (last_row)
-                src = col == 0 ? &BL : last_col ? &BR : &B;
-            else
-                src = col == 0 ? &L : last_col ? &R : &F;
-            SDL_Rect sr = *src;
-            SDL_Rect d = {x + 16 * col, y + 16 * row, 0, 0};
-            SDL_BlitSurface(s, &sr, ui, &d);
-        }
-    }
-}
 
 static void face_free(Game *g, int i)
 {
@@ -88,7 +54,7 @@ static void face_op(Game *g, int top, int face, const char *letter, Uint32 now)
     g->line = 0;
     if (face == 0)
         return;
-    draw_frame(g->ui, 8, top ? 0x14 : 0x144, 37, 7);
+    game_draw_frame(g->ui, 8, top ? 0x14 : 0x144, 37, 7);
     g->text_x_mode = 34;
     int expr = letter && letter[0] && letter[0] != '*' ? tolower((unsigned char)letter[0]) - 'a' : -1;
     if (expr >= 0 && (top || face < 30)) {
@@ -346,7 +312,7 @@ static void fs1_message(Game *g, const char *text, int quit, Uint32 now)
 {
     int len = (int)strlen(text), w = (len + 3) / 2, x = (640 - (len * 8 + 0x30)) / 2, y = 0xd2;
     TextStyle st = text_style_default();
-    draw_frame(g->ui, x, y, w, 1);
+    game_draw_frame(g->ui, x, y, w, 1);
     st.size = 16;
     st.color = COL_TEXT;
     st.effect = TEXT_SHADOW;

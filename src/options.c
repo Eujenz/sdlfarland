@@ -5,7 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "apd.h"
+#include "bui.h"
 #include "text.h"
 #include "ui_strings.h"
 
@@ -101,43 +101,13 @@ static void Tc(SDL_Surface *d, SDL_Rect r, uint32_t col, const char *s)
     T(d, r.x + (r.w - tw(s)) / 2, r.y + (r.h - 16) / 2 - 1, col, s);
 }
 
-/* 9-slice frame from SYSTEM.APD sheet 0 (copy of ui.c draw_frame). */
-static void draw_frame(SDL_Surface *ui, int x, int y, int wcells, int hcells)
-{
-    Apd *sys = apd_get("SYSTEM");
-    SDL_Surface *s = sys && sys->nsheets > 0 ? sys->sheets[0] : NULL;
-    if (!s)
-        return;
-    SDL_SetColorKey(s, SDL_TRUE, 249);
-    x += 2;
-    y += 2;
-    static const SDL_Rect TL = {0, 0, 16, 16}, T_ = {16, 0, 16, 16}, TR = {48, 0, 16, 16};
-    static const SDL_Rect L = {0, 24, 16, 16}, F = {16, 16, 16, 16}, R = {48, 16, 16, 16};
-    static const SDL_Rect BL = {0, 40, 16, 24}, B = {24, 40, 16, 24}, BR = {48, 40, 16, 24};
-    for (int row = 0; row < hcells + 2; row++) {
-        for (int col = 0; col < wcells + 2; col++) {
-            const SDL_Rect *src;
-            int last_col = col == wcells + 1, last_row = row == hcells + 1;
-            if (row == 0)
-                src = col == 0 ? &TL : last_col ? &TR : &T_;
-            else if (last_row)
-                src = col == 0 ? &BL : last_col ? &BR : &B;
-            else
-                src = col == 0 ? &L : last_col ? &R : &F;
-            SDL_Rect sr = *src;
-            SDL_Rect dr = {x + 16 * col, y + 16 * row, 0, 0};
-            SDL_BlitSurface(s, &sr, ui, &dr);
-        }
-    }
-}
-
 static void panel_a(SDL_Surface *d, int x, int y, int w, int h, int a)
 {
     int wc = (w + 15) / 16 - 2, hc = (h - 8 + 15) / 16 - 2;
     if (wc < 1) wc = 1;
     if (hc < 1) hc = 1;
     fill_alpha(d, mkr(x + 6, y + 6, (wc + 2) * 16 - 12, (hc + 2) * 16 + 8 - 12), 0x000058u, a);
-    draw_frame(d, x - 2, y - 2, wc, hc);
+    game_draw_frame(d, x - 2, y - 2, wc, hc);
 }
 
 static void button(SDL_Surface *d, SDL_Rect r, const char *label, int hot)

@@ -227,36 +227,6 @@ static void draw_text_block(SDL_Surface *d, int x, int y, int w, int maxlines, i
         text_draw(d, x, y + i * lh, (const uint8_t *)buf + lines[i].start, lines[i].len, &lines[i].style);
 }
 
-/* 9-slice frame from SYSTEM.APD sheet 0 (copy of game.c draw_frame; FS.EXE 0x41598a). */
-static void draw_frame(SDL_Surface *ui, int x, int y, int wcells, int hcells)
-{
-    Apd *sys = apd_get("SYSTEM");
-    SDL_Surface *s = sys && sys->nsheets > 0 ? sys->sheets[0] : NULL;
-    if (!s)
-        return;
-    SDL_SetColorKey(s, SDL_TRUE, 249);
-    x += 2;
-    y += 2;
-    static const SDL_Rect TL = {0, 0, 16, 16}, T_ = {16, 0, 16, 16}, TR = {48, 0, 16, 16};
-    static const SDL_Rect L = {0, 24, 16, 16}, F = {16, 16, 16, 16}, R = {48, 16, 16, 16};
-    static const SDL_Rect BL = {0, 40, 16, 24}, B = {24, 40, 16, 24}, BR = {48, 40, 16, 24};
-    for (int row = 0; row < hcells + 2; row++) {
-        for (int col = 0; col < wcells + 2; col++) {
-            const SDL_Rect *src;
-            int last_col = col == wcells + 1, last_row = row == hcells + 1;
-            if (row == 0)
-                src = col == 0 ? &TL : last_col ? &TR : &T_;
-            else if (last_row)
-                src = col == 0 ? &BL : last_col ? &BR : &B;
-            else
-                src = col == 0 ? &L : last_col ? &R : &F;
-            SDL_Rect sr = *src;
-            SDL_Rect dr = {x + 16 * col, y + 16 * row, 0, 0};
-            SDL_BlitSurface(s, &sr, ui, &dr);
-        }
-    }
-}
-
 /* Frame whose outer box is about (x,y,w,h); content should start 20 px inside. The frame's fill
  * is a colour-key checkerboard, so a dark underlay (alpha `a`, 255 for popups) keeps text legible. */
 static void panel_a(SDL_Surface *d, int x, int y, int w, int h, int a)
@@ -267,7 +237,7 @@ static void panel_a(SDL_Surface *d, int x, int y, int w, int h, int a)
     if (hc < 1)
         hc = 1;
     fill_alpha(d, mkr(x + 6, y + 6, (wc + 2) * 16 - 12, (hc + 2) * 16 + 8 - 12), 0x000058u, a);
-    draw_frame(d, x - 2, y - 2, wc, hc);
+    game_draw_frame(d, x - 2, y - 2, wc, hc);
 }
 
 static void panel(SDL_Surface *d, int x, int y, int w, int h)
