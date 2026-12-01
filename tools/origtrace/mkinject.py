@@ -13,14 +13,14 @@ import sys
 BASE = os.environ.get('FS_BASE', r'C:\Users\USER\Documents\Farland Saga')
 
 
-def patch_event(src, dst):
+def patch_event(src, dst, label='begin'):
     d = bytearray(open(src, 'rb').read())
     p, labels = 0, {}
     while d[p] != 0xFF:
         e = d.index(0, p)
         labels[bytes(d[p:e]).decode('latin-1').lower()] = e + 1
         p = e + 5
-    begin = struct.unpack_from('<I', d, labels['begin'])[0]
+    begin = struct.unpack_from('<I', d, labels[label])[0]
     if 'restart' in labels:
         struct.pack_into('<I', d, labels['restart'], begin)
     open(dst, 'wb').write(d)
@@ -31,16 +31,17 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('event', type=int)
     ap.add_argument('outdir')
+    ap.add_argument('--label', default='begin', help='start the event at this label instead of `begin` (restart is re-pointed to it)')
     ap.add_argument('--port-exe', default=os.path.join(os.path.dirname(__file__), '..', '..', 'build', 'farland.exe'))
     a = ap.parse_args()
     os.makedirs(a.outdir, exist_ok=True)
     gd = os.path.join(BASE, 'gamedata', 'FS')
     env = dict(os.environ, SDL_VIDEODRIVER='offscreen', FARLAND_SAVE_DIR=os.path.abspath(a.outdir),
                PATH='C:/msys64/ucrt64/bin;' + os.environ['PATH'])
-    subprocess.run([a.port_exe, gd, '--event', str(a.event), '--save-at-start', '30', '--max-ms', '5000'], env=env,
+    subprocess.run([a.port_exe, gd, '--event', str(a.event), '--label', a.label, '--save-at-start', '30', '--max-ms', '5000'], env=env,
                    timeout=90, check=True)
     n = 'EVENT%02d.DAT' % a.event
-    print('begin offset %d, restart relabelled: %s' % patch_event(os.path.join(gd, 'DATA', n), os.path.join(a.outdir, n)))
+    print('begin offset %d, restart relabelled: %s' % patch_event(os.path.join(gd, 'DATA', n), os.path.join(a.outdir, n), a.label))
 
 
 if __name__ == '__main__':

@@ -105,7 +105,7 @@ def battle_snaps(tr):
 def umap(r):
     cnt = collections.Counter()
     m = {}
-    for u in sorted(r['units'], key=lambda u: (u['id'], u['slot'])):
+    for u in sorted(r.get('units', []), key=lambda u: (u['id'], u['slot'])):
         cnt[u['id']] += 1
         m[(u['id'], cnt[u['id']])] = u
     return m
@@ -168,7 +168,10 @@ def cmp_snap(o, p, opts, cat):
         if f in o or f in p:
             ov, pv = o.get(f), p.get(f)
             if f == 'label':                       # V1 injection re-points `restart` to `begin` (mkinject.py): same code
-                ov, pv = ('begin' if ov == 'restart' else ov), ('begin' if pv == 'restart' else pv)
+                if 'restart' in (ov, pv):
+                    continue
+            if f == 'bgm':
+                ov, pv = max(ov or 0, 0), max(pv or 0, 0)  # injected save has BGM 0: the original reports -1 (none)
             if f == 'phase' and {ov, pv} == {'enemy', 'act'}:
                 continue                           # end of an enemy phase: both mean "enemy side acting"
             if ov != pv:
@@ -277,6 +280,12 @@ def main():
         b = [x for x in b if x.startswith('move')] + sorted(x for x in b if x.startswith('hp'))
         if a == b:
             out.append('-- ev%d turn %d: identical (%d actions)' % (k[0], k[1], len(a)))
+            continue
+        # same moves and the same units hit (only the damage numbers differ) = damage RNG, not a behaviour difference
+        def shape(l):
+            return [(' '.join(x.split(' ')[:2]) if x.startswith('hp') else x) for x in l]
+        if sorted(shape(a)) == sorted(shape(b)):
+            out.append('-- ev%d turn %d: same moves, same units hit; hp values differ (%d actions) [damage RNG]' % (k[0], k[1], len(a)))
             continue
         cat['enemy-actions'] += 1
         out.append('-- ev%d turn %d: DIFFERENT (orig %d actions, port %d)' % (k[0], k[1], len(a), len(b)))

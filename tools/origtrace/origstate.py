@@ -100,6 +100,8 @@ class Reader:
                     fv = back[j + 2]
                     r['face'] = struct.unpack_from('<i', back, j + 3)[0] if fv == 0x80 else (fv - 256 if fv > 127 else fv)
                     r['box'] = 'top' if back[j + 1] == 4 else 'bottom'
+        if back[-3] == 0xFF and back[-2] == 0x18:
+            r['hg'] = 1                           # pointer is right behind a HOURGLASS (click wait), text recognised or not
         if say is not None:
             r['say'] = say.decode('latin1')       # raw Big5 bytes as latin-1 code points (== port)
         return r

@@ -29,6 +29,7 @@ class Driver:
         self.say_pc = None
         self.stall0 = 0
         self.pc_seen, self.pc_t, self.shop_t = None, 0, 0
+        self.last_s, self.t_ok = None, 0
         self.say_since = 0
         self.pressed = 0
         self.keys_sent = False
@@ -46,7 +47,17 @@ class Driver:
         self.busy = True
         threading.Thread(target=run, daemon=True).start()
 
+    def fail(self, t):
+        ls = self.last_s
+        if self.busy or not ls or ls['mode_raw'] != 4 or 'say' in ls or ls.get('hg') or t - self.t_ok < 3:
+            return
+        if t - self.pc_t > 8 and t - self.shop_t > 6:
+            self.shop_t = t
+            print('stall (unreadable): leave shop at t=%.1f pc=%s' % (t, ls['pc']), file=sys.stderr)
+            self._press('ESC WAIT300 A+R WAIT600 A+Y')
+
     def __call__(self, s, t):
+        self.last_s, self.t_ok = s, t
         if self.ev0 is None and s['ev']:
             self.ev0 = s['ev']
             self.turn0 = s['turn']
@@ -56,7 +67,7 @@ class Driver:
             self.pc_seen, self.pc_t = s['pc'], t       # last time the script pointer moved (not reset by torn reads)
         if self.busy:
             return True
-        if s['mode_raw'] == 4 and 'say' not in s and s.get('op') in (4, 5) and t - self.pc_t > 8 and t - self.shop_t > 6:
+        if s['mode_raw'] == 4 and 'say' not in s and not s.get('hg') and t - self.pc_t > 8 and t - self.shop_t > 6:
             self.shop_t = t                          # stuck behind a modal shop (op 0x31): 走出商店(R), 是(Y)
             print('stall: leave shop at t=%.1f pc=%s' % (t, s['pc']), file=sys.stderr)
             self._press('ESC WAIT300 A+R WAIT600 A+Y')
@@ -66,10 +77,10 @@ class Driver:
             self.shot_log.append((s['ev'], s['pc'], round(t, 2)))
             self._press('C+F5')
             return True
-        if s['mode_raw'] == 4 and ('say' in s or s.get('op') in (4, 5)):
+        if s['mode_raw'] == 4 and ('say' in s or s.get('hg')):
             if s['pc'] != self.say_pc:
                 self.say_pc, self.say_since, self.stall0 = s['pc'], t, t
-            elif t - self.say_since >= (self.adv if 'say' in s else 6.0):
+            elif t - self.say_since >= (self.adv if 'say' in s else 3.0):
                 self.say_since = t + 0.5          # next press no sooner than adv + 0.5 s
                 self._press('ENTER')
                 self.pressed += 1
