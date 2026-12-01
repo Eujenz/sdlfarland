@@ -34,66 +34,11 @@ Notes on the data:
 
 ## Stuck events
 
-### Event 01 (wait 2, fx)
-Log tail (last trace lines):
-```
-[599854] 0977 op 08 sub 0 args 15 1 0 *f.event01
-[599854] 0986 op 02 sub 0 args 8 0 0
-[599854] 0989 op 09 sub 0 args 0 0 0
-event 1: time limit at pc=254 wait=2
-```
-The town autoplay re-selected `inn` 71 times in the run, so the hub loop never leaves town. Script context near offset 0x0989 (`parse_event.py event01.dat`, decimal offsets; the trace offset does not line up exactly with a parsed command, so treat this as approximate):
-```
- 2391  18 HOURGLASS   0
- 2394  05 FACE_BOTTOM 10 "c"
- 2399  10 WAVE        "stage01\\1-021"
- 2415  06 SAY         "哼！我．．．我名門出身，怎麼可以"
- 2450  06 SAY         "輕易透露出我的身份和職業呢？」"
- 2483  18 HOURGLASS   0
- 2486  04 FACE_TOP    14 "*"
-```
+Raw trace tails and script excerpts removed (re-run the command above and `parse_event.py eventNN.dat` to reproduce).
 
-### Event 04 (wait 2, fx)
-Log tail:
-```
-[599489] 0233 op 2c sub 0 args 2 3 0
-[599489] 2b69 op 1c sub 0 args 1 15 21
-[599489] 2b6e op 1f sub 0 args 1 2 0
-[599489] 2b72 op 02 sub 0 args 8 0 0
-[599489] 2b75 op 09 sub 0 args 0 0 0
-event 4: time limit at pc=1037 wait=2
-```
-The block 2b6e-2bd3 repeats in the final 60 s, and the run waits on a fx that never completes. Script context near 0x2b75 (dec 11125):
-```
-11127  18 HOURGLASS   0
-11130  04 FACE_TOP    0
-11133  05 FACE_BOTTOM 0
-11136  01 WAIT        500
-11143  05 FACE_BOTTOM 3 "d"
-11148  10 WAVE        "stage04\\27"
-11161  06 SAY         "[S32]爸爸！？[S16]」"
-11184  01 WAIT        500
-```
-
-### Event 09 (wait 2, fx)
-Log tail:
-```
-[599618] 2bbe op 04 sub 0 args 0 0 0
-[599618] 2bc1 op 19 sub 0 args 1 0 0 walk
-[599618] 2bce op 03 sub 0 args 8 0 0
-[599618] 2bd1 op 09 sub 0 args 0 0 0
-event 9: time limit at pc=1046 wait=2
-```
-The last 60 s repeat the 2bc1-2bd3 block (op 11 at 2bd3 about 12 times). Script context near 0x2bd1 (dec 11217):
-```
-11188  25 COPY_POS    2 4
-11192  05 FACE_BOTTOM 4 "k"
-11197  10 WAVE        "stage09\\guild\\11"
-11216  06 SAY         "艾魯當然是投我一票囉？」"
-11246  18 HOURGLASS   0
-11249  25 COPY_POS    4 2
-11262  10 WAVE        "stage09\\guild\\12"
-```
+- Event 01: the town autoplay re-selected `inn` 71 times; the hub loop never left town (last pc 254, wait 2 fx; script context near 0x0989, HOURGLASS / SAY of stage01 1-021).
+- Event 04: block 0x2b6e-0x2bd3 repeats in the last 60 s, waiting on a fx that never completes (pc 1037, script near 0x2b75, stage04 27 dialogue).
+- Event 09: block 0x2bc1-0x2bd3 repeats (op 11 about 12 times), same fx wait (pc 1046, script near 0x2bd1, stage09 guild 11/12 dialogue).
 
 ## Crashes (non-zero exit, no time limit)
 

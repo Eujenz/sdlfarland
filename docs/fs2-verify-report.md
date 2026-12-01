@@ -4,17 +4,7 @@ Re-run 2026-11-30 after restoring extracted/TGL/FS2/FS.EXE (it had been overwrit
 
 Build: merged tree incl. town autoplay, AUTOSAVE battle entry (cleared at PLAYER_PHASE), party preload, state 9, generic id 8, town save/menu. Per event: `farland.exe <copy> --fs2 --event N --autoplay --autobattle --max-ms 900000`, timeout 950 s, 4 in parallel.
 
-| N | won | lost | N | won | lost |
-|---|---|---|---|---|---|
-| 0 | 1 | 0 | 9 | 2 | 0 |
-| 1 | 1 | 0 | 10 | 2 | 0 |
-| 2 | 2 | 0 | 11 | 1 | 0 |
-| 3 | 2 | 1 | 12 | 2 | 0 |
-| 4 | 2 | 0 | 13 | 2 | 0 |
-| 5 | 3 | 0 | 14 | 3 | 0 |
-| 6 | 1 | 0 | 15 | 4 | 0 |
-| 7 | 2 | 0 | 16 | 1 | 0 |
-| 8 | 2 | 0 | 17 | 1 | 0 |
+Per start event, won/lost: 0: 1/0, 1: 1/0, 2: 2/0, 3: 2/1, 4: 2/0, 5: 3/0, 6: 1/0, 7: 2/0, 8: 2/0, 9: 2/0, 10: 2/0, 11: 1/0, 12: 2/0, 13: 2/0, 14: 3/0, 15: 4/0, 16: 1/0, 17: 1/0.
 
 Total 34 won, 1 lost. No crashes (all rc=0). Most runs end at the 15-minute limit (FS2 episodes are longer).
 
@@ -24,17 +14,7 @@ The one loss is event 3's second battle: unit 2 fights alone while units 1 and 3
 
 `--turbo --max-ms 3600000` (fixed 16 ms steps, validated against the real-time runs above: same battles, turns and saves), 8 in parallel, about 18 min wall time for all 18 start events. Each run chains on into later episodes.
 
-| start | won | lost | start | won | lost |
-|---|---|---|---|---|---|
-| 0 | 8 | 1 | 9 | 15 | 0 |
-| 1 | 9 | 1 | 10 | 14 | 0 |
-| 2 | 10 | 1 | 11 | 14 | 0 |
-| 3 | 10 | 1 | 12 | 13 | 0 |
-| 4 | 10 | 0 | 13 | 11 | 0 |
-| 5 | 9 | 0 | 14 | 8 | 1 |
-| 6 | 8 | 0 | 15 | 9 | 0 |
-| 7 | 11 | 0 | 16 | 0 | 1 |
-| 8 | 16 | 0 | 17 | 1 | 0 |
+Per start event, won/lost: 0: 8/1, 1: 9/1, 2: 10/1, 3: 10/1, 4: 10/0, 5: 9/0, 6: 8/0, 7: 11/0, 8: 16/0, 9: 15/0, 10: 14/0, 11: 14/0, 12: 13/0, 13: 11/0, 14: 8/1, 15: 9/0, 16: 0/1, 17: 1/0.
 
 No crashes, no game over. Losses: starts 0-3 all hit the event 3 solo battle (known, harness weakness). Starts 14 and 16 hit the event 16 story battle, which cannot be won in the port: after 60 turns the only enemies left are three race-66 units at (0,0) (one state 0 with 1 hp, two in state 9) - under investigation.
 
@@ -42,17 +22,7 @@ No crashes, no game over. Losses: starts 0-3 all hit the event 3 solo battle (kn
 
 Event 16 was not a victory-check bug: SYS 46 revived the wrong unit (the first generic unit instead of the hook target 0x4810a4), which brought back a hidden unit at (0,0). Fixed; bosses that only one unit may finish (EV16 beat25, EV14 beat22: unit 2) are handled by the harness.
 
-| start | won | lost | start | won | lost |
-|---|---|---|---|---|---|
-| 0 | 8 | 1 | 9 | 15 | 0 |
-| 1 | 9 | 1 | 10 | 14 | 0 |
-| 2 | 10 | 1 | 11 | 14 | 0 |
-| 3 | 10 | 1 | 12 | 13 | 0 |
-| 4 | 10 | 0 | 13 | 12 | 0 |
-| 5 | 9 | 0 | 14 | 9 | 0 |
-| 6 | 8 | 0 | 15 | 9 | 0 |
-| 7 | 11 | 0 | 16 | 2 | 0 |
-| 8 | 14 | 0 | 17 | 1 | 0 |
+Per start event, won/lost: 0: 8/1, 1: 9/1, 2: 10/1, 3: 10/1, 4: 10/0, 5: 9/0, 6: 8/0, 7: 11/0, 8: 14/0, 9: 15/0, 10: 14/0, 11: 14/0, 12: 13/0, 13: 12/0, 14: 9/0, 15: 9/0, 16: 2/0, 17: 1/0.
 
 No crashes, no stalemates, no game over; 188 won. The only losses are the event 3 solo battle (known).
 
