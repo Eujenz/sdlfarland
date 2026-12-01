@@ -50,7 +50,11 @@ typedef struct {
     char name[48]; /* Big5 */
 } Hot;
 
-enum { M_NONE, M_TOWN, M_MSG, M_CONFIRM, M_TITLE };
+enum { M_NONE, M_TOWN, M_MSG, M_CONFIRM, M_TITLE, M_EXP };
+
+static void exp_begin(Game *g, int pool);
+static int exp_event(Game *g, const SDL_Event *e);
+static void exp_after_modal(Game *g, int was); /* SYS 9 reward chain (gold message -> EXP split dialog -> level-up messages) */
 
 static struct {
     int mode;
@@ -170,9 +174,11 @@ static void modal(Game *g, int mode, Uint32 now)
 
 static void modal_close(Game *g)
 {
+    int was = S.mode;
     S.mode = M_NONE;
     if (g->wait == WAIT_UI)
         g->wait = WAIT_NONE;
+    exp_after_modal(g, was);
 }
 
 static void show_message(Game *g, Uint32 now, const char *fmt_bytes, int arg)
@@ -318,10 +324,14 @@ void fs2_sys(Game *g, const Inst *in, Uint32 now)
     if (SDL_getenv("FS2_TRACE_SYS")) /* test aid: when each SYS runs (ms), to pick screenshot indices */
         fprintf(stderr, "SYS %d t=%u\n", in->sub, (unsigned)now);
     switch (in->sub) {
-    case 1: /* free every script-spawned sprite (precedes CLEAR_SCENE nearly everywhere) */
-        for (int k = 0; g->have_field && k < f->stage.nunits; k++)
-            if (f->stage.units[k].used && !f->stage.units[k].is_char)
-                f->stage.units[k].used = 0;
+    case 1: /* 0x41329b: free every record of slots >= 10 whose mode word (+0x12) is 1: the script sprites and the
+             * stage's mode-1 guests / NPCs (the first battle's guest, unit 11 race 62, is gone at the next hub: V1 FS2 C5);
+             * precedes CLEAR_SCENE nearly everywhere */
+        for (int k = 0; g->have_field && k < f->stage.nunits; k++) {
+            Unit *u = &f->stage.units[k];
+            if (u->used && (!u->is_char || (k >= PARTY_SLOTS && u->mode == 1)))
+                u->used = 0;
+        }
         break;
     case 2: { /* U I: LARGE.M ground shadow of a script-spawned sprite (0x4132d7) */
         Unit *u = unit_of(g, a[0]);
@@ -378,15 +388,16 @@ void fs2_sys(Game *g, const Inst *in, Uint32 now)
         modal(g, M_CONFIRM, now);
         break;
     }
-    case 9: { /* I gold, I exp: reward + exp for the whole party (dialog 162) */
+    case 9: { /* I gold, I exp (0x413597): gold, message, then the EXP split dialog 162 for the party (V1 FS2 C4) */
         g->gold += a[0];
-        play_sfx("find");
-        for (int k = 0; k < PARTY_SLOTS && g->have_field; k++) {
-            Unit *u = &f->stage.units[k];
-            if (u->used && a[1] > 0)
-                unit_gain_exp(u, a[1]);
+        if (a[0]) {
+            play_sfx("find");
+            exp_begin(g, a[1]);
+            show_message(g, now, exe_fmt(0x45e52c, "d", UI_GOLD_FMT), a[0]);
+        } else {
+            exp_begin(g, a[1]);
+            exp_after_modal(g, M_MSG); /* straight to the dialog */
         }
-        show_message(g, now, exe_fmt(0x45e52c, "d", UI_GOLD_FMT), a[0]);
         break;
     }
     case 10: /* I: time of day 1 day / 2 night / 3 dark; 0 = leave as is (0x43cec0) */
@@ -961,6 +972,8 @@ int fs2_town_event(Game *g, const SDL_Event *e)
             return 1;
         }
         return 0;
+    case M_EXP:
+        return exp_event(g, e);
     case M_MSG:
     case M_TITLE:
         if (e->type == SDL_MOUSEBUTTONDOWN || e->type == SDL_KEYDOWN) {
@@ -1099,6 +1112,10 @@ void fs2_town_update(Game *g, Uint32 now)
         if (g->fast || now - S.t0 > (g->autoplay ? 1500u : 2500u))
             modal_close(g);
         break;
+    case M_EXP: /* autoplay: Enter on the dialog's default (the balanced split) */
+        if (g->fast || (g->autoplay && now - S.t0 > 600))
+            modal_close(g);
+        break;
     case M_CONFIRM:
         if (g->fast || (g->autoplay && now - S.t0 > 600)) {
             g->flag_eq = 1; /* test-only: answer yes */
@@ -1132,6 +1149,295 @@ static void draw_text_centered(SDL_Surface *dst, int cx, int y, const char *s, i
         w = text_measure((const uint8_t *)s, (int)strlen(s), &st, NULL);
     }
     text_draw(dst, cx - w / 2, y, (const uint8_t *)s, (int)strlen(s), &st);
+}
+
+
+static void draw_text_left(SDL_Surface *dst, int x, int y, const char *s, int size, uint32_t col)
+{
+    TextStyle st = text_style_default();
+    st.size = size;
+    st.color = col;
+    st.effect = TEXT_SHADOW;
+    st.effect_color = 0x101010u;
+    text_draw(dst, x, y, (const uint8_t *)s, (int)strlen(s), &st);
+}
+
+/* ------------------------------------------------------------------------ */
+/* SYS 9 reward EXP split (dialog 162 "fen-pei jing-yan-zhi", proc 0x414e4a, caller 0x413597)           */
+/* ------------------------------------------------------------------------ */
+
+#define EXP_ROWS 7
+#define EXP_STR_TITLE "\xa4\xc0\xb0t\xb8g\xc5\xe7\xad\xc8"
+#define EXP_STR_BALANCE "\xa7\xa1\xbf\xc5\xa4\xc0\xb0t(B)"
+#define EXP_STR_EQUAL "\xa4\xbd\xa5\xad\xa4\xc0\xb0t(E)"
+#define EXP_STR_OK "\xa8M\xa9w"
+#define EXP_STR_POOL "\xb8g\xc5\xe7\xad\xc8    %d"
+#define EXP_LV_FMT "%s\xb5\xa5\xaf\xc5\xb4\xa3\xaa@\xa8\xec%d"
+
+static struct {
+    int pending; /* SYS 9 in progress: the dialog comes after the gold message */
+    int pool;    /* 0x4662c0: EXP to hand out */
+    int n;       /* 0x4662b4: party records (leading used slots, at most 7 rows) */
+    int unit[EXP_ROWS];
+    int exp0[EXP_ROWS];
+    int alloc[EXP_ROWS]; /* 0x465dc0 */
+    int scale;           /* 0x465db8: bar scale = max(exp + pool) */
+    int drag;            /* 0x465e88: row whose bar is dragged, -1 */
+    int nmsg;            /* level-up messages after the dialog */
+    int msgpos;
+    char msg[EXP_ROWS * 4][96];
+} X;
+
+/* dialog units -> pixels: font 9 pt PMingLiU = 8 x 16 base units, so 1 DLU = 2 px; the box is 246 x 195 DLU, centred */
+#define EXP_DLU 2
+#define EXP_W (246 * EXP_DLU)
+#define EXP_H (195 * EXP_DLU)
+static SDL_Rect exp_box(void)
+{
+    return (SDL_Rect){(SCREEN_W - EXP_W) / 2, (SCREEN_H - EXP_H) / 2, EXP_W, EXP_H};
+}
+static SDL_Rect exp_bar(int i)
+{
+    SDL_Rect b = exp_box();
+    return (SDL_Rect){b.x + 32 * EXP_DLU, b.y + (18 + 24 * i) * EXP_DLU, 168 * EXP_DLU, 9 * EXP_DLU};
+}
+static SDL_Rect exp_btn(int k) /* 0 balance, 1 equal, 2 ok */
+{
+    SDL_Rect b = exp_box();
+    return (SDL_Rect){b.x + (60 + 60 * k) * EXP_DLU, b.y + 176 * EXP_DLU, 56 * EXP_DLU, 16 * EXP_DLU};
+}
+
+/* balance (0x41593c): pull the lowest-EXP members up to the next one (as far as the pool lasts), then spread the rest */
+static void exp_balance(void)
+{
+    int n = X.n, rem = X.pool, ord[EXP_ROWS];
+    for (int i = 0; i < n; i++) {
+        ord[i] = i;
+        X.alloc[i] = 0;
+    }
+    for (int i = 0; i < n - 1; i++)
+        for (int j = i + 1; j < n; j++)
+            if (X.exp0[ord[i]] > X.exp0[ord[j]]) {
+                int t = ord[i];
+                ord[i] = ord[j];
+                ord[j] = t;
+            }
+    for (int k = 1; k < n && rem > 0; k++) {
+        int share = rem / k, diff = X.exp0[ord[k]] - X.exp0[ord[k - 1]];
+        int give = share < diff ? share : diff;
+        for (int j = 0; j < k; j++) {
+            X.alloc[ord[j]] += give;
+            rem -= give;
+        }
+        if (rem < k)
+            for (int j = 0; j <= k && rem > 0; j++) {
+                X.alloc[ord[j]]++;
+                rem--;
+            }
+    }
+    if (rem > 0 && n > 0) {
+        int per = rem / n;
+        for (int i = 0; i < n; i++) {
+            X.alloc[ord[i]] += per;
+            rem -= per;
+        }
+        for (int i = 0; i < n && rem > 0; i++) {
+            X.alloc[ord[i]]++;
+            rem--;
+        }
+    }
+}
+
+/* equal (0x415c10): the same amount for everybody, the remainder one point each from the first row on */
+static void exp_equal(void)
+{
+    int n = X.n, rem = X.pool;
+    for (int i = 0; i < n; i++) {
+        X.alloc[i] = X.pool / n;
+        rem -= X.alloc[i];
+    }
+    for (int i = 0; i < n && rem > 0; i++) {
+        X.alloc[i]++;
+        rem--;
+    }
+}
+
+/* drag a bar (0x41544d): the row's EXP + allocation follows the pointer; the other rows give / take one point at a time */
+static void exp_drag_to(int row, int mx)
+{
+    SDL_Rect r = exp_bar(row);
+    int x = mx - r.x;
+    if (x > r.w)
+        x = r.w;
+    if (x < 0)
+        x = 0;
+    int target = X.scale * x / r.w;
+    if (target > X.exp0[row] + X.pool)
+        target = X.exp0[row] + X.pool;
+    if (target < X.exp0[row])
+        target = X.exp0[row];
+    int want = target - X.exp0[row], j = 0, guard = 100000;
+    while (X.alloc[row] != want && X.n > 1 && guard-- > 0) {
+        if (j != row) {
+            if (X.alloc[row] < want && X.alloc[j] > 0) {
+                X.alloc[j]--;
+                X.alloc[row]++;
+            } else if (X.alloc[row] > want) {
+                X.alloc[j]++;
+                X.alloc[row]--;
+            }
+        }
+        j = (j + 1) % X.n;
+    }
+}
+
+static void exp_open(Game *g, Uint32 now)
+{
+    X.n = 0;
+    X.scale = 0;
+    X.drag = -1;
+    for (int k = 0; k < PARTY_SLOTS && k < EXP_ROWS && g->have_field; k++) {
+        Unit *u = &g->field.stage.units[k];
+        if (!u->used || !u->id)
+            break; /* 0x414ef7: rows end at the first empty record */
+        X.unit[X.n] = k;
+        X.exp0[X.n] = u->exp;
+        X.n++;
+    }
+    for (int i = 0; i < X.n; i++)
+        if (X.exp0[i] + X.pool > X.scale)
+            X.scale = X.exp0[i] + X.pool;
+    if (X.scale < 1)
+        X.scale = 1;
+    if (X.n == 0) /* nobody to pay */
+        return;
+    exp_balance(); /* 0x4150b1 presses balance (0x455) right after the dialog opens: Enter alone takes the balanced split */
+    modal(g, M_EXP, now);
+}
+
+/* OK (0x4158e2): add the allocations, then every record whose EXP reaches level * 100 levels up (0x4136b8..) */
+static void exp_commit(Game *g)
+{
+    X.nmsg = X.msgpos = 0;
+    int lvup = 0;
+    for (int i = 0; i < X.n; i++) {
+        Unit *u = &g->field.stage.units[X.unit[i]];
+        int lv0 = u->level;
+        int gained = unit_gain_exp(u, X.alloc[i]);
+        if (SDL_getenv("FARLAND_DEBUG"))
+            fprintf(stderr, "[fs2] exp split: unit %d exp %d +%d level %d -> %d (pool %d)\n", u->id, X.exp0[i], X.alloc[i],
+                    lv0, u->level, X.pool);
+        if (gained > 0) {
+            lvup = 1;
+            if (X.nmsg < (int)(sizeof(X.msg) / sizeof(X.msg[0]))) {
+                const char *nm = u->name[0] ? u->name : race_name(u->race);
+                snprintf(X.msg[X.nmsg++], sizeof(X.msg[0]), exe_fmt(0x45e548, "sd", EXP_LV_FMT), nm, lv0 + gained);
+            }
+        }
+    }
+    if (lvup)
+        play_sfx("levelup");
+}
+
+static void exp_begin(Game *g, int pool)
+{
+    (void)g;
+    X.pending = 1;
+    X.pool = pool > 0 ? pool : 0;
+    X.nmsg = X.msgpos = 0;
+}
+
+/* called whenever a modal closes: runs the next step of the SYS 9 chain */
+static void exp_after_modal(Game *g, int was)
+{
+    Uint32 now = SDL_GetTicks();
+    if (X.pending && was == M_MSG) { /* gold message done -> the split dialog */
+        X.pending = 0;
+        exp_open(g, now);
+    } else if (was == M_EXP) { /* dialog done -> level-up messages, one box each */
+        exp_commit(g);
+        was = M_MSG;
+    }
+    if (was == M_MSG && X.msgpos < X.nmsg && S.mode == M_NONE) {
+        snprintf(S.msg, sizeof(S.msg), "%s", X.msg[X.msgpos++]);
+        modal(g, M_MSG, now);
+    }
+}
+
+static int exp_event(Game *g, const SDL_Event *e)
+{
+    if (e->type == SDL_KEYDOWN) {
+        SDL_Keycode k = e->key.keysym.sym;
+        if (k == SDLK_b)
+            exp_balance();
+        else if (k == SDLK_e)
+            exp_equal();
+        else if (k == SDLK_RETURN || k == SDLK_KP_ENTER || k == SDLK_SPACE)
+            modal_close(g);
+    } else if (e->type == SDL_MOUSEBUTTONDOWN && e->button.button == SDL_BUTTON_LEFT) {
+        SDL_Point p = {e->button.x, e->button.y};
+        for (int k = 0; k < 3; k++) {
+            SDL_Rect r = exp_btn(k);
+            if (SDL_PointInRect(&p, &r)) {
+                if (k == 0)
+                    exp_balance();
+                else if (k == 1)
+                    exp_equal();
+                else
+                    modal_close(g);
+                return 1;
+            }
+        }
+        for (int i = 0; i < X.n; i++) {
+            SDL_Rect r = exp_bar(i);
+            if (SDL_PointInRect(&p, &r)) {
+                X.drag = i;
+                exp_drag_to(i, p.x);
+                break;
+            }
+        }
+    } else if (e->type == SDL_MOUSEMOTION && X.drag >= 0 && (e->motion.state & SDL_BUTTON_LMASK)) {
+        exp_drag_to(X.drag, e->motion.x);
+    } else if (e->type == SDL_MOUSEBUTTONUP) {
+        X.drag = -1;
+    }
+    return 1;
+}
+
+static void draw_exp(Game *g, SDL_Surface *dst)
+{
+    SDL_Rect b = exp_box();
+    SDL_FillRect(dst, &b, 0xFFE8E8F0u);
+    SDL_Rect in = {b.x + 2, b.y + 2, b.w - 4, b.h - 4};
+    SDL_FillRect(dst, &in, 0xFF202C78u);
+    for (int i = 0; i < X.n; i++) {
+        Unit *u = &g->field.stage.units[X.unit[i]];
+        SDL_Rect r = exp_bar(i);
+        const char *nm = u->name[0] ? u->name : race_name(u->race);
+        draw_text_left(dst, r.x, r.y - 20, nm, 14, 0xFCFCFC);
+        SDL_FillRect(dst, &r, 0xFF101028u);
+        int w0 = r.w * X.exp0[i] / X.scale, w1 = r.w * (X.exp0[i] + X.alloc[i]) / X.scale;
+        SDL_Rect a = {r.x, r.y, w0, r.h}, c = {r.x + w0, r.y, w1 - w0, r.h};
+        SDL_FillRect(dst, &a, 0xFF4A74D0u);
+        SDL_FillRect(dst, &c, 0xFFFCC830u);
+        char t[32];
+        if (X.alloc[i] > 0)
+            snprintf(t, sizeof(t), "%5d(+%d)", X.exp0[i] + X.alloc[i], X.alloc[i]);
+        else
+            snprintf(t, sizeof(t), "%5d", X.exp0[i]);
+        draw_text_left(dst, b.x + 204 * EXP_DLU, r.y - 2, t, 14, 0xFCFCFC);
+    }
+    char pool[48];
+    snprintf(pool, sizeof(pool), EXP_STR_POOL, X.pool);
+    draw_text_left(dst, b.x + 4 * EXP_DLU, b.y + 180 * EXP_DLU, pool, 14, 0xFCFCFC);
+    static const char *const lab[3] = {EXP_STR_BALANCE, EXP_STR_EQUAL, EXP_STR_OK};
+    for (int k = 0; k < 3; k++) {
+        SDL_Rect r = exp_btn(k);
+        SDL_FillRect(dst, &r, 0xFFE8E8F0u);
+        SDL_Rect q = {r.x + 1, r.y + 1, r.w - 2, r.h - 2};
+        SDL_FillRect(dst, &q, 0xFF4A5090u);
+        draw_text_centered(dst, r.x + r.w / 2, r.y + 8, lab[k], 14, 0xFCFCFC);
+    }
 }
 
 static void draw_town(SDL_Surface *dst)
@@ -1640,6 +1946,9 @@ void fs2_town_draw(Game *g, SDL_Surface *dst, Uint32 now)
         draw_text_centered(dst, SCREEN_W / 2, r.y + 18, S.msg, 16, 0xFCFCFC);
         break;
     }
+    case M_EXP:
+        draw_exp(g, dst);
+        break;
     case M_TITLE: {
         char l1[64], l2[96];
         snprintf(l1, sizeof(l1), "\xb2\xc4%d\xb8\xdc%s", g->vars[0], g->vars[0] == 17 ? "(Judgement Day)" : "");
