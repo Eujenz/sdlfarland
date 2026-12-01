@@ -56,3 +56,7 @@
 - Sonnet：從 FS.EXE 逐段還原邏輯並實作；每個任務在獨立 worktree，完成後由 Opus 合併。
 - Haiku：資料彙整、簡單驗證。
 - 安全規則：分析一律讀 `gamedata/` 的原版檔；`extracted/`、`gamedata/` 不可寫；測試只在複本上跑且都有時限。
+
+## 2026-12-02 pass
+
+FS2 enemy-phase camera (end target, battle start, follow), FIELD_UI reload, FS2 ending scene (STAFF_ROLL 32, 200 s), FS1 scene fade-out, save list and shop as Win95 dialogs: `docs/verify/v1-fs2.md` section 8, `v6-v11.md` "Fourth pass". Open: FS2 STAFF_ROLL 23..31 / 33 pictures, FS2 save / shop dialogs not captured, FS2 spells with a target (`v3-v5-battle.md` 9).

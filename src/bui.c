@@ -254,6 +254,11 @@ void w95_bevel(SDL_Surface *d, SDL_Rect r, int sunken)
 
 void w95_window(SDL_Surface *d, SDL_Rect o, const char *title)
 {
+    w95_window_cap(d, o, title, 11, 1);
+}
+
+void w95_window_cap(SDL_Surface *d, SDL_Rect o, const char *title, int size, int bold)
+{
     uilog_rect(0, o.x, o.y, o.w, o.h);
     fillr(d, o.x, o.y, o.w, o.h, C_FACE);
     fillr(d, o.x, o.y, o.w - 1, 1, C_LIGHT);
@@ -267,12 +272,13 @@ void w95_window(SDL_Surface *d, SDL_Rect o, const char *title)
     fillr(d, o.x + 3, o.y + 3, o.w - 6, 18, C_NAVY);
     { /* the caption font is the 11 px bold bitmap face (synthetic bold = the glyph drawn twice, 1 px apart) */
         TextStyle st = text_style_default();
-        st.size = 11;
+        st.size = size;
         st.ui = 1;
         st.color = C_WHITE;
         st.effect = TEXT_PLAIN;
         text_draw(d, o.x + 5, o.y + 6, (const uint8_t *)title, (int)strlen(title), &st);
-        text_draw(d, o.x + 6, o.y + 6, (const uint8_t *)title, (int)strlen(title), &st);
+        if (bold)
+            text_draw(d, o.x + 6, o.y + 6, (const uint8_t *)title, (int)strlen(title), &st);
     }
 }
 

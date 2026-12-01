@@ -170,7 +170,7 @@ static void layout_rich(Credits *c, const uint8_t *b, int n)
     }
     c->total_h = y;
     c->dist = y + SCREEN_H;
-    c->dur = 144000; /* FS2.EXE 0x4553a5 */
+    c->dur = 145000; /* FS2.EXE 0x4553a5 pushes 0x23668 */
 }
 
 Credits *credits_load(const char *relpath)
