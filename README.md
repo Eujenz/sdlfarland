@@ -111,6 +111,7 @@ python tools/regress.py --verify-nodraw [--vfull] --events fs1:1,fs2:0   # 同�
 
 每個起始事件一個 `farland.exe` 行程：`--turbo --nodraw --ro-data --autoplay --autobattle`，直接讀 `extracted/TGL/FS|FS2`（唯讀，不再每次複製 195/292 MB），用滿所有 CPU 核心（`--jobs N` 可改）。
 輸出勝／敗／僵局／當機表（每場戰鬥的 W/L＋回合數）、並與 `out/regress/last.json` 上一次的同一層級結果比對（上一份留在 `prev.json`）；跑前跑後會對資料目錄做 size+mtime 指紋比對，有任何變動即失敗。
+實測（16 核，2026-12-02）：舊流程（O0、繪圖、每次複製資料、5 並行）全部 68 個起始事件 3983 秒（66 分）；`--full` 18.6 秒（約 210 倍）、`--smoke` 5.2 秒（約 770 倍）。兩者 68 個事件的勝敗序列與每場回合數逐一相同。
 `--legacy-copy --exe <舊建置>` 重現舊流程（每次完整複製資料、有繪圖）用來量基準。建議用 Release 建置（`-DCMAKE_BUILD_TYPE=Release`）；O0 與 O2 輸出逐位元相同，nodraw 下 O0 只慢約 25%。
 
 `--nodraw` 的等價性：繪圖階段只留下會改變狀態的部分——`palfx_tick`、`field_draw` 裡的天氣/高亮相位更新（雷閃會設調色盤）、劇情動畫由 `game_update` 推進；其餘（`map_draw`、sprite、UI、`present`）全部略過。`--verify-nodraw` 比對的是每一幀的 trace（單位、座標、調色盤序號/雜湊、血量、對話…），不是只比勝敗。
