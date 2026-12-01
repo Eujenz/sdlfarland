@@ -878,10 +878,17 @@ static void run(Game *g, Uint32 now)
                             continue;
                         int v = u->id != generic_id() && u->id < 30 && !script_plain_race(u->race);
                         unit_set_variant(f, u, v ? 'V' : 'A', now);
+                        u->hidden = unit_absent(u); /* loaded records: state 9 / 10 have no visible sprite */
                     }
                 }
+                if (g->game == 2)
+                    f->scroll_x = f->scroll_y = 0; /* FS2 0x41bbee */
             } else {
                 field_load_map(f, a[0]);
+                if (g->game == 2) /* the FS2 map loader (0x41b97b, 0x41bbee) sets the scroll to 0,0; scenes that want another
+                                   * view say so with SCROLL_TILE / SCROLL_UNIT / CAM_PAN (V1 FS2 C2: events 3, 4, 5, 9 kept the
+                                   * previous scene's view) */
+                    f->scroll_x = f->scroll_y = 0;
             }
             break;
         case OP_LOAD_UNITS:
@@ -1353,7 +1360,7 @@ int game_load(Game *g, int slot)
     /* slots 30/31 and saves made during the player phase resume the battle
      * after the Restart script (FS.EXE: LoadGame returns to the field UI) */
     g->resume_battle = !hub;
-    g->resume_turn = s.turn;
+    g->resume_turn = hub ? 0 : s.turn; /* a hub save carries the previous battle's turn; a new battle starts at 0 (V1 FS2 C3) */
     /* units: restored into the table; sprites are rebuilt by the scene the
      * Restart script loads (LOAD_MAP / CLEAR_SCENE refresh them) */
     if (!g->have_field) {

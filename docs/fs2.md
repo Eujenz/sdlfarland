@@ -28,7 +28,7 @@ byte except event98** with 0 boundary mismatches (`tools/re` style check; 1535 S
 
 | n | args | handler | behaviour | uses |
 |---|---|---|---|---|
-| 1 | - | 41329b | free every unit of kind 1 (script sprites); precedes `CLEAR_SCENE` | 71 |
+| 1 | - | 41329b | free every record of slots >= 10 whose mode word (+0x12) is 1: script sprites and the stage's mode-1 guests / NPCs (the first battle's guest, unit 11 race 62, is gone at the next hub; port fixed in the V1 FS2 pass); precedes `CLEAR_SCENE` | 71 |
 | 2 | U I | 4132d7 | create/show a "LARGE.M" effect sprite on the unit (I=0 hides) | 60 |
 | 3 | U I | 41339c | set unit flag +0x5c/+0x60 := I, redraw | 4 |
 | 4 | I I | 4133e7 | **town location enable: `[0x45fd40 + 4*a] := b`** | 197 |
@@ -36,10 +36,10 @@ byte except event98** with 0 boundary mismatches (`tools/re` style check; 1535 S
 | 6 | I | 4134f8 | **episode number 0x46f184 := Flag[I]** | 18 |
 | 7 | I | 413518 | **0x44602e(0x20, 0xb0, 60, speed I, flag I)**: shared-palette entries 0x20..0xd0 (map, objects, party characters, faces) to 60 % of the master | 41 |
 | 8 | S | 41354b | **confirm box** (text, `+` prefix = narrow dialog 163, else 126, both 是/否); **EQ := answer != No** | 8 |
-| 9 | I I | 413597 | **reward**: gold += a, wave `find`, message "獲得%dGold的報酬" (0x45e52c), then dialog 162 adds EXP b to every unit (+0x2c; level-up when exp >= level*100, wave `levelup`) | 11 |
+| 9 | I I | 413597 | **reward**: gold += a, wave `find`, message "獲得%dGold的報酬" (0x45e52c), then the **EXP split dialog 162** (`分配經驗值`, proc 0x414e4a, see below) shares the pool b between the party records; afterwards every record with exp >= level * 100 levels up (wave `levelup`, message "%s等級提升到%d" 0x45e548). Fixed in the V1 FS2 fix pass (was: b to every unit) | 11 |
 | 10 | I | 4136bd | **time of day** 0x43cec0(I): 0 keep, 2 night (0x45fd90), 3 dark (0x45fd98), else day; resets the map animation clock | 32 |
 | 11 | U | 4136d8 | sweat-drop effect sprite on the unit | 45 |
-| 12 | - | 4137e6 | free dead non-party units (ids 8, 0x18, > 0x1e) after a battle | 43 |
+| 12 | - | 4137e6 | free every record of slots 10..49 with id 8, 0x18 or > 0x1e unless it has hp and state 1 (`complete`, the boss `beat` hooks): the story enemies leave the field. Port: `fs2_sys` case 12 (was a no-op) | 43 |
 | 13 | U I | 413854 | **dissolve out**: sprite and its shadow sprite (+0x70 / +0x74) 0x43bc6b(level target 8, step I ms, up); level 0..8 = 4x4 dither masks 0x45fac0 | 15 |
 | 14 | U I | 4138d8 | **dissolve in**: level := 8 (0x43bc13) then 0x43bc6b(target 0, step I ms, down) | 7 |
 | 15 | U I | 41395c | **show/hide the unit's sprites** (I=0 hide); a state-9 unit is revived when shown | 123 |
@@ -281,3 +281,22 @@ loads its own images.
     start (the map load calls 0x408df0 with speed 0, 0x4299f0 / 0x4280fd). Nothing is approximate any more except: the
     sprites of ids >= 4000 / the faces share the character range assumption from the loaders listed above, and the map
     weather is ported (docs/battle.md "Map weather"): the FS2 storm sky + lightning flash of maps 35 36 37 78; FS1 has snow / rain.
+
+## 7. V1 FS2 fix pass: reward EXP split, scroll, state-9 records
+
+* **SYS 9 EXP split dialog** (resource 162 `分配經驗值`, DLGTEMPLATEEX 246 x 195 DLU, caller 0x413597, proc 0x414e4a): the rows are the leading
+  used unit records of the table (at most 7, up to the first record with id 0), each with a bar (`Bar1..7`, exp + allocation against
+  scale = max(exp + pool)), a label `%5d(+%d)` and the pool line `經驗值    %d`; buttons `均衡分配(B)` (0x455), `公平分配(E)` (0x454), `決定`
+  (IDOK) and bars that can be dragged (WM_MOUSEMOVE with the left button: the row takes / gives one point at a time from / to the others).
+  **The dialog presses 均衡分配 itself right after it opens (0x4150b1), so Enter alone takes the balanced split.** 均衡: sort the rows by ascending EXP,
+  then for k = 1.. raise the lowest k rows by min(rest / k, exp[k] - exp[k-1]) (leftover < k goes +1 to the lowest), and when everybody is level
+  share the rest evenly (remainder +1 from the lowest). 公平: pool / n each, remainder +1 from the first row. 決定 adds the allocations; then
+  every record with exp >= level * 100 gains levels (message per record). Port: `fs2.c` `M_EXP` (mouse + keys B / E / Enter, drawn with the port's
+  window style, no portraits); **autoplay / turbo take the default = the balanced split**, which is also what a player who just presses 決定 gets. `--autobattle` (the soak harness, which cannot play tactically) keeps the earlier behaviour on purpose: every record gets the whole pool, so the 60-minute chains
+  keep a party that can win (with the balanced split the event 11 chain stalemates in the event 12 boss fight: weaker party, boss heals, required killer unit 11 never arrives).
+* **LOAD_MAP** (0x41b97b) stores 0 in both scroll words (0x41bbee): scenes that do not say SCROLL_TILE / SCROLL_UNIT / CAM_PAN show the map
+  from 0,0. The port used to keep the previous scene's scroll (V1 FS2 C2: events 3, 4, 5, 9, 17).
+* **State 9** records (an away party member, a reinforcement not revealed yet) get no sprite row loaded in the exe (the traces show `sprite none`,
+  `vis 0`); the port keeps them hidden (`unit_absent`, field.c) until SYS 15 / 18 / 46 / 48 revive them (V1 FS2 C6).
+* Hub saves carry the previous battle's turn counter; the next battle starts at 0 (`game_load`, V1 FS2 C3).
+
