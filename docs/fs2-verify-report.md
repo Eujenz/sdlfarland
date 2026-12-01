@@ -67,3 +67,7 @@ FS2, all 18 start events (60 virtual min): identical to the previous run. FS1, a
 ### Re-run after the APD anim fix, battle weather and FS1 SYS completion (4c4f360), all runs offscreen
 
 FS2, 18 start events (60 virtual min): 175 won; the only losses are still the 4 runs hitting the event 3 solo battle. FS1, 50 events (30 virtual min): 312 won, 0 lost, 0 crashes, 0 stalemates. Win counts are a little lower than before because anim lengths, BGM fades and weather change the timing, so slightly less is played within the time limit; no new loss, stall or crash.
+
+## 2026-12-01 — after battle UI/controls parity (merge of 371a1f8, d3950f0)
+
+FS1, 50 events (30 virtual min, offscreen): 309 won, 0 lost, 0 crashes, 0 stalemates. FS2, start events 1-17 (60 virtual min): 152 won; the only losses are the 3 runs reaching the event 3 solo battle (known). Event 18 does not exist (start 0 was not run this time). The EXP dialog after every rewarded attack (~0.4 s) makes battles slightly longer, so fewer are played within the limit.
