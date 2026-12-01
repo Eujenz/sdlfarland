@@ -126,8 +126,15 @@ class Orig:
                 self.exp0 = {}
             if k in self.exp0:
                 self.uw(k, 0x2c, self.exp0[k])
+                self.m.write(self.a['units'] + 0x7c * k + 0x04, self.base0[k][:2])      # level
+                self.m.write(self.a['units'] + 0x7c * k + 0x24, self.base0[k][2:4])     # max HP
+                self.m.write(self.a['units'] + 0x7c * k + 0x28, self.base0[k][4:6])     # max MP
+                self.m.write(self.a['units'] + 0x7c * k + 0x2e, self.base0[k][6:16])    # STR DEF WIS MGR AGR
             else:
                 self.exp0[k] = exp
+                if not hasattr(self, 'base0'):
+                    self.base0 = {}
+                self.base0[k] = b[4:6] + b[0x24:0x24 + 2] + b[0x28:0x28 + 2] + b[0x2e:0x2e + 10]
             self.uw(k, 0x26, mhp)
             self.uw(k, 0x2a, mmp)
             if st not in (9, 10):
@@ -135,6 +142,27 @@ class Orig:
             self.m.write(self.a['units'] + 0x7c * k + 0x4c, bytes(10))
             self.m.write(self.a['units'] + 0x7c * k + 0x5c, bytes(4))
             self.m.write(self.a['units'] + 0x7c * k + 0x60, bytes(4))
+
+    # --- command injection (state-trace.md 11) -------------------------------------------------------------------
+    HOOK = {1: dict(jt=0x4185ee, dflt=0x41675f, post=0x44b274, cave=0x44ae00, var=0x44af00),
+            2: dict(jt=0x41f84b, dflt=0x41d92d, post=0x45c290, cave=0x45d900, var=0x45da00)}
+
+    def hook_install(self):
+        """patch the wndproc's WM_KEYDOWN jump table so that VK_END (case 6 = ignored keys) runs a stub that does
+        PostMessage(hwnd, WM_COMMAND, [var], 0): the same message the popup menu sends (5000 + spell, 6000 + item)"""
+        h = self.HOOK[self.game]
+        c = h['cave']
+        code = bytes([0xA1]) + struct.pack('<I', h['var']) + bytes([0x6A, 0x00, 0x50, 0x68]) + struct.pack('<I', 0x111)             + bytes([0xFF, 0x75, 0x08, 0xFF, 0x15]) + struct.pack('<I', h['post'])
+        jmp = c + len(code)
+        code += bytes([0xE9]) + struct.pack('<i', h['dflt'] - (jmp + 5))
+        self.m.write(c, code)
+        self.m.write(h['var'], bytes(4))
+        self.m.write(h['jt'], struct.pack('<I', c))
+
+    def post_cmd(self, cmd):
+        h = self.HOOK[self.game]
+        self.m.write(h['var'], struct.pack('<I', cmd))
+        self.d.keys('END')
 
     # --- keys -----------------------------------------------------------------------------------------------
     def keys(self, k):

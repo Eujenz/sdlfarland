@@ -102,6 +102,10 @@ class Driver:
         if t - self.pc_t > 8 and t - self.shop_t > 6:
             self.shop_t = t
             print('stall (unreadable): leave shop at t=%.1f pc=%s' % (t, ls['pc']), file=sys.stderr)
+            if self.shots:
+                self.shot_log.append((ls['ev'], ls['pc'], round(t, 2)))
+                self._press('C+F5 WAIT1200 ESC WAIT300 A+R WAIT600 A+Y')
+                return
             self._press('ESC WAIT300 A+R WAIT600 A+Y')
 
     def __call__(self, s, t):
@@ -134,6 +138,10 @@ class Driver:
         if self.game == 1 and s['mode_raw'] == 4 and 'say' not in s and not s.get('hg') and t - self.pc_t > 8 and t - self.shop_t > 6:
             self.shop_t = t                          # stuck behind a modal shop (op 0x31): 走出商店(R), 是(Y)
             print('stall: leave shop at t=%.1f pc=%s' % (t, s['pc']), file=sys.stderr)
+            if self.shots:                           # capture the modal shop dialog first (ev<N>_pc<P>.png)
+                self.shot_log.append((s['ev'], s['pc'], round(t, 2)))
+                self._press('C+F5 WAIT1200 ESC WAIT300 A+R WAIT600 A+Y')
+                return True
             self._press('ESC WAIT300 A+R WAIT600 A+Y')
             return True
         if self.shots and s['mode_raw'] == 4 and 'say' in s and s['pc'] == self.say_pc and s['pc'] != self.shot_pc and t - self.say_since >= 0.45:

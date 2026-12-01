@@ -289,8 +289,7 @@ static void star_draw(SDL_Surface *dst)
 void weather_draw_back(SDL_Surface *dst)
 {
     if (W.kind == WX_STAR && W.map == 76) {
-        SDL_FillRect(dst, NULL, SDL_MapRGB(dst->format, 0, 0, 0));
-        star_draw(dst);
+        SDL_FillRect(dst, NULL, SDL_MapRGB(dst->format, 0, 0, 0)); /* 0x4195f4: the frame starts with a clear (map 76: 0x41a319) */
         return;
     }
     if (W.kind != WX_STORM || !W.a.img)
@@ -319,12 +318,17 @@ void weather_draw_back(SDL_Surface *dst)
     }
 }
 
+/* The star pass runs between the parallax background and the tiles / sprites (FS.EXE 0x4195a2 calls 0x419766 with the
+ * draw flag set right after the background blit, 0x41a308 skips the draw for flag 0): stars are behind every unit on
+ * all star maps (live check, FS1 EVENT25 maps 76 / 25: no star pixel over a sprite). */
+void weather_draw_stars(SDL_Surface *dst)
+{
+    if (W.kind == WX_STAR)
+        star_draw(dst);
+}
+
 void weather_draw_front(SDL_Surface *dst)
 {
-    if (W.kind == WX_STAR && W.map != 76) {
-        star_draw(dst);
-        return;
-    }
     if ((W.kind != WX_SNOW && W.kind != WX_RAIN) || !W.a.img || W.off)
         return;
     wimg_regrade(&W.a);

@@ -217,3 +217,24 @@ python tools/origtrace/diff.py o.jsonl p.jsonl [--pal-detail] [--tol-ms 1500]
 loading them, `run_orig.py --until seg:M | chg | win:0` (end turn through F10 + Alt+Y, `RunEvent(ev, "complete")` injection for the
 post-battle story, blind answers for the Win32 boxes the reader cannot see: SYS 8 confirm, shop item list, the reward EXP split box), port hooks
 `FS2_TEST_ENDTURN`, `FS2_TEST_WIN`, `FS2_TEST_STOP_*`, `diff.py --turn-norm`, `v1sum_fs2.py` / `v1table.py` / `v1events.py` for the report tables.
+## 11. Driving the original's spell / item commands without the mouse (V3, 2026-12-01)
+
+The popup menu (right-click on a unit, 0x4186b0) cannot be reached by keys: F8 only selects / ends the turn, the mouse does not reach the
+guest. What the popup does is `PostMessage(hwnd, WM_COMMAND, id, 0)` with id = 5000 + spell id (magic submenu) or 6000 + item id; the
+window proc 0x41622e (FS2 0x41d..) handles it in the default branch of the WM_COMMAND switch (FS1 0x4182ee, FS2 0x41f4xx): `id / 1000 == 5` ->
+`[0x45c7d8]` := id - 5000, UI state `[0x45cfdc]` := 3 (target mode; spell shapes 3 / 4 on the caster cast at once: the "cast here?"
+popup follows, answered with `C`), `== 6` -> UI state 4 (item target). The selected unit is `[0x45cca8]` (set by ENTER on the unit's tile).
+
+**What works: a code hook through guest memory** (`v3lib.py Orig.hook_install / post_cmd`, used by `v3drive.py`):
+* the WM_KEYDOWN switch of the window proc uses a byte table + jump table; keys the game ignores (VK 0x0e..0x24 except ESC, e.g. END 0x23)
+  go to case 6 = `jmp 0x41675f` (return 0). The jump-table entry of case 6 (FS1 `0x4185ee`, FS2 `0x41f84b`) is overwritten with a stub placed in
+  the zero padding after `.text` (FS1 `0x44ae00`, FS2 `0x45b800`; variable at +0x100): `mov eax,[var]; push 0; push eax; push 0x111; push [ebp+8]; call [PostMessageA import]; jmp 0x41675f`
+  (FS1 import `0x44b274`, FS2 `0x45c290`). `post_cmd(id)` writes the id and presses a real `END`.
+* Sequence per step: tile cursor words := actor tile, ENTER (UI 1, unit selected), RNG poke, `post_cmd`, wait for UI 3 / 4 (or the cast popup),
+  cursor := target tile + ENTER, `C`. Everything else is the original's own code. The stub runs data-only writes into code padding that was never
+  executed, so DOSBox's dynamic core has no stale translation.
+* Limits: UI 3 cannot be left with ESC (a failed step leaves the guest in target mode: restart the instance); the cast question and the EXP /
+  level-up sequence run 6 s or more after the last hit, so idle must be stable for 6.5 s before the unit table is read (shorter waits read EXP
+  +0 for the long area spells and make the next step's ENTER arrive during UI 5).
+* Test restore between steps (both sides): HP / MP full, state 0, buffs 0, flags 0, EXP, and now also level and the base stats
+  (`v3lib.Orig.restore`, `seq_update` in battle.c): otherwise an earlier step's level-up changes the next damage.

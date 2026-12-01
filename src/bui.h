@@ -21,8 +21,10 @@ void bui_message(SDL_Surface *dst, const char *text);
 const char *bui_unit_name(const Unit *u);
 /* The unit's front stand pose with its feet at (x, y). */
 void bui_unit_sprite(SDL_Surface *dst, const Unit *u, int x, int y);
-/* Unit information panel (0x436d31): bottom left for the player's side, bottom right otherwise. */
-void bui_unit_panel(SDL_Surface *dst, const Unit *u, Uint32 now);
+/* Unit information panel (0x436d31): the side depends on the screen x of the cursor tile (arg 0): x <= 320 -> bottom
+ * right (frame at 348,376), otherwise bottom left, whatever the unit's team (the original F8 capture: player unit on the
+ * left half has its panel at the right). */
+void bui_unit_panel(SDL_Surface *dst, const Unit *u, Uint32 now, int tile_screen_x);
 /* EXP dialog (0x403d9e): frame 19 x 4 cells at (160, 300), text, 300 px meter; pct_* are the exp percent 0..100 of the
  * level before / after the gain, t in 0..1 the meter progress; lvl > 0 adds the "level raised to" line. */
 void bui_exp_dialog(SDL_Surface *dst, int gain, int pct_from, int pct_to, float t, int lvl);
@@ -62,6 +64,9 @@ void w95_wall(SDL_Surface *dst, SDL_Rect r);
 void w95_wall_sel(SDL_Surface *dst, SDL_Rect r);
 /* piece of the WALL.BMP sheet (colour key applied) */
 void w95_sheet_blit(SDL_Surface *dst, SDL_Rect src, int x, int y);
+/* 16 x 16 item icon from the WALL.BMP sheet: FS.EXE 0x43890c (FS2 0x440660) picks the cell, 0x4395d8 draws it
+ * (cell i at x = 16 * (i % 20), y = 224 + 16 * (i / 20)). */
+void w95_item_icon(SDL_Surface *dst, int item, int fs2, int x, int y);
 /* status bars: kind 0 HP green, 1 HP lost (red), 2 MP, 3 EXP meter fill; 12 rows high */
 void bui_bar(SDL_Surface *dst, int x, int y, int w, int kind);
 int w95_text16(SDL_Surface *dst, int x, int y, uint32_t rgb, const char *s);
