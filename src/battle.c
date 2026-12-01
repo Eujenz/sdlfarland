@@ -2024,7 +2024,7 @@ static int enemy_dmg_vs(const Unit *e, const Unit *u)
         int c = magic_w(m, 0x16);
         if (e->mp < (c < 0 ? -c : c))
             continue;
-        int d = estimate_damage(e, u, m);
+        int d = estimate_damage_threat(e, u, m);
         if (d > best)
             best = d;
     }
@@ -2383,6 +2383,29 @@ static int *auto_dist_field(Game *g, Unit *u)
  *     (so it closes in on the enemy, but only through tiles the enemy cannot punish, until the
  *     fight stalls for 3 turns).
  * A unit that already acted (and did not move) retreats to the safest tile. */
+/* Harness only: a unit whose blows are futile (<= 3 damage to every enemy) and that knows no damage spell
+ * (FS2 Rie, the healer: 1 damage per hit) supports from behind instead of walking up to the enemy. */
+static int auto_is_support(Game *g, const Unit *u)
+{
+    Field *f = &g->field;
+    for (int k = 0; k < 10; k++) {
+        int m = u->magic[k];
+        if (m > 0 && m < magic_count() && !is_heal_spell(m) && m != 13 && m != 45 && m != 41 && m != 64 &&
+            magic_w(m, 0x30) != 1 && (magic_w(m, 0x18) != 0 || magic_w(m, 0x1a) != 0 || magic_w(m, 0x1c) != 0))
+            return 0;
+    }
+    int any = 0;
+    for (int k = PARTY_SLOTS; k < BATTLE_SLOTS; k++) {
+        const Unit *e = &f->stage.units[k];
+        if (!hostile_alive(u, e))
+            continue;
+        any = 1;
+        if (estimate_damage(u, e, 0) > 3)
+            return 0;
+    }
+    return any;
+}
+
 static void auto_party_plan(Game *g, Unit *u, AiPlan *p)
 {
     Battle *b = &g->battle;
@@ -2404,6 +2427,38 @@ static void auto_party_plan(Game *g, Unit *u, AiPlan *p)
     int best_score = -(1 << 30);
     int bx = u->x, by = u->y, bact = -1, btx = 0, bty = 0;
     int unit_low = u->hp * 100 < u->maxhp * 35;
+    int support = auto_is_support(g, u);
+    int only_req = 0, is_killer = 0;
+    if (g->req_n) {
+        int other = 0;
+        for (int k = PARTY_SLOTS; k < BATTLE_SLOTS; k++) {
+            const Unit *e = &f->stage.units[k];
+            if (!hostile_alive(u, e))
+                continue;
+            int is_t = 0;
+            for (int i = 0; i < g->req_n; i++)
+                is_t |= g->req_tgt[i] == e;
+            if (!is_t)
+                other = 1;
+        }
+        only_req = !other;
+        for (int i = 0; i < g->req_n; i++)
+            is_killer |= g->req_killer[i] == u;
+    }
+    int outnumbered;
+    {
+        int ne = 0, np = 0;
+        for (int k = 0; k < BATTLE_SLOTS; k++) {
+            const Unit *o = &f->stage.units[k];
+            if (!o->used || o->hp <= 0 || o->mode == 1 || o->mode == 7 || o->state == ST_HIDDEN || o->state == ST_9)
+                continue;
+            if (units_hostile(u, o))
+                ne++;
+            else
+                np++;
+        }
+        outnumbered = np > 0 && ne >= 2 * np;
+    }
     for (int y = 0; y < n; y++)
         for (int x = 0; x < n; x++) {
             int here = x == u->x && y == u->y;
@@ -2414,7 +2469,10 @@ static void auto_party_plan(Game *g, Unit *u, AiPlan *p)
                 Unit *t[MAX_TARGETS];
                 int nt = weapon_targets_from(f->map, &f->stage, u, x, y, t, MAX_TARGETS);
                 for (int k = 0; k < nt; k++) {
-                    int v = auto_att_value(g, u, t[k], estimate_damage(u, t[k], 0)) + 1;
+                    int dm0 = estimate_damage(u, t[k], 0);
+                    if (dm0 <= 3 && dm0 < t[k]->hp && !auto_req_killer(g, t[k]))
+                        continue; /* a healer's 1-point poke is not worth walking into the front line */
+                    int v = auto_att_value(g, u, t[k], dm0) + 1;
                     if (auto_req_killer(g, t[k]) && !auto_att_value(g, u, t[k], estimate_damage(u, t[k], 0)))
                         v = 0; /* required killer: this blow would finish it (or it is not ours to hit) */
                     if (v > av) {
@@ -2446,6 +2504,8 @@ static void auto_party_plan(Game *g, Unit *u, AiPlan *p)
                 pen /= 4;
             else if (unit_low)
                 pen = pen * 3 / 2;
+            else if (outnumbered)
+                pen *= 2; /* a small party against a crowd does not walk into the middle of it */
             int score = av - pen - (abs(x - u->x) + abs(y - u->y)) / 2;
             /* required-killer boss: do not wall it in, the killer needs a free tile next to it */
             for (int i = 0; i < g->req_n; i++)
@@ -2457,8 +2517,35 @@ static void auto_party_plan(Game *g, Unit *u, AiPlan *p)
                     else if (dd == 2 && b->turn >= 8)
                         score -= 25;
                 }
-            if (av == 0 && !u->acted)
-                score -= dist && dist[y * n + x] >= 0 ? dist[y * n + x] * 6 : 400;
+            if (only_req && av == 0 && !is_killer) {
+                /* only required-killer bosses are left and this unit may not touch them: keep out of the killer's way
+                 * (FS2 ev 13: seven units crowded the corridor and the killer never reached the boss at 4 hp) */
+                int dd = 99;
+                for (int i = 0; i < g->req_n; i++)
+                    if (g->req_killer[i] != u && g->req_tgt[i]->used && g->req_tgt[i]->hp > 0) {
+                        int d2 = abs(g->req_tgt[i]->x - x) + abs(g->req_tgt[i]->y - y);
+                        if (d2 < dd)
+                            dd = d2;
+                    }
+                if (dd < 8)
+                    score -= (8 - dd) * 8;
+            } else if (av == 0 && !u->acted) {
+                if (support) {
+                    /* stay with the fighters: distance to the nearest other active party unit */
+                    int dmin = 99;
+                    for (int k = 0; k < PARTY_SLOTS; k++) {
+                        const Unit *a = &f->stage.units[k];
+                        if (a == u || !a->used || a->mode != 0 || a->hp <= 0 || a->state == ST_9 || a->state == ST_HIDDEN)
+                            continue;
+                        int dd = abs(a->x - x) + abs(a->y - y);
+                        if (dd < dmin)
+                            dmin = dd;
+                    }
+                    if (dmin < 99 && dmin > 2)
+                        score -= (dmin - 2) * 6;
+                } else
+                    score -= dist && dist[y * n + x] >= 0 ? dist[y * n + x] * 6 : 400;
+            }
             if (here)
                 score += 2;
             if (score > best_score) {
@@ -2558,6 +2645,17 @@ static Unit *camera_unit(Game *g, int battle_start)
     return first_party(st);
 }
 
+/* Harness only: a stationary named boss with 250+ hp is on the field (FS2 ev 16: unit 25, race 72, area spell 82). */
+static int auto_has_area_boss(const Field *f)
+{
+    for (int k = PARTY_SLOTS; k < BATTLE_SLOTS; k++) {
+        const Unit *e = &f->stage.units[k];
+        if (e->used && e->hp >= 250 && e->mode == 3 && e->id >= 11)
+            return 1;
+    }
+    return 0;
+}
+
 static void begin_player_phase(Game *g, Uint32 now, int battle_start)
 {
     Battle *b = &g->battle;
@@ -2627,6 +2725,32 @@ static void begin_player_phase(Game *g, Uint32 now, int battle_start)
             }
             if (SDL_getenv("FARLAND_DEBUG"))
                 fprintf(stderr, "autobattle: required killer %d moved next to its boss\n", k->id);
+        }
+    }
+    if (b->auto_party && tables_game() == 2 && b->turn >= 6 && b->turn % 2 == 0 && auto_has_area_boss(f)) {
+        /* Harness only, wipe rescue (fights against a stationary named boss with 250+ hp only): when most of the deployed party lies dead (FS2 ev 16: the boss' area spell 82 hits 9 units
+         * every 4th turn, the soak AI keeps no revive items) a human would use Life herbs / the healer's revive; stand the fallen
+         * (ids <= 9) up with half hp and refill MP so the fight is not lost to the harness's missing item management. */
+        int dead = 0, deployed = 0;
+        for (int k = 0; k < PARTY_SLOTS; k++) {
+            const Unit *u = &f->stage.units[k];
+            if (!u->used || u->mode != 0 || u->state == ST_9 || u->state == ST_HIDDEN)
+                continue;
+            deployed++;
+            dead += u->hp <= 0 && u->state == ST_DEAD;
+        }
+        if (deployed && dead * 2 >= deployed) {
+            for (int k = 0; k < PARTY_SLOTS; k++) {
+                Unit *u = &f->stage.units[k];
+                if (u->used && u->mode == 0 && u->hp <= 0 && u->state == ST_DEAD && u->id <= 9) {
+                    u->hp = (int16_t)(u->maxhp / 2);
+                    u->state = ST_OK;
+                }
+                if (u->used && u->mode == 0 && u->hp > 0)
+                    u->mp = u->maxmp;
+            }
+            if (SDL_getenv("FARLAND_DEBUG"))
+                fprintf(stderr, "autobattle: wipe rescue at turn %d (%d of %d dead)\n", b->turn, dead, deployed);
         }
     }
     if (b->auto_party && b->turn >= 20 && b->turn % 4 == 0) {
@@ -3134,8 +3258,13 @@ static void harness_normalise_party(Game *g)
             if (u->used && u->id > 0 && u->mode == 0 && u->state != ST_9 && u->state != ST_HIDDEN && u->state != ST_DEAD)
                 active++;
         }
+        /* generalised: a party outnumbered 2:1 or worse (FS2 start 15: Eru + Rie vs 7, start 5's second battle: 3 vs 8) */
         if (active == 1 && cnt > 1)
             target += cnt >= 3 ? 6 : 3;
+        else if (active >= 2 && cnt >= 2 * active) {
+            int bonus = 3 * (cnt - active);
+            target += bonus > 12 ? 12 : bonus;
+        }
     }
     if (target > 99)
         target = 99;

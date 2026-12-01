@@ -1,6 +1,7 @@
 /* Battle HUD and Win95 widgets, see bui.h. Geometry measured from the original (screenshots of the owner's game and
  * a live DOSBox capture) and FS.EXE 0x403d9e (EXP dialog), 0x418018 (hint), 0x436d31 (unit panel), 0x417709 (arrows). */
 #include "bui.h"
+#include "trace.h"
 
 #include <ctype.h>
 #include <stdio.h>
@@ -232,6 +233,7 @@ void bui_turn_arrows(SDL_Surface *dst, Field *f, int cx, int cy, int sel)
 /* raised 2-px edge (menus, buttons, windows): outer light / black, inner white / grey */
 void w95_bevel(SDL_Surface *d, SDL_Rect r, int sunken)
 {
+    uilog_rect(sunken ? 2 : 1, r.x, r.y, r.w, r.h);
     uint32_t tl0 = sunken ? C_SHADOW : C_LIGHT, br0 = sunken ? C_WHITE : C_BLACK;
     uint32_t tl1 = sunken ? C_BLACK : C_WHITE, br1 = sunken ? C_LIGHT : C_SHADOW;
     fillr(d, r.x, r.y, r.w - 1, 1, tl0);
@@ -251,6 +253,7 @@ void w95_window(SDL_Surface *d, SDL_Rect o, const char *title)
 
 void w95_window_cap(SDL_Surface *d, SDL_Rect o, const char *title, int size, int bold)
 {
+    uilog_rect(0, o.x, o.y, o.w, o.h);
     fillr(d, o.x, o.y, o.w, o.h, C_FACE);
     fillr(d, o.x, o.y, o.w - 1, 1, C_LIGHT);
     fillr(d, o.x, o.y, 1, o.h - 1, C_LIGHT);
@@ -745,4 +748,46 @@ void w95_dialog_draw(SDL_Surface *dst, const char *title, const char *text, int 
             }
         }
     }
+}
+
+/* ---- test hook (tools/uiflow): the popup's items and hit rectangles as JSON ------------------------------------- */
+static int pd_str(char *o, size_t cap, const char *t)
+{
+    size_t n = 0;
+    for (; *t && n + 8 < cap; t++) {
+        unsigned char c = (unsigned char)*t;
+        if (c == '"' || c == '\\')
+            n += (size_t)snprintf(o + n, cap - n, "\\%c", c);
+        else if (c < 0x20)
+            o[n++] = ' ';
+        else if (c >= 0x80)
+            n += (size_t)snprintf(o + n, cap - n, "\\u%04x", c);
+        else
+            o[n++] = (char)c;
+    }
+    o[n] = 0;
+    return (int)n;
+}
+
+int w95_popup_dump(const W95Popup *p, char *buf, size_t cap)
+{
+    size_t n = 0;
+    n += (size_t)snprintf(buf + n, cap - n, "{\"x\":%d,\"y\":%d,\"open\":%d,\"focus\":%d,\"hot\":[%d,%d,%d,%d],\"lists\":[", p->x, p->y,
+                          p->open, p->focus, p->hot[0], p->hot[1], p->hot[2], p->hot[3]);
+    for (int s = 0; s < 4; s++) {
+        const PList *l = &p->l[s];
+        n += (size_t)snprintf(buf + n, cap - n, "%s{\"n\":%d,\"shown\":%d,\"box\":[%d,%d,%d,%d],\"items\":[", s ? "," : "", l->n,
+                              s == 0 || s == p->open, l->box.x, l->box.y, l->box.w, l->box.h);
+        for (int i = 0; i < l->n && n + 400 < cap; i++) {
+            char t[200], a[100];
+            pd_str(t, sizeof t, l->it[i].text);
+            pd_str(a, sizeof a, l->it[i].accel);
+            n += (size_t)snprintf(buf + n, cap - n, "%s{\"t\":\"%s\",\"a\":\"%s\",\"id\":%d,\"fl\":%d,\"sub\":%d,\"r\":[%d,%d,%d,%d]}",
+                                  i ? "," : "", t, a, l->it[i].id, l->it[i].flags, l->it[i].sub, l->box.x + 3, l->ry[i], l->box.w - 6,
+                                  l->rh[i]);
+        }
+        n += (size_t)snprintf(buf + n, cap - n, "]}");
+    }
+    n += (size_t)snprintf(buf + n, cap - n, "]}");
+    return (int)n;
 }

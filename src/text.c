@@ -1,4 +1,5 @@
 #include "text.h"
+#include "trace.h"
 #include "codepage_tables.h"
 #include <SDL_ttf.h>
 #include <stdlib.h>
@@ -358,6 +359,8 @@ int text_draw(SDL_Surface *dst, int x, int y, const uint8_t *s, int len, const T
         blit_mask(dst, pen, y, get_glyph(st.ui, st.size, 0, cp), st.color);
         pen += glyph_adv(&st, cp);
     }
+    if (g_uilog_on) /* test hook (tools/uiflow): text rectangles of the frame */
+        uilog_text(x, y, pen - x, text_line_height_ui(st.size, st.ui), (const char *)s, len, st.ui);
     return pen - x;
 }
 
