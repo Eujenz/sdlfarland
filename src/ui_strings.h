@@ -135,5 +135,8 @@
 #define UI_D_NOUNIT "\xa8" "S" "\xa6" "\xb3" "\xa5" "i" "\xa6" "\xe6" "\xb0" "\xca" "\xaa" "\xba" "\xa8" "\xa4" "\xa6" "\xe2" /* 沒有可行動的角色 */
 #define UI_D_OBJ_FMT "%" "s" /* %s */
 #define UI_LBL_ELEM "\xc4" "\xdd" "\xa9" "\xca" /* 屬性 */
+#define UI_D_CAST "\xb1" "z" "\xbd" "T" "\xa9" "w" "\xad" "n" "\xa6" "b" "\xb3" "o" "\xb8" "\xcc" "\xac" "I" "\xc5" "]" "\xaa" "k" "\xb6" "\xdc" "\xa1" "H" /* 您確定要在這裡施魔法嗎？ */
+#define UI_LBL_STATE "\xaa" "\xac" "\xba" "A" /* 狀態 */
+#define UI_D_IDENTITY "%" "s" "\xaa" "\xba" "\xa8" "\xad" "\xa5" "\xf7" /* %s的身份 */
 
 #endif

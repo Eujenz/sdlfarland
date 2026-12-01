@@ -36,6 +36,7 @@ add_executable(farland
     src/script.c
     src/game.c
     src/exe.c
+    src/cursors.c
     src/tables.c
     src/rules.c
     src/battle.c

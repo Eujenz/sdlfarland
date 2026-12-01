@@ -63,6 +63,11 @@ typedef struct {
     int mx, my;                      /* last mouse position */
     int pending_action;              /* action being targeted */
     int pending_face;                /* AI move-only step: facing to take after the move */
+    int shift;                       /* a Shift key is down (key events; the live modifier state counts too) */
+    int drag, drag_mx, drag_my;      /* map drag scrolling (FS.EXE 0x4171b6): active, last mouse position */
+    int cast_pop;                    /* the cast confirmation popup (menu 103 "魔法1" / "魔法2") is up */
+    int cast_x, cast_y, cast_face, cast_n; /* chosen target tile, facing before, number of targets */
+    int hint_cells;                  /* fixed hint box width in cells (0 = by text length) */
 
     /* action pipeline */
     struct {
@@ -178,5 +183,10 @@ void battle_draw(struct Game *g, SDL_Surface *dst, Uint32 now);
 void battle_key(struct Game *g, SDL_Keycode key, Uint32 now);
 void battle_mouse(struct Game *g, int x, int y, int button, Uint32 now);
 void battle_motion(struct Game *g, int x, int y);
+void battle_mouse_up(struct Game *g, int x, int y, int button);
+/* Shift key down / up (map drag mode: hand cursor, a click starts the drag). */
+void battle_set_shift(struct Game *g, int down);
+/* The cursor FS.EXE shows now (CUR_* of cursors.h). */
+int battle_cursor(struct Game *g);
 
 #endif

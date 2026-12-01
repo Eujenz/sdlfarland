@@ -141,6 +141,9 @@ ITEMS = [
     ("UI_D_NOUNIT", "沒有可行動的角色"),
     ("UI_D_OBJ_FMT", "%s"),
     ("UI_LBL_ELEM", "屬性"),
+    ("UI_D_CAST", "您確定要在這裡施魔法嗎？"),
+    ("UI_LBL_STATE", "狀態"),
+    ("UI_D_IDENTITY", "%s的身份"),
 ]
 
 

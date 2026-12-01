@@ -29,7 +29,7 @@
 #define SHOP_ROWS 10
 #define MAX_SHOP_ITEMS 64
 
-enum { K_SHOP, K_ROSTER, K_SLOTS, K_LIST };
+enum { K_SHOP, K_ROSTER, K_SLOTS, K_LIST, K_UNIT };
 enum { MT_NONE, MT_WHO, MT_LEAVE, MT_EQ_PACK, MT_EQ_WORN, MT_GIVE };
 enum { TAB_STATS, TAB_EQUIP, TAB_SKILL, TAB_ITEM };
 
@@ -57,6 +57,8 @@ struct UiScreen {
     int kind, done, result;
     Uint32 now, done_at;
     int mx, my;
+    SDL_Rect win; /* K_UNIT: window rect and client origin */
+    int ox, oy;
     char msg[128];
     Uint32 msg_until;
     Menu menu;
@@ -69,6 +71,7 @@ struct UiScreen {
     int tab, uc, row[4], rtop;
     int face_id;
     SDL_Surface *face;
+    Unit *unit; /* K_UNIT: the unit shown */
     /* slots */
     int mode, nslots;
     char desc[SAVE_SLOTS][128];
@@ -265,14 +268,14 @@ static void row_cursor(SDL_Surface *d, SDL_Rect r)
 /* data helpers                                                            */
 /* ---------------------------------------------------------------------- */
 
-static uint8_t *g_comdata[2];
-static size_t g_comsize[2];
-static int g_comtried[2];
+static uint8_t *g_comdata[3];
+static size_t g_comsize[3];
+static int g_comtried[3];
 
 /* ITEMCOM.DAT (kind 0) / MAGICCOM.DAT (1): u32 offset table padded to 0x400. */
 static const char *com_text(int kind, int idx)
 {
-    static const char *names[2] = {"DATA/ITEMCOM.DAT", "DATA/MAGICCOM.DAT"};
+    static const char *names[3] = {"DATA/ITEMCOM.DAT", "DATA/MAGICCOM.DAT", "DATA/RACECOM.DAT"};
     if (!g_comtried[kind]) {
         g_comtried[kind] = 1;
         g_comdata[kind] = res_load(names[kind], &g_comsize[kind]);
@@ -825,6 +828,8 @@ UiScreen *ui_roster_open(Game *g)
 
 static void refresh(UiScreen *s, Game *g)
 {
+    if (s->kind == K_UNIT)
+        return;
     if (s->kind == K_SHOP || s->kind == K_SLOTS || s->kind == K_LIST) {
         if (s->kind == K_SHOP)
             s->np = party_list(g, s->party);
@@ -1351,6 +1356,167 @@ static void roster_draw(UiScreen *s, Game *g, SDL_Surface *d)
 }
 
 /* ---------------------------------------------------------------------- */
+/* unit detail dialog (resources 144 / 145, procedure 0x43c7cf)             */
+/* ---------------------------------------------------------------------- */
+
+/* Dialog units -> pixels: the dialogs use the 11 pt 新細明體 font, one unit is 2 px wide and 1.95 px high (the same
+ * scale as the roster's status page, which is dialog 117 laid out the same way). Client origin = (UD_X, UD_Y). */
+#define DU_X(v) (s->ox + (v) * 2)
+#define DU_Y(v) (s->oy + ((v) * 39 + 10) / 20)
+
+static SDL_Rect du_rect(const UiScreen *s, int x, int y, int w, int h)
+{
+    return mkr(DU_X(x), DU_Y(y), w * 2, (h * 39 + 10) / 20);
+}
+
+UiScreen *ui_unit_open(Game *g, Unit *u)
+{
+    (void)g;
+    UiScreen *s = screen_new(K_UNIT);
+    if (!s)
+        return NULL;
+    s->unit = u;
+    s->tab = !(u->id == generic_id() || u->id >= 30); /* 0: dialog 144 (monster card), 1: dialog 145 (named unit) */
+    int cw = s->tab ? 210 : 131, ch = s->tab ? 130 : 151;
+    int w = cw * 2 + 6, h = (ch * 39 + 10) / 20 + 26; /* frame 3 + caption 20 + frame 3 */
+    s->win = mkr((640 - w) / 2, (480 - h) / 2, w, h); /* DS_CENTER */
+    s->ox = s->win.x + 3;
+    s->oy = s->win.y + 23;
+    return s;
+}
+
+static void etched(SDL_Surface *d, SDL_Rect r)
+{
+    SDL_Rect o = mkr(r.x, r.y, r.w - 1, r.h - 1);
+    SDL_Rect i = mkr(r.x + 1, r.y + 1, r.w - 1, r.h - 1);
+    for (int k = 0; k < 2; k++) {
+        SDL_Rect q = k ? i : o;
+        uint32_t c = k ? 0xFFFFFFu : 0x808080u;
+        fillr_rgb(d, mkr(q.x, q.y, q.w, 1), c);
+        fillr_rgb(d, mkr(q.x, q.y + q.h - 1, q.w, 1), c);
+        fillr_rgb(d, mkr(q.x, q.y, 1, q.h), c);
+        fillr_rgb(d, mkr(q.x + q.w - 1, q.y, 1, q.h), c);
+    }
+}
+
+/* static text in a control: align 0 left, 1 centre, 2 right */
+static void du_text(UiScreen *s, SDL_Surface *d, int x, int y, int w, int align, const char *t)
+{
+    int px = DU_X(x), pw = w * 2, tx = px;
+    if (align == 1)
+        tx = px + (pw - tw(t)) / 2;
+    else if (align == 2)
+        tx = px + pw - tw(t);
+    T(d, tx, DU_Y(y) - 3, RC_TEXT, t);
+}
+
+static void unit_draw(UiScreen *s, Game *g, SDL_Surface *d)
+{
+    (void)g;
+    Unit *u = s->unit;
+    int big = s->tab; /* dialog 145 */
+    char buf[64];
+    g_plain = 1;
+    snprintf(buf, sizeof buf, UI_D_IDENTITY, bui_unit_name(u));
+    w95_window(d, s->win, buf);
+    /* frame fixed items: (label y offsets from the resource tables) */
+    static const char *lbl[7] = {UI_LBL_HP "(HP)", UI_LBL_MP "(MP)", UI_LBL_ATK, UI_LBL_DEF, UI_LBL_WIS, UI_LBL_MGR, UI_LBL_AGR};
+    int lx = big ? 128 : 6, vx = big ? 172 : 50, vw = big ? 32 : 40;
+    int ly0 = big ? 6 : 64;
+    static const int ybig[7] = {6, 16, 26, 37, 47, 56, 66};
+    int val[5] = {unit_atk(u), unit_dfn(u), unit_wis(u), unit_mgr(u), unit_agr(u)};
+    int base[5] = {u->str + u->buff[0], u->def + u->buff[1], u->wis + u->buff[2], u->mgr + u->buff[3], u->agr + u->buff[4]};
+    for (int k = 0; k < 7; k++) {
+        int y = big ? ybig[k] : ly0 + 10 * k;
+        du_text(s, d, lx, y, 32, 0, lbl[k]);
+        if (k == 0)
+            snprintf(buf, sizeof buf, "%3d/%3d", u->hp, u->maxhp);
+        else if (k == 1)
+            snprintf(buf, sizeof buf, "%3d/%3d", u->mp, u->maxmp);
+        else {
+            int bn = val[k - 2] - base[k - 2];
+            snprintf(buf, sizeof buf, "%3d(%c%2d)", val[k - 2], bn < 0 ? '-' : '+', bn < 0 ? -bn : bn);
+        }
+        du_text(s, d, vx, y, vw, 0, buf);
+    }
+    /* elements: swatch + value */
+    int ex = big ? 128 : 102, tx = big ? 138 : 112, ey0 = big ? 93 : 104, ey = big ? 10 : 10;
+    for (int k = 0, row = 0; k < 3; k++) {
+        int v = unit_elem(u, k);
+        if (!v)
+            continue;
+        SDL_Rect sw = du_rect(s, ex, ey0 + row * ey, 6, 6);
+        w95_sheet_blit(d, mkr((k * 2 + (v < 0)) * 16, 208, 16, 16), sw.x - 2, sw.y - 2);
+        snprintf(buf, sizeof buf, "%d", v < 0 ? -v : v);
+        du_text(s, d, tx, ey0 + row * ey, 12, 0, buf);
+        row++;
+    }
+    du_text(s, d, big ? 132 : 106, big ? 82 : 93, 16, 0, UI_LBL_ELEM);
+    if (!big) {
+        etched(d, du_rect(s, 2, 0, 127, 60));
+        etched(d, du_rect(s, 2, 58, 91, 76));
+        etched(d, du_rect(s, 98, 58, 31, 29));
+        etched(d, du_rect(s, 98, 85, 31, 49));
+        du_text(s, d, 42, 8, 66, 0, race_name(u->race));
+        snprintf(buf, sizeof buf, "L%d", u->level);
+        du_text(s, d, 102, 8, 22, 0, buf);
+        du_text(s, d, 106, 66, 16, 0, UI_LBL_STATE);
+        du_text(s, d, 102, 76, 23, 1, state_text(u->state));
+        /* the unit's sprite on the button face, feet at (w/2, h - 16) of the 35 x 50 box */
+        SDL_Rect sp = du_rect(s, 5, 7, 35, 50);
+        fillr_rgb(d, sp, 0xC0C0C0u);
+        SDL_Rect clip;
+        SDL_GetClipRect(d, &clip);
+        SDL_SetClipRect(d, &sp);
+        bui_unit_sprite(d, u, sp.x + sp.w / 2, sp.y + sp.h - 16);
+        SDL_SetClipRect(d, &clip);
+        /* RACECOM text */
+        draw_text_block(d, DU_X(42), DU_Y(21) - 2, 85 * 2, 3, 17, RC_TEXT, com_text(2, u->race + 1));
+        du_text(s, d, 0, 0, 0, 0, "");
+        snprintf(buf, sizeof buf, "%5d", u->exp);
+    } else {
+        etched(d, du_rect(s, 124, 0, 84, 77));
+        etched(d, du_rect(s, 124, 74, 31, 54));
+        etched(d, du_rect(s, 157, 74, 51, 38));
+        /* the portrait */
+        SDL_Rect fr = du_rect(s, 2, 4, 121, 95);
+        sunken(d, mkr(fr.x - 1, fr.y - 1, fr.w + 2, fr.h + 2));
+        w95_wall(d, fr);
+        face_ensure(s, u);
+        if (s->face) {
+            SDL_Rect clip;
+            SDL_GetClipRect(d, &clip);
+            SDL_SetClipRect(d, &fr);
+            SDL_Rect dr = {fr.x, fr.y, 0, 0};
+            SDL_BlitSurface(s->face, NULL, d, &dr);
+            SDL_SetClipRect(d, &clip);
+        }
+        du_text(s, d, 159, 80, 47, 0, bui_unit_name(u));
+        du_text(s, d, 159, 90, 47, 0, race_name(u->race));
+        snprintf(buf, sizeof buf, "L%d", u->level);
+        du_text(s, d, 161, 101, 14, 0, buf);
+        du_text(s, d, 180, 100, 24, 2, state_text(u->state));
+        draw_text_block(d, DU_X(2) + 2, DU_Y(100) - 2, 117 * 2, 2, 17, RC_TEXT, com_text(2, u->race + 1));
+    }
+    SDL_Rect cb = big ? du_rect(s, 161, 114, 44, 14) : du_rect(s, 41, 136, 44, 14);
+    win_button(d, cb, UI_CLOSE "(C)", 1, 1, 0);
+    g_plain = 0;
+}
+
+static void unit_event(UiScreen *s, const SDL_Event *e)
+{
+    if (e->type == SDL_KEYDOWN) {
+        SDL_Keycode k = e->key.keysym.sym;
+        if (k == SDLK_ESCAPE || k == SDLK_RETURN || k == SDLK_KP_ENTER || k == SDLK_SPACE || k == SDLK_c)
+            s->done = 1;
+    } else if (e->type == SDL_MOUSEBUTTONDOWN && e->button.button == SDL_BUTTON_LEFT) {
+        SDL_Rect cb = s->tab ? du_rect(s, 161, 114, 44, 14) : du_rect(s, 41, 136, 44, 14);
+        if (inr(&cb, e->button.x, e->button.y))
+            s->done = 1;
+    }
+}
+
+/* ---------------------------------------------------------------------- */
 /* save slots                                                              */
 /* ---------------------------------------------------------------------- */
 
@@ -1741,6 +1907,7 @@ int ui_event(UiScreen *s, Game *g, const SDL_Event *e)
     case K_SHOP: shop_event(s, g, e); break;
     case K_ROSTER: roster_event(s, g, e); roster_clamp(s, g); break;
     case K_LIST: list_event(s, g, e); break;
+    case K_UNIT: unit_event(s, e); break;
     default: slots_event(s, g, e); break;
     }
     return 1;
@@ -1762,12 +1929,13 @@ void ui_draw(UiScreen *s, Game *g, SDL_Surface *dst, Uint32 now)
         return;
     s->now = now;
     refresh(s, g);
-    if (s->kind != K_ROSTER) /* the roster is a window of its own, the battle stays visible around it */
+    if (s->kind != K_ROSTER && s->kind != K_UNIT) /* these are windows of their own, the battle stays visible */
         fill_alpha(dst, mkr(0, 0, dst->w, dst->h), 0x000000u, 150);
     switch (s->kind) {
     case K_SHOP: shop_draw(s, g, dst); break;
     case K_ROSTER: roster_draw(s, g, dst); break;
     case K_LIST: list_draw(s, dst); break;
+    case K_UNIT: unit_draw(s, g, dst); break;
     default: slots_draw(s, dst); break;
     }
     if (s->qty.active)

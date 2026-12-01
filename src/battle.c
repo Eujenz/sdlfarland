@@ -15,6 +15,7 @@
 #include "res.h"
 #include "text.h"
 #include "ui_strings.h"
+#include "cursors.h"
 #include "video.h"
 
 /* SYSTEM.APD tile markers (field.h): FRIEND = reachable tile / allied spell target tile, ENEMY = hostile target or
@@ -2680,7 +2681,8 @@ static void enemy_update(Game *g, Uint32 now)
 /* ---------------------------------------------------------------------- */
 
 enum { CMD_ACT = 0x66, CMD_ENDTURN = 40009, CMD_ROSTER = 40010, CMD_FULL = 40003, CMD_QUIT = 40004, CMD_OPT = 40012,
-       CMD_LOAD = 40028, CMD_SAVE = 40029, CMD_MAP = 40030, CMD_OBJ = 40032, CMD_MAGIC = 5000, CMD_ITEM = 6000 };
+       CMD_LOAD = 40028, CMD_SAVE = 40029, CMD_MAP = 40030, CMD_OBJ = 40032, CMD_MAGIC = 5000, CMD_ITEM = 6000,
+       CMD_CAST = 40024, CMD_NOCAST = 40025, CMD_NOTARGET = 40027 };
 enum { DLG_NONE, DLG_ENDTURN, DLG_OBJ, DLG_NOUNIT };
 
 static int bad_state(const Unit *u)
@@ -2847,8 +2849,23 @@ static void popup_command(Game *g, int id, Uint32 now)
 {
     Battle *b = &g->battle;
     Unit *u = b->pop_unit;
-    (void)now;
     popup_close(b);
+    if (b->cast_pop) { /* menu 103 "魔法1": 施魔法 casts (command 0x69), 不施魔法 goes back to the idle state */
+        Unit *cu = b->sel;
+        b->cast_pop = 0;
+        b->hint[0] = 0;
+        b->hint_cells = 0;
+        if (id == CMD_CAST && cu) {
+            start_action(g, cu, NULL, 0, b->pending_action, b->cast_x, b->cast_y, 0, now);
+        } else {
+            if (cu)
+                unit_set_facing(cu, b->cast_face, now); /* 0x416f5f: the facing word is put back */
+            clear_range(g);
+            b->state = BS_PLAYER;
+            g->field.cursor_on = 1;
+        }
+        return;
+    }
     if (id >= CMD_ITEM || (id >= CMD_MAGIC && id < CMD_ITEM)) {
         if (!u)
             return;
@@ -3048,7 +3065,18 @@ void battle_start(Game *g, Uint32 now)
     }
     if (b->auto_party)
         harness_normalise_party(g);
+    if (SDL_getenv("FARLAND_TEST_SPELL")) { /* test aid: every party unit knows this spell (UI captures of the cast popup) */
+        for (int k = 0; k < PARTY_SLOTS; k++) {
+            Unit *u = &f->stage.units[k];
+            if (u->used && u->mode == 0) {
+                u->magic[0] = (int16_t)atoi(SDL_getenv("FARLAND_TEST_SPELL"));
+                u->maxmp = u->mp = 99;
+            }
+        }
+    }
     begin_player_phase(g, now);
+    if (SDL_getenv("FARLAND_TEST_UNITINFO")) /* test aid: open the unit detail dialog of this slot (UI captures) */
+        game_open_unit_info(g, &f->stage.units[atoi(SDL_getenv("FARLAND_TEST_UNITINFO")) % MAX_UNITS]);
 }
 
 static int count_targets_from(Game *g, Unit *u)
@@ -3104,6 +3132,41 @@ static void start_attack(Game *g, Unit *u, int tx, int ty, Uint32 now)
     start_action(g, u, dirs, nd > 0 ? nd : 0, 0, tx, ty, 0, now);
 }
 
+/* Spell target chosen (FS.EXE 0x416de8): the unit turns to the tile, the view centres on it, the hint box asks
+ * "are you sure you want to cast here?" and menu 103's "魔法1" (cast / do not cast) or, when nothing would be hit,
+ * "魔法2" (no target / do not cast) pops up at the mouse. TrackPopupMenu is repeated until an item is chosen, so
+ * the popup cannot be dismissed. */
+static void cast_confirm(Game *g, int x, int y, Uint32 now)
+{
+    Battle *b = &g->battle;
+    Field *f = &g->field;
+    Unit *u = b->sel;
+    Unit *t[MAX_TARGETS];
+    b->cast_n = spell_hit_list(f->map, &f->stage, u, b->pending_action, x, y, t, MAX_TARGETS);
+    b->cast_x = x;
+    b->cast_y = y;
+    b->cast_face = u->facing;
+    if (x != u->x || y != u->y)
+        unit_set_facing(u, dir_between(u->x, u->y, x, y), now);
+    field_center_on(f, x, y);
+    f->cursor_x = x;
+    f->cursor_y = y;
+    snprintf(b->hint, sizeof b->hint, "%s", UI_D_CAST);
+    b->hint_cells = 14;
+    if (b->pop)
+        w95_popup_free(b->pop);
+    W95Popup *p = b->pop = w95_popup_new();
+    b->pop_unit = NULL;
+    w95_popup_set_minw(p, 0);
+    if (b->cast_n > 0)
+        w95_popup_add(p, 0, UI_P_CAST "(&C)", NULL, CMD_CAST, 0, 0);
+    else
+        w95_popup_add(p, 0, UI_P_NOTARGET, NULL, CMD_NOTARGET, W95_GREY, 0);
+    w95_popup_add(p, 0, UI_P_NOCAST "(&A)", NULL, CMD_NOCAST, 0, 0);
+    w95_popup_open(p, b->mx, b->my);
+    b->cast_pop = 1;
+}
+
 /* Left click / Enter on tile (x,y) (FS.EXE 0x41698a). */
 static int confirm_tile(Game *g, int x, int y, Uint32 now)
 {
@@ -3112,6 +3175,10 @@ static int confirm_tile(Game *g, int x, int y, Uint32 now)
     Unit *at = unit_at(&f->stage, x, y);
     switch (b->state) {
     case BS_PLAYER:
+        if (at && at->used && at->mode != 0 && at->mode != 7 && at->state != ST_HIDDEN) { /* 0x416a44 -> 0x43c777 */
+            game_open_unit_info(g, at);
+            return 1;
+        }
         if (at && at->mode == 0 && at->used && at->state != ST_HIDDEN) {
             b->sel = at;
             if (!at->moved && !bad_state(at))
@@ -3166,6 +3233,10 @@ static int confirm_tile(Game *g, int x, int y, Uint32 now)
         Unit *u = b->sel;
         if (!f->hl || !f->hl[y * f->map->n + x])
             return 1;
+        if (b->pending_action < 1000) { /* spells ask first; items (state 4, 0x417000) run at once */
+            cast_confirm(g, x, y, now);
+            return 1;
+        }
         start_action(g, u, NULL, 0, b->pending_action, x, y, 0, now);
         return 1;
     }
@@ -3292,6 +3363,35 @@ static void dlg_answer(Game *g, int yes, Uint32 now)
     }
 }
 
+/* Arrow key (FS.EXE 0x416484..0x416755): the tile cursor steps in that direction past tiles that cannot be selected
+ * (no cell, no-entry cell, and - outside the idle state - tiles without a mark) until one can; off the map it stays.
+ * When the tile ends up outside the 32 px screen margin the view is centred on it (0x4154c8 + 0x415395). */
+static void key_step(Game *g, int dx, int dy)
+{
+    Battle *b = &g->battle;
+    Field *f = &g->field;
+    int n = f->map->n, x = f->cursor_x, y = f->cursor_y;
+    for (;;) {
+        x += dx;
+        y += dy;
+        if (x < 0 || y < 0 || x >= n || y >= n)
+            return;
+        const MapCell *c = map_cell(f->map, x, y);
+        if (!c || c->attr1 || c->nparts == 0)
+            continue;
+        if (b->state != BS_PLAYER && !(f->hl && f->hl[y * n + x]))
+            continue;
+        break;
+    }
+    f->cursor_x = x;
+    f->cursor_y = y;
+    int wx, wy;
+    map_tile_world(f->map, x, y, &wx, &wy);
+    int sx = wx - f->scroll_x, sy = wy - f->scroll_y;
+    if (sx < 0x20 || sy < 0x20 || sx >= 0x260 || sy >= 0x1c0)
+        field_center_on(f, x, y);
+}
+
 void battle_key(Game *g, SDL_Keycode key, Uint32 now)
 {
     Battle *b = &g->battle;
@@ -3322,7 +3422,7 @@ void battle_key(Game *g, SDL_Keycode key, Uint32 now)
         int id = 0, r = w95_popup_key(b->pop, key, &id);
         if (r == 2)
             popup_command(g, id, now);
-        else if (r == 3)
+        else if (r == 3 && !b->cast_pop)
             popup_close(b);
         return;
     }
@@ -3355,15 +3455,14 @@ void battle_key(Game *g, SDL_Keycode key, Uint32 now)
         return;
     }
     /* cursor states */
-    int n = f->map->n;
     if (key == SDLK_UP)
-        f->cursor_y = SDL_max(0, f->cursor_y - 1);
+        key_step(g, 0, -1);
     else if (key == SDLK_DOWN)
-        f->cursor_y = SDL_min(n - 1, f->cursor_y + 1);
+        key_step(g, 0, 1);
     else if (key == SDLK_LEFT)
-        f->cursor_x = SDL_max(0, f->cursor_x - 1);
+        key_step(g, -1, 0);
     else if (key == SDLK_RIGHT)
-        f->cursor_x = SDL_min(n - 1, f->cursor_x + 1);
+        key_step(g, 1, 0);
     else if (key == SDLK_RETURN || key == SDLK_SPACE || key == SDLK_z) {
         int sx, sy;
         int wx, wy;
@@ -3388,12 +3487,55 @@ void battle_key(Game *g, SDL_Keycode key, Uint32 now)
         next_unit(g, now);
 }
 
+/* The map can be panned in the idle state, the move / attack mode and the spell target mode (states 0, 1, 3). */
+static int pan_state(const Battle *b)
+{
+    return b->state == BS_PLAYER || b->state == BS_RANGE || (b->state == BS_TARGET && b->pending_action < 1000);
+}
+
+static int shift_down(const Battle *b) { return b->shift || (SDL_GetModState() & KMOD_SHIFT); }
+
+int battle_cursor(Game *g)
+{
+    Battle *b = &g->battle;
+    if (b->pop || b->dlg)
+        return CUR_SYSTEM; /* Windows' own menus and dialogs */
+    if (b->satellite) {
+        const Map *m = g->field.map;
+        int h = m ? 640 * m->world_h / m->world_w : 480, y0 = (480 - h) / 2;
+        return b->my >= y0 && b->my < y0 + h && b->mx >= 0 && b->mx < 640 ? CUR_CROSS : CUR_NO; /* 0x43e8f4 */
+    }
+    if (pan_state(b) && (b->drag || shift_down(b)))
+        return CUR_PAN; /* 0x41733e..0x417393 */
+    return CUR_ARROW;
+}
+
+void battle_set_shift(Game *g, int down) { g->battle.shift = down; }
+
+void battle_mouse_up(Game *g, int x, int y, int button)
+{
+    Battle *b = &g->battle;
+    (void)x;
+    (void)y;
+    if (button == 1)
+        b->drag = 0; /* 0x417271: ReleaseCapture */
+}
+
 void battle_motion(Game *g, int x, int y)
 {
     Battle *b = &g->battle;
     int tx, ty;
     b->mx = x;
     b->my = y;
+    if (b->drag) { /* 0x4173c4: the view follows the mouse; the tile cursor is not touched */
+        Field *f = &g->field;
+        f->scroll_x += b->drag_mx - x;
+        f->scroll_y += b->drag_my - y;
+        map_clamp_scroll(f->map, &f->scroll_x, &f->scroll_y);
+        b->drag_mx = x;
+        b->drag_my = y;
+        return;
+    }
     if (b->dlg || b->satellite)
         return;
     if (b->pop) {
@@ -3406,20 +3548,31 @@ void battle_motion(Game *g, int x, int y)
         return;
     }
     if (b->state == BS_PLAYER || b->state == BS_RANGE || b->state == BS_TARGET) {
-        static SDL_Cursor *hand, *arrow;
-        if (!hand) {
-            hand = SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_HAND);
-            arrow = SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_ARROW);
-        }
-        int over = 0;
         if (field_pick_tile(&g->field, x, y, &tx, &ty)) {
             g->field.cursor_x = tx;
             g->field.cursor_y = ty;
-            over = g->field.hl && g->field.hl[ty * g->field.map->n + tx] == HL_TARGET && b->state != BS_PLAYER;
         }
-        if (hand && arrow)
-            SDL_SetCursor(over ? hand : arrow);
     }
+}
+
+/* 0x4171b6: a left click that does not act starts the drag scroll (hand cursor, mouse captured). */
+static int want_pan(Game *g, int x, int y)
+{
+    Battle *b = &g->battle;
+    Field *f = &g->field;
+    if (!pan_state(b))
+        return 0;
+    if (shift_down(b))
+        return 1;
+    int tx, ty;
+    if (!field_pick_tile(f, x, y, &tx, &ty))
+        return 1;
+    Unit *at = unit_at(&f->stage, tx, ty);
+    if (b->state == BS_PLAYER)
+        return !at || !at->used || at->mode == 7 || at->state == ST_HIDDEN;
+    if (b->state == BS_RANGE && b->sel && tx == b->sel->x && ty == b->sel->y)
+        return 0;
+    return !(f->hl && f->hl[ty * f->map->n + tx]);
 }
 
 void battle_mouse(Game *g, int x, int y, int button, Uint32 now)
@@ -3449,7 +3602,7 @@ void battle_mouse(Game *g, int x, int y, int button, Uint32 now)
         int id = 0, r = w95_popup_mouse(b->pop, x, y, button == 3 ? 3 : 1, &id);
         if (r == 2)
             popup_command(g, id, now);
-        else if (r == 3)
+        else if (r == 3 && !b->cast_pop)
             popup_close(b);
         return;
     }
@@ -3483,6 +3636,12 @@ void battle_mouse(Game *g, int x, int y, int button, Uint32 now)
     if (b->state == BS_FACING) {
         set_fdir(g, facing_from_mouse(g, x, y), now);
         confirm_facing(g, now);
+        return;
+    }
+    if (want_pan(g, x, y)) {
+        b->drag = 1;
+        b->drag_mx = x;
+        b->drag_my = y;
         return;
     }
     int tx, ty;
@@ -3757,8 +3916,8 @@ void battle_draw(Game *g, SDL_Surface *dst, Uint32 now)
         }
         if (pu)
             bui_unit_panel(dst, pu, now);
-        if ((b->state == BS_RANGE || b->state == BS_TARGET) && b->hint[0] && !b->pop)
-            bui_hint(dst, b->hint, 0);
+        if ((b->state == BS_RANGE || b->state == BS_TARGET) && b->hint[0] && (!b->pop || b->cast_pop))
+            bui_hint(dst, b->hint, b->hint_cells);
         if (b->state == BS_FACING && b->sel) {
             bui_hint(dst, UI_CHOOSE_DIR, 11);
             int sx, sy;

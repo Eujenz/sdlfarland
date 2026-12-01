@@ -10,6 +10,7 @@
 #define FARLAND_UI_H
 
 #include <SDL.h>
+#include "stage.h"
 
 struct Game;
 typedef struct UiScreen UiScreen;
@@ -23,6 +24,10 @@ UiScreen *ui_shop_open(struct Game *g, const int *items, int n);
  * units in g->field.stage.units[0..9]; the 道具 tab sells inventory stacks at full price.
  * Closed by 關閉, Esc or right click (result 0). */
 UiScreen *ui_roster_open(struct Game *g);
+
+/* Unit detail dialog (FS.EXE 0x43c777: left click on a hostile unit; dialog 144 for generic units and ids >= 30, 145
+ * for named units): a modal Win95 dialog with a 關閉 button, closed by it, Enter, Space, Esc or C. */
+UiScreen *ui_unit_open(struct Game *g, Unit *u);
 
 /* mode 0 = load list (32 slots, empty ones disabled; buttons 確定/重新開始/取消),
  * mode 1 = save list (slots 0..29; buttons 儲存/取消). A save is written by ui itself through
