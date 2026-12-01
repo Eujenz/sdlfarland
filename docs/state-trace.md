@@ -36,6 +36,14 @@ SYS 28 stamp 0x465e90), `--adv MS` (dialogue dwell before the Enter press).
   takes ~1 s and must be redone after every game launch. A torn read during a map/mode switch shows mode 0 / event 0;
   `Reader.sample()` retries and the Sampler skips the poll.
 
+### Faster comparison runs
+
+* Port side: add `--nodraw` (identical trace, no rendering); `v1run.py` / `multi.py` do.
+* Original side: `tools/origtrace/multi.py --events 30,31,32` boots Win95 ONCE (~92 s), injects every event's save as slot 1..30
+  and reloads the next one with F1 + the load dialog after each segment.  Measured 2026-12-02: one `v1run.py 31` = 144 s end to end;
+  `multi.py` 3 segments = 217 s (92 s boot + 3 x ~42 s), i.e. ~42 s per extra segment instead of ~144 s (3.4x).  The segment itself is
+  paced by the original's real-time game loop, so that is the floor.  Battle-start arcs only (`until turn+1`).
+
 ## 2. Schema (one JSON object per line; keys absent when not applicable)
 
 | key | meaning | original source (FS1 VA) | port source |

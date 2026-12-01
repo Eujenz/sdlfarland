@@ -11,7 +11,7 @@ os.makedirs(out, exist_ok=True)
 env = dict(os.environ, SDL_VIDEODRIVER='offscreen', PATH='C:/msys64/ucrt64/bin;' + os.environ['PATH'], PYTHONIOENCODING='utf-8')
 gd = r'C:\Users\USER\Documents\Farland Saga\gamedata\FS'
 p = os.path.join(out, 'p%s.jsonl' % tag)
-subprocess.run([os.path.join(repo, 'build', 'farland.exe'), gd, '--event', str(n), '--label', label, '--play', '--autoplay', '--turbo', '--end-turn',
+subprocess.run([os.path.join(repo, 'build', 'farland.exe'), gd, '--event', str(n), '--label', label, '--play', '--autoplay', '--turbo', '--nodraw', '--end-turn',
                 '--max-ms', '900000', '--trace', p], env=env, timeout=600)
 arc = n in (25, 26, 50) and label == 'begin'
 until = 'secs' if arc else ('event+1' if label == 'complete' else 'turn+1')
