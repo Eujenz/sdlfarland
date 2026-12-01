@@ -135,6 +135,12 @@ class Driver:
             return True
         if self.game == 2:
             self.fs2_hooks(s, t)
+        ev_n = float(os.environ.get('ORIG_SHOT_EVERY', '0'))
+        if ev_n and s['mode'] == 'scene' and t - getattr(self, 'scene_shot_t', -999) >= ev_n:
+            self.scene_shot_t = t                # timed Ctrl+F5 frames of a scene (ending / staff roll), saved by --shots-dir as ev<E>_pc<seconds>.png
+            self.shot_log.append((s['ev'], int(t), round(t, 2)))
+            self._press('C+F5')
+            return True
         if self.game == 1 and s['mode_raw'] == 4 and 'say' not in s and not s.get('hg') and t - self.pc_t > 8 and t - self.shop_t > 6:
             self.shop_t = t                          # stuck behind a modal shop (op 0x31): 走出商店(R), 是(Y)
             print('stall: leave shop at t=%.1f pc=%s' % (t, s['pc']), file=sys.stderr)

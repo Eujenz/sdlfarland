@@ -107,6 +107,10 @@ struct Scene {
     const Apd *apd;
     unsigned rng;
 
+    /* FS2 ending (STAFF_ROLL 32, group 12 of FS2.EXE 0x454e38) */
+    int fs2end;
+    SDL_Surface *f2pic[12];    /* VED00A..C, VED01A..I as ARGB */
+
     /* misc per-handler flags */
     int flag_a, flag_b;
 
@@ -1353,12 +1357,109 @@ static void render(Scene *s, SDL_Surface *dst, Uint32 now)
 /* API                                                                                                     */
 /* ------------------------------------------------------------------------------------------------------ */
 
+/* ------------------------------------------------------------------------------------------------------ */
+/* FS2 ending: n = 32 (state machine 0x454e38, 200 s; traced in the original: scene mode 200.6 s)           */
+/*   2..10 s VED00A (24,216), 14..20 s VED00B (96,192), 24..31 s VED00C (120,200): fades in / out;           */
+/*   33 s STAFF.LST crawl (145 s) over seven pictures VED01A..G that pan across the screen (table 0x461428:   */
+/*   start 5, 25 .. 125 s after the crawl began, centre from (320+x, 240+y) to (320-x, 240-y) in 17 s, 4 s    */
+/*   fade-in); 180 s VED01H (0,60) + VED01I (0,420); the scene ends at 200 s. No BGM (the script stopped it). */
+/* ------------------------------------------------------------------------------------------------------ */
+
+static const struct { int t, x, y; } f2end_pan[7] = {{5, -120, -60}, {25, -45, -90}, {45, 45, -90}, {65, 120, -60},
+                                                       {85, 120, 60}, {105, 45, 90}, {125, -45, 90}};
+
+static SDL_Surface *f2end_pic(Scene *s, int i)
+{
+    static const char *nm[12] = {"VED00A", "VED00B", "VED00C", "VED01A", "VED01B", "VED01C",
+                                 "VED01D", "VED01E", "VED01F", "VED01G", "VED01H", "VED01I"};
+    if (!s->f2pic[i]) {
+        char path[48];
+        SDL_Surface *raw;
+        snprintf(path, sizeof path, "BMP/%s.BMP", nm[i]);
+        raw = video_load_bmp(path);
+        if (raw) {
+            s->f2pic[i] = video_to_argb(raw, -1);
+            SDL_FreeSurface(raw);
+            if (s->f2pic[i]) SDL_SetSurfaceBlendMode(s->f2pic[i], SDL_BLENDMODE_BLEND);
+        }
+    }
+    return s->f2pic[i];
+}
+
+static void f2end_blit(Scene *s, SDL_Surface *dst, int pi, int x, int y, int alpha)
+{
+    SDL_Surface *p;
+    SDL_Rect dr;
+    if (alpha <= 0) return;
+    p = f2end_pic(s, pi);
+    if (!p) return;
+    if (alpha > 255) alpha = 255;
+    dr.x = x; dr.y = y; dr.w = p->w; dr.h = p->h;
+    SDL_SetSurfaceAlphaMod(p, (Uint8)alpha);
+    SDL_BlitSurface(p, NULL, dst, &dr);
+}
+
+/* a fade-in of `fin` ms from t0, a fade-out of `fout` ms ending at t1 (negative t1 = stays) */
+static int f2end_alpha(int el, int t0, int fin, int t1, int fout)
+{
+    int a;
+    if (el < t0) return 0;
+    a = fin > 0 ? (el - t0) * 255 / fin : 255;
+    if (a > 255) a = 255;
+    if (t1 >= 0 && el >= t1 - fout) {
+        int b = el >= t1 ? 0 : (t1 - el) * 255 / fout;
+        if (b < a) a = b;
+    }
+    return a;
+}
+
+static int f2end_draw(Scene *s, SDL_Surface *dst, Uint32 el)
+{
+    int i;
+    if (el >= 200000u) s->done = 1;
+    if (!dst) return s->done;
+    SDL_FillRect(dst, NULL, 0xFF000000u);
+    f2end_blit(s, dst, 0, 24, 216, f2end_alpha((int)el, 2000, 1000, 10000, 1000));
+    f2end_blit(s, dst, 1, 96, 192, f2end_alpha((int)el, 14000, 1000, 20000, 1000));
+    f2end_blit(s, dst, 2, 120, 200, f2end_alpha((int)el, 24000, 1000, 31000, 1000));
+    if (el >= 33000u && el < 180000u) {
+        int ce = (int)el - 33000;
+        for (i = 0; i < 7; i++) {
+            int t0 = f2end_pan[i].t * 1000, dt = ce - t0;
+            if (dt >= 0 && dt < 17000) {
+                SDL_Surface *p = f2end_pic(s, 3 + i);
+                int cx = 320 + f2end_pan[i].x - (int)((long long)2 * f2end_pan[i].x * dt / 17000);
+                int cy = 240 + f2end_pan[i].y - (int)((long long)2 * f2end_pan[i].y * dt / 17000);
+                if (p) f2end_blit(s, dst, 3 + i, cx - p->w / 2, cy - p->h / 2, f2end_alpha(dt, 0, 4000, 17000, 4000));
+            }
+        }
+        if (!s->cr) {
+            s->cr = credits_load("DATA/STAFF.LST");
+            if (s->cr) credits_set_duration(s->cr, 145000);
+        }
+        if (s->cr) credits_draw(s->cr, dst, (Uint32)ce);
+    }
+    if (el >= 180000u) {
+        f2end_blit(s, dst, 10, 0, 60, f2end_alpha((int)el, 180000, 1000, -1, 0));
+        f2end_blit(s, dst, 11, 0, 420, f2end_alpha((int)el, 180000, 1000, -1, 0));
+    }
+    return s->done;
+}
+
 Scene *scene_open(int n)
 {
     Scene *s;
     uint8_t *raw;
     size_t sz = 0;
     int i;
+    if (n == 32) { /* FS2 ending: its own sequence, no GRPLIST pictures */
+        s = (Scene *)calloc(1, sizeof *s);
+        if (!s) return NULL;
+        s->n = 32;
+        s->g = 12;
+        s->fs2end = 1;
+        return s;
+    }
     if (n < 0 || n > 11) return NULL;
     raw = res_load("DATA/GRPLIST.DAT", &sz);
     if (!raw) return NULL;
@@ -1398,6 +1499,7 @@ int scene_draw(Scene *s, SDL_Surface *dst, Uint32 elapsed_ms)
 {
     if (!s) return 1;
     if (s->skipped) { if (dst) { SDL_FillRect(dst, NULL, 0xFF000000u); } return 1; }
+    if (s->fs2end) return f2end_draw(s, dst, elapsed_ms);
     if (s->started && elapsed_ms < s->simt) {   /* rewind: replay from 0 (BGM not restarted) */
         reset_engine(s);
         s->started = 0;
@@ -1427,6 +1529,11 @@ void scene_free(Scene *s)
     int i;
     if (!s) return;
     if (s->cr) credits_free(s->cr);
+    if (s->fs2end) {
+        for (i = 0; i < 12; i++) if (s->f2pic[i]) SDL_FreeSurface(s->f2pic[i]);
+        free(s);
+        return;
+    }
     pics_free(s);
     for (i = 0; i < NLAYER; i++) free(s->L[i].surf);
     free(s->recs);

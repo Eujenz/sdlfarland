@@ -185,6 +185,7 @@ int main(int argc, char **argv)
     CHECK(res_init(dir) == 0);
     CHECK(tables_load(1) == 0);
     CHECK(text_init(NULL) == 0);
+    text_init_ui("auto"); /* the Win95 chrome uses the MingLiU bitmaps like the game (config ui_font) */
     audio_init_offline();
     exe_load();
     (void)system("mkdir out 2>nul");

@@ -1673,6 +1673,21 @@ void game_update(Game *g, Uint32 now)
         if (g->fast)
             scene_skip_to_end(g->scene);
         if (scene_draw(g->scene, NULL, now - g->scene_t0)) {
+            if (g->game == 1 && g->script && g->pc < g->script->ninsts && g->script->insts[g->pc].op == OP_FADE_OUT) {
+                /* the scene leaves its last frame on the screen with its palette lit: a following FADE_OUT fades that picture
+                 * over the full 128 * v ms (FS1 EVENT26 `STAFF_ROLL 5/6; .. FADE_OUT 8`: the original shows 1.2 s per fade,
+                 * the port had none because the brightness was already 0) */
+                SDL_Surface *last = SDL_CreateRGBSurfaceWithFormat(0, SCREEN_W, SCREEN_H, 32, SDL_PIXELFORMAT_ARGB8888);
+                if (last) {
+                    scene_draw(g->scene, last, now - g->scene_t0);
+                    SDL_FreeSurface(g->picture);
+                    SDL_FreeSurface(g->picture_raw);
+                    g->picture = last;
+                    g->picture_raw = NULL;
+                    SDL_SetSurfaceBlendMode(g->picture, SDL_BLENDMODE_NONE);
+                    g->brightness = g->fade_to = 256;
+                }
+            }
             scene_free(g->scene);
             g->scene = NULL;
             g->wait = WAIT_NONE;
