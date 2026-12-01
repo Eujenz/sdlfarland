@@ -671,7 +671,7 @@ def flow_save_load_menu(s):
     row = [t for t in texts if t[4].strip()[:3].strip().rstrip(":").isdigit()]
     if row:
         s.click(row[len(row) // 2][0] + 10, row[len(row) // 2][1] + 6, settle=3)
-    btn = [t for t in P(s.cur)["texts"] if big5(t[5]).replace(" ", "").startswith(("存檔", "儲存", "確定"))]
+    btn = [t for t in P(s.cur)["texts"] if big5(t[5]).replace(" ", "").startswith(("存檔", "儲存", "確定", "決定"))]
     s.check("SAVE-button", bool(btn), "no save / OK button found in the save screen", "the save screen has an OK button")
     if btn:
         s.click(btn[0][0] + btn[0][2] // 2, btn[0][1] + btn[0][3] // 2, settle=6)

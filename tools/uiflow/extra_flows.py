@@ -162,13 +162,13 @@ def flow_save_load(s):
     s.png("save_screen")
     rows = [t for t in texts if t[4].strip().split(":")[0].strip().isdigit()]
     s.check("SAVE-rows", len(rows) >= 8, "the save list shows %d rows" % len(rows), "the save screen lists the slots")
-    btns = [t for t in texts if t[4].replace(" ", "")[:2] in ("存檔", "儲存", "確定", "存取")]
+    btns = [t for t in texts if t[4].replace(" ", "")[:2] in ("存檔", "儲存", "確定", "決定", "存取")]
     names = [t[4] for t in texts]
     # a row (slot 5) then the confirm button
     if rows:
         r = rows[min(4, len(rows) - 1)]
         s.click(r[0] + 20, r[1] + 6, settle=3)
-    ok_btn = [t for t in texts if t[4].replace(" ", "") in ("存檔", "確定", "儲存", "存檔(S)", "確定(O)", "確定(D)")]
+    ok_btn = [t for t in texts if t[4].replace(" ", "") in ("存檔", "確定", "儲存", "存檔(S)", "確定(O)", "確定(D)", "決定(D)", "決定")]
     s.check("SAVE-button", bool(ok_btn), "no confirm button text found among %s" % names[-12:], "the save screen has a confirm button")
     if ok_btn:
         b = ok_btn[0]
@@ -193,7 +193,7 @@ def flow_save_load(s):
     if rows:
         r = rows[min(4, len(rows) - 1)]
         s.click(r[0] + 20, r[1] + 6, settle=3)
-    btn = [t for t in texts if t[4].replace(" ", "") in ("讀取", "確定", "讀取(L)", "確定(O)", "確定(D)")]
+    btn = [t for t in texts if t[4].replace(" ", "") in ("讀取", "確定", "讀取(L)", "確定(O)", "確定(D)", "決定(D)", "決定")]
     if btn:
         s.click(btn[0][0] + btn[0][2] // 2, btn[0][1] + btn[0][3] // 2, settle=60)
     s.textlog(False)
