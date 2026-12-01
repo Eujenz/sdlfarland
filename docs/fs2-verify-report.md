@@ -75,3 +75,7 @@ FS1, 50 events (30 virtual min, offscreen): 309 won, 0 lost, 0 crashes, 0 stalem
 ## 2026-12-01 — after spell confirm, enemy dialog, scrolling, cursors (merge of 50cdcb7)
 
 FS1, 50 events: 309 won, 0 lost, 0 crashes, 0 stalemates. FS2, start events 0-17: 160 won; the only losses are the 4 runs reaching the event 3 solo battle (known; to be checked against the original as V2).
+
+## 2026-12-01 — after scene fixes (82bb219; includes D2/D3 status-spell fix and V2 game over)
+
+FS1, 50 events: 324 won, 0 lost, 0 crashes, 0 stalemates (final battles of events 25 and 50 now play). FS2, start events 0-17: 125 won, 6 runs end in GAME OVER (title). Starts 0-3 reach the event 3 solo battle (winnable only with a better weapon; autobattle never shops). New: starts 9 and 14 lose an event 14 battle (after 61 and 5 turns) — under investigation (suspect status-spell rule changes applied to FS2 without FS2 verification).
