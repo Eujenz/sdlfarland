@@ -59,6 +59,8 @@ void unit_unstale(Unit *u);
 void field_rows_clear(int from_race);
 void field_row_set(int race, char letter);
 char unit_row_letter(const Field *f, const Unit *u);
+/* FS2 see-through option: fs2 = the game is FS2 (Shift always works), opt = the `EnablePermiation` option */
+void field_set_see(int fs2, int opt);
 extern int g_unit_script_mode; /* 1 while the script (game mode 4) runs: units with the turn-done flags rest on SET */
 void unit_set_facing(Unit *u, int facing, Uint32 now); /* 4 = keep; always refreshes */
 /* Reload the idle pose (SET in script mode, else state anim). */

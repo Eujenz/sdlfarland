@@ -146,9 +146,9 @@ void bui_unit_sprite(SDL_Surface *dst, const Unit *u, int x, int y)
     }
 }
 
-void bui_unit_panel(SDL_Surface *dst, const Unit *u, Uint32 now)
+void bui_unit_panel(SDL_Surface *dst, const Unit *u, Uint32 now, int tile_screen_x)
 {
-    int right = u->mode != 0;
+    int right = tile_screen_x <= 320;
     int px = right ? 352 : 0, py = 380;
     game_draw_frame(dst, px - 2, py - 2, 16, 4);
     if (u->apd) { /* the unit's front stand pose (first frame of F.STAND) */
@@ -274,6 +274,29 @@ static SDL_Surface *wall_sheet(void)
         }
     }
     return sh;
+}
+
+static int w95_item_icon_cell(int item, int fs2)
+{
+    /* type word +0x2e: 0 = the lowest set bit of the class mask (+0x36), 1 = cell 9, else +0x32 + 9. The mask loop
+     * runs to 9 in FS1 (0x438953) and to 8 in FS2 (0x4406a3), so a mask-less equipment item is cell 9 / 8. */
+    int type = item_w(item, 0x2e);
+    if (type == 1)
+        return 9;
+    if (type != 0)
+        return item_w(item, 0x32) + 9;
+    int lim = fs2 ? 8 : 9, k = 0;
+    while (k < lim && !(item_w(item, 0x36) & (1 << k)))
+        k++;
+    return k;
+}
+
+void w95_item_icon(SDL_Surface *d, int item, int fs2, int x, int y)
+{
+    if (item <= 0 || item >= item_count())
+        return;
+    int c = w95_item_icon_cell(item, fs2);
+    w95_sheet_blit(d, (SDL_Rect){16 * (c % 20), 224 + 16 * (c / 20), 16, 16}, x, y);
 }
 
 void w95_sheet_blit(SDL_Surface *d, SDL_Rect src, int x, int y)

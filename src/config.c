@@ -41,6 +41,7 @@ void config_sanitize(Config *c)
     c->skip_battle_anim_enemy = !!c->skip_battle_anim_enemy;
     c->disable_palette_fx = !!c->disable_palette_fx;
     c->disable_effect_anim = !!c->disable_effect_anim;
+    c->see_through = !!c->see_through;
 }
 
 const char *config_default_path(void)
@@ -113,6 +114,7 @@ int config_load(Config *c, const char *path)
         else if (!strcmp(k, "skip_battle_anim_enemy")) c->skip_battle_anim_enemy = parse_bool(v);
         else if (!strcmp(k, "disable_palette_fx")) c->disable_palette_fx = parse_bool(v);
         else if (!strcmp(k, "disable_effect_anim")) c->disable_effect_anim = parse_bool(v);
+        else if (!strcmp(k, "see_through")) c->see_through = parse_bool(v);
         else if (!strcmp(k, "font")) copy_str(c->font, sizeof c->font, v);
     }
     fclose(f);
@@ -134,8 +136,8 @@ int config_save(const Config *c, const char *path)
             c->bgm_volume, c->voice_volume, c->sfx_volume);
     fprintf(f, "swap_mouse=%d\ndisable_zoom=%d\nskip_battle_anim_friend=%d\nskip_battle_anim_enemy=%d\n",
             c->swap_mouse, c->disable_zoom, c->skip_battle_anim_friend, c->skip_battle_anim_enemy);
-    fprintf(f, "disable_palette_fx=%d\ndisable_effect_anim=%d\nfont=%s\n", c->disable_palette_fx,
-            c->disable_effect_anim, c->font);
+    fprintf(f, "disable_palette_fx=%d\ndisable_effect_anim=%d\nsee_through=%d\nfont=%s\n", c->disable_palette_fx,
+            c->disable_effect_anim, c->see_through, c->font);
     return fclose(f) == 0 ? 0 : -1;
 }
 

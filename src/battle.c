@@ -4172,7 +4172,11 @@ void battle_draw(Game *g, SDL_Surface *dst, Uint32 now)
                 pu = NULL;
         }
         if (pu)
-            bui_unit_panel(dst, pu, now);
+            {
+                int twx, twy;
+                map_tile_world(f->map, f->cursor_x, f->cursor_y, &twx, &twy);
+                bui_unit_panel(dst, pu, now, twx - f->scroll_x); /* 0x436d31 arg 0 = 0x415528(cursor tile).x */
+            }
         if ((b->state == BS_RANGE || b->state == BS_TARGET) && b->hint[0] && (!b->pop || b->cast_pop))
             bui_hint(dst, b->hint, b->hint_cells);
         if (b->state == BS_FACING && b->sel) {

@@ -69,6 +69,8 @@ void map_clamp_scroll(const Map *m, int *sx, int *sy);
 typedef void (*MapSpriteFn)(void *ud, int diagonal, SDL_Surface *dst, int sx, int sy);
 
 /* Draw background, then for each diagonal t: flag-0 parts, sprites(t), flag-1 parts. */
+/* FS2 see-through (obstacles dithered over units); applies to the following map_draw() calls. */
+void map_set_see_through(int on);
 void map_draw(const Map *m, SDL_Surface *dst, int sx, int sy, MapSpriteFn fn, void *ud);
 
 #endif

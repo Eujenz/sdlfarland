@@ -103,6 +103,7 @@ ITEMS = [
     ("UI_OPT_NOFX", "不執行特殊效果"),
     ("UI_OPT_SKIP_FRIEND", "不執行我方戰鬥效果"),
     ("UI_OPT_SKIP_ENEMY", "不執行敵人戰鬥效果"),
+    ("UI_OPT_SEETHRU", "即使被障礙物遮住也看得見"),
     ("UI_OPT_HINT", "上下選擇　左右調整　Esc取消"),
     # --- src/bui.c / battle.c: original battle HUD (hint box, popup menu, dialogs; strings from FS.EXE 0x44d7a0..0x44d8d0) ---
     ("UI_H_MOVE", "移動目的地"),
