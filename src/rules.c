@@ -95,7 +95,9 @@ int unit_disabled(const Unit *u)
 /* 0x4373f6 */
 int units_hostile(const Unit *a, const Unit *b)
 {
-    if (a == b || a->mode == 7 || b->mode == 7 || a->state == 1 || b->state == 1)
+    /* exe 0x4373f6 (FS2 0x43f113): the two `== 1` tests read +0x12 = the MODE word (mode 1), not the state: dead units are still hostile,
+     * the callers filter them. Testing state 1 here made the whole enemy phase stop once party slot 0 died (V4, FS2 ev 5). */
+    if (a == b || a->mode == 7 || b->mode == 7 || a->mode == 1 || b->mode == 1)
         return 0;
     return ((a->mode != 0) != (b->mode != 0)) ^ (a->state == 7);
 }

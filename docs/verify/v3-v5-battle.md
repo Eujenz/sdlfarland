@@ -1,9 +1,8 @@
 # V3 / V4 / V5 - battle actions, enemy AI, numbers: original vs port (2026-12-01)
 
-Status: **V5 weapon numbers verified live for all 9 FS1 party members; V3 anim / timing only partly compared; V4 and the FS2 / spell
-parts of V3-V5 were NOT completed** (the keyboard-only drive of the original's spell menu was too flaky, see section 6). Two port bugs
-(status spells without damage, freeze never landing) were fixed from the exe code, they were reported by the FS1 26-50 sweep
-(`docs/verify/v1-fs1-26-50.md` D2 / D3).
+Status (third session): **V5 weapon numbers verified for all 9 FS1 members; V3 spells / items / anim holds verified against the original for FS1 (11 spells, item,
+kill, level-up) and a smaller FS2 set; V4 enemy phases compared over several turns in 4 battles per game** (sections 7 and 8). The spell / item driving
+problem of section 6 is solved by injecting the popup's `WM_COMMAND` (docs/state-trace.md 11). Open items at the end of section 8.
 
 ## 1. Method and tools
 
@@ -104,6 +103,8 @@ attacker's own sprite really is on the idle anim.
 
 ## 6. Open items and what was tried
 
+(Superseded by sections 7 and 8: items 2 and 3 below are done; the driving problem is solved.)
+
 1. **D2 / D3 against the original (item 2)**: port enemy phases of the first player-phase end, FS1 events (port after the fix) vs the
    originals recorded in `v1-fs1-26-50.md`: damaged party units 32: 8 (orig 8), 34: 15 (16), 36: 15 (15), 37: 21 (21), 40: 27 (27); 47: 26 (19);
    freeze: event 41 six units frozen (orig seven), event 37 two (orig five, RNG: single run); sleep (state 3) hits 5 / 5 / 6 / 5 / 7 in 32 / 34 /
@@ -121,3 +122,92 @@ attacker's own sprite really is on the idle anim.
    0x40a4a3 leaves the nearest-distance counter uninitialised, the original never turns them (FS2 keeps the old reading, not traced).
 5. Soaks (data copies under out/, `--autoplay --autobattle --turbo --max-ms 1800000`, turbo keeps the old 900 ms post-action wait so runs stay fast): FS1 events 1-10 and 30-41 chained: 0 lost, 0 stalemates, 0 crashes (e.g. ev 30: 20 battles won, ev 41: 9); FS2 events 0-5: identical to the pre-change master build (ev 1, 2, 3 "lost after 3 / 2 / 2 turns" in both, ev 5 4 won, ev 0 and 4 reach the time limit in both); rules_test 3555 checks, 0 failed.
 4. Original idle RNG consumption blocks exact sync (section 2).
+
+## 7. V3 spells / items against the original (third session, 2026-12-01)
+
+**Driving works now** (docs/state-trace.md 11): the popup's `WM_COMMAND` (5000 + spell, 6000 + item) is posted by a stub injected into the guest
+(key `END` -> jump-table case 6 of the window proc -> `PostMessage`), so the original's own code runs the whole action. FS1 and FS2.
+
+Layout and steps as in section 1 (FS1 event 15 save, FS2 event 14 save: 7 members at level 2-12; both sides restore HP / MP / state / buffs / flags /
+EXP **and level + base stats** before every step). Port side: `FARLAND_TEST_SEQ_K=80` replay (`DRY` lines) compared with `v3cmp.py`
+(a step matches when one RNG offset reproduces the original's HP / state of every target and the actor's EXP / level).
+
+| step | original | port | verdict |
+|---|---|---|---|
+| FS1 weapons 1-9 | see section 3 | same | 7 / 9 (step 5: the original missed; step 8: 11 damage vs the commonest 10, crit-like outlier) |
+| 60 (line, hits the party unit in the row too) | 3 targets 45 / 60 / 60, exp 23 | same | match |
+| 62 (line bolt, first target only) | **1 target**, 51 | before: 3 targets | **fixed** (below) |
+| 65 (skill, shape 3, 14 targets) | 49-57 each, exp 126, level-up | same | match |
+| 1 BURST, 4 EXPLODE, 20 THUNDER, **29 MEICIA (shine)**, 30 EDGE, **35 QUAKE (ripple)** | 3 / 5 / 3 / 18 / 3 / 13 targets, damage 53 / 48 / 63 / 53 / 59 / 59 each, exp 27 / 50 / 24 / 162 / 24 / 136 | identical damage, hit list, exp, level-ups | match (6 spells + 2 + 1) |
+| 12 BLIZZARD (freeze, 13 targets) | damage 38 each, 5 of 13 frozen | damage 38, frozen 5-6 of 13 per offset | match (status statistical) |
+| 53 sleep+damage, 34 poison | 33 (sleep not landed in that sample), 46 + poison, exp 6 / 8 | 33 + sleep (61 / 81 offsets), 46 + poison, exp 6 / 8 | match |
+| 24 sleep (pure status), 40 heal (self) | no HP change | no HP change / 0 exp | match |
+| item 1 (HP +20) | HP +20 at the actor, exp 7 | same | match |
+| kill (target HP 1), level-up | target dead, exp 20; level 2 -> 3 with 104 exp (FS2) | same, stat gains random per offset (mhp 29 / 31 both seen) | match |
+| 11 FREEZE | target tile on a lower terrain step: the original refuses the target (range map), the guest stays in target mode | not modelled | open (small) |
+| FS2: weapons 1-2, spell 4, item 1, kill + level-up | miss / 7 targets 68 / heal +20 exp 7 / exp 104 lv 2->3 | same | match |
+
+Other FS2 spells could not be driven: in FS2 the target ENTER of the injected target mode is not accepted (the guest stays in UI 3 with
+the cursor words on a valid tile; the self-centred spells and the item path work). Not found yet (the range map probably needs the popup's own call
+chain); weapons of the caster units 3-7 are refused by the port (range > 1, the scenario puts the dummy at distance 1).
+
+### Anim comparison (v3anim.py, 30 Hz trace, original vs port)
+* Caster: `F.STAND -> F.CAST1A -> F.CAST1B -> F.STAND` with the same CAST1A length (0.25-1.0 s per spell, within 0.1 s); CAST1B in the port is shorter /
+  longer by the effect (not compared per spell). Level-up display follows in the port at the same place.
+* Targets: the original shows **F./B.MIDDLE_DAMAGE for every damaged spell target and holds it until the sequence ends** (11.9-13.7 s for the area
+  spells 65 / 29 / 35); the port showed `UP_DAMAGE` for 4 s, then `S/DAMAGE` (the sleep-state idle pose) and went back to stand early.
+  Fixed: `sq_react` (0x4216c8) plays MIDDLE_DAMAGE, the stage-4 refresh skips damaged targets (battle.c). After the fix the hold is 13.4 s vs 13.7 s (29).
+  The frozen / petrified state poses (state 5 `A/DAMAGE`, 4 via 0x4366a8) are kept for the state refresh.
+* Facing: the caster keeps its facing (cast toward the cursor like the weapon case, 0x401440 sets it), no difference seen.
+* Not compared: sprite offsets and the palette grade of 29 / 35 (shine / ripple) beyond the anim names, the FS1 leap-anim attacks (CHAR APD `JUMP`
+  weapon animations): the layout has no unit with such a weapon in range; `docs/battle-fx.md` and the existing sweeps stay the reference.
+
+### Port fixes from this session (exe addresses)
+| # | difference | exe | fix |
+|---|---|---|---|
+| S1 | spells 23 and 24 (silence / sleep, shapes 1 / 0) **never damage**: hit -> status + message, miss -> "miss", then the action ends | FS1 0x404e2c / 0x404ff0 jump to 0x404e61 / 0x40501b -> 0x40732c (the damage tail 0x4062a1 is not reached); FS2 0x405188 / 0x405367 -> 0x407a92 | `pure` in `resolve_magic_one`: the previous session's D2 change had made them deal `wis + 1 - mgr` |
+| S2 | FS2 status ids: 19 = freeze (like 11 / 12 / 72), 26 = state 8 like 74 / 79, **53 = random state ladder** (hit 30 - d, then d100: <50 sleep, <40 state 6, <30 poison, <20 state 8, <10 state 7, <5 freeze, <1 petrify) | FS2 0x405fc6 / 0x4065b5 / 0x406367 (0x40652e..0x40658e) | `status_of_spell`, `ladder` |
+| S3 | spell shape 2 (line): per step the cell must exist and `attr0 == 0`; id 60 stops on `attr1 != 0` or any height change, id 62 on a tile higher than the caster's, id 77 on `attr1` / a rise; **id 62 hits only the first valid target** (a target more than 4 below the previous tile is skipped) | FS1 0x401902..0x401b84 (FS2 0x401a58..), 0x4371ff | `in_shape` case 2, `spell_hit_list` |
+| S4 | spell targets: `F.MIDDLE_DAMAGE` held to the end | FS1 0x4216c8 | battle.c `sq_react`, stage 4 |
+| S5 | `APD_MAX_SHEETS` 8 -> 16: FS2 `CHAR_72A.APD` (the event 16 boss) has 10 sheets (CHAR_73A 11) and was rejected (`apd: bad or missing`) | - | apd.h; the boss draws in the event 16 battle |
+| S7 | `units_hostile` tested the unit state (dead) where the exe tests the mode word 1 | FS1 0x4373f6, FS2 0x43f113 | rules.c (see section 8) |
+| S6 | autobattle harness: a party unit near a required-killer boss (SYS 46) no longer blocks the approach tile (2 tiles, from turn 8) | - | battle.c (FS2 ev 9 chain deadlocked at event 14: killer unit stuck behind a wall of party units, boss drained 13 HP per turn, "stalemate" after 60 turns = counted as a loss by the harness) |
+
+FS2 status gating note (regression reported against master 82bb219): the D3 sign table and the damage tail were checked against FS2's FS.EXE (same
+9 + 3 structure: 0x405073, 0x40532d, 0x40550c, 0x40578f, 0x405dc6, 0x406176, 0x406343, 0x406507, 0x40674b, 0x406932), so they stay shared; the FS2 losses
+were S1 (the pure statuses 23 / 24 damaging) + the harness deadlock S6. FS2 start events 9 and 14: see section 8.
+
+## 8. V4 enemy AI against the original (third session)
+
+Method: port-written battle saves (`FARLAND_STOP_AT_BATTLE=1`, first battle of start event N) injected into the original (`v2run.py`, party passes: F10 +
+Alt+Y every player phase, 30 Hz trace) and loaded by the port (`FARLAND_TEST_PASS=1 --autoplay`, trace). `tools/origtrace/v4cmp.py o.jsonl p.jsonl`
+compares per turn (state at the start of the player phase) tile and facing of every enemy slot; the board stays identical until the first RNG-dependent
+event (a hit that kills / a status), after that it drifts.
+
+| battle | enemies | turns identical (tile + facing) | tile match over all compared turns |
+|---|---|---|---|
+| FS1 ev 5 | 16 | 0-4 (turn 5: 2 slots differ, then drift) | 118 / 128 |
+| FS1 ev 10 | 24 | tile exact to turn 2 (facing 1-2 slots, stationary turners) | 150 / 168 |
+| FS1 ev 20 | 22 | 0-3 | 169 / 198 |
+| FS1 ev 32 | 3 | 0-1 | 17 / 30 (10 turns) |
+| FS2 ev 5 | 10 | 0-2 (turn 3: 7 / 10) | 37 / 40 |
+| FS2 ev 9 | 10 | 0-1 (short battle) | 18 / 20 |
+| FS2 ev 12 | 10 | 0-2 (turn 3: 9 / 10) | 43 / 50 |
+| FS2 ev 14 | 23 | 0-1 (turn 2: 22 / 23, facing 20) | 86 / 92 |
+
+Finding (FS1, `ai.c` 0x40a4a3): the leftover counter at `[ebp-0x24]` is **not** always small: enemies that **moved** this turn turn toward the nearest hostile
+at the destination (original: slot 10 of ev 5 walks (25,22)->(29,22) and faces +y), stationary enemies mostly keep their facing. The port had 0 for all
+(P5 fix) which made every moved enemy keep its walking direction; now `nd = 999` when the destination differs from the start tile (FS1 ev 5: tile + facing 16 / 16
+for 5 turns instead of 14-15 / 16). Stationary enemies do turn occasionally in the original (ev 10 slot 25 turn 1, slot 11 turn 2): the garbage value there
+depends on the call history; not reproduced (0 kept), 2 of 24 slots per turn.
+FS2: the ev 5 / 12 enemy phases agree for 3 phases (every slot, tile and facing); the later drift starts with different hit results.
+
+Second finding (V4, both games, `rules.c units_hostile`, exe 0x4373f6 / FS2 0x43f113): the two `== 1` tests read **+0x12 = the mode word** (mode 1), not
+the state. The port tested `state == 1` (dead), so **once party slot 0 died, `ai_unit_eligible` (exe 0x40a363..0x40a39c: hostile to unit slot 0) rejected every enemy
+and the rest of the enemy phase - and every later phase - did nothing** (FS2 ev 5: unit 1 dies in phase 3, the 10 enemies then stood still for 30+ turns; the original keeps
+attacking). Fixed (dead units are hostile, mode-1 units never; the callers already filter dead units). Effect on the V4 numbers: FS2 ev 5 turn 3 5 / 10 -> 7 / 10.
+This also explains autobattle losses / stalemates of unknown cause after the hero fell.
+
+Open (V4): FS2 enemies of ev 5 / 12 diverge at turn 3-4 once HP results differ (RNG); stationary enemies that turn toward the nearest hostile
+in the original (FS1 ev 10: 2 of 24 per turn) are not reproduced (the leftover value is stack garbage); FS1 ev 5 turn 5 and later drift the same way.
+
