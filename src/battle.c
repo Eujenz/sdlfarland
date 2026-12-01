@@ -3778,6 +3778,13 @@ static int seq_update(Game *g, Uint32 now)
         return 0;
     if (g_seq_run) {
         if (b->state != BS_PLAYER || b->pop || b->dlg || now < b->msg_until) {
+            if (SDL_getenv("FARLAND_DBG_SEQ") && (now / 2000) != (g_seq_idle / 2000 + 1000000)) {
+                static Uint32 lastp;
+                if (now - lastp > 2000) {
+                    lastp = now;
+                    fprintf(stderr, "SEQRUN state %d stage %d pop %d dlg %d\n", (int)b->state, (int)b->act.stage, b->pop != 0, b->dlg != 0);
+                }
+            }
             g_seq_idle = 0;
             return 1;
         }
@@ -3813,8 +3820,13 @@ static int seq_update(Game *g, Uint32 now)
         SDL_PushEvent(&qe);
         return 1;
     }
-    if (b->state != BS_PLAYER || b->pop || b->dlg || now < b->msg_until + 1000)
+    if (b->state != BS_PLAYER || b->pop || b->dlg || now < b->msg_until + 1000) {
+        if (SDL_getenv("FARLAND_DBG_SEQ") && (now / 2000) != (g_seq_idle / 2000)) {
+            g_seq_idle = now;
+            fprintf(stderr, "SEQWAIT state %d pop %d dlg %d msg %d\n", (int)b->state, b->pop != 0, b->dlg != 0, (int)((Sint32)(b->msg_until - now)));
+        }
         return 1;
+    }
     SeqStep *s = &g_seq[g_seq_i];
     static int16_t exp0[BATTLE_SLOTS];
     static int exp0_set;
@@ -3914,6 +3926,14 @@ static int seq_update(Game *g, Uint32 now)
     } else {
         start_action(g, u, NULL, 0, s->action, s->tx, s->ty, 0, now);
     }
+    if (b->state != BS_ACTING) { /* the action was refused (target not attackable from there): report and go on */
+        fprintf(stderr, "SEQ %d refused (state %d)\n", g_seq_i + 1, (int)b->state);
+        b->state = BS_PLAYER;
+        b->sel = NULL;
+        g_seq_run = 0;
+        g_seq_i++;
+        g_trace_step = 0;
+    }
     return 1;
 }
 
@@ -3921,6 +3941,13 @@ void battle_update(Game *g, Uint32 now)
 {
     Battle *b = &g->battle;
     Field *f = &g->field;
+    if (SDL_getenv("FARLAND_DBG_SEQ")) {
+        static Uint32 lq;
+        if (now - lq > 2000) {
+            lq = now;
+            fprintf(stderr, "BSTATE %d\n", (int)b->state);
+        }
+    }
     /* Phase 2 (choose the facing, FS.EXE 0x41f353 / FS1 0x4180ff): the map palette entries 0x20..0x90 drop to 80 %
      * at once (units 0x90..0xd0 and the UI stay); leaving the phase (0x41dae5 / 0x41f4ed) restores 100 %. */
     if (palfx_on && (b->state == BS_FACING) != b->dimmed) {

@@ -145,7 +145,7 @@ class Orig:
 
     # --- command injection (state-trace.md 11) -------------------------------------------------------------------
     HOOK = {1: dict(jt=0x4185ee, dflt=0x41675f, post=0x44b274, cave=0x44ae00, var=0x44af00),
-            2: dict(jt=0x41f84b, dflt=0x41d92d, post=0x45c290, cave=0x45b800, var=0x45b900)}
+            2: dict(jt=0x41f84b, dflt=0x41d92d, post=0x45c290, cave=0x45d900, var=0x45da00)}
 
     def hook_install(self):
         """patch the wndproc's WM_KEYDOWN jump table so that VK_END (case 6 = ignored keys) runs a stub that does
