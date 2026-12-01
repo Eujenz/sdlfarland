@@ -102,6 +102,7 @@ int spell_hit_list(const Map *m, Stage *st, const Unit *u, int magic, int tx, in
 int resolve_action(const Map *m, Unit *att, int action, Unit **targets, int ntargets, Result *res);
 /* Expected damage (no RNG, nothing modified; 0 for non-damage spells). Harness/AI estimates only. */
 int estimate_damage(const Unit *att, const Unit *t, int action);
+int estimate_damage_threat(const Unit *att, const Unit *t, int action);
 
 /* (added) same as resolve_action; dash != 0 pre-sets crit on every target (6.2 dash attack). */
 int resolve_action_dash(const Map *m, Unit *att, int action, Unit **targets, int ntargets, Result *res, int dash);
