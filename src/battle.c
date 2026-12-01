@@ -11,6 +11,7 @@
 
 #include "ai.h"
 #include "audio.h"
+#include "clock.h"
 #include "game.h"
 #include "res.h"
 #include "text.h"
@@ -474,6 +475,8 @@ static int exp_meter_ms(int pool)
     }
     return ms;
 }
+
+#define POST_ACTION_MS (farland_turbo ? 900 : 2030) /* turbo = test runs: the old short wait keeps soaks fast */
 
 static int result_is_hit(const Result *r) { return r->value > 0 && r->value < RES_STATUS; }
 
@@ -1501,6 +1504,7 @@ static void act_update(Game *g, Uint32 now)
         b->sq.kind = 0;
         b->sq.ns = 0;
         b->act.cast_phase = 0;
+        b->act.modal = b->act.skip = 0;
         b->act.fx_t0 = 0;
         b->act.cast_snd = 0;
         b->act.hit_n = b->act.hit_i = 0;
@@ -1758,11 +1762,14 @@ static void act_update(Game *g, Uint32 now)
         break;
     }
     case 4: /* beatNN / afterNN hooks, then deaths and loot */
-        if (now - b->act.t < 900)
+        /* V3 (traced in the original, docs/verify/v3-v5-battle.md 5): from the end of the attack animation (mode word 2 -> 1) to the
+         * first EXP meter tick the original takes 2.0 s (0x402f51 states 0-3: digits revealed 100 ms apart, wait for their
+         * anims, then the 1000 ms wait of state 3 at 0x403aa9). */
+        if (now - b->act.t < POST_ACTION_MS)
             break;
         if (!b->act.hook_idx && b->act.action != 0) /* 0x41d32b: back to the caster once the numbers are shown */
             field_center_on(f, u->x, u->y);
-        if (!b->act.hook_idx)
+        if (!b->act.hook_idx && b->act.action != 0) /* weapon hits: the damage pose stays until 0x402f86 (traced) */
             for (int k = 0; k < b->act.nres; k++) {
                 Unit *t = b->act.res[k].target;
                 if (t->hp > 0 && t->is_char && t->variant == 'A' && !t->moving)
@@ -1844,6 +1851,7 @@ static void act_update(Game *g, Uint32 now)
                             fprintf(stderr, "\n");
                         }
                         b->act.levelup = 1;
+                b->act.modal = 1;
                         b->act.lvl_ms = exp_meter_ms(e);
                         b->act.lvl_over = 0;
                         b->act.t = now;
@@ -1853,6 +1861,7 @@ static void act_update(Game *g, Uint32 now)
                     unit_set_variant(f, u, 'A', now);
                     /* no pose for this sprite: the EXP meter time still passes */
                     b->act.levelup = 1;
+                b->act.modal = 1;
                     b->act.lvl_ms = exp_meter_ms(e);
                     b->act.lvl_over = 1;
                     b->act.t = now;
@@ -1861,6 +1870,7 @@ static void act_update(Game *g, Uint32 now)
                 }
                 /* no level: the meter still runs for its time */
                 b->act.levelup = 1;
+                b->act.modal = 1;
                 b->act.lvl_ms = exp_meter_ms(e);
                 b->act.lvl_over = 1;
                 b->act.t = now;
@@ -1895,6 +1905,20 @@ static void act_update(Game *g, Uint32 now)
             b->act.lvl_over = 1;
         }
         if ((Sint32)(now - b->act.t) < b->act.lvl_ms)
+            break;
+        if (b->act.modal && !b->auto_party) { /* harness runs (--autobattle) have nobody to click */
+            /* FS.EXE 0x4032c4 -> 0x43e614(4, 0): when the meter is empty the original opens a modal wait of 4 s (SetTimer 0x65) that a
+             * key press or a mouse click (WM_KEYDOWN / LBUTTONDOWN / RBUTTONDOWN, 0x43e4cd) ends; nothing is redrawn meanwhile:
+             * the targets keep their damage pose until the wait is over (0x402f86 then resets the sprites). */
+            b->act.t = now;
+            b->act.skip = 0;
+            b->act.stage = 7;
+            break;
+        }
+        b->act.stage = 6;
+        break;
+    case 7: /* modal wait after the EXP meter */
+        if (!b->act.skip && (Sint32)(now - b->act.t) < 4000)
             break;
         b->act.stage = 6;
         break;
@@ -3422,6 +3446,8 @@ void battle_key(Game *g, SDL_Keycode key, Uint32 now)
 {
     Battle *b = &g->battle;
     Field *f = &g->field;
+    if (b->state == BS_ACTING && b->act.stage == 7)
+        b->act.skip = 1;
     if (b->auto_party || b->state == BS_ACTING || b->state == BS_ENEMY || b->state == BS_DONE)
         return;
     if (b->dlg) {
@@ -3604,6 +3630,8 @@ static int want_pan(Game *g, int x, int y)
 void battle_mouse(Game *g, int x, int y, int button, Uint32 now)
 {
     Battle *b = &g->battle;
+    if (b->state == BS_ACTING && b->act.stage == 7 && (button == 1 || button == 3))
+        b->act.skip = 1;
     if (b->auto_party)
         return;
     b->mx = x;

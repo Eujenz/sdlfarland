@@ -575,7 +575,10 @@ int ai_plan(const Map *m, Stage *st, Unit *u, AiPlan *out)
         out->target_x = e->unit->x;
         out->target_y = e->unit->y;
     } else {
-        int nd = 999; /* the exe leaves this counter uninitialised; 999 is the sane reading */
+        /* 0x40a4a3 leaves this counter ([ebp-0x24], compared at 0x40a78e) uninitialised. FS1 1-25 sweep (P5): stationary
+         * enemies keep their facing in the original, i.e. the stack leftover is never above any distance, so
+         * `d < nd` is never true. 0 reproduces that (the earlier 999 turned them to the nearest hostile). */
+        int nd = tables_game() == 2 ? 999 : 0; /* FS2 not traced: keeps the old reading (a 0 here turned FS2 event 5 into a loss in the autobattle soak) */
         for (int k = 0; k < a->nlive; k++) {
             Unit *o = a->live[k];
             if (o == u || !H(u, o) || o->state == 1 || o->mode == 7)

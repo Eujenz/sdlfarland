@@ -137,26 +137,23 @@ def main():
             o.rng_set(*rng)
             o.keys('ENTER')
         else:
-            o.keys('F8')
-            time.sleep(1.2)
-            o.keys('ESC')
-            time.sleep(0.5)
-            if not o.readable():
-                o.keys('ESC')
-                o.readable()
-            o.uw(helper, 0x5c, 1, '<i')
-            o.uw(helper, 0x60, 1, '<i')
+            # no helper trick (it lost sync): every other party unit is done, so F8 selects the actor as long as the previous
+            # step used another unit (the step list alternates actors)
+            for k in range(10):
+                if k != ai and o.m.u16(o.a['units'] + 0x7c * k):
+                    o.uw(k, 0x5c, 1, '<i')
+                    o.uw(k, 0x60, 1, '<i')
             o.uw(ai, 0x5c, 0, '<i')
             o.uw(ai, 0x60, 0, '<i')
             o.rng_set(*rng)
             o.keys('F8')
-            time.sleep(1.0)
-            if st['kind'] == 's':
-                o.keys(slow('DOWN DOWN RIGHT' + ' DOWN' * st['spell_idx']))
-            else:
-                o.keys(slow('DOWN DOWN DOWN RIGHT'))
-            time.sleep(0.4)
+            time.sleep(0.6)
+            seq = ['DOWN', 'DOWN', 'RIGHT'] + ['DOWN'] * st['spell_idx'] if st['kind'] == 's' else ['DOWN', 'DOWN', 'DOWN', 'RIGHT']
+            for key in seq:                       # the guest memory is unreadable while the popup is open: blind keys, paced
+                o.keys(key)
+                time.sleep(0.45)
             o.keys('ENTER')
+            time.sleep(0.8)
             o.readable(8)
             want = 3 if st['kind'] == 's' else 4
             wait_ui(o, want, 8)

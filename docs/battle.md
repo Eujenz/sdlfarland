@@ -402,6 +402,13 @@ for each target entry with a numeric result v (v < 0x15f90):
    pool += e
 ```
    `pool == 0` skips to 8.
+**Real-time durations (V3, original traced at 30 Hz, FS1 weapon attacks of 4 party members, docs/verify/v3-v5-battle.md 5):**
+* mode word 0x45de6c = 2 during the attack animation (0.8-1.27 s depending on the weapon anim), then 1 + UI state 5 (0x418c7e) while this sequencer runs.
+* From the end of the animation to the first EXP meter tick: **about 2.0 s** (states 2..6: digit sprites revealed 100 ms apart, wait for their anims (about 190 ms), state 3 waits 1000 ms after that (0x403aa9), the rest is the exe's own latency). Port: `POST_ACTION_MS = 2030` (stage 4).
+* Meter: 20 ms per tick, `delta = max(1, pool/100)`.
+* After the meter (pool < 0, 0x4032c4) the exe calls `0x43e614(4, 0)`: a **modal message loop of 4000 ms** (word 0x45de6c = 7, SetTimer id 0x65 = 4 s, id 0x64 animates the cursor); the window proc 0x43e4cd ends it early on WM_KEYDOWN, WM_LBUTTONDOWN or WM_RBUTTONDOWN. Nothing is redrawn meanwhile, so the **targets keep their damage pose (F.UP_DAMAGE / F.MIDDLE_DAMAGE, one-pattern anims with no end) until state 8 (0x402f86) resets the sprites** (measured 7.1-7.5 s from the first hit to the idle player phase; the sampler's guest memory shows mode 7 / zeros during the wait). Only party actors that earned EXP get this wait (the EXP states are skipped for enemies). Port: stage 7 (`act.modal`), key / left or right click ends it, skipped under `--autobattle`.
+* The attacker's body sprite (`+0x70`) is hidden (`vis` 0) during the animation: the ATTACKn anim runs on a separate sprite, which is why the state trace names the attacker `B.STAND` (its idle loop) - tool artefact, not a port issue.
+
 7. animate: each 20 ms `delta = max(1, pool/100)`, `exp += delta` (cap 9899); when `exp >= (level + gained) * 100` another level is gained (sound "levelup"). After the pool is empty: `level += gained`, LevelUp(unit, randflag=1, announce=1) once per gained level (+1 level, stats grow, HP/MP refilled, new spells learned).
 8. results: for each target that died and is `mode != 0`: if loot (+0x1c item or +0x1e gold) exists the unit becomes a pickup object (state 0, mode 7, race 69 chest if item else 70 gold bag), otherwise ids 10 and > 30 are removed; weapon-inflicted states (result +0x18) are applied; then the victory / defeat tests of 4.2.
 
@@ -506,7 +513,7 @@ Shape 2 (line): units within min..max of the candidate tile, excluding dead, mod
 ### 8.x.6 Tile total, tie-breaks, action
 * `total = base + max(cell.weapon, cell.spell)` (signed words).
 * Best tile: highest total; on equal total the smaller Manhattan distance from the current tile; remaining ties go to the first scanned (dy outer from -10, dx inner from -10). The initial best is -9999, so a tile worth exactly -9999 is never taken; with no candidate the unit stays.
-* Action at the chosen tile `c`: if `c.spell_id != 0 and c.spell > c.weapon`: on the unit's own tile cast it at the stored cast tile (MP -= |cost|, acted = 1); **on any other tile only walk there and face the cast tile** (`face = dir(dest -> cast tile)`, no action; the replay rule then runs the unit again). Else if `c.target != 0`: walk there and use the weapon on table entry `c.target-1` (target tile = that unit's tile). Else: walk there and face the nearest hostile (strictly smaller distance wins; the exe's initial minimum is an uninitialised local, 999 is the sane reading).
+* Action at the chosen tile `c`: if `c.spell_id != 0 and c.spell > c.weapon`: on the unit's own tile cast it at the stored cast tile (MP -= |cost|, acted = 1); **on any other tile only walk there and face the cast tile** (`face = dir(dest -> cast tile)`, no action; the replay rule then runs the unit again). Else if `c.target != 0`: walk there and use the weapon on table entry `c.target-1` (target tile = that unit's tile). Else: walk there and face the nearest hostile (strictly smaller distance wins; the exe's initial minimum ([ebp-0x24] of 0x40a4a3, compared at 0x40a78e) is an uninitialised local. **Traced (FS1 1-25 sweep P5): the original never turns these units** - stationary enemies keep their facing - so the port uses 0 (`d < 0` never true); the old 999 turned 31 enemies in 11 events to the nearest hostile).
 * Then path 0x401000, `0x403e21` (battleNN) and Execute. The AI never uses items.
 
 ### 8.x.7 Summary per type

@@ -247,6 +247,16 @@ class Reader:
                     if row not in rows and at:
                         rows[row] = struct.unpack_from('<6H', m.read(at + 0xe * row, 12))
                     fb, nf, pb, npt, ab, na = rows.get(row, (0, 0, 0, 0, 0, 0))
+                    if not (ab <= ganim < ab + na) and at:
+                        # during an attack / cast the sprite plays the CHAR_xxB / E file while +0x6c still names the A row:
+                        # find the loaded row whose anim range holds the sprite's global anim index (V3, the "B.STAND" artefact)
+                        for r2 in range(1, 64):
+                            if r2 not in rows:
+                                rows[r2] = struct.unpack_from('<6H', m.read(at + 0xe * r2, 12))
+                            f2 = rows[r2]
+                            if f2[5] and f2[4] <= ganim < f2[4] + f2[5]:
+                                fb, nf, pb, npt, ab, na = f2
+                                break
                     u['anim'] = ganim - ab
                     u['apd'] = [na, npt]
                     nm = self.apd.name(nf, npt, na, u['anim'], race)
