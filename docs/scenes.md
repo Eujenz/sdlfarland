@@ -1,6 +1,6 @@
 # Story picture sequences (script op 0x34 STAFF_ROLL n)
 
-Reverse-engineered from FS1 `FS.EXE`; implemented in `src/scenes.c` (`scenes.h`), test `tests/scenes_demo.c`.
+Reverse-engineered from FS1 `FS.EXE`; implemented in `src/scenes.c` (`scenes.h`); the manual demo was removed (use `--shots` and the ui-flow suite).
 Confidence: **[H]** read from code, **[M]** inferred. All times in ms. Corrections to `docs/system-ui.md` 7.1 are in section 6.
 
 ## 1. Engine model [H]

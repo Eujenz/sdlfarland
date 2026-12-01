@@ -28,8 +28,8 @@ def emit(f, name, tab, tn, lead_lo, lead_hi):
     f.write(f"#define {up}_LEAD_MIN 0x{lead_lo:02X}\n#define {up}_LEAD_MAX 0x{lead_hi:02X}\n"
             f"#define {up}_TRAIL_N {tn}\n")
     f.write(f"static const uint16_t {name}_table[{len(tab)}] = {{\n")
-    for i in range(0, len(tab), 16):
-        f.write("  " + ",".join(f"{v:#x}" if v else "0" for v in tab[i:i + 16]) + ",\n")
+    for i in range(0, len(tab), 128):
+        f.write("  " + ",".join(f"{v:#x}" if v else "0" for v in tab[i:i + 128]) + ",\n")
     f.write("};\n\n")
 
 
