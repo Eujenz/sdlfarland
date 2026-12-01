@@ -8,6 +8,7 @@
 #include <string.h>
 
 #include "audio.h"
+#include "autoplay_shop.h"
 #include "cursors.h"
 #include "exe.h"
 #include "game.h"
@@ -772,6 +773,8 @@ static int autoplay_pick(Game *g)
 {
     int best = -1, best_score = 1 << 30;
     int stage = g->vars[0];
+    if (S.enabled[3] && autoplay_shop_wanted(g)) /* HOT 3 = weapon: gear up before the story locations */
+        return 3;
     uint64_t sig = town_signature(g);
     for (int tier = 0; tier < 2 && best < 0; tier++) {
         Script *sc = script_load(tier == 0 ? stage : 0, 2);

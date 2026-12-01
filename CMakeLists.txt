@@ -27,6 +27,7 @@ message(STATUS "Farland MIDI backend: ${_audio}")
 
 add_executable(farland
     src/main.c
+    src/autoplay_shop.c
     src/res.c
     src/video.c
     src/map.c

@@ -7,6 +7,7 @@
 #include <string.h>
 
 #include "audio.h"
+#include "autoplay_shop.h"
 #include "exe.h"
 #include "fs2.h"
 #include "rules.h"
@@ -1173,8 +1174,10 @@ static void run(Game *g, Uint32 now)
             int items[SCRIPT_MAX_ARGS], n = 0;
             for (int k = 0; k < in->nargs && in->args[k] > 0; k++)
                 items[n++] = in->args[k];
-            if (g->autoplay)
-                break; /* tests skip shopping */
+            if (g->autoplay) {
+                autoplay_shop(g, items, n); /* harness: buy the best affordable gear (src/autoplay_shop.c) */
+                break;
+            }
             game_open_ui(g, UIK_SHOP, items, n);
             g->wait = WAIT_UI;
             return;

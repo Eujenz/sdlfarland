@@ -11,6 +11,7 @@
 
 #include "ai.h"
 #include "audio.h"
+#include "autoplay_shop.h"
 #include "clock.h"
 #include "game.h"
 #include "res.h"
@@ -3021,8 +3022,8 @@ static void harness_equip_party(Game *g, int lvl)
         if (!u->used || u->mode != 0)
             continue;
         for (int slot = 0; slot < 2; slot++) {
-            if (u->equip[slot])
-                continue;
+            if (u->equip[slot] && !autoplay_slot_open(u, slot))
+                continue; /* story gear stays; gear the harness shopper bought may still be topped up */
             int cap = 150 + 120 * (lvl > u->level ? lvl : u->level > 0 ? u->level : 1), best = 0, bp = -1;
             for (int it = 1; it < item_count(); it++) {
                 int m = item_w(it, 0x36), price = item_w(it, 0x14);
@@ -3033,6 +3034,10 @@ static void harness_equip_party(Game *g, int lvl)
                 best = it;
                 bp = price;
             }
+            if (best && u->equip[slot] &&
+                (int16_t)item_w(best, 0x1a) + (int16_t)item_w(best, 0x1c) <=
+                    (int16_t)item_w(u->equip[slot], 0x1a) + (int16_t)item_w(u->equip[slot], 0x1c))
+                best = 0;
             if (best) {
                 u->equip[slot] = (int16_t)best;
                 if (SDL_getenv("FARLAND_DEBUG"))
@@ -3058,8 +3063,22 @@ static void harness_normalise_party(Game *g)
         return;
     }
     int target = (sum + cnt / 2) / cnt;
+    if (g->game == 2) {
+        /* a lone fighter against a group (FS2 event 3's second battle: Eru alone vs 3, the other two party units
+         * are state 9): a player would have levelled first. +3 levels per enemy beyond the first, at most +6. */
+        int active = 0;
+        for (int k = 0; k < PARTY_SLOTS; k++) {
+            const Unit *u = &st->units[k];
+            if (u->used && u->id > 0 && u->mode == 0 && u->state != ST_9 && u->state != ST_HIDDEN && u->state != ST_DEAD)
+                active++;
+        }
+        if (active == 1 && cnt > 1)
+            target += cnt >= 3 ? 6 : 3;
+    }
     if (target > 99)
         target = 99;
+    if (g->game == 2)
+        autoplay_shop_stage(g); /* a `--event N` start never visits the town: shop from the stage's weapon list */
     harness_equip_party(g, target);
     for (int k = 0; k < PARTY_SLOTS; k++) {
         Unit *u = &st->units[k];
