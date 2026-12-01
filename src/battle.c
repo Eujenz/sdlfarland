@@ -14,6 +14,7 @@
 #include "game.h"
 #include "res.h"
 #include "text.h"
+#include "trace.h"
 #include "ui_strings.h"
 #include "cursors.h"
 #include "video.h"
@@ -3672,6 +3673,198 @@ void battle_mouse(Game *g, int x, int y, int button, Uint32 now)
         confirm_tile(g, tx, ty, now);
 }
 
+/* ---- test aid (V3-V5, docs/verify/v3-v5-battle.md): FARLAND_TEST_SEQ=<file> runs scripted party actions, one per line
+ *   "<rx> <ry> <rz> <actor slot> <action> <tx> <ty> [slot:hp=n slot:exp=n slot:mp=n slot:lv=n slot:st=n slot:x=n slot:y=n ...]"
+ * action: 0 weapon, n spell id, 1000+n item.  Before each step every unit is restored (HP/MP full, state 0, buffs 0, flags 0),
+ * the optional sets are applied and the RNG words are written; the tool driving the original does exactly the same with
+ * guest-memory pokes.  After the action the changed unit fields and the RNG words are printed to stderr ("SEQ ..."). */
+typedef struct { int rng[3], actor, action, tx, ty, nset; int sl[8], val[8]; char fld[8][4]; } SeqStep;
+static SeqStep g_seq[64];
+static int g_seq_n = -1, g_seq_i, g_seq_run;
+static Uint32 g_seq_idle;
+static int16_t g_seq_pre[BATTLE_SLOTS][8];
+
+static void seq_snap(Stage *st, int16_t (*out)[8])
+{
+    for (int k = 0; k < BATTLE_SLOTS; k++) {
+        const Unit *u = &st->units[k];
+        int16_t *o = out[k];
+        memset(o, 0, 8 * sizeof(int16_t));
+        if (!u->used || !u->id)
+            continue;
+        o[0] = u->id; o[1] = u->hp; o[2] = u->mp; o[3] = u->exp; o[4] = u->level; o[5] = u->state;
+        o[6] = (int16_t)u->x; o[7] = (int16_t)u->y;
+    }
+}
+
+static void seq_load(void)
+{
+    const char *path = SDL_getenv("FARLAND_TEST_SEQ");
+    FILE *fp = path ? fopen(path, "r") : NULL;
+    char line[512];
+    g_seq_n = 0;
+    while (fp && fgets(line, sizeof line, fp) && g_seq_n < 64) {
+        SeqStep *s = &g_seq[g_seq_n];
+        int off = 0;
+        if (line[0] == '#' || sscanf(line, "%d %d %d %d %d %d %d%n", &s->rng[0], &s->rng[1], &s->rng[2], &s->actor,
+                                      &s->action, &s->tx, &s->ty, &off) != 7)
+            continue;
+        s->nset = 0;
+        for (char *tok = strtok(line + off, " \t\r\n"); tok && s->nset < 8; tok = strtok(NULL, " \t\r\n")) {
+            int sl, v;
+            char f[8];
+            if (sscanf(tok, "%d:%3[a-z]=%d", &sl, f, &v) == 3) {
+                s->sl[s->nset] = sl;
+                s->val[s->nset] = v;
+                snprintf(s->fld[s->nset++], 4, "%s", f);
+            }
+        }
+        g_seq_n++;
+    }
+    if (fp)
+        fclose(fp);
+}
+
+/* returns 1 while it owns the player phase */
+static int seq_update(Game *g, Uint32 now)
+{
+    Battle *b = &g->battle;
+    Field *f = &g->field;
+    Stage *st = &f->stage;
+    if (g_seq_n < 0)
+        seq_load();
+    if (g_seq_n == 0)
+        return 0;
+    if (g_seq_run) {
+        if (b->state != BS_PLAYER || b->pop || b->dlg || now < b->msg_until) {
+            g_seq_idle = 0;
+            return 1;
+        }
+        if (!g_seq_idle)
+            g_seq_idle = now;
+        if (now - g_seq_idle < 700)
+            return 1;
+        int16_t post[BATTLE_SLOTS][8];
+        int rx, ry, rz;
+        seq_snap(st, post);
+        rng_get(&rx, &ry, &rz);
+        for (int k = 0; k < BATTLE_SLOTS; k++)
+            if (memcmp(g_seq_pre[k], post[k], sizeof post[k]) != 0)
+                fprintf(stderr, "SEQ %d slot %d id %d hp %d>%d mp %d>%d exp %d>%d lv %d>%d st %d>%d xy %d,%d>%d,%d\n", g_seq_i + 1, k,
+                        post[k][0] ? post[k][0] : g_seq_pre[k][0], g_seq_pre[k][1], post[k][1], g_seq_pre[k][2], post[k][2],
+                        g_seq_pre[k][3], post[k][3], g_seq_pre[k][4], post[k][4], g_seq_pre[k][5], post[k][5], g_seq_pre[k][6],
+                        g_seq_pre[k][7], post[k][6], post[k][7]);
+        for (int k = 0; k < BATTLE_SLOTS; k++)
+            if (post[k][0] && g_seq_pre[k][4] != post[k][4]) {
+                const Unit *u = &st->units[k];
+                fprintf(stderr, "SEQ %d stats slot %d mhp %d mmp %d str %d def %d wis %d mgr %d agr %d\n", g_seq_i + 1, k, u->maxhp,
+                        u->maxmp, u->str, u->def, u->wis, u->mgr, u->agr);
+            }
+        fprintf(stderr, "SEQ %d rng %d %d %d\n", g_seq_i + 1, rx, ry, rz);
+        g_seq_run = 0;
+        g_seq_i++;
+        g_trace_step = 0;
+        return 1;
+    }
+    if (g_seq_i >= g_seq_n) {
+        SDL_Event qe = {0};
+        qe.type = SDL_QUIT;
+        SDL_PushEvent(&qe);
+        return 1;
+    }
+    if (b->state != BS_PLAYER || b->pop || b->dlg || now < b->msg_until + 1000)
+        return 1;
+    SeqStep *s = &g_seq[g_seq_i];
+    static int16_t exp0[BATTLE_SLOTS];
+    static int exp0_set;
+    for (int k = 0; k < BATTLE_SLOTS; k++) { /* restore */
+        Unit *u = &st->units[k];
+        if (!u->used || !u->id || u->maxhp <= 0)
+            continue;
+        if (!exp0_set)
+            exp0[k] = u->exp;
+        else
+            u->exp = exp0[k];
+        u->hp = u->maxhp;
+        u->mp = u->maxmp;
+        if (u->state != ST_HIDDEN && u->state != ST_9)
+            u->state = 0;
+        memset(u->buff, 0, sizeof u->buff);
+        u->moved = u->acted = 0;
+    }
+    exp0_set = 1;
+    for (int i = 0; i < s->nset; i++) {
+        Unit *u = &st->units[s->sl[i] % BATTLE_SLOTS];
+        int v = s->val[i];
+        if (!strcmp(s->fld[i], "hp")) u->hp = (int16_t)v;
+        else if (!strcmp(s->fld[i], "mp")) u->mp = (int16_t)v;
+        else if (!strcmp(s->fld[i], "exp")) u->exp = (int16_t)v;
+        else if (!strcmp(s->fld[i], "lv")) u->level = (int16_t)v;
+        else if (!strcmp(s->fld[i], "st")) u->state = (int16_t)v;
+        else if (!strcmp(s->fld[i], "x")) u->x = v;
+        else if (!strcmp(s->fld[i], "y")) u->y = v;
+    }
+    for (int k = 0; k < MAX_UNITS; k++)
+        if (st->units[k].used && st->units[k].is_char)
+            unit_refresh(&st->units[k], now);
+    if (SDL_getenv("FARLAND_TEST_SEQ_K")) { /* V5: replay the rules alone for the RNG offsets k = 0..K (no animation) */
+        int K = atoi(SDL_getenv("FARLAND_TEST_SEQ_K"));
+        Unit *au = &st->units[s->actor % BATTLE_SLOTS];
+        Unit bak[BATTLE_SLOTS];
+        memcpy(bak, st->units, sizeof bak);
+        for (int k = 0; k <= K; k++) {
+            Unit *t[MAX_TARGETS];
+            Result res[MAX_TARGETS];
+            int nt;
+            if (!(s->tx == au->x && s->ty == au->y))
+                au->facing = (int16_t)dir_between(au->x, au->y, s->tx, s->ty);
+            rng_set(s->rng[0], s->rng[1], s->rng[2]);
+            for (int j = 0; j < k; j++)
+                rng(1);
+            if (s->action == 0)
+                nt = weapon_hit_list(f->map, st, au, s->tx, s->ty, t, MAX_TARGETS);
+            else if (s->action >= 1000) {
+                Unit *x = unit_at(st, s->tx, s->ty);
+                nt = 0;
+                if (x)
+                    t[nt++] = x;
+            } else
+                nt = spell_hit_list(f->map, st, au, s->action, s->tx, s->ty, t, MAX_TARGETS);
+            if (s->action > 0 && s->action < 1000 && magic_w(s->action, 0x16) > 0)
+                au->mp = (int16_t)(au->mp - magic_w(s->action, 0x16));
+            int hpb[MAX_TARGETS], stb[MAX_TARGETS];
+            for (int i = 0; i < nt; i++) {
+                hpb[i] = t[i]->hp;
+                stb[i] = t[i]->state;
+            }
+            resolve_action_dash(f->map, au, s->action, t, nt, res, 0);
+            int e = au->mode == 0 ? exp_for_results(au, res, nt) : 0;
+            int lv0 = au->level, mx = au->maxhp;
+            if (e > 0)
+                unit_gain_exp(au, e);
+            fprintf(stderr, "DRY %d k %d exp %d lv %d>%d mhp %d>%d |", g_seq_i + 1, k, e, lv0, au->level, mx, au->maxhp);
+            for (int i = 0; i < nt; i++)
+                fprintf(stderr, " %d:%d>%d:%d>%d:%d", (int)(t[i] - st->units), hpb[i], t[i]->hp, stb[i], t[i]->state, res[i].value);
+            fprintf(stderr, "\n");
+            memcpy(st->units, bak, sizeof bak);
+        }
+    }
+    rng_set(s->rng[0], s->rng[1], s->rng[2]);
+    seq_snap(st, g_seq_pre);
+    Unit *u = &st->units[s->actor % BATTLE_SLOTS];
+    b->sel = u;
+    g_trace_step = g_seq_i + 1;
+    g_seq_run = 1;
+    g_seq_idle = 0;
+    if (s->action == 0) {
+        enter_move(g, u);
+        start_attack(g, u, s->tx, s->ty, now);
+    } else {
+        start_action(g, u, NULL, 0, s->action, s->tx, s->ty, 0, now);
+    }
+    return 1;
+}
+
 void battle_update(Game *g, Uint32 now)
 {
     Battle *b = &g->battle;
@@ -3705,6 +3898,8 @@ void battle_update(Game *g, Uint32 now)
         enemy_update(g, now);
         break;
     case BS_PLAYER:
+        if (!b->auto_party && SDL_getenv("FARLAND_TEST_SEQ") && seq_update(g, now))
+            break;
         if (!b->auto_party && SDL_getenv("FARLAND_TEST_PASS") && !b->dlg && !b->pop && now >= b->msg_until + 1000) {
             /* test aid (V2 loss runs): the player never acts, every player phase is ended at once (= F10 + yes) */
             clear_range(g);

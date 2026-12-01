@@ -8,6 +8,7 @@
 
 struct Game;
 
+extern int g_trace_step;
 int trace_open(const char *path);
 void trace_close(void);
 int trace_on(void);

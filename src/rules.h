@@ -35,6 +35,8 @@ const char *magic_name(int magic);
 /* ---- RNG (Wichmann-Hill, fixed seed, 0x43d0c8) ------------------------ */
 void rng_seed_default(void);
 int rng(int n); /* 0..n-1 */
+void rng_set(int x, int y, int z); /* test aid (V3-V5): the three generator words (exe 0x44efb8 / FS2 0x4605f4) */
+void rng_get(int *x, int *y, int *z);
 
 /* ---- units ------------------------------------------------------------- */
 /* Initialise a freshly added unit's stats from RACE + (level-1) level-ups. */
