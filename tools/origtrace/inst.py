@@ -69,7 +69,9 @@ class Instance:
         open(self.conf, 'w', encoding='utf-8').write(conf + '\n'.join(ae) + '\n')
 
     def boot(self, wait=62):
-        self.pid = self.desk.start(DOSBOX_EXE, '-noconsole -conf "%s"' % self.conf, self.dir)
+        exe = os.path.join(self.dir, 'DOSBox-Daum.exe')   # run a private copy; never execute inside the owner's folder
+        if not os.path.exists(exe): shutil.copyfile(DOSBOX_EXE, exe)
+        self.pid = self.desk.start(exe, '-noconsole -conf "%s"' % self.conf, self.dir)
         self.t_boot = time.time()
         end = time.time() + 30
         while time.time() < end and not self.desk.sdl_window():
