@@ -1,123 +1,91 @@
-# Farland Saga engine reimplementation
+# 神奇傳說（Farland Saga）引擎重製版
 
-開源重製《神奇傳說》(Farland Saga, TGL 2001) 1、2 代的遊戲引擎，做法參照 [sdlpal](https://github.com/sdlpal/sdlpal)：
-本專案只包含引擎程式碼，**不含任何遊戲資料**；玩家需自備原版遊戲檔案（原版 SZDD 壓縮檔可直接讀取）。
+**English summary:** an open-source engine reimplementation (C99 + SDL2, sdlpal-style) of *Farland Saga* 1 and 2 (TGL, 2001) for Windows.
+It contains **no game data**: you must own the original game and point the engine at its install folder. See the sections below
+(in Traditional Chinese) for setup, controls and known limitations. Developer and test notes are in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
-- 語言：C99 + SDL2（SDL2_ttf 繪製中文）
-- 平台：Windows（MSYS2 UCRT64）；程式碼保持可攜，Linux/macOS 建置待驗證
+---
 
-## 目前可玩內容（1 代）
+## 這是什麼
 
-- 標題 → 讀取／重新開始；第 1～50 話劇情（含隱藏篇）可逐章播放
-- 劇情：對話框、頭像、名字、語音、BGM（MIDI 或原版 CD 音軌）、單位行走、鏡頭、淡入淡出、劇情動畫（開場字幕、過場、結局、工作人員名單）
-- 戰鬥：我方/敵方回合、移動範圍、攻擊/魔法/道具、傷害與命中公式、狀態異常、經驗值升級、敵方 AI（逐段轉寫自原版）、戰鬥劇情鉤子、勝敗判定
-- 系統：商店、角色一覽／裝備、存讀檔（相容原版 SAVE 格式）、自動存檔、選項（F11）
+這是《神奇傳說》(Farland Saga) 第 1 代與第 2 代的遊戲引擎重製：用 C99 與 SDL2 重寫，直接讀取原版的遊戲檔案（SZDD 壓縮檔不必先解開），
+讓原版遊戲能在新版 Windows 上以視窗或全螢幕執行。劇情、戰鬥公式、敵方 AI、存檔格式都照原版執行檔逆向後實作，並與執行中的原版逐項比對過（見下方「已驗證」）。
 
-## 建置（Windows / MSYS2 UCRT64）
+**本專案只有引擎，不含任何遊戲資料。** 《神奇傳說》版權屬 TGL 所有；你必須自備合法取得的原版遊戲。
 
-```
-pacman -S mingw-w64-ucrt-x86_64-{gcc,cmake,ninja,SDL2,SDL2_ttf,SDL2_mixer,pkgconf}
-cmake -S . -B build -G Ninja
-cmake --build build
-```
+## 你需要準備
 
-### Linux / macOS
+1. **原版遊戲的安裝資料夾**：1 代是含 `FS.EXE` 與 `DATA` 資料夾的那個資料夾，2 代是含 `FS2.EXE` 的資料夾。1 代、2 代可只備其一。
+2. （選用）**光碟映像**（`.CUE` / `.BIN`）：有的話可播放原版 CD 音軌音樂；沒有就改用 MIDI 音樂。
 
-```
-# Debian/Ubuntu
-sudo apt install cmake ninja-build pkg-config libsdl2-dev libsdl2-ttf-dev libsdl2-mixer-dev
-# macOS
-brew install cmake ninja pkg-config sdl2 sdl2_ttf sdl2_mixer
-cmake -S . -B build -G Ninja && cmake --build build
-```
+## 安裝與啟動
 
-遊戲資料以不分大小寫的方式查檔（`DATA/EVENT01.DAT` 與 `data/event01.dat` 皆可）。
+1. 解壓縮本發行包到任一資料夾（`farland.exe` 與 DLL 要放在一起）。
+2. 讓引擎找到遊戲資料，三種方式擇一：
+   - **自動偵測**：把遊戲資料夾放在 `farland.exe` 旁邊或其上一層，資料夾名稱為 `FS`、`FS2`（或 `TGL\FS`、`TGL\FS2`）即可，直接雙擊 `farland.exe`。光碟映像若放在遊戲資料夾內、`ISO` 子資料夾或上一層也會自動找到。
+   - **設定檔**：把 `farland.cfg.example` 複製成 `farland.cfg`（與 `farland.exe` 同資料夾），拿掉 `game_dir=` 前面的 `#`，填入遊戲資料夾路徑。
+   - **命令列**：`farland.exe "D:\Games\TGL\FS"`；玩 2 代就指向含 `FS2.EXE` 的資料夾（或加 `--fs2`）；要用 CD 音樂加 `--cd "D:\...\FS_Music.CUE"`。命令列參數優先於設定檔。
+3. 遊戲中按 **F11** 可開選項畫面（音量、音樂來源、視窗倍率、全螢幕等），設定會寫回 `farland.cfg`。
 
-### 音樂後端（`-DFARLAND_AUDIO=...`）
+## 操作方式（與原版相同）
 
-- `auto`（預設）：Windows 用 winmm MCI，其他平台用 SDL2_mixer。
-- `winmm`：僅 Windows，原生 MIDI。
-- `mixer`：SDL2_mixer 播放 `MIDI/BGMxx_GS.MID`（Windows 上也可用，需 SDL2_mixer；MIDI 需 FluidSynth 音色庫或 Timidity 設定）。
-- `none`：不播 MIDI。
-
-CD 音軌（`--cd *.CUE`）由內建混音器直接讀 BIN，與後端無關。缺少音訊檔或音訊裝置時只記錄訊息，不會中斷遊戲。
-
-發佈版：`powershell -File tools/package.ps1`（輸出到 `dist/farland/`，含所需 DLL）。
-
-## 執行
-
-```
-farland.exe <原版安裝資料夾，例如 TGL/FS> [--cd FS_Music.CUE] [--fs2]
-```
-
-設定檔 `farland.cfg`（與執行檔同資料夾）可指定 `game_dir`、`cd_image`、音量、全螢幕等；未指定時自動偵測。
-
-### 操作
-
-| 場合 | 按鍵 |
+| 場合 | 操作 |
 |---|---|
-| 劇情 | 任意鍵/滑鼠：下一頁；按住 Ctrl：快轉 |
-| 戰鬥 | 左鍵點我方角色＝移動/攻擊模式，再點格子移動、點敵人攻擊、點自己腳下＝指定方向；右鍵＝選單（行動/魔法/道具/角色一覽…），模式中右鍵＝取消；方向鍵移動游標、Enter 決定、Esc＝右鍵；F8/Tab 下一個角色、F10 回合結束、F3 整體地圖、F2 角色一覽（細節見 docs/system-ui.md 第 10 節） |
-| 系統 | F1 讀取、F5 儲存、F2 角色一覽、F11 選項、F4 全螢幕、F12 結束 |
+| 劇情 | 滑鼠左/右鍵或任意鍵：下一頁；按住 Ctrl：快轉 |
+| 戰鬥 | 左鍵點我方角色進入移動／攻擊模式，再點格子移動、點敵人攻擊；**右鍵彈出選單**（行動、魔法、道具、地圖、角色一覽…），模式中右鍵＝取消；方向鍵移動游標、Enter 決定、Esc＝右鍵 |
+| 地圖捲動 | 按住 **Shift** 並拖曳滑鼠移動地圖 |
+| F1 | 讀取存檔 |
+| F2 | 角色一覽 |
+| F3 | 整體地圖 |
+| F4 | 全畫面顯示（切換全螢幕／視窗） |
+| F5 | 儲存 |
+| F8 | 選擇下一個可行動的角色（選單出現在滑鼠處） |
+| F10 | 回合結束（會先確認） |
+| F11 | 選項 |
+| F12 | 結束遊戲 |
 
-### 測試用參數
+2 代城鎮畫面的右鍵選單與快捷鍵同上。劇情中按 Esc 也可離開。
 
-```
---event N [--label begin]   直接播放某話劇情
---play                      劇情→戰鬥→結束劇情→下一話 連續進行
---autoplay --autobattle     自動翻頁、自動代打（測試用）
---load N                    讀取存檔槽
---stage N                   地圖瀏覽器
---shots DIR MS --max-ms MS  定時截圖、時間上限
---decode-all 1|2            解碼全部劇情檔（驗證）
---trace FILE                狀態追蹤（JSONL，與 tools/origtrace 讀原版記憶體的格式相同，見 docs/state-trace.md）
---turbo (或 FARLAND_TURBO=1) 加速測試：固定步進虛擬時鐘
---nodraw (別名 --headless-fast)  soak 專用：不建視窗/渲染器、不繪圖、不 present（遊戲狀態與 trace 完全相同）
---ro-data                   資料目錄唯讀：SAVE 內容複製到每次執行專屬的暫存目錄（FARLAND_SAVE_DIR），所有存/讀檔都在那裡
---max-battles N             打完 N 場戰鬥後結束（smoke 用）
---prof                      結束時印出主迴圈各階段的實際耗時（update / draw / present / audio）
-```
+## 常用設定（`farland.cfg`）
 
-#### 自動購物規則（僅 `--autoplay` / `--autobattle`，`src/autoplay_shop.c`）
+完整說明見 `farland.cfg.example`。常用的有：
 
-測試用的玩家像一般玩家一樣買裝備；沒有這兩個參數時行為完全不變。
+- `game_dir`、`game`、`cd_image`：遊戲資料夾、哪一代、光碟映像。
+- `music`：`cd`（CD 音軌）、`midi`、`off`。
+- `fullscreen`（1/0）、`window_scale`（視窗放大 1～4 倍）。
+- `master_volume` / `bgm_volume` / `voice_volume` / `sfx_volume`（0～100）。
+- `swap_mouse`：左右鍵對調。
+- `font`：遊戲內文字用的字型檔；空白＝自動找系統的微軟正黑體或細明體。
+- **`ui_font`：系統視窗（存讀檔、角色一覽、商店等 Windows 95 風格對話框）的字型。** 預設 `auto`＝使用 Windows 內建的 **細明體（`C:\Windows\Fonts\mingliu.ttc` 的 PMingLiU）**，因為原版這些視窗用它的內嵌點陣字，用這個字型畫面與原版最接近。若系統沒有細明體會自動改用遊戲字型；`off`＝一律用遊戲字型；也可填其他 TTF/TTC 檔路徑。
 
-- 每次劇情遇到商店（op 0x31；FS1 的商店、FS2 城鎮的武器店）：對每位隊員，從該店清單挑「該角色可裝備、ATK＋DEF 比目前裝備更高」的最佳武器／防具（看 ITEM 表），買得起就買並直接裝備（舊裝備放進行囊）。第一輪每人只花「（金錢－預備金）÷想買的人數」，第二輪再用剩下的錢；預備金 100 留給回復道具，沒有武器的角色不留預備金。
-- FS2 自動城鎮路線：新的劇情階段（Flag[0] 改變）或金錢比上次購物多 400 以上時，先走「武器店」再去劇情地點。
-- FS2 `--event N` 直接開局不經過城鎮，所以戰鬥開始時（`--autobattle`）依當時階段的 `show_weapon` 清單先購物一次。
-- 清單裡沒有的裝備不會買：例如 冰劍（item 16）武器店從不販賣（只在寶箱／掉落），所以 FS2 第 3 話第二場（惠魯單獨對 3 敵）靠等級取勝：我方只剩 1 位可行動而敵人≥3 時，目標等級加 +3（敵 2）／+6（敵≥3）（玩家本來就會先練等）。
+引擎**不附帶任何字型**，文字使用你電腦上的系統字型（Windows 內建字型即可）。
 
-#### 不開視窗跑測試
+## 存檔
 
-自動測試一律加環境變數 `SDL_VIDEODRIVER=offscreen`：不建立視窗（避免螢幕閃爍），戰鬥、`--turbo`、`--shots` 截圖照常運作。
+存檔格式與原版 `SAVE` 檔相容：寫在遊戲資料夾裡原版的存檔位置，原版存的檔可以讀，引擎存的檔原版也能讀。**建議先備份你的原版存檔資料夾。**
 
-#### Turbo 加速模式（僅測試用）
+## 已驗證
 
-`--turbo` 讓長時間 soak（一話 FS2 約 30 分鐘）以數倍到十倍速跑完，且不改變遊戲行為：
+開發過程中，原版遊戲（在 DOSBox 內執行）與本引擎逐項比對，包括：1 代第 1～25 話的人物登場與位置、2 代城鎮畫面（像素一致）、
+戰鬥傷害／命中／經驗與升級、法術與道具、敵方 AI 起始回合的移動、Game Over 流程、劇情特效與調色盤、片頭片尾與工作人員名單時間。
+另有自動測試：1 代 50 話與 2 代 18 話全部可打通（68 個起始事件迴歸 68/68 通過）、系統畫面操作流程測試 177 項通過。
+詳細結果見 `docs/ROADMAP.md` 與 `docs/verify/`。
 
-- `src/clock.c/h`：虛擬時鐘。CMake 以 `-include clock.h` 對所有遊戲原始碼強制引入並 `#define SDL_GetTicks farland_ticks`，呼叫處不需修改。一般模式下 `farland_ticks()` 即真實 `SDL_GetTicks()`；turbo 時主迴圈每圈固定前進 16 ms（接近 60 Hz 的每幀 dt）。`--max-ms`、`--shots` 計的是虛擬時間。
-- 不使用 vsync，每 16 圈才實際 present 一次（`video_present`）；遊戲邏輯與繪圖運算照常每圈執行。
-- 音訊：turbo 不開裝置（`audio_init_offline`），`audio_update()` 依虛擬時間推進語音/音效/CD 混音位置，因此「語音是否仍在播放」的等待與真實時間等長；MIDI 以靜音模擬，解析 SMF 取得實際曲長，依虛擬時鐘結束或循環（`audio_bgm_playing`）。
-- 亂數：RNG 以固定種子起算（與一般模式相同），戰鬥/劇情序列可重現。
-- 已知差異：真實時間下每幀 dt 隨機器負載與 vsync（約 16.7 ms）浮動，turbo 固定 16 ms，因此 `--max-ms` 截止點的 pc 可能與即時跑略有不同；事件、戰鬥勝敗順序一致。
+## 已知差異與限制
 
-#### 一鍵回歸：`tools/regress.py`
+- **平台**：只在 Windows 10/11（64 位元）實測。macOS、Linux 的程式碼可建置，但沒有實機驗證。
+- **音樂**：Windows 用系統 MIDI（winmm）與內建 CD 混音器；MIDI 音色取決於你的系統音源。
+- **2 代部分有目標選擇的法術**，與原版的逐項比對未完成（原版自動驅動不到它們）；其餘法術與道具數值已吻合。
+- **敵方 AI**：起始數回合的移動與原版逐格一致，之後因亂數序列不同而分歧（原版亂數無法重現），整體行為相同但不保證逐步一致。
+- **全畫面顯示（F4）**：照原版維持可切換。
+- 選項畫面、部分清單（BGM 清單等）是本引擎自有外觀，不是原版畫面；2 代的存檔／商店對話框尚未與原版逐像素比對。
+- 2 代片尾部分畫面、法術 30 的 10 ms 震動等微小細節未做或未驗證。
+- 尚在人工實玩驗證階段，遇到問題請回報（附上存檔與操作）。
 
-```
-python tools/regress.py --smoke     # 每個起始事件（FS1 1–50、FS2 0–17）打到第一場戰鬥：約 15–20 秒
-python tools/regress.py --full      # 完整 soak（FS1 每話 30 分鐘、FS2 60 分鐘虛擬時間）：約 15–35 秒
-python tools/regress.py --verify-nodraw [--vfull] --events fs1:1,fs2:0   # 同一事件「繪圖」與「--nodraw」各跑一次，逐幀比對 --trace 與勝敗序列
-```
+## 授權與資料
 
-每個起始事件一個 `farland.exe` 行程：`--turbo --nodraw --ro-data --autoplay --autobattle`，直接讀 `extracted/TGL/FS|FS2`（唯讀，不再每次複製 195/292 MB），用滿所有 CPU 核心（`--jobs N` 可改）。
-輸出勝／敗／僵局／當機表（每場戰鬥的 W/L＋回合數）、並與 `out/regress/last.json` 上一次的同一層級結果比對（上一份留在 `prev.json`）；跑前跑後會對資料目錄做 size+mtime 指紋比對，有任何變動即失敗。
-實測（16 核，2026-12-02）：舊流程（O0、繪圖、每次複製資料、5 並行）全部 68 個起始事件 3983 秒（66 分）；`--full` 18.6 秒（約 210 倍）、`--smoke` 5.2 秒（約 770 倍）。兩者 68 個事件的勝敗序列與每場回合數逐一相同。
-`--legacy-copy --exe <舊建置>` 重現舊流程（每次完整複製資料、有繪圖）用來量基準。建議用 Release 建置（`-DCMAKE_BUILD_TYPE=Release`）；O0 與 O2 輸出逐位元相同，nodraw 下 O0 只慢約 25%。
+見 `LICENSE-NOTE.txt`。本專案不含任何原版遊戲資料；《神奇傳說》與相關素材版權屬 TGL。
 
-`--nodraw` 的等價性：繪圖階段只留下會改變狀態的部分——`palfx_tick`、`field_draw` 裡的天氣/高亮相位更新（雷閃會設調色盤）、劇情動畫由 `game_update` 推進；其餘（`map_draw`、sprite、UI、`present`）全部略過。`--verify-nodraw` 比對的是每一幀的 trace（單位、座標、調色盤序號/雜湊、血量、對話…），不是只比勝敗。
+## 開發者
 
-## 結構
-
-- `src/` 引擎（`res` 資源/SZDD、`video`、`map` FM2、`apd` 動畫、`field` 場景與單位、`script`/`game` 劇情直譯、`battle`/`rules`/`ai` 戰鬥、`ui`/`options` 系統畫面、`scenes`/`credits` 劇情動畫、`save`、`audio`、`text`、`fs2`）
-- `docs/` 原版格式與執行檔逆向文件（`formats/`、`engine-exe.md`、`script-semantics.md`、`battle.md`、`system-ui.md`、`scenes.md`、`fs2.md`）
-- `tools/` 分析與測試工具（Python）、`tests/` 各模組獨立測試
+建置方式、測試參數、自動回歸、無視窗測試等，請看 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)。
