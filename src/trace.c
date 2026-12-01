@@ -7,6 +7,7 @@
 #include <string.h>
 
 #include "battle.h"
+#include "fs2.h"
 #include "game.h"
 #include "palfx.h"
 
@@ -14,6 +15,10 @@ static FILE *g_tf;
 static char *g_prev;
 static Uint32 g_t0, g_last;
 static int g_t0_set;
+static int g_ev_cur = -1;
+static Uint32 g_ev_t0;
+static uint8_t g_pal_prev[256 * 3];
+static int g_pal_have;
 
 typedef struct {
     char *p;
@@ -140,6 +145,53 @@ static void emit_units(Sb *o, Game *g)
     sb_add(o, "]");
 }
 
+
+/* Palette (FS2 only: the port has the fader model of palfx.c): displayed colour of a grey-128 input per entry, so the
+ * values are the grade of each entry in percent of the master colour.  pal = hash of the 256 entries, palr = index runs
+ * that changed since the previous frame, palg = grade in percent per class (UI 0x10..0x20, map 0x20..0x90, characters
+ * 0x90..0xd0, generic units 0xd0..0xf0) - the original side derives the same numbers from live / master palette. */
+static void emit_palette(Sb *o)
+{
+    uint8_t cur[256 * 3];
+    for (int i = 0; i < 256; i++) {
+        int in[3] = {128, 128, 128}, out[3];
+        palfx_rgb(i, in, out);
+        for (int k = 0; k < 3; k++)
+            cur[i * 3 + k] = (uint8_t)(out[k] < 0 ? 0 : out[k] > 255 ? 255 : out[k]);
+    }
+    uint32_t h = 2166136261u;
+    for (int i = 0; i < 256 * 3; i++)
+        h = (h ^ cur[i]) * 16777619u;
+    sb_add(o, ",\"pal\":%u,\"palr\":[", (unsigned)h);
+    int first = 1;
+    for (int i = 0; i < 256;) {
+        if (g_pal_have && !memcmp(cur + i * 3, g_pal_prev + i * 3, 3)) {
+            i++;
+            continue;
+        }
+        int j = i;
+        while (j + 1 < 256 && !(g_pal_have && !memcmp(cur + (j + 1) * 3, g_pal_prev + (j + 1) * 3, 3)))
+            j++;
+        sb_add(o, "%s[%d,%d]", first ? "" : ",", i, j);
+        first = 0;
+        i = j + 1;
+    }
+    sb_add(o, "]");
+    memcpy(g_pal_prev, cur, sizeof(cur));
+    g_pal_have = 1;
+    static const int cls[4][2] = {{0x10, 0x20}, {0x20, 0x90}, {0x90, 0xd0}, {0xd0, 0xf0}};
+    sb_add(o, ",\"palg\":[");
+    for (int c = 0; c < 4; c++) {
+        int sum = 0, n = 0;
+        for (int i = cls[c][0]; i < cls[c][1]; i++, n++)
+            sum += cur[i * 3] + cur[i * 3 + 1] + cur[i * 3 + 2];
+        sb_add(o, "%s%d", c ? "," : "", (int)((sum * 100.0 / (n * 3 * 128)) + 0.5));
+    }
+    sb_add(o, "]");
+}
+
+static int unit_id_of(const Unit *u) { return u ? u->id : 0; }
+
 void trace_frame(Game *g, Uint32 now)
 {
     if (!g_tf)
@@ -154,6 +206,10 @@ void trace_frame(Game *g, Uint32 now)
 
     Sb o = {malloc(8192), 0, 8192};
     const char *mode = g->scene ? "scene" : g->ui_screen ? "ui" : g->mode == 1 ? "battle" : "script";
+    Fs2TownTrace tt;
+    int town = g->game == 2 && fs2_trace_town(g, &tt);
+    if (town && tt.mode == 1 && !g->scene && !g->ui_screen && g->mode != 1)
+        mode = "town";
     sb_add(&o, "{\"game\":%d,\"mode\":\"%s\",\"ev\":%d,\"turn\":%d,\"ui\":%d", g->game, mode, g->event_no,
            g->mode == 1 && g->battle.turn > 0 ? g->battle.turn - 1 : 0, g->mode == 1 ? ui_state(&g->battle) : 0);
     if (g->mode == 0 && !g->scene && g->script) {
@@ -175,6 +231,11 @@ void trace_frame(Game *g, Uint32 now)
     sb_add(&o, "],\"bgm\":%d,\"gold\":%d,\"cam\":[%d,%d],\"map\":%d", g->bgm, g->gold, g->field.scroll_x,
            g->field.scroll_y, g->have_field ? g->field.map_no : 0);
     sb_add(&o, ",\"fade\":%d,\"palser\":%u", g->brightness, (unsigned)palfx_serial());
+    if (palfx_on)
+        emit_palette(&o);
+    if (town)
+        sb_add(&o, ",\"town\":{\"m\":%d,\"en\":%d,\"all\":%d,\"night\":%d,\"dark\":%d,\"lamp\":%d,\"hov\":%d}", tt.mode,
+               tt.enabled, tt.show_all, tt.phase == 2, tt.phase == 3, tt.lamp, tt.hover);
     if (g->mode == 1) {
         const char *ph = "player";
         switch (g->battle.state) {
@@ -185,13 +246,26 @@ void trace_frame(Game *g, Uint32 now)
         sb_add(&o, ",\"phase\":\"%s\"", ph);
         if (g->battle.state == BS_ENEMY)
             sb_add(&o, ",\"active\":%d", g->battle.enemy_slot);
+        /* selected unit and the action in progress (original: [0x45cca8] unit pointer, actor [0x4509a4], player's action
+         * word [0x45c7d8], result list 0x450120 x [0x450990]) */
+        sb_add(&o, ",\"sel\":%d", unit_id_of(g->battle.sel));
+        if (g->battle.state == BS_ACTING && g->battle.act.u) {
+            sb_add(&o, ",\"act\":{\"u\":%d,\"a\":%d,\"tg\":[", g->battle.act.u->id, g->battle.act.action);
+            for (int i = 0; i < g->battle.act.ntargets; i++)
+                sb_add(&o, "%s%d", i ? "," : "", unit_id_of(g->battle.act.targets[i]));
+            sb_add(&o, "]}");
+        }
     }
     if (g->have_field)
         emit_units(&o, g);
     sb_add(&o, "}");
 
+    if (g->event_no != g_ev_cur) {
+        g_ev_cur = g->event_no;
+        g_ev_t0 = now;
+    }
     if (!g_prev || strcmp(g_prev, o.p) != 0) {
-        fprintf(g_tf, "{\"t\":%u,%s\n", (unsigned)(now - g_t0), o.p + 1);
+        fprintf(g_tf, "{\"t\":%u,\"evt\":%u,%s\n", (unsigned)(now - g_t0), (unsigned)(now - g_ev_t0), o.p + 1);
         free(g_prev);
         g_prev = o.p;
     } else {

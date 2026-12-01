@@ -24,6 +24,8 @@ class Sampler:
         self.last = None
         self.last_s = None
         self.tmax = 0.0
+        self.ev_cur = None
+        self.ev_t0 = 0.0
 
     def step(self):
         """One poll; returns (sample, changed)."""
@@ -42,11 +44,16 @@ class Sampler:
             return None, False
         self.fail_run = 0
         self.n += 1
+        for k in [k for k in s if k.startswith('_')]:
+            del s[k]
         k = _cmp_key(s)
         changed = k != self.last
         if changed:
             rec = dict(s)
+            if s.get('ev') != self.ev_cur:               # evt = ms since the current event file started (host clock)
+                self.ev_cur, self.ev_t0 = s.get('ev'), now
             rec['t'] = int((now - self.t0) * 1000)
+            rec['evt'] = int((now - self.ev_t0) * 1000)
             self.f.write(json.dumps(rec, separators=(',', ':'), ensure_ascii=True) + '\n')
             self.written += 1
             self.f.flush()

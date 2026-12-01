@@ -855,6 +855,20 @@ int fs2_town_active(const Game *g)
     return S.mode != M_NONE;
 }
 
+int fs2_trace_town(const Game *g, Fs2TownTrace *t)
+{
+    (void)g;
+    t->mode = S.mode;
+    t->enabled = 0;
+    for (int i = 0; i < 16; i++)
+        t->enabled |= (S.enabled[i] != 0) << i;
+    t->show_all = S.show_all != 0;
+    t->phase = S.phase;
+    t->lamp = S.lamp != 0;
+    t->hover = S.mode == M_TOWN ? S.hover : -1;
+    return 1;
+}
+
 static int hit_hover(int x, int y)
 {
     int first = -1;

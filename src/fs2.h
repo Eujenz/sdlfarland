@@ -18,6 +18,11 @@ void fs2_sys(struct Game *g, const Inst *in, Uint32 now);
 int fs2_op(struct Game *g, const Inst *in, Uint32 now);
 /* Town-map mode (op 36): input, update, draw while active. */
 int fs2_town_active(const struct Game *g);
+/* State for `farland --trace` (docs/state-trace.md): mode 1 = town map, 2 message, 3 confirm, 4 episode title. */
+typedef struct {
+    int mode, enabled, show_all, phase, lamp, hover;
+} Fs2TownTrace;
+int fs2_trace_town(const struct Game *g, Fs2TownTrace *t); /* 1 while the town block exists (any FS2 game) */
 void fs2_preset_chain_start(void); /* test harness: state a chained run has entering episode N>=2 */
 int fs2_town_event(struct Game *g, const SDL_Event *e);
 void fs2_town_update(struct Game *g, Uint32 now);

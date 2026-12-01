@@ -14,8 +14,14 @@ compare:  python tools/origtrace/diff.py orig.jsonl port.jsonl [--pat] [--all]
 ```
 
 Files: `hd.py` (hidden desktop + key driver), `guestmem.py` (guest RAM + VA translation, write for speed-ups),
-`inst.py` (instance manager), `origstate.py` (the reader = addresses below), `sampler.py`, `run_orig.py`, `diff.py`,
-`dosbox_base.conf`.  Python 3.12, stdlib + ctypes only.
+`inst.py` (instance manager), `origstate.py` (the reader = addresses below, `A1` / `A2` tables), `apdnames.py` (APD anim
+names), `sampler.py`, `run_orig.py` (driver), `serve.py` (boot an instance and leave it running for probes), `diff.py`,
+`a2_match.py` (derive FS2 addresses from FS1 ones), `dosbox_base.conf`.  Python 3.12, stdlib + ctypes only.
+
+FS2: `run_orig.py --game 2 --new --settle 2 --until battle --out o.jsonl` (desktop icon 4, new game, first battle);
+`--game 2 --save SAVE30.DAT --slot 30` injects a save into `c:\tgl\fs2\save` (the same autoexec copy as FS1).  Options:
+`--fast-text` holds Ctrl while a script runs (section 5), `--skip-waits` zeroes the script WAIT deadline (FS2 also the
+SYS 28 stamp 0x465e90), `--adv MS` (dialogue dwell before the Enter press).
 
 ### Instance rules (hard-won)
 * One **fresh** copy of `Win95 on DOSBox\DOSBox\c.img` per instance under `out/origtrace/instN/` (a killed instance leaves
@@ -53,6 +59,11 @@ Files: `hd.py` (hidden desktop + key driver), `guestmem.py` (guest RAM + VA tran
 | `cam` | camera scroll px | i32 0x45ccb0, 0x45ccb4 | `field.scroll_x/y` |
 | `map` | map number | i32 0x45cfb8 | `field.map_no` |
 | `fade`, `palser` | (port only) brightness 0..256 and palette serial | - | `g->brightness`, `palfx_serial()` |
+| `ep` | (original FS2 only) episode number = Flag[0] | u16 0x46f184 | - |
+| `evt` | ms since the current `ev` started (sampler / port clock); NOT part of the change detection | host clock since `ev` changed | `now - event start` |
+| `pal`, `palr`, `palg` | FS2 palette: `pal` hash of the 256 live colours, `palr` = index runs `[lo,hi]` that changed since the previous sample, `palg` = grade in percent per class `[ui 0x10-0x1f, map 0x20-0x8f, chars 0x90-0xcf, units 0xd0-0xef]` (100 = master colour, 0 = black). `pal` hashes of the two sides are not comparable, `palg` is | fader arrays (section 3, `Reader.palette`): live = from + (to - from) * level >> 7; `palg` = sum(live) / sum(master) per class | `palfx_rgb(i, grey 128)` per entry (`emit_palette`) |
+| `town` | FS2 town map: `m` 1 while the map is up, `en` bitmask of enabled locations (SYS 4), `all` names toggle, `night`, `dark`, `lamp`, `hov` hovered location (-1) | 0x45fd40 x16, 0x45fcec, 0x45fd90, 0x45fd98, 0x45fd94, 0x460020 | `fs2_trace_town` |
+| `sel`, `act` | battle: `sel` = id of the selected unit (0 none); `act` = `{u: actor id, a: action word, tg: [target ids]}` while an action runs. Action word: 0 weapon, n spell id, 1000+n item. The original has it for party actors only (enemy AI keeps the choice in locals) | `[0x45cca8]` pointer, `[0x4509a4]` actor pointer, `[0x45c7d8]`, result list 0x450120 x `[0x450990]` | `battle.sel`, `battle.act` |
 | `units[]` | see below | unit table | `field.stage.units` |
 
 Unit record: `slot id race lv x y f st md hp mhp mp mmp exp moved acted vis` and, when the unit has a sprite,
@@ -64,6 +75,10 @@ Unit record: `slot id race lv x y f st md hp mhp mp mmp exp moved acted vis` and
 * `anim`: **local** anim index inside the unit's APD (original: instance word `+0x4e` minus the APD row's anim base; port:
   `ApdPlayer.anim`), `pat` current pattern (instance word `+0x4c`, port `apd_player_pattern`), `flip` = play flag 0x10 (byte `+0x57`).
   `apd` = [anim count, pattern count] of the sprite file, so "different sprite variant" (a / v / f letter) is detectable.
+* `aname` (anim name) is filled on BOTH sides: the original resolves `(nframes, npatterns, nanims)` of the unit's APD row to a
+  file in `gamedata/*/SPRITE` (`apdnames.py`, same parser as `apd.c`); `a|b` = candidate files disagree.  Units without a
+  loaded-APD row (script sprites: FS2 original race 7 with exp -100 and `md` 1, port race 68) have no `anim` fields in the
+  original.
 * Matching in diff: units are matched by (`id`, k-th occurrence ordered by slot), never by slot number (script sprites
   and the port's slot assignment differ). Race-68 script sprites carry no stats in the original (junk), stats are not compared.
 
@@ -92,23 +107,64 @@ Dialogue wait (V): SAY text, then `FF 18 00` (HOURGLASS 0 = wait for click), the
 already **after** the HOURGLASS and no static flag changes when the click arrives (a before/after diff of 0x44e000-0x482000
 found only the wave-name digits and palette cycling) - so the reader recognises the wait by the pattern before `pc`.
 
-FS2: the reader is written against FS1 addresses; FS2 equivalents (fs2.md): pc 0x466304, event buffer 0x466308, episode
-0x46f184, battle phase 0x46f1d8, turn counter 0x45e6d4, BGM 0x45e6d8, EQ flag 0x466300, town flags 0x45fd40.., night 0x45fd90.
-`Reader(mem, 2)` still has to be given an `A2` table (not done: no FS2 proof run in this task).
+### FS2 table `A2` (origstate.py; derived with `a2_match.py`, checked live in the proof run)
 
-## 4. Extension points (V1-V11 backlog)
+| FS2 VA | what (FS1 equivalent) |
+|---|---|
+| 0x47020c u16 | mode: 1 field/battle UI, 4 script, 8 scene (opening / credits), **9 town map** (0x45de6c) |
+| 0x46f184 u16 | EPISODE number (= Flag[0]). There is **no current-event word**: RunEvent 0x410460 only loads `event%02d.dat`. `Reader.event_no()` recognises the file by the first 200 bytes of the event buffer (label table) against `gamedata/FS2/DATA/event*.dat` and keeps the last value while the buffer is freed (town, battle) |
+| 0x466304 / 0x466308 | script pointer / event buffer base (0x4542e8 / 0x4542ec) |
+| 0x481140 i16 x100 | Flag[]; `vars` = Flag[0..25] (0x46d240) |
+| 0x45e6d4 i16 | battle turn (-1 in the hub; clamped to 0) (0x45cf90) |
+| 0x46f1d8 i32 | battle phase (0x45cfdc) |
+| 0x45e6d8, 0x46018c | BGM, gold |
+| 0x46f0e0 / 0x46f0e4, 0x46f188 | camera scroll, map number |
+| 0x465e8c, 0x465ea8, 0x4662c0, 0x465e44, 0x465e3c, 0x465d98 | last FACE, top-box flag, SAY line counter, WAIT deadline, hourglass, enemy-phase iterator |
+| 0x477360 x50 x0x7c, [0x4711bc] x0x60, [0x4711b8] x0xe | unit table, sprite instances, loaded-APD rows (same field offsets as FS1, verified) |
+| 0x46f0d8 | selected unit pointer (0x45cca8) |
+| 0x4628fc, 0x46ecc8, 0x462078 x0x1c, 0x4628e8 | actor pointer, player action word, result list, result count (0x4509a4, 0x45c7d8, 0x450120, 0x450990) |
+| 0x462a28 / 0x462e28 / 0x46322c | fader palettes: from / master / target, 256 x 4 bytes (FS1: 0x450ad0 / 0x450ed0 / 0x4512d4) |
+| 0x45e33c u16, 0x463228 u16, 0x46374c | fade level 0..128, fade speed, fade start tick (FS1 0x44d300, 0x4512d0, 0x4517f4) |
+| 0x45fd40 x16 i32, 0x45fcec, 0x45fd90 / 0x45fd94 / 0x45fd98, 0x460020, 0x45fda0 x15 x0x28 | town: location enables, all-names toggle, night / lamp / dark, hovered location, hotspot rows (label pointer at +0x20) |
 
-* **Palette**: the DirectDraw palette copies live around 0x450e50 / 0x451250 / 0x451654 (V: 16 entries of 0x01RRGGBB-style
-  dwords there change every ~60 ms = the SYSTEM.APD highlight cycle, 3 copies 0x400 apart = 256-entry arrays; base of an
-  array = entry address - 4*0x5a). `Reader` has no palette key yet; add `pal = crc32(256*4 bytes)` plus `pal_ranges`
-  (start, hex) on change in `Reader._sample`, and the port equivalent from `palfx_rgb` (the port already emits `fade` and
-  `palser`). FS2 master palette 0x462e28.
-* **HP/MP/EXP/level** are already per unit (`hp mhp mp mmp exp lv`); damage / level-up checks diff them per scene.
-* **BGM changes with times**: `bgm` changes produce records with `t`; diff reports bgm per scene, a timeline view can be
-  built from consecutive records.
-* **Timing**: `t` is virtual ms in the port under `--turbo`; add `evt` (ms since the event started) in a post-processing
-  step by taking the first record of each `ev`.
-* **FS2 town mode**: original `0x47020c == 9` (town map mode), hotspot enable words `0x45fd40 + 4n`; port `fs2_town_active`.
-  Add `town` = {enabled mask, all-names toggle, night} to both sides.
-* Not readable: Win32 popup menus / dialogs (host-side windows inside the guest), floating damage numbers, DirectSound
-  state, the mouse cursor.
+**Palette** (V on FS2, FS1 by code): `0x408bc1` (fader pump) computes the colours of entries 0xa..0xf5 from `from`, `target` and the
+level word each frame and hands them to IDirectDrawPalette::SetEntries; when the level reaches 128 it copies `target` over
+`from`.  So the live palette is `from + (target - from) * level >> 7` (truncating), and `from` alone when idle; `master`
+holds the ungraded colours of everything loaded (the FS1 leads 0x450e50 / 0x451250 / 0x451654 are entries inside these arrays:
+0x450ad0 + 4 * 0xe0 and so on).  `Reader.palette()` implements exactly this.
+
+**Town driving (FS2)**: the town map needs the mouse (not available).  The driver picks a location by the port's own
+`--autoplay` rule (enabled, label defined by the episode's event file else event 0, unvisited-in-this-story-state first, then
+least clicked, then lowest index) and runs it through the exe's own interpreter: a 17-byte script `FF 3C ev "label"`
+(RunEvent(ev, label) - what the click handler 0x43d7fa calls) is written to the objective buffer 0x4810c0 (saved and restored),
+the script pointer and mode word 4 are set, and mode word 0x4662ac := 1 afterwards (the click handler leaves 1 there).  The
+town images are not freed (leak only).  Modal boxes (op 0x33 day title, 0x3b episode title, 0x3e objective, SYS 8 confirm)
+and ANIM waits (op 8) are answered with Enter.
+
+## 4. Cross-checks that the diff makes (diff.py)
+
+Per aligned story page / battle snapshot / town visit: units (tile, facing, state, hp, mp, level, exp, visibility, sprite
+file, anim by name, flip, screen position), face, BGM, vars, gold, camera, map, palette grade per class (tolerance
+`PAL_TOL` 15 points), town state.  Further sections: **TIMING** (`timing:` lines: page-to-page time inside one event file,
+evt of the page's first sample, `--tol-ms`, default 1500; both sides press / click after their own dwell, so deltas below
+that are the drivers), **BGM CHANGES** (changes aligned by (event, bgm), time deltas; values that last < 150 ms are ignored
+- the original reads 0 for one poll while a track restarts), **PALETTE EXCURSIONS** (starts of fade / grade / flash
+excursions per event, class-aggregated, `--pal-detail` lists them), **BATTLE ACTIONS** (selected-unit changes and actor /
+action / targets per turn), **ENEMY PHASE ACTIONS**.
+
+## 5. Findings and limits
+
+* **Ctrl fast-text**: the script step polls `GetAsyncKeyState(VK_CONTROL)` (FS1 0x40c5af, FS2 0x41093e) and, while a click
+  wait (hourglass) runs and the window is active, sends itself `WM_LBUTTONDOWN`.  A key that is HELD via PostMessage
+  (`hd.Desktop.hold('CTRL')`) does reach the guest's keyboard state (verified live: with Ctrl held the pc advanced through
+  several pages per second, without it nothing moved); the earlier "does not set GetAsyncKeyState" came from tapping the key
+  for ~80 ms.  `run_orig.py --fast-text` holds Ctrl while mode is 4.  It changes `evt` timing, not the state sequence.
+* Enemy AI actions: the chosen spell / item is a local of the AI step (0x40a7xx), so `act.a` exists for party actors only;
+  enemies show actor, targets and the actor's animation name (cast poses).
+* Palette: the port has no shared 256-entry palette (one palette per image, graded through `palfx`), so `pal` hashes and
+  `palr` runs are not comparable across the sides; the class grade `palg` is (grey-128 grade vs live / master).  FS1 port has
+  no palette model at all (`palg` absent, only `fade`).  The original grades the classes with separate calls and loads their
+  master colours at different times, so class grades can disagree while a scene loads; the diff aggregates excursions.
+* Mouse-only states are not reachable (battle selection, popup menus, town hover); the town pick is injected, see section 3.
+* Win32 popup menus / dialogs, floating damage numbers, DirectSound state and the cursor are not readable.
+* `label` = '' / bgm 0 for one poll appear while an event file is swapped (a torn read between free and load).
