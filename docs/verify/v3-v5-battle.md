@@ -108,8 +108,8 @@ attacker's own sprite really is on the idle anim.
    originals recorded in `v1-fs1-26-50.md`: damaged party units 32: 8 (orig 8), 34: 15 (16), 36: 15 (15), 37: 21 (21), 40: 27 (27); 47: 26 (19);
    freeze: event 41 six units frozen (orig seven), event 37 two (orig five, RNG: single run); sleep (state 3) hits 5 / 5 / 6 / 5 / 7 in 32 / 34 /
    36 / 37 / 40. Before the fix these were 1, 1, 1, 5, 4 damaged units. D2 and D3 are confirmed; the freeze rate in 37 is the only
-   number below the original and is a single sample (73 % per target in the port's replay). `estimate_damage()` (autobattle harness) now
-   counts status spells' damage too (the `code != 0` early return is gone).
+   number below the original and is a single sample (73 % per target in the port's replay). `estimate_damage()` (autobattle harness only) still
+   values status spells at 0 damage: counting their damage too was tried and made the harness lose FS2 event 5 (4 wins -> 1 loss), so it was reverted; harness-only, no effect on the game rules.
 2. **Spell / item driving in the original (item 3) was NOT reached.** Findings: after a fresh load F8 selects the next ready unit and only
    shows the blue tile marker (no popup in a screenshot 1 s later); with the actor the only ready unit and already the last selected one F8 opens the
    end-turn question instead ("DOWN" then answers it and ends the turn: the first attempt of this session lost the player phase that way);
@@ -117,6 +117,7 @@ attacker's own sprite really is on the idle anim.
    open, so the key route (F8 vs right-click on the unit) is still unknown. A reliable driver probably needs a mouse event injection
    (right-click on the unit) instead of F8. Win95 also crashed once at boot ("Windows protection error", IOS) with 3 DOSBox instances running: restart the instance.
 3. FS2 equivalents, V4 (enemy-AI comparison from identical saves) not done. The FS1 1-25 / 26-50 sweeps already compare enemy phases
-   (destinations and acting order match in events 1-25); sweep P5 (stationary enemies turned to the nearest hostile) is fixed here:
-   0x40a4a3 leaves the nearest-distance counter uninitialised, the original never turns them.
+   (destinations and acting order match in events 1-25); sweep P5 (stationary enemies turned to the nearest hostile) is fixed here for FS1:
+   0x40a4a3 leaves the nearest-distance counter uninitialised, the original never turns them (FS2 keeps the old reading, not traced).
+5. Soaks (data copies under out/, `--autoplay --autobattle --turbo --max-ms 1800000`, turbo keeps the old 900 ms post-action wait so runs stay fast): FS1 events 1-10 and 30-41 chained: 0 lost, 0 stalemates, 0 crashes (e.g. ev 30: 20 battles won, ev 41: 9); FS2 events 0-5: identical to the pre-change master build (ev 1, 2, 3 "lost after 3 / 2 / 2 turns" in both, ev 5 4 won, ev 0 and 4 reach the time limit in both); rules_test 3555 checks, 0 failed.
 4. Original idle RNG consumption blocks exact sync (section 2).

@@ -11,6 +11,7 @@
 
 #include "ai.h"
 #include "audio.h"
+#include "clock.h"
 #include "game.h"
 #include "res.h"
 #include "text.h"
@@ -475,7 +476,7 @@ static int exp_meter_ms(int pool)
     return ms;
 }
 
-#define POST_ACTION_MS 2030
+#define POST_ACTION_MS (farland_turbo ? 900 : 2030) /* turbo = test runs: the old short wait keeps soaks fast */
 
 static int result_is_hit(const Result *r) { return r->value > 0 && r->value < RES_STATUS; }
 

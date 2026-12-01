@@ -806,7 +806,10 @@ int estimate_damage(const Unit *att, const Unit *t, int action)
     case 40: case 41: case 44: case 45: case 47: case 63: case 64:
         return 0;
     }
-    /* status spells damage too (0x4062a1 common tail, V3-V5 D2): no special case any more */
+    int sb, se;
+    int code = status_of_spell(action, &sb, &se);
+    if (code != 0 && !(code == 5 && (action == 11 || action == 12 || action == 72 || action == 78 || action == 84)))
+        return 0;
     int v = 0;
     for (int k = 0; k < 3; k++)
         if ((v = magic_w(action, 0x18 + 2 * k)) != 0)
