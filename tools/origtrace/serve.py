@@ -49,6 +49,7 @@ def main():
     ap.add_argument('--inst', type=int, default=7)
     ap.add_argument('--game', type=int, default=1)
     ap.add_argument('--new', action='store_true')
+    ap.add_argument('--title', action='store_true', help='stop at the title / save list (no slot loaded)')
     ap.add_argument('--save')
     ap.add_argument('--slot', type=int, default=30)
     ap.add_argument('--stop', type=int)
@@ -61,7 +62,9 @@ def main():
     t0 = time.time()
     I.boot()
     I.launch_game()
-    if a.new:
+    if a.title:
+        pass
+    elif a.new:
         I.new_game()
     else:
         I.load_slot(a.slot)

@@ -17,6 +17,7 @@
 
 void weather_set_game(int game_no);  /* 1 = FS1, 2 = FS2 */
 void weather_set_disabled(int off);  /* option DisableEffectAnime (FS1 snow / rain only) */
+void weather_set_star_speed(int v);  /* SYS 40: fall rate of the map-76 star field (0x46d274) */
 void weather_set_map(int map_no);    /* map (re)loaded: selects the weather of that map, or none */
 void weather_clear(void);
 

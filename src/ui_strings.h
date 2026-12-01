@@ -26,6 +26,9 @@
 #define UI_HP "H" "P" /* HP */
 #define UI_MP "M" "P" /* MP */
 #define UI_LV "L" "v" /* Lv */
+#define UI_SLOT_TITLE "\xbf" "\xef" "\xbe" "\xdc" "\xb6" "i" "\xab" "\xd7" /* 選擇進度 */
+#define UI_SLOT_PROMPT_LOAD "\xbd" "\xd0" "\xab" "\xfc" "\xa9" "w" "\xc5" "\xaa" "\xa8" "\xfa" "\xaa" "\xba" "\xb6" "i" "\xab" "\xd7" /* 請指定讀取的進度 */
+#define UI_SLOT_PROMPT_SAVE "\xbd" "\xd0" "\xab" "\xfc" "\xa9" "w" "\xc0" "x" "\xa6" "s" "\xaa" "\xba" "\xa6" "a" "\xa4" "\xe8" /* 請指定儲存的地方 */
 #define UI_TAB_STATS "\xaf" "\xe0" "\xa4" "O" /* 能力 */
 #define UI_TAB_EQUIP "\xb8" "\xcb" "\xb3" "\xc6" /* 裝備 */
 #define UI_TAB_SKILL "\xaf" "S" "\xa7" "\xde" /* 特技 */
@@ -42,6 +45,7 @@
 #define UI_SLOT_ACC1 "\xb8" "\xcb" "\xb3" "\xc6" "1" /* 裝備1 */
 #define UI_SLOT_ACC2 "\xb8" "\xcb" "\xb3" "\xc6" "2" /* 裝備2 */
 #define UI_CARRY "\xab" "\xf9" "\xa6" "\xb3" "\xaa" "\xab" /* 持有物 */
+#define UI_NOTHING "\xa8" "S" "\xa6" "\xb3" /* 沒有 */
 #define UI_HDR_NAME "\xa6" "W" "\xba" "\xd9" /* 名稱 */
 #define UI_HDR_PRICE "\xbb" "\xf9" "\xae" "\xe6" /* 價格 */
 #define UI_HDR_COUNT "\xa5" "\xf3" "\xbc" "\xc6" /* 件數 */
@@ -78,7 +82,7 @@
 #define UI_ROSTER "\xa8" "\xa4" "\xa6" "\xe2" "\xa4" "@" "\xc4" "\xfd" /* 角色一覽 */
 #define UI_SHOP_TITLE "\xaa" "\xab" "\xab" "~" "\xa5" "\xd8" "\xbf" "\xfd" /* 物品目錄 */
 #define UI_OPT_TITLE "\xc0" "\xf4" "\xb9" "\xd2" "\xb3" "]" "\xa9" "w" /* 環境設定 */
-#define UI_OPT_MUSIC "\xa8" "\xcf" "\xa5" "\xce" "\xad" "\xb5" "\xb7" "\xbd" /* 使用音源 */
+#define UI_OPT_MUSIC "\xbf" "\xef" "\xbe" "\xdc" "\xad" "\xb5" "\xb7" "\xbd" /* 選擇音源 */
 #define UI_OPT_MUSIC_OFF "\xb5" "L" "\xad" "\xb5" "\xbc" "\xd6" /* 無音樂 */
 #define UI_OPT_SFX "\xae" "\xc4" "\xaa" "G" "\xad" "\xb5" /* 效果音 */
 #define UI_OPT_VOL_MASTER "\xa5" "D" "\xad" "\xb5" "\xb6" "q" /* 主音量 */

@@ -30,6 +30,9 @@ ITEMS = [
     ("UI_MP", "MP"),
     ("UI_LV", "Lv"),
     # --- src/ui.c (shop, roster, save slots) ---
+    ("UI_SLOT_TITLE", "選擇進度"),
+    ("UI_SLOT_PROMPT_LOAD", "請指定讀取的進度"),
+    ("UI_SLOT_PROMPT_SAVE", "請指定儲存的地方"),
     ("UI_TAB_STATS", "能力"),
     ("UI_TAB_EQUIP", "裝備"),
     ("UI_TAB_SKILL", "特技"),
@@ -46,6 +49,7 @@ ITEMS = [
     ("UI_SLOT_ACC1", "裝備1"),
     ("UI_SLOT_ACC2", "裝備2"),
     ("UI_CARRY", "持有物"),
+    ("UI_NOTHING", "沒有"),
     ("UI_HDR_NAME", "名稱"),
     ("UI_HDR_PRICE", "價格"),
     ("UI_HDR_COUNT", "件數"),
@@ -83,7 +87,7 @@ ITEMS = [
     ("UI_SHOP_TITLE", "物品目錄"),
     # --- src/options.c (F11 settings) ---
     ("UI_OPT_TITLE", "環境設定"),
-    ("UI_OPT_MUSIC", "使用音源"),
+    ("UI_OPT_MUSIC", "選擇音源"),
     ("UI_OPT_MUSIC_OFF", "無音樂"),
     ("UI_OPT_SFX", "效果音"),
     ("UI_OPT_VOL_MASTER", "主音量"),

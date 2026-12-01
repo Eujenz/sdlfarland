@@ -354,7 +354,7 @@ int save_slot_info(int slot, char *desc, int cap)
         if (g_fs2) /* 0x460508 "%2d:" + 20 spaces + "not registered" */
             snprintf(desc, (size_t)cap, "%2d:                    \xa5\xbc\xb5n\xbf\xfd", slot + 1);
         else
-            snprintf(desc, (size_t)cap, "%2d:   <empty>", slot + 1);
+            snprintf(desc, (size_t)cap, "%2d:         \xa5\xbc\xb5n\xbf\xfd", slot + 1); /* 0x44ef00: "%2d:" + 9 spaces + not-registered text */
         return 0;
     }
     if (hdr >= HDR2_SIZE) {

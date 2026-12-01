@@ -69,6 +69,7 @@ typedef struct {
     int zprio;               /* SYS 33: draw priority, 0 normal, 1 behind all units, 5 in front of all */
     int dy;                  /* SYS 31: sprite lifted by dy pixels */
     int no_shadow;           /* SYS 39: ground shadow hidden */
+    int px_set, px_x, px_y, px_tx, px_ty; /* op 0x26 SPR_OFFSET (0x433a96): sprite feet at screen pixel (px_x, px_y) while the unit stays on tile (px_tx, px_ty) */
 } Unit;
 
 typedef struct {

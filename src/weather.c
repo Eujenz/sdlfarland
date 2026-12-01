@@ -8,7 +8,7 @@
 #include "palfx.h"
 #include "video.h"
 
-enum { WX_NONE, WX_SNOW, WX_RAIN, WX_STORM };
+enum { WX_NONE, WX_SNOW, WX_RAIN, WX_STORM, WX_STAR };
 
 #define NPART 60 /* 0x45ccb8 = 0x3c */
 
@@ -32,6 +32,9 @@ static struct {
     int px[NPART], py[NPART], pst[NPART];
     /* storm: 0x46f13c layer offsets, 0x46f168 strike counter, 0x46ed40 bolt x */
     int off_x[11], strike, bolt_x;
+    /* star field (0x41a054 / 0x41a111 / 0x41a308): 0x45ccf8 x, 0x45ccfa y, 0x45ccfe z (words), 0x46d274 speed (SYS 40) */
+    int sx[NPART + 20], sy[NPART + 20], sz[NPART + 20];
+    int star_speed;
 } W;
 
 static int wrand(int n)
@@ -74,6 +77,7 @@ static void wimg_regrade(WImg *w)
 
 void weather_set_game(int game_no) { W.game = game_no; }
 void weather_set_disabled(int off) { W.off = off; }
+void weather_set_star_speed(int v) { W.star_speed = v; }
 
 void weather_clear(void)
 {
@@ -122,6 +126,19 @@ void weather_set_map(int map_no)
     W.t_step = SDL_GetTicks();
     if (SDL_getenv("FARLAND_TRACE_WX")) /* test aid */
         fprintf(stderr, "weather: map %d game %d t=%u\n", map_no, W.game, (unsigned)W.t_step);
+    if (W.game == 1 && (map_no == 25 || map_no == 61 || map_no == 76)) {
+        /* 0x419766 case 0x19 / 0x3d / 0x4c: 80 stars of MAP/STAR.BMP (8 cells of 16 x 16, key pixel (0,0)) flying out of the
+         * screen centre in perspective; map 76 clears the screen first */
+        if (wimg_load(&W.a, "MAP/STAR.BMP", 0, 0) != 0)
+            return;
+        W.kind = WX_STAR;
+        for (int i = 0; i < NPART + 20; i++) {
+            W.sx[i] = wrand(0x500) - 0x280;
+            W.sy[i] = wrand(0x3c0) - 0x1e0;
+            W.sz[i] = wrand(0x12c);
+        }
+        return;
+    }
     if (W.game == 1) {
         static const int snow[] = {8, 12, 13, 14, 28, 78};
         for (size_t k = 0; k < sizeof(snow) / sizeof(snow[0]); k++)
@@ -189,6 +206,21 @@ void weather_update(Uint32 now, int battle)
 {
     if (W.kind == WX_NONE)
         return;
+    if (W.kind == WX_STAR) { /* 0x41a154: a step every >= 20 ms */
+        if (now - W.t_step < 20u)
+            return;
+        W.t_step = now;
+        int speed = W.map == 25 ? 0x114 : W.map == 61 ? 10 : W.star_speed;
+        for (int i = 0; i < NPART + 20; i++) {
+            W.sz[i] = (int16_t)(W.sz[i] - speed);
+            if (W.sz[i] < 100) {
+                W.sx[i] = wrand(0x500) - 0x280;
+                W.sy[i] = wrand(0x3c0) - 0x1e0;
+                W.sz[i] += 300;
+            }
+        }
+        return;
+    }
     if (W.game == 1 && W.off)
         return;
     if (now - W.t_step < 50u)
@@ -232,10 +264,35 @@ void weather_update(Uint32 now, int battle)
     }
 }
 
-int weather_has_back(void) { return W.kind == WX_STORM; }
+int weather_has_back(void) { return W.kind == WX_STORM || (W.kind == WX_STAR && W.map == 76); }
+
+/* 0x41a308: draw pass of the star field */
+static void star_draw(SDL_Surface *dst)
+{
+    if (!W.a.img)
+        return;
+    wimg_regrade(&W.a);
+    for (int i = 0; i < NPART + 20; i++) {
+        int z = W.sz[i];
+        int f = (z - 100) / 25;
+        if (f > 7)
+            f = 7;
+        int x = W.sx[i] * 100 / (z + 100) + 0x140, y = W.sy[i] * 100 / (z + 100) + 0xf0;
+        if (x < 0 || y < 0 || x > 0x280 || y > 0x1e0)
+            W.sz[i] = 0;
+        SDL_Rect src = {(7 - (f < 0 ? 0 : f)) * 16, 0, 16, 16};
+        SDL_Rect d = {x - 8, y - 8, 0, 0};
+        SDL_BlitSurface(W.a.img, &src, dst, &d);
+    }
+}
 
 void weather_draw_back(SDL_Surface *dst)
 {
+    if (W.kind == WX_STAR && W.map == 76) {
+        SDL_FillRect(dst, NULL, SDL_MapRGB(dst->format, 0, 0, 0));
+        star_draw(dst);
+        return;
+    }
     if (W.kind != WX_STORM || !W.a.img)
         return;
     wimg_regrade(&W.a);
@@ -264,6 +321,10 @@ void weather_draw_back(SDL_Surface *dst)
 
 void weather_draw_front(SDL_Surface *dst)
 {
+    if (W.kind == WX_STAR && W.map != 76) {
+        star_draw(dst);
+        return;
+    }
     if ((W.kind != WX_SNOW && W.kind != WX_RAIN) || !W.a.img || W.off)
         return;
     wimg_regrade(&W.a);

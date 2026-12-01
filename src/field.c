@@ -417,6 +417,11 @@ void field_unit_screen(Field *f, const Unit *u, int *sx, int *sy)
     int wx, wy;
     map_tile_world(f->map, u->x, u->y, &wx, &wy);
     int ox, oy;
+    if (u->px_set && u->px_tx == u->x && u->px_ty == u->y) {
+        *sx = u->px_x;
+        *sy = u->px_y;
+        return;
+    }
     apd_player_offset(&u->anim, SDL_GetTicks(), &ox, &oy);
     *sx = wx - f->scroll_x + ox;
     *sy = wy - f->scroll_y + oy;
@@ -629,6 +634,11 @@ static void draw_sprites(void *ud, int diagonal, SDL_Surface *dst, int sx, int s
                 pass = 1;
             int wx, wy;
             map_tile_world(f->map, u->x, u->y, &wx, &wy);
+            if (u->px_set && u->px_tx == u->x && u->px_ty == u->y) {
+                /* SPR_OFFSET: absolute screen position (the instance's +0x2e/+0x30), independent of the scroll */
+                wx = u->px_x + sx;
+                wy = u->px_y + sy;
+            }
             if (pass == 0) {
                 /* while walking a path the step anim's M offset moves the
                  * unit along the ground, so the shadow follows it; in-place

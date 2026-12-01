@@ -478,8 +478,16 @@ static void sys_op(Game *g, const Inst *in, Uint32 now)
         if (!u)
             break;
         if (h) {
+            /* 0x415528: unit 9's screen pixel position (feet incl. walk offset) goes into the sprite instance */
+            int sx, sy;
+            field_unit_screen(f, h, &sx, &sy);
             u->x = h->x;
             u->y = h->y;
+            u->px_set = 1;
+            u->px_x = sx;
+            u->px_y = sy;
+            u->px_tx = u->x;
+            u->px_ty = u->y;
         }
         u->hidden = 0;
         fs1_dissolve(u, in->sub == 16, 200, now);
@@ -565,6 +573,7 @@ static void sys_op(Game *g, const Inst *in, Uint32 now)
     }
     case 40: /* 0x410f09: stores I in 0x46d274; read only by the 0x41a1c0 per-frame effect (ambient particle fall rate) */
         g->sys40 = a[0];
+        weather_set_star_speed(a[0]);
         break;
     case 42: /* 0x410f49: stage title card, UI palette 0x10..0x20 from the master at speed I */
         fs1_title_card(g);
@@ -978,6 +987,17 @@ static void run(Game *g, Uint32 now)
             Unit *u = unit_of(g, a[0]);
             if (u)
                 unit_set_facing(u, a[1], now);
+            break;
+        }
+        case OP_SPR_OFFSET: { /* 26 U x y (0x433a96): the sprite instance's screen position := (x, y) */
+            Unit *u = unit_of(g, a[0]);
+            if (u) {
+                u->px_set = 1;
+                u->px_x = a[1];
+                u->px_y = a[2];
+                u->px_tx = u->x;
+                u->px_ty = u->y;
+            }
             break;
         }
         case OP_COPY_POS: { /* 25 A B: B turns to face A */

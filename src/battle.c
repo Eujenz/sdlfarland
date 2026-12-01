@@ -3391,10 +3391,10 @@ static void next_unit(Game *g, Uint32 now)
             field_center_on(f, u->x, u->y);
             f->cursor_x = u->x;
             f->cursor_y = u->y;
-            int sx, sy;
-            field_unit_screen(f, u, &sx, &sy);
             b->sel = u;
-            popup_open(g, sx, sy, u);
+            /* 0x417954 opens the popup at the pointer (GetCursorPos, seen live: the popup's corner is at the arrow),
+             * not at the unit; before the first mouse move the pointer is taken as the screen centre */
+            popup_open(g, b->mx || b->my ? b->mx : 320, b->mx || b->my ? b->my : 240, u);
             return;
         }
     }
