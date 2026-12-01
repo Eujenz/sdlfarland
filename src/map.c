@@ -318,6 +318,9 @@ static void draw_cell_front_dither(const Map *m, const MapCell *c, SDL_Surface *
     }
 }
 
+static void (*g_after_bg)(SDL_Surface *);
+void map_set_after_bg(void (*fn)(SDL_Surface *dst)) { g_after_bg = fn; }
+
 void map_draw(const Map *m, SDL_Surface *dst, int sx, int sy, MapSpriteFn fn, void *ud)
 {
     if (m->bg) {
@@ -326,6 +329,8 @@ void map_draw(const Map *m, SDL_Surface *dst, int sx, int sy, MapSpriteFn fn, vo
         int dy = m->hdr[1] ? (sy + SCREEN_H / 2) / m->hdr[1] : 0;
         SDL_Rect d = {32 * m->hdr[2] + SCREEN_W / 2 - dx, 16 * m->hdr[3] + SCREEN_H / 2 - dy, 0, 0};
         SDL_BlitSurface(m->bg, NULL, dst, &d);
+        if (g_after_bg)
+            g_after_bg(dst);
     }
     if (g_see_through) {
         /* the original draws the whole map first, then the sprites, then the dithered front parts over them */
