@@ -24,7 +24,8 @@ ITEMS = [
     ("UI_FOUND", "發現了什麼！"),
     ("UI_GOT_ITEM", "得到了"),
     ("UI_NO_UNIT", "沒有可行動的角色"),
-    ("UI_TURN_FMT", "第%d回合"),
+    ("UI_TURN_FMT", "第 %d 回合"),  # FS1 0x44da34
+    ("UI_TURN_FMT2", "第 %d回合"),  # FS2 0x45ee48 (no space after the number)
     ("UI_NO_TARGET", "沒有可以攻擊的對象"),
     ("UI_HP", "HP"),
     ("UI_MP", "MP"),

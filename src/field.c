@@ -609,6 +609,41 @@ static void shadow_draw(Field *f, const Unit *u, SDL_Surface *dst, int x, int y)
     }
 }
 
+/* The status sprite the unit reload 0x435ee0 puts above a unit (instance +0x78, SYSTEM.APD, looping, placed 0x38 px above the
+ * tile centre, layer 5): state 1 DEAD (party side only, +0x12 == 0), 2 POISON, 3 SLEEP, 6 MUTE, 7 CHARM. A dead party unit also
+ * holds the single-frame DOWN_DAMAGE pose; without this sprite it just looked like a unit kneeling on the ground. */
+static const char *status_overlay_name(const Unit *u)
+{
+    switch (u->state) {
+    case 1: return u->mode == 0 ? "DEAD" : NULL;
+    case 2: return "POISON";
+    case 3: return "SLEEP";
+    case 6: return "MUTE";
+    case 7: return "CHARM";
+    default: return NULL;
+    }
+}
+
+static void status_overlay_draw(Field *f, Unit *u, SDL_Surface *dst, int x, int y, Uint32 now)
+{
+    const char *nm = f->system && u->is_char ? status_overlay_name(u) : NULL;
+    if (!nm) {
+        u->st_kind = 0;
+        return;
+    }
+    int ai = apd_find_anim(f->system, nm);
+    if (ai < 0 || f->system->anims[ai].nentries == 0) {
+        u->st_kind = 0;
+        return;
+    }
+    if (u->st_kind != ai + 1) {
+        u->st_kind = ai + 1;
+        apd_play(&u->st_pl, f->system, ai, APD_RUN | APD_LOOP, now);
+    }
+    apd_update(&u->st_pl, now);
+    apd_player_draw(&u->st_pl, now, dst, x, y);
+}
+
 /* Sprites with x+y == diagonal: shadows (priority 2) then bodies (4). */
 static void draw_sprites(void *ud, int diagonal, SDL_Surface *dst, int sx, int sy)
 {
@@ -665,6 +700,7 @@ static void draw_sprites(void *ud, int diagonal, SDL_Surface *dst, int sx, int s
                     continue;
                 apd_regrade(u->apd, unit_spec(u));
                 apd_player_draw_lvl(&u->anim, c->now, dst, wx - sx, wy - sy - u->dy, lvl);
+                status_overlay_draw(f, u, dst, wx - sx, wy - sy - 0x38, c->now);
                 if (u->fx_sweat && f->system) {
                     apd_update(&u->fx_sweat_pl, c->now);
                     if (u->fx_sweat_pl.finished)

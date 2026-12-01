@@ -49,11 +49,11 @@ RE_FINISHED = re.compile(r"event (\d+) finished: (.*?) \((\d+) ms\)")
 DECODE_MARKS = ("decode error", "missing label", "cannot load")
 
 # --campaign mode: play each FS1 chapter from begin through battle to complete.
-CAMP_SRC = ROOT.parent / "extracted" / "TGL" / "FS"   # pristine game dir, copied per event
+CAMP_SRC = Path(os.environ["CAMP_SRC"]) if os.environ.get("CAMP_SRC") else ROOT.parent / "extracted" / "TGL" / "FS"   # pristine game dir, copied per event
 CAMP_EVENTS = list(range(1, 51))
 CAMP_PAR = int(os.environ.get("CAMP_PAR", "3"))
-CAMP_TIMEOUT = 1500          # per-process wall-clock limit (s); runner kills the engine
-CAMP_MAX_MS = 1400000
+CAMP_TIMEOUT = int(os.environ.get("CAMP_TIMEOUT", "1500"))          # per-process wall-clock limit (s); runner kills the engine
+CAMP_MAX_MS = int(os.environ.get("CAMP_MAX_MS", "1400000"))
 CAMP_TAIL = 15
 CAMP_TAG = os.environ.get("CAMP_TAG", "")   # private runs: separate game dirs/logs/report
 CAMP_LOG_DIR = ROOT / "out" / ("campaign" + CAMP_TAG)
@@ -330,6 +330,8 @@ def run_campaign_one(ev: int) -> dict:
     log_path = CAMP_LOG_DIR / f"ev{ev_tag(ev)}.log"
     cmd = [str(EXE), game_rel, "--event", str(ev), "--autoplay", "--autobattle",
            "--max-ms", str(CAMP_MAX_MS)]
+    if os.environ.get("CAMP_TURBO"):
+        cmd.insert(2, "--turbo")
     env = os.environ.copy()
     env["FARLAND_DEBUG"] = "1"
 

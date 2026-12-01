@@ -493,6 +493,16 @@ int audio_cd_position(void)
 /* ---------- MIDI ---------- */
 #ifdef USE_MCI
 static char g_midi_tmp[MAX_PATH];
+static Uint32 smf_duration_ms(const uint8_t *d, size_t sz);
+/* mciSendString("status ...") (and every other MCI call made while the sequencer wraps around a short looping song) blocks
+ * the calling thread for 70-100 ms: asked from the main loop it stalled one frame per loop and the walking sprites
+ * stuttered (item 3, measured with FARLAND_FRAMEMS=1). The loop restart / end check therefore runs on its own thread; the
+ * song length (from the file) tells it when to look. All MCI use is under g_mci_mx (recursive). */
+static Uint32 g_midi_next_check, g_midi_song_ms;
+static SDL_mutex *g_mci_mx;
+static SDL_Thread *g_mci_thr;
+static volatile int g_mci_quit;
+static int mci_thread(void *arg);
 
 static int mci(const char *cmd)
 {
@@ -513,6 +523,9 @@ static void midi_apply_volume(void)
 
 static void midi_stop(void)
 {
+    if (!g_mci_mx)
+        g_mci_mx = SDL_CreateMutex();
+    SDL_LockMutex(g_mci_mx);
     if (g_midi_playing) {
         mciSendStringA("stop fsbgm", NULL, 0, NULL);
         mciSendStringA("close fsbgm", NULL, 0, NULL);
@@ -522,11 +535,23 @@ static void midi_stop(void)
         DeleteFileA(g_midi_tmp);
         g_midi_tmp[0] = 0;
     }
+    SDL_UnlockMutex(g_mci_mx);
 }
 
+static int midi_play_locked(int bgm_no, int loop);
 static int midi_play(int bgm_no, int loop)
 {
-    midi_stop();
+    midi_stop(); /* creates the mutex */
+    SDL_LockMutex(g_mci_mx);
+    int r = midi_play_locked(bgm_no, loop);
+    SDL_UnlockMutex(g_mci_mx);
+    if (r == 0 && !g_mci_thr)
+        g_mci_thr = SDL_CreateThread(mci_thread, "farland-midi", NULL);
+    return r;
+}
+
+static int midi_play_locked(int bgm_no, int loop)
+{
     char rel[64];
     size_t sz = 0;
     snprintf(rel, sizeof(rel), "MIDI/BGM%02d_GS.MID", bgm_no);
@@ -547,6 +572,7 @@ static int midi_play(int bgm_no, int loop)
     int ok = f && fwrite(d, 1, sz, f) == sz;
     if (f)
         fclose(f);
+    Uint32 song_ms = smf_duration_ms(d, sz);
     free(d);
     if (!ok)
         return -1;
@@ -561,24 +587,47 @@ static int midi_play(int bgm_no, int loop)
     }
     g_midi_playing = 1;
     g_midi_loop = loop;
+    g_midi_song_ms = song_ms;
+    g_midi_next_check = SDL_GetTicks() + (song_ms ? song_ms + 250 : 2000);
     fprintf(stderr, "audio: MIDI %s\n", rel);
     return 0;
 }
 
-static void midi_shutdown(void) { midi_stop(); }
-
-static void midi_tick(void)
+static void midi_shutdown(void)
 {
-    if (!g_midi_playing)
-        return;
-    char r[64] = "";
-    if (mciSendStringA("status fsbgm mode", r, sizeof(r), NULL) == 0 && strcmp(r, "playing") != 0) {
-        if (g_midi_loop)
-            mciSendStringA("play fsbgm from 0", NULL, 0, NULL);
-        else
-            midi_stop();
+    g_mci_quit = 1;
+    if (g_mci_thr) {
+        SDL_WaitThread(g_mci_thr, NULL);
+        g_mci_thr = NULL;
     }
+    midi_stop();
 }
+
+static int mci_thread(void *arg)
+{
+    (void)arg;
+    while (!g_mci_quit) {
+        SDL_Delay(100);
+        SDL_LockMutex(g_mci_mx);
+        Uint32 now = SDL_GetTicks();
+        if (g_midi_playing && (Sint32)(now - g_midi_next_check) >= 0) {
+            char r[64] = "";
+            g_midi_next_check = now + 1500;
+            if (mciSendStringA("status fsbgm mode", r, sizeof(r), NULL) == 0 && strcmp(r, "playing") != 0) {
+                if (g_midi_loop) {
+                    mciSendStringA("play fsbgm from 0", NULL, 0, NULL);
+                    if (g_midi_song_ms)
+                        g_midi_next_check = now + g_midi_song_ms + 250;
+                } else
+                    midi_stop();
+            }
+        }
+        SDL_UnlockMutex(g_mci_mx);
+    }
+    return 0;
+}
+
+static void midi_tick(void) {}
 #elif defined(FARLAND_USE_MIXER)
 static Mix_Music *g_mus;
 static uint8_t *g_mus_data;

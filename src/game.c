@@ -1247,6 +1247,7 @@ static void run(Game *g, Uint32 now)
             fs2_test_battle_save(g);
             g->resume_battle = 0; /* an FS2 AUTOSAVE before 1D must not restart the battle at a later END */
             g->keep_camera = 0;
+            g->from_1d = 1;
             unstale_all(g);
             g->mode = 1;
             battle_start(g, now);
@@ -1343,6 +1344,23 @@ int game_load(Game *g, int slot)
     static SaveGame s;
     if (save_read(slot, &s) != 0)
         return -1;
+    if (g->have_field) {
+        /* a load from inside a running battle / scene (F1, menu): start from the same clean state as a load at the title.
+         * Without this the Restart script's LOAD_MAP took the `have_field` branch, which only swaps the map, and the
+         * restored unit records (apd = NULL) never got their sprites: every unit was invisible until it acted (item 6). */
+        field_free(&g->field);
+        memset(&g->field, 0, sizeof(g->field));
+        g->have_field = 0;
+        memset(&g->battle, 0, sizeof(g->battle));
+        g->mode = 0;
+        SDL_FillRect(g->ui, NULL, 0);
+        game_clear_faces(g);
+        g->cur_face = 0;
+        g->hook_return = 0;
+        SDL_FreeSurface(g->picture);
+        SDL_FreeSurface(g->picture_raw);
+        g->picture = g->picture_raw = NULL;
+    }
     memset(g->vars, 0, sizeof(g->vars));
     for (int k = 0; k < SAVE_NUM_VARS && k < 26; k++)
         g->vars[k] = s.vars[k];

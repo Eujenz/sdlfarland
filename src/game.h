@@ -68,6 +68,7 @@ typedef struct Game {
     SDL_Surface *ui_tmp;
 
     int mode;       /* 0 script, 1 battle */
+    int from_1d;     /* battle_start called by op 0x1D (the exe's 0x40db3d modal wait follows); not by a load / AUTOSAVE;END */
     int keep_camera; /* first player phase entered through AUTOSAVE;END: no scroll to the first unit */
     int sys47_save; /* FS1 SYS 47: 1 save dialog open, 2 closed (show the end message) */
     int resume_battle; /* loaded a battle save: Restart END re-enters the battle */

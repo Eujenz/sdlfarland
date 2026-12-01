@@ -191,6 +191,11 @@ static void finish_action(Game *g, Uint32 now)
     Battle *b = &g->battle;
     Field *f = &g->field;
     Unit *u = b->act.u;
+    if (SDL_getenv("FARLAND_CHECKHP") && b->act.action >= 0) /* the HP must still be the resolved one when the action ends */
+        for (int k = 0; k < b->act.nres && k < MAX_TARGETS; k++)
+            if (b->act.res[k].target->used && b->act.res[k].target->hp != b->act.chk_hp[k] && b->act.res[k].target->id != 0)
+                fprintf(stderr, "CHECKHP late change: unit id %d hp %d -> %d at action end (result %d, act %d)\n",
+                        b->act.res[k].target->id, b->act.chk_hp[k], b->act.res[k].target->hp, b->act.res[k].value, b->act.action);
     unit_set_variant(f, u, 'A', now);
     for (int k = 0; k < MAX_UNITS; k++)
         if (f->stage.units[k].used && f->stage.units[k].is_char && !f->stage.units[k].moving)
@@ -1433,8 +1438,8 @@ static void act_update(Game *g, Uint32 now)
             if (b->pending_face >= 0) {
                 u->facing = (int16_t)b->pending_face;
                 b->pending_face = -1;
-                if (!b->act.from_ai)
-                    u->acted = 1; /* the facing choice ends the unit's turn */
+                /* 待機: the exe sets only the moved flag (0x417182 / 0x4043fc); +0x60 (acted) is set only when the action had
+                 * targets (0x404403), so a unit that waited can still use an item / cast / attack (item 5) */
             }
             b->act.stage = 6;
             break;
@@ -1503,7 +1508,24 @@ static void act_update(Game *g, Uint32 now)
                 ok = 0;
             b->act.dash = ok;
         }
+        int chk_hp[MAX_TARGETS];
+        for (int k = 0; k < b->act.ntargets && k < MAX_TARGETS; k++)
+            chk_hp[k] = t[k]->hp;
         b->act.nres = resolve_action_dash(f->map, u, b->act.action, t, b->act.ntargets, b->act.res, b->act.dash);
+        if (SDL_getenv("FARLAND_CHECKHP")) /* test aid (item 7): every damage result must have lowered the target's HP by its value */
+            for (int k = 0; k < b->act.nres && k < MAX_TARGETS; k++) {
+                const Result *r = &b->act.res[k];
+                b->act.chk_hp[k] = r->target->hp;
+                if (atoi(SDL_getenv("FARLAND_CHECKHP")) >= 2)
+                    fprintf(stderr, "CHECKHP result: unit id %d slot %d hp %d -> %d value %d%s (act %d, ntargets %d)%c", r->target->id,
+                            (int)(r->target - f->stage.units), chk_hp[k], r->target->hp, r->value, r->value == RES_MISS ? " MISS" : "",
+                            b->act.action, b->act.ntargets, 10);
+                if (r->value > 0 && r->value < RES_STATUS && r->target->hp != (chk_hp[k] - r->value > 0 ? chk_hp[k] - r->value : 0))
+                    fprintf(stderr, "CHECKHP mismatch: unit id %d slot %d hp %d -> %d, result value %d (act %d by id %d)\n",
+                            r->target->id, (int)(r->target - f->stage.units), chk_hp[k], r->target->hp, r->value, b->act.action, u->id);
+                else if (r->value == RES_MISS && r->target->hp != chk_hp[k])
+                    fprintf(stderr, "CHECKHP miss changed hp: unit id %d %d -> %d\n", r->target->id, chk_hp[k], r->target->hp);
+            }
         u->acted = 1;
         b->nfx = 0;
         b->sq.kind = 0;
@@ -2817,9 +2839,33 @@ static void begin_player_phase(Game *g, Uint32 now)
                     sx, sy, u->hp, u->maxhp);
         }
     game_save(g, 31); /* per-turn autosave */
-    /* no banner in the original (FS.EXE has no turn text); the pause the autobattle harness waits for stays */
-    set_msg(b, "", now, 1200);
     audio_play_sfx("WAVE/myturn.WAV");
+    /* The modal wait FS.EXE runs at a player phase start (0x43e614(seconds, format, turn), WM_KEYDOWN / LBUTTONDOWN /
+     * RBUTTONDOWN or the timer ends it): from the end of an enemy phase (0x41b5c4) it shows the message frame with
+     * "第 <turn> 回合" for 4 s; from the op 0x1D (0x40db3d, format NULL, no timer) it draws nothing and waits for a click.
+     * (item 2; the owner saw no turn number.) The harness runs (--autoplay / --autobattle / test aids) keep the old
+     * 1.2 s pause instead of waiting for a click. */
+    int harness = b->auto_party || g->autoplay || SDL_getenv("FARLAND_TEST_SEQ") || SDL_getenv("FARLAND_TEST_PASS") ||
+                  SDL_getenv("FARLAND_NO_BANNER") || g->fast;
+    int first = g->from_1d, newphase = b->new_phase;
+    g->from_1d = 0;
+    b->new_phase = 0;
+    b->banner = 0;
+    if (first && tables_game() == 2) /* FS2's op 0x1D (0x41200e) has neither the wave nor the wait */
+        first = 0;
+    if (first || newphase) {
+        if (first) {
+            b->msg[0] = 0;
+            b->msg_until = now + (harness ? 1200u : 0x3fffffffu);
+        } else {
+            char t[40];
+            snprintf(t, sizeof t, tables_game() == 2 ? UI_TURN_FMT2 : UI_TURN_FMT, b->turn);
+            set_msg(b, t, now, harness ? 1200 : 4000);
+        }
+        b->banner = !harness;
+    } else {
+        set_msg(b, "", now, 1200); /* a battle resumed from a save: no wait */
+    }
 }
 
 static void end_player_phase(Game *g, Uint32 now)
@@ -2876,6 +2922,7 @@ static void enemy_update(Game *g, Uint32 now)
     for (int k = 0; k < MAX_UNITS; k++)
         if (f->stage.units[k].used && f->stage.units[k].is_char)
             unit_refresh(&f->stage.units[k], now);
+    b->new_phase = 1;
     begin_player_phase(g, now);
 }
 
@@ -3093,6 +3140,7 @@ static void popup_command(Game *g, int id, Uint32 now)
     case CMD_ENDTURN:
         b->dlg = DLG_ENDTURN;
         b->dlg_focus = 0;
+        b->dlg_pressed = -1;
         break;
     case CMD_FULL:
         push_key(SDLK_F4);
@@ -3540,7 +3588,7 @@ static void confirm_facing(Game *g, Uint32 now)
         return;
     }
     unit_set_facing(u, b->fdir, now);
-    u->moved = u->acted = 1;
+    u->moved = 1; /* 0x417182: only +0x5c; the unit may still act */
     unit_refresh(u, now);
     b->state = BS_PLAYER;
     f->cursor_on = 1;
@@ -3637,6 +3685,11 @@ void battle_key(Game *g, SDL_Keycode key, Uint32 now)
     Field *f = &g->field;
     if (b->state == BS_ACTING && b->act.stage == 7)
         b->act.skip = 1;
+    if (b->banner) { /* 0x43e4cd: any key press ends the modal wait; the key is not handled further */
+        b->banner = 0;
+        b->msg_until = now;
+        return;
+    }
     if (b->auto_party || b->state == BS_ACTING || b->state == BS_ENEMY || b->state == BS_DONE)
         return;
     if (b->dlg) {
@@ -3647,6 +3700,7 @@ void battle_key(Game *g, SDL_Keycode key, Uint32 now)
                 if (was == DLG_NOUNIT) { /* posts command 40009: the end-turn question */
                     b->dlg = DLG_ENDTURN;
                     b->dlg_focus = 0;
+                    b->dlg_pressed = -1;
                 }
             }
             return;
@@ -3724,6 +3778,7 @@ void battle_key(Game *g, SDL_Keycode key, Uint32 now)
     } else if (key == SDLK_F10 && b->state == BS_PLAYER) {
         b->dlg = DLG_ENDTURN;
         b->dlg_focus = 0;
+        b->dlg_pressed = -1;
     } else if ((key == SDLK_TAB || key == SDLK_F8) && b->state == BS_PLAYER)
         next_unit(g, now);
 }
@@ -3739,6 +3794,8 @@ static int shift_down(const Battle *b) { return b->shift || (SDL_GetModState() &
 int battle_cursor(Game *g)
 {
     Battle *b = &g->battle;
+    if (b->banner) /* 0x43e5de timer 0x64: the two wait cursors alternate every 600 ms */
+        return (SDL_GetTicks() / 600) & 1 ? CUR_WAIT_B : CUR_WAIT_A;
     if (b->pop || b->dlg)
         return CUR_SYSTEM; /* Windows' own menus and dialogs */
     if (b->satellite) {
@@ -3753,13 +3810,18 @@ int battle_cursor(Game *g)
 
 void battle_set_shift(Game *g, int down) { g->battle.shift = down; }
 
-void battle_mouse_up(Game *g, int x, int y, int button)
+void battle_mouse_up(Game *g, int x, int y, int button, Uint32 now)
 {
     Battle *b = &g->battle;
-    (void)x;
-    (void)y;
     if (button == 1)
         b->drag = 0; /* 0x417271: ReleaseCapture */
+    if (button == 1 && b->dlg == DLG_ENDTURN && b->dlg_pressed >= 0) {
+        int k = b->dlg_pressed;
+        SDL_Rect r = w95_dialog_button(k);
+        b->dlg_pressed = -1;
+        if (x >= r.x && y >= r.y && x < r.x + r.w && y < r.y + r.h)
+            dlg_answer(g, k == 0, now);
+    }
 }
 
 void battle_motion(Game *g, int x, int y)
@@ -3821,6 +3883,11 @@ void battle_mouse(Game *g, int x, int y, int button, Uint32 now)
     Battle *b = &g->battle;
     if (b->state == BS_ACTING && b->act.stage == 7 && (button == 1 || button == 3))
         b->act.skip = 1;
+    if (b->banner && (button == 1 || button == 3)) { /* WM_LBUTTONDOWN / WM_RBUTTONDOWN end the modal wait */
+        b->banner = 0;
+        b->msg_until = now;
+        return;
+    }
     if (b->auto_party)
         return;
     b->mx = x;
@@ -3835,7 +3902,7 @@ void battle_mouse(Game *g, int x, int y, int button, Uint32 now)
         for (int k = 0; k < 2; k++) {
             SDL_Rect r = w95_dialog_button(k);
             if (x >= r.x && y >= r.y && x < r.x + r.w && y < r.y + r.h) {
-                dlg_answer(g, k == 0, now);
+                b->dlg_pressed = k; /* sunken only while the mouse is held; the answer comes on release */
                 return;
             }
         }
@@ -4119,6 +4186,11 @@ void battle_update(Game *g, Uint32 now)
 {
     Battle *b = &g->battle;
     Field *f = &g->field;
+    if (b->banner) { /* the modal wait: nothing else runs until a key / click (handled in battle_key / battle_mouse) or the timer ends it */
+        if ((Sint32)(now - b->msg_until) < 0)
+            return;
+        b->banner = 0;
+    }
     if (SDL_getenv("FARLAND_DBG_SEQ")) {
         static Uint32 lq;
         if (now - lq > 2000) {
@@ -4414,8 +4486,8 @@ void battle_draw(Game *g, SDL_Surface *dst, Uint32 now)
     }
     free_satellite();
     {
-        int show_panel = (f->cursor_on && (b->state == BS_PLAYER || b->state == BS_RANGE || b->state == BS_TARGET)) ||
-                         (b->pop && b->state == BS_PLAYER);
+        int show_panel = !b->banner && ((f->cursor_on && (b->state == BS_PLAYER || b->state == BS_RANGE || b->state == BS_TARGET)) ||
+                         (b->pop && b->state == BS_PLAYER));
         Unit *pu = NULL;
         if (show_panel) {
             pu = unit_at(&f->stage, f->cursor_x, f->cursor_y);

@@ -332,6 +332,8 @@ static void run_event(int game_no, int event_no, const char *label, int autoplay
     SDL_Surface *scr = video_screen();
     Uint32 t0 = SDL_GetTicks(), next_shot = t0;
     int shot_no = 0;
+    static int fm_on;
+    fm_on = SDL_getenv("FARLAND_FRAMEMS") != NULL;
     int test_ep_done = 0; /* test aid FS2_TEST_EP=N: after 1.5 s in the episode chooser press Down N-1 times, then Enter */
     while (!g_quit) {
         SDL_Event e;
@@ -416,7 +418,7 @@ static void run_event(int game_no, int event_no, const char *label, int autoplay
                 else if (e.button.button == SDL_BUTTON_LEFT || e.button.button == SDL_BUTTON_RIGHT)
                     game_click(&g);
             } else if (e.type == SDL_MOUSEBUTTONUP && g.mode == 1) {
-                battle_mouse_up(&g, e.button.x, e.button.y, e.button.button);
+                battle_mouse_up(&g, e.button.x, e.button.y, e.button.button, tnow);
             } else if (e.type == SDL_MOUSEMOTION && g.mode == 1) {
                 battle_motion(&g, e.motion.x, e.motion.y);
             }
@@ -436,16 +438,41 @@ static void run_event(int game_no, int event_no, const char *label, int autoplay
         } else {
             game_update(&g, now);
         }
+        Uint32 fm_a = SDL_GetTicks();
         test_battle_driver(&g);
         update_cursor(&g, now);
+        Uint32 fm_b = SDL_GetTicks();
         game_draw(&g, scr, now);
+        Uint32 fm_c = SDL_GetTicks();
         trace_frame(&g, now);
         if (g_opt)
             options_draw(g_opt, scr, now);
         if (g_ninp)
             input_shots(now - t0, scr);
+        {   /* test aid FARLAND_FRAMEMS=1: frame time statistics (ms per frame, once a second) */
+            static Uint32 fm_t0, fm_n, fm_max, fm_last;
+            if (fm_on) {
+                Uint32 tn = SDL_GetTicks();
+                if (fm_last) {
+                    Uint32 d = tn - fm_last;
+                    fm_n++;
+                    if (d > fm_max)
+                        fm_max = d;
+                }
+                fm_last = tn;
+                if (tn - fm_t0 >= 1000) {
+                    fprintf(stderr, "frames %u in %u ms, max frame %u ms\n", fm_n, tn - fm_t0, fm_max);
+                    fm_t0 = tn;
+                    fm_n = fm_max = 0;
+                }
+            }
+        }
+        Uint32 fm_d = SDL_GetTicks();
         video_present(g.scene ? 256 : g.brightness); /* scenes fade themselves */
+        Uint32 fm_e = SDL_GetTicks();
         audio_update();
+        if (fm_on && SDL_GetTicks() - fm_a > 60)
+            fprintf(stderr, "slow frame: update %u draw %u present %u audio %u (ms)\n", fm_b - fm_a, fm_c - fm_b, fm_e - fm_d, SDL_GetTicks() - fm_e);
         farland_clock_advance(FARLAND_TURBO_STEP_MS); /* turbo: one fixed frame per iteration */
         if (shots_dir && (Sint32)(now - next_shot) >= 0 && (SDL_getenv("FS2_SHOT_FROM") && now - t0 < (Uint32)atoi(SDL_getenv("FS2_SHOT_FROM")))) {
             next_shot = now + (Uint32)shots_ms;
@@ -644,6 +671,7 @@ int main(int argc, char **argv)
         }
         if (strcmp(argv[a], "--end-turn-once") == 0) {
             g_end_turn_once = 1;
+            SDL_setenv("FARLAND_NO_BANNER", "1", 1); /* the scripted key presses must not be eaten by the turn banner's modal wait */
             continue;
         }
         if (strcmp(argv[a], "--turbo") == 0) {
@@ -667,6 +695,7 @@ int main(int argc, char **argv)
         }
         if (strcmp(argv[a], "--end-turn") == 0) {
             g_endturn = 1;
+            SDL_setenv("FARLAND_NO_BANNER", "1", 1);
             continue;
         }
         if (strcmp(argv[a], "--save-at-start") == 0 && a + 1 < argc) {
