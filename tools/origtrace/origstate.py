@@ -3,6 +3,7 @@
 All addresses are FS1 virtual addresses (FS.EXE image base 0x400000); FS2 has its own table (A2) where known.
 `Reader.sample()` returns a dict with exactly the schema the port emits with `farland --trace`."""
 import struct
+import time
 
 # ---- FS1 globals (docs/state-trace.md lists the source of each) --------------------------------------------------
 A1 = dict(
@@ -92,6 +93,13 @@ class Reader:
                 end = i
             if lines:
                 say = b'\n'.join(lines)
+                # face / box of this page = nearest FACE op (FF 04|05 int) before its first SAY; the exe's last-face
+                # word 0x453e74 already shows the NEXT page's face while the pointer still waits on that FACE op
+                j = max(back.rfind(b'\xff\x04', 0, end + 1), back.rfind(b'\xff\x05', 0, end + 1))
+                if j >= 0 and end - j < 200:
+                    fv = back[j + 2]
+                    r['face'] = struct.unpack_from('<i', back, j + 3)[0] if fv == 0x80 else (fv - 256 if fv > 127 else fv)
+                    r['box'] = 'top' if back[j + 1] == 4 else 'bottom'
         if say is not None:
             r['say'] = say.decode('latin1')       # raw Big5 bytes as latin-1 code points (== port)
         return r
@@ -99,10 +107,16 @@ class Reader:
     # ---- units ---------------------------------------------------------------------------------------------------
     def units(self):
         m, a = self.m, self.a
-        for _ in range(4):                      # double read: a table caught mid-rewrite differs between the two reads
-            ub = m.read(a['units'], UNIT * NSLOT, strict=True)
-            if ub == m.read(a['units'], UNIT * NSLOT, strict=True):
-                break
+        ub = None
+        for attempt in range(6):                # double read: a table caught mid-rewrite differs between the two reads;
+            strict = attempt < 4                # a page that stays unmapped is a legit demand-zero page (slot 49 tail)
+            try:
+                ub = m.read(a['units'], UNIT * NSLOT, strict=strict)
+                if ub == m.read(a['units'], UNIT * NSLOT, strict=strict):
+                    break
+            except IOError:
+                pass
+            time.sleep(0.003)
         else:
             raise RuntimeError('unit table unstable')
         sp = m.u32(a['spr_tab'])

@@ -96,7 +96,7 @@ def battle_snaps(tr):
         else:
             if stretch:
                 close()
-            if ph in ('enemy', 'act', 'busy'):
+            if ph in ('enemy', 'act'):          # 'busy' = the round reset after the last enemy; the port has no such phase
                 prev_enemy = r
     close()
     return out
@@ -191,7 +191,7 @@ def enemy_actions(tr):
             cur = None
             continue
         ph = r.get('phase')
-        if ph in ('enemy', 'act', 'busy'):
+        if ph in ('enemy', 'act'):
             if cur is None:
                 cur = res.setdefault((r['ev'], r['turn'] + 1), [])
                 last = {k: (u['x'], u['y'], u['hp']) for k, u in umap(r).items()}
@@ -263,7 +263,11 @@ def main():
     ao, ap_ = enemy_actions(to), enemy_actions(tp)
     out.append('== ENEMY PHASE ACTIONS (order of acting units, moves, hp changes)')
     for k in sorted(set(ao) | set(ap_)):
+        # moves are compared in order; hp changes as a sorted list (the original books a unit's tile at the end of its
+        # whole action, the port at the end of the walk, so a hit can land before / after the next move line)
         a, b = ao.get(k, []), ap_.get(k, [])
+        a = [x for x in a if x.startswith('move')] + sorted(x for x in a if x.startswith('hp'))
+        b = [x for x in b if x.startswith('move')] + sorted(x for x in b if x.startswith('hp'))
         if a == b:
             out.append('-- ev%d turn %d: identical (%d actions)' % (k[0], k[1], len(a)))
             continue
