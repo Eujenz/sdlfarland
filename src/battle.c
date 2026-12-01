@@ -3923,6 +3923,33 @@ void battle_update(Game *g, Uint32 now)
     for (int k = 0; k < b->sq.ns; k++)
         apd_update(&b->sq.s[k].pl, now);
 
+    if (SDL_getenv("FS2_TEST_ENDTURN") && !b->auto_party) {
+        /* test-only (V1 verification): FS2_TEST_ENDTURN=N ends the player phase 4 s after it starts, N times; then, with
+         * FS2_TEST_WIN set, declares victory at the next player phase (the script runs `complete`) and quits when the next battle
+         * has started; without it quits 7 s into the next player phase */
+        static Uint32 t_player;
+        static int last_turn, stage, base_turn = -1; /* base_turn: turn counter of the first player phase (a battle save may carry a stale one) */
+        if (b->state == BS_PLAYER && base_turn < 0)
+            base_turn = b->turn;
+        if (b->state == BS_DONE)
+            base_turn = -1;
+        if (b->state != BS_PLAYER || b->turn != last_turn) {
+            t_player = now;
+            last_turn = b->turn;
+        }
+        if (b->state == BS_PLAYER && b->dlg == DLG_NONE && now - t_player > 4000) {
+            if (stage == 1)
+                g->quit_request = 1;
+            else if (b->turn <= base_turn + atoi(SDL_getenv("FS2_TEST_ENDTURN")) - 1)
+                end_player_phase(g, now);
+            else if (SDL_getenv("FS2_TEST_WIN")) {
+                stage = 1;
+                b->result = 1;
+                b->state = BS_DONE;
+            } else if (now - t_player > 7000)
+                g->quit_request = 1;
+        }
+    }
     switch (b->state) {
     case BS_ACTING:
         act_update(g, now);

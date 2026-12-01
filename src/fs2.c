@@ -245,6 +245,26 @@ static void sys_give_item(Game *g, const Inst *in, Uint32 now)
 }
 
 /* ---- colour grades: the SYS palette commands act on the shared-palette emulation (palfx.c) ---- */
+void fs2_test_battle_save(Game *g)
+{
+    static int n = 1;
+    const char *td = SDL_getenv("FS2_TEST_SAVE_DIR");
+    if (!td || g->game != 2)
+        return;
+    char from[1024], to[1024];
+    snprintf(from, sizeof from, "%s/SAVE/SAVE30.DAT", td);
+    snprintf(to, sizeof to, "%s/SAVE/VB_%02d.DAT", td, n);
+    FILE *fi = fopen(from, "rb"), *fo = fopen(to, "wb");
+    for (int c; fi && fo && (c = fgetc(fi)) != EOF;)
+        fputc(c, fo);
+    if (fi)
+        fclose(fi);
+    if (fo)
+        fclose(fo);
+    fprintf(stderr, "[fs2] test battle save VB_%02d (event %d, Flag[0]=%d, Flag[2]=%d)\n", n, g->event_no, g->vars[0], g->vars[2]);
+    n++;
+}
+
 void fs2_complete(Game *g)
 {
     (void)g;
@@ -1004,6 +1024,48 @@ void fs2_town_update(Game *g, Uint32 now)
                 if (SDL_getenv("FS2_TEST_QUIT"))
                     g->quit_request = 1;
             }
+            {
+                /* test-only: FS2_TEST_SAVE_EACH=K (K = first number) with FS2_TEST_SAVE_DIR=<game dir>: at the first hub visit of every
+                 * (episode, Flag[2]) state save slot 1 and copy it to SAVE/V1_<K>.DAT, K++ (V1 verification: hub saves before and
+                 * after each battle) */
+                static unsigned char seen[100 * 256];
+                static int next_slot;
+                int ep = g->vars[0], ph = g->vars[2] & 255;
+                const char *te = SDL_getenv("FS2_TEST_SAVE_EACH"), *td = SDL_getenv("FS2_TEST_SAVE_DIR");
+                if (!next_slot && te)
+                    next_slot = atoi(te);
+                if (te && td && ep > 0 && ep < 100 && !seen[ep * 256 + ph] && now - S.t0 > 400) {
+                    seen[ep * 256 + ph] = 1;
+                    int r = game_save(g, 1);
+                    char from[1024], to[1024];
+                    snprintf(from, sizeof from, "%s/SAVE/SAVE01.DAT", td);
+                    snprintf(to, sizeof to, "%s/SAVE/V1_%02d.DAT", td, next_slot);
+                    FILE *fi = fopen(from, "rb"), *fo = fopen(to, "wb");
+                    for (int c; fi && fo && (c = fgetc(fi)) != EOF;)
+                        fputc(c, fo);
+                    if (fi)
+                        fclose(fi);
+                    if (fo)
+                        fclose(fo);
+                    fprintf(stderr, "[fs2] test save-each V1_%02d: %d (episode %d, Flag[2]=%d, enabled mask ", next_slot, r, ep, g->vars[2]);
+                    for (int i = 0; i < 15; i++)
+                        fprintf(stderr, "%d", S.enabled[i] ? 1 : 0);
+                    fprintf(stderr, ")\n");
+                    next_slot++;
+                }
+            }
+            if (SDL_getenv("FS2_TEST_STOP_CHANGE")) { /* test-only: stop in the first hub whose (episode, Flag[2]) differs from the first hub seen */
+                static int first = -1;
+                int key = g->vars[0] * 256 + (g->vars[2] & 255);
+                if (first < 0)
+                    first = key;
+                else if (key != first && now - S.t0 > 500)
+                    g->quit_request = 1;
+            }
+            if (SDL_getenv("FS2_TEST_STOP_HUB") && now - S.t0 > 500)
+                g->quit_request = 1; /* test-only: stop in the first hub (V1 verification) */
+            if (SDL_getenv("FS2_TEST_STOP_EP") && g->vars[0] >= atoi(SDL_getenv("FS2_TEST_STOP_EP")) && now - S.t0 > 500)
+                g->quit_request = 1; /* test-only: stop in the hub of episode >= N (V1 verification) */
             if (tm && !menu_done && now - S.t0 > 400) {
                 menu_done = 1;
                 for (int k = 0; k < 4; k++) {

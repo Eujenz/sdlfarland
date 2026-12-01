@@ -75,6 +75,8 @@ class Sampler:
             if s is not None and on_sample:
                 if on_sample(s, time.time() - self.t0) is False:
                     break
+            elif s is None and on_sample is not None and hasattr(on_sample, 'fail'):
+                on_sample.fail(time.time() - self.t0)       # unreadable state (e.g. a Win32 confirm box is open)
             nxt += self.period
             d = nxt - time.time()
             if d > 0:

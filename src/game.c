@@ -1205,6 +1205,7 @@ static void run(Game *g, Uint32 now)
             refill_units(g);
             g->battle.turn = 1; /* the exe's turn counter is 0 at the battle-start autosave (V1 P8) */
             game_save(g, 30);
+            fs2_test_battle_save(g);
             /* FS2 battle intro scenes without op 1D (EVENT05/11/15/17 `OBJECTIVE; AUTOSAVE; END`): the END
              * after the autosave enters the field battle instead of returning to the town hub */
             /* FS1 EVENT25/50 `... AUTOSAVE; END` behave alike: END restores the mode the script was started
@@ -1233,6 +1234,7 @@ static void run(Game *g, Uint32 now)
                     SDL_PushEvent(&qe);
                 }
             }
+            fs2_test_battle_save(g);
             g->resume_battle = 0; /* an FS2 AUTOSAVE before 1D must not restart the battle at a later END */
             g->keep_camera = 0;
             unstale_all(g);

@@ -210,3 +210,10 @@ python tools/origtrace/diff.py o.jsonl p.jsonl [--pal-detail] [--tol-ms 1500]
   surfaces are still allocated (suspected video-memory exhaustion, vmemsize 8; not proven).  For battle sweeps load a hub or
   battle save instead of playing through many picks.  Local DOSBox: `SYS 8` confirm boxes have **No** as default button; the
   driver answers Alt+Y.
+
+## 7. V1 verification drivers (2026-12-01)
+
+`docs/verify/v1-fs2.md` has the FS2 events 0-17 run: hub saves and battle-start saves written by the port (`FS2_TEST_SAVE_EACH`), the original
+loading them, `run_orig.py --until seg:M | chg | win:0` (end turn through F10 + Alt+Y, `RunEvent(ev, "complete")` injection for the
+post-battle story, blind answers for the Win32 boxes the reader cannot see: SYS 8 confirm, shop item list, the reward EXP split box), port hooks
+`FS2_TEST_ENDTURN`, `FS2_TEST_WIN`, `FS2_TEST_STOP_*`, `diff.py --turn-norm`, `v1sum_fs2.py` / `v1table.py` / `v1events.py` for the report tables.

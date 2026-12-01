@@ -145,10 +145,10 @@ class Reader:
             return m.u16(a['ev'])
         base = m.u32(a['buf'])
         if not base:
-            return self.last_ev
+            return self.last_ev or m.u16(a['ev'])      # a loaded battle save never loaded an event file: episode = event number
         n = self.fp.get(m.read(base, 200))
         if n is None:
-            return self.last_ev
+            return self.last_ev or m.u16(a['ev'])
         self.last_ev = n
         return n
 

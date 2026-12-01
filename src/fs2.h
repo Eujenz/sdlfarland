@@ -10,6 +10,7 @@
 #include "script.h"
 
 struct Game;
+void fs2_test_battle_save(struct Game *g); /* test-only (V1): copy SAVE30 to SAVE/VB_<n>.DAT when FS2_TEST_SAVE_DIR is set */
 void fs2_complete(struct Game *g); /* SYS 19 / 55: ending reached (CompleteFlag) */
 
 /* SYS (op 0) for FS2. */

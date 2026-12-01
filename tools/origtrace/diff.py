@@ -35,6 +35,20 @@ def load(path):
     return out
 
 
+def norm_turns(tr):
+    """--turn-norm: make `turn` relative to the first sample of each battle (a port battle that starts after loading a hub save carries
+    the stale turn counter of the previous battle; compared raw, none of its battle snapshots would align)."""
+    base, inb = 0, False
+    for r in tr:
+        if r.get('mode') == 'battle' and 'turn' in r:
+            if not inb:
+                base, inb = r['turn'], True
+            r['turn'] = r['turn'] - base
+        elif r.get('mode') != 'battle':
+            inb = False
+    return tr
+
+
 def txt(s):
     return s.encode('latin1', 'replace').decode('big5', 'replace') if s else ''
 
@@ -257,6 +271,7 @@ def enemy_actions(tr):
     res = {}
     cur = None
     last = {}
+    mv = {}
     for r in tr:
         if r.get('mode') != 'battle':
             cur = None
@@ -266,20 +281,22 @@ def enemy_actions(tr):
             if cur is None:
                 cur = res.setdefault((r['ev'], r['turn'] + 1), [])
                 last = {k: (u['x'], u['y'], u['hp']) for k, u in umap(r).items()}
+                mv = {}
             for k, u in umap(r).items():
                 x, y, hp = u['x'], u['y'], u['hp']
                 px, py, php = last.get(k, (x, y, hp))
                 nm = '%d#%d' % k if k[1] > 1 else str(k[0])
                 if (x, y) != (px, py):
-                    # one move entry per unit and phase: first tile -> last tile (the port logs path segments separately)
-                    idx = next((i for i in range(len(cur) - 1, -1, -1) if cur[i].startswith('move %s ' % nm)), None)
-                    if idx is not None:
-                        a = cur[idx].split(' ')[2].split(',')
-                        cur[idx] = 'move %s %s,%s -> %d,%d' % (nm, a[0], a[1], x, y)
+                    j = mv.get(nm)
+                    if j is not None:                     # the same unit walks on (other units' samples may lie in between): extend
+                        a, b = cur[j].split(' ')[2].split('->')[0].split(',')
+                        cur[j] = 'move %s %s,%s -> %d,%d' % (nm, a, b, x, y)
                     else:
                         cur.append('move %s %d,%d -> %d,%d' % (nm, px, py, x, y))
+                        mv[nm] = len(cur) - 1
                 if hp != php:
                     cur.append('hp %s %d -> %d' % (nm, php, hp))
+                    mv.pop(nm, None)                      # an action happened: a later move is a new entry
                 last[k] = (x, y, hp)
         elif ph == 'player':
             cur = None
@@ -393,9 +410,12 @@ def main():
     ap.add_argument('--all', action='store_true', help='list scenes without differences too')
     ap.add_argument('--max-scenes', type=int, default=0)
     ap.add_argument('--tol-ms', type=int, default=1500, help='timing tolerance for page / BGM / palette deltas (ms)')
+    ap.add_argument('--turn-norm', action='store_true', help='make the battle turn counter relative to the first sample of each battle')
     ap.add_argument('--pal-detail', action='store_true', help='list every palette excursion of both sides')
     opts = ap.parse_args()
     to, tp = load(opts.orig), load(opts.port)
+    if opts.turn_norm:
+        to, tp = norm_turns(to), norm_turns(tp)
     cat = collections.Counter()
     out = []
     for title, fo, fp in (('STORY PAGES', scenes, scenes), ('BATTLE', battle_snaps, battle_snaps),
