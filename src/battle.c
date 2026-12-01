@@ -1905,7 +1905,7 @@ static void act_update(Game *g, Uint32 now)
         }
         if ((Sint32)(now - b->act.t) < b->act.lvl_ms)
             break;
-        if (b->act.modal) {
+        if (b->act.modal && !b->auto_party) { /* harness runs (--autobattle) have nobody to click */
             /* FS.EXE 0x4032c4 -> 0x43e614(4, 0): when the meter is empty the original opens a modal wait of 4 s (SetTimer 0x65) that a
              * key press or a mouse click (WM_KEYDOWN / LBUTTONDOWN / RBUTTONDOWN, 0x43e4cd) ends; nothing is redrawn meanwhile:
              * the targets keep their damage pose until the wait is over (0x402f86 then resets the sprites). */

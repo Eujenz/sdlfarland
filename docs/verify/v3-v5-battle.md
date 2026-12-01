@@ -70,21 +70,53 @@ sample exists for them (only 53, 73, 11 were observed). (b) `estimate_damage()` 
 0 damage. (c) The sign table was read from register order in the asm (`sub` operands); it matches the one observed freeze behaviour only
 indirectly (the original froze 7 / 7 units in event 41 where the old formula gave 0), not by a live probability measurement.
 
-## 5. V3 animation / timing (weapon steps 1-9, `v3anim.py`)
+## 5. V3 attack timing (second session; FS1 weapon steps, original traced at 30 Hz, port with the same step list)
+
+Verdict: **the 7-9 s were real for the original, and have an exact cause; the port now matches.** Timeline of one weapon attack in the
+original (ms after the ENTER on the target, id2 step; ids 1 / 6 / 5 within +-0.4 s):
+
+| t | what | exe |
+|---|---|---|
+| 0.23 | HP changes (the damage is applied up front) | |
+| 0.33-1.3 | mode word 2: ATTACKn anim on a **separate sprite** (the unit's own body sprite is hidden, `vis` 0). Window 0.8 s (id2), 0.93 (id6), 1.23 (id5), 1.27 (id1). Target hits: `F.UP_DAMAGE` at +0.2 s, `F.MIDDLE_DAMAGE` at +0.47 s of the anim, same as the port | 0x4254ae, 0x427116 |
+| anim end + 2.0 s | mode 1, UI state 5, sequencer 0x402f51: digits, state 3 waits 1000 ms, then the EXP dialog | 0x403aa9 |
+| + 20 ms x steps | EXP meter (exp 2800 -> 2806 in 6 ticks) | 0x403226 |
+| + **4.0 s** | **modal wait** `0x43e614(4, 0)` (mode word 7): ends after 4 s or on key / click | 0x4032c4, 0x43e4cd |
+| end | state 8 resets all sprites: the target goes from the damage pose to `F.STAND`; idle again 70 ms later | 0x402f86 |
+
+Total from the first hit to the idle phase: 7.1-7.5 s (orig, no click). The driver's idle detection added nothing: the 4 s hold is the
+exe's own, a human skips it with a click or key. The target's pose is a one-pattern anim without end, so it is held through the whole sequence.
+
+Port before: attack anim, +0.9 s, meter: 1.6-3.0 s total, target back to stand at the stage-4 refresh. Port now (src/battle.c): `POST_ACTION_MS` = 2030
+(stage 4), stage 7 = the 4 s modal wait (any key, left / right click ends it, not under `--autobattle`), weapon hits are not refreshed at stage 4.
+Measured: port 6.9-7.2 s vs orig 7.1-7.5 s (the port's anim finishes up to 0.3 s earlier for the slow weapons; not chased).
+Spell actions use the same sequencer in the exe and so the same waits; the spell presentation itself was not compared (section 6).
+
+`B.STAND` for the attacker: the state trace resolves the anim from the unit's own sprite, which keeps playing its idle loop while the attack sprite
+is shown (`vis` 0). `origstate.py` now also looks up the loaded-APD row by the global anim index; that does not change the result because the
+attacker's own sprite really is on the idle anim.
 
 | item | original | port | verdict |
 |---|---|---|---|
-| target pose | `F.UP_DAMAGE` / `F.MIDDLE_DAMAGE` from the hit, **held 5-7 s** until the action ends | same anim name, held about 1.4 s, then `F.STAND` | **timing differs** (orig busy window 7.1-9.1 s per attack, port 1.6-3.0 s); the original's window includes the EXP dialog / meter and the idle detection of the driver; whether the original really holds the damage pose that long is not resolved |
-| attacker anim | the reader names it `B.STAND` (the ATTACK sprite row is not resolved by `apdnames.py`) | `F.ATTACKn` | tool limit, not comparable |
-| facing, sprite offsets, palette excursions, spells 29 / 35, leap anims | not compared (no spell runs) | - | open |
+| target pose / duration | damage pose until the end of the sequence (7.1-7.5 s) | same now | fixed |
+| attack anim window | 0.8-1.27 s | ~same (up to 0.3 s shorter) | open, small |
+| facing, sprite offsets, palette excursions, spells 29 / 35, leap anims | not compared (spell driving failed, section 6) | - | open |
 
-## 6. Open items
+## 6. Open items and what was tried
 
-1. Spells / items in the original: the popup flow works for some steps (e.g. F8 -> 魔法 -> spell -> target -> `C`, ui 3 / 4 reached for FS1
-   id 5 spell 20, id 2 skill 62) but not reliably: after a helper popup the driver loses sync (memory unreadable while a menu is open).
-   A robust version should wait for readable memory after every popup key and avoid the helper-popup trick (see v3drive.py).
-2. FS2 run (`g2/SAVE30.DAT`, 22 steps, port side ready) and V4 (enemy phase with identical states) not done. The coordinator's FS1 26-50 sweep (D2-D5)
-   already compares enemy phases of 25 events; D4 / D5 there are consequences of D2 / D3.
-3. Original idle RNG consumption (cause unknown: timer-driven cosmetic randomness) blocks exact sync; a suspended-guest poke would still
-   leave the key-to-roll latency.
-4. Attack timing (section 5) and spell presentation (29 shine, 35 ripple) are unverified.
+1. **D2 / D3 against the original (item 2)**: port enemy phases of the first player-phase end, FS1 events (port after the fix) vs the
+   originals recorded in `v1-fs1-26-50.md`: damaged party units 32: 8 (orig 8), 34: 15 (16), 36: 15 (15), 37: 21 (21), 40: 27 (27); 47: 26 (19);
+   freeze: event 41 six units frozen (orig seven), event 37 two (orig five, RNG: single run); sleep (state 3) hits 5 / 5 / 6 / 5 / 7 in 32 / 34 /
+   36 / 37 / 40. Before the fix these were 1, 1, 1, 5, 4 damaged units. D2 and D3 are confirmed; the freeze rate in 37 is the only
+   number below the original and is a single sample (73 % per target in the port's replay). `estimate_damage()` (autobattle harness) now
+   counts status spells' damage too (the `code != 0` early return is gone).
+2. **Spell / item driving in the original (item 3) was NOT reached.** Findings: after a fresh load F8 selects the next ready unit and only
+   shows the blue tile marker (no popup in a screenshot 1 s later); with the actor the only ready unit and already the last selected one F8 opens the
+   end-turn question instead ("DOWN" then answers it and ends the turn: the first attempt of this session lost the player phase that way);
+   Esc does not close that dialog (Alt+N does). v3drive.py now has no helper trick and paces the popup keys, but the popup itself was never seen
+   open, so the key route (F8 vs right-click on the unit) is still unknown. A reliable driver probably needs a mouse event injection
+   (right-click on the unit) instead of F8. Win95 also crashed once at boot ("Windows protection error", IOS) with 3 DOSBox instances running: restart the instance.
+3. FS2 equivalents, V4 (enemy-AI comparison from identical saves) not done. The FS1 1-25 / 26-50 sweeps already compare enemy phases
+   (destinations and acting order match in events 1-25); sweep P5 (stationary enemies turned to the nearest hostile) is fixed here:
+   0x40a4a3 leaves the nearest-distance counter uninitialised, the original never turns them.
+4. Original idle RNG consumption blocks exact sync (section 2).
