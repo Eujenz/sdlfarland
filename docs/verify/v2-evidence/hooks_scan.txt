@@ -1,0 +1,239 @@
+FS event 01  LOAD_UNITS [1, 51, 151]
+   complete    
+FS event 02  LOAD_UNITS [2, 52, 53, 54, 102, 152, 153]
+   battle09      unit 9: stage2 race16 side0 st0 md2; stage102 race16 side1 st0 md3; stage152 race16 side0 st0 md1
+   battle09a     unit 9: stage2 race16 side0 st0 md2; stage102 race16 side1 st0 md3; stage152 race16 side0 st0 md1
+   beat09        unit 9: stage2 race16 side0 st0 md2; stage102 race16 side1 st0 md3; stage152 race16 side0 st0 md1
+   complete    
+FS event 03  LOAD_UNITS [2, 3, 92, 94, 96, 103]
+   battle99      unit 99: stage3 race18 side0 st0 md2; stage92 race20 side0 st0 md1; stage94 race20 side3 st0 md1
+   battle99a     unit 99: stage3 race18 side0 st0 md2; stage92 race20 side0 st0 md1; stage94 race20 side3 st0 md1
+   beat99        unit 99: stage3 race18 side0 st0 md2; stage92 race20 side0 st0 md1; stage94 race20 side3 st0 md1
+   complete    
+FS event 04  LOAD_UNITS [4, 86, 104, 192]
+   battle99      unit 99: stage4 race23 side1 st0 md2
+   battle99a     unit 99: stage4 race23 side1 st0 md2
+   beat99        unit 99: stage4 race23 side1 st0 md2
+   complete    
+FS event 05  LOAD_UNITS [5, 55, 56, 156]
+   complete    
+FS event 06  LOAD_UNITS [6, 106]
+   battle99      unit 99: stage6 race48 side1 st0 md3
+   battle99a     unit 99: stage6 race48 side1 st0 md3
+   beat09        unit 9: stage6 race16 side1 st0 md1; stage106 race16 side1 st0 md3
+   beat99        unit 99: stage6 race48 side1 st0 md3
+   complete    
+FS event 07  LOAD_UNITS [7, 107]
+   battle14      unit 14: stage7 race64 side1 st0 md2
+   battle14a     unit 14: stage7 race64 side1 st0 md2
+   beat14        unit 14: stage7 race64 side1 st0 md2
+   after14       unit 14: stage7 race64 side1 st0 md2
+   after14a      unit 14: stage7 race64 side1 st0 md2
+   complete    
+FS event 08  LOAD_UNITS [8, 108]
+   battle09      unit 9: stage8 race16 side1 st0 md2; stage108 race16 side1 st1 md1
+   battle09a     unit 9: stage8 race16 side1 st0 md2; stage108 race16 side1 st1 md1
+   beat09        unit 9: stage8 race16 side1 st0 md2; stage108 race16 side1 st1 md1
+   complete    
+FS event 09  LOAD_UNITS [9, 109, 209]
+   battle15      unit 15: stage9 race55 side1 st0 md2; stage109 race55 side1 st0 md2; stage209 race55 side2 st0 md3
+   battle15a     unit 15: stage9 race55 side1 st0 md2; stage109 race55 side1 st0 md2; stage209 race55 side2 st0 md3
+   beat15        unit 15: stage9 race55 side1 st0 md2; stage109 race55 side1 st0 md2; stage209 race55 side2 st0 md3
+   complete    
+FS event 10  LOAD_UNITS [9, 10, 57, 97, 157, 197]
+   battle99      unit 99: stage10 race24 side1 st0 md2; stage57 race21 side1 st0 md1; stage157 race21 side1 st0 md1
+   battle99a     unit 99: stage10 race24 side1 st0 md2; stage57 race21 side1 st0 md1; stage157 race21 side1 st0 md1
+   beat99        unit 99: stage10 race24 side1 st0 md2; stage57 race21 side1 st0 md1; stage157 race21 side1 st0 md1
+   complete    
+FS event 11  LOAD_UNITS [11, 257]
+   battle99      unit 99: stage11 race59 side1 st0 md2
+   battle99a     unit 99: stage11 race59 side1 st0 md2
+   beat99        unit 99: stage11 race59 side1 st0 md2
+   complete    
+FS event 12  LOAD_UNITS [12]
+   complete    
+FS event 13  LOAD_UNITS [12, 13, 162]
+   battle16      unit 16: stage13 race60 side1 st0 md2
+   battle16a     unit 16: stage13 race60 side1 st0 md2
+   beat16        unit 16: stage13 race60 side1 st0 md2
+   complete    
+FS event 14  LOAD_UNITS [14, 62, 80, 82, 87, 114]
+   complete    
+FS event 15  LOAD_UNITS [15, 79, 90, 91, 115]
+   complete    
+FS event 16  LOAD_UNITS [15, 16, 64, 81, 83, 84, 89, 164]
+   battle17      unit 17: stage16 race63 side1 st0 md2; stage64 race63 side1 st0 md1; stage164 race63 side1 st0 md1
+   battle17a     unit 17: stage16 race63 side1 st0 md2; stage64 race63 side1 st0 md1; stage164 race63 side1 st0 md1
+   beat17        unit 17: stage16 race63 side1 st0 md2; stage64 race63 side1 st0 md1; stage164 race63 side1 st0 md1
+   complete    
+FS event 17  LOAD_UNITS [17, 95, 117, 189]
+   complete    
+FS event 18  LOAD_UNITS [18, 85, 118]
+   complete    
+FS event 19  LOAD_UNITS [19, 78, 93, 185, 187, 285, 385]
+   complete    
+FS event 20  LOAD_UNITS [20, 120]
+   battle15      unit 15: stage20 race55 side1 st0 md2
+   battle15a     unit 15: stage20 race55 side1 st0 md2
+   beat15        unit 15: stage20 race55 side1 st0 md2
+   complete    
+FS event 21  LOAD_UNITS [21]
+   battle17      unit 17: stage21 race63 side1 st0 md2
+   battle17a     unit 17: stage21 race63 side1 st0 md2
+   beat17        unit 17: stage21 race63 side1 st0 md2
+   complete    
+FS event 22  LOAD_UNITS [22, 122]
+   battle16      unit 16: stage22 race60 side0 st0 md2; stage122 race60 side0 st0 md2
+   battle16a     unit 16: stage22 race60 side0 st0 md2; stage122 race60 side0 st0 md2
+   beat16        unit 16: stage22 race60 side0 st0 md2; stage122 race60 side0 st0 md2
+   complete    
+FS event 23  LOAD_UNITS [22, 23, 123]
+   battle14      unit 14: stage23 race64 side1 st0 md2; stage123 race64 side1 st0 md2
+   battle14a     unit 14: stage23 race64 side1 st0 md2; stage123 race64 side1 st0 md2
+   beat14        unit 14: stage23 race64 side1 st0 md2; stage123 race64 side1 st0 md2
+   complete    
+FS event 24  LOAD_UNITS [24, 77, 124, 224]
+   battle13      unit 13: stage24 race62 side1 st0 md2; stage77 race62 side1 st0 md2; stage124 race62 side1 st0 md2; stage224 race62 side1 st0 md2
+   battle13a     unit 13: stage24 race62 side1 st0 md2; stage77 race62 side1 st0 md2; stage124 race62 side1 st0 md2; stage224 race62 side1 st0 md2
+   beat13        unit 13: stage24 race62 side1 st0 md2; stage77 race62 side1 st0 md2; stage124 race62 side1 st0 md2; stage224 race62 side1 st0 md2
+   complete    
+FS event 25  LOAD_UNITS [25, 76, 177]
+   beat25        unit 25: stage25 race66 side1 st0 md2
+   complete    
+FS event 26  LOAD_UNITS [26, 125, 202, 222, 262, 362]
+   complete    
+FS event 27  LOAD_UNITS [26, 27]
+   complete    
+FS event 28  LOAD_UNITS [28, 182]
+   complete    
+FS event 29  LOAD_UNITS [29]
+   complete    
+FS event 30  LOAD_UNITS [30]
+   complete    
+FS event 31  LOAD_UNITS [31]
+   complete    
+FS event 32  LOAD_UNITS [32]
+   complete    
+FS event 33  LOAD_UNITS [33]
+   complete    
+FS event 34  LOAD_UNITS [34]
+   complete    
+FS event 35  LOAD_UNITS [35]
+   complete    
+FS event 36  LOAD_UNITS [36]
+   complete    
+FS event 37  LOAD_UNITS [37]
+   complete    
+FS event 38  LOAD_UNITS [38]
+   complete    
+FS event 39  LOAD_UNITS [39]
+   complete    
+FS event 40  LOAD_UNITS [40]
+   complete    
+FS event 41  LOAD_UNITS [41]
+   complete    
+FS event 42  LOAD_UNITS [42]
+   complete    
+FS event 43  LOAD_UNITS [43]
+   complete    
+FS event 44  LOAD_UNITS [44]
+   complete    
+FS event 45  LOAD_UNITS [45]
+   complete    
+FS event 46  LOAD_UNITS [46]
+   complete    
+FS event 47  LOAD_UNITS [47]
+   complete    
+FS event 48  LOAD_UNITS [48]
+   complete    
+FS event 49  LOAD_UNITS [49]
+   complete    
+FS event 50  LOAD_UNITS [50, 150, 250]
+   battle12      unit 12: stage50 race67 side1 st0 md2; stage150 race67 side1 st0 md1; stage250 race67 side1 st0 md1
+   battle12a     unit 12: stage50 race67 side1 st0 md2; stage150 race67 side1 st0 md1; stage250 race67 side1 st0 md1
+   beat12        unit 12: stage50 race67 side1 st0 md2; stage150 race67 side1 st0 md1; stage250 race67 side1 st0 md1
+   complete    
+   complete    
+FS event 99  LOAD_UNITS [99, 902, 912, 916]
+   gameover    
+   battle93      unit 93: stage902 race34 side0 st0 md4
+   battle93a     unit 93: stage902 race34 side0 st0 md4
+   beat92        unit 92: stage902 race43 side1 st0 md6
+   battle09      unit 9: stage99 race16 side2 st0 md0; stage902 race16 side1 st0 md3
+   battle90      unit 90: stage912 race47 side3 st0 md4
+   battle91      unit 91: stage912 race51 side2 st0 md6
+   battle91a     unit 91: stage912 race51 side2 st0 md6
+   battle97      unit 97: stage916 race27 side2 st0 md6
+   battle97a     unit 97: stage916 race27 side2 st0 md6
+   after97       unit 97: stage916 race27 side2 st0 md6
+   battle95      unit 95: stage916 race26 side3 st0 md6
+   battle96      unit 96: stage916 race27 side3 st0 md6
+FS2 event 00  LOAD_UNITS [1, 14]
+   gameover    
+FS2 event 01  LOAD_UNITS [1, 14, 49, 149]
+   complete    
+FS2 event 02  LOAD_UNITS [1, 12]
+   beat01        unit 1: stage1 race0 side2 st0 md0; stage12 race0 side2 st0 md0
+   beat02        unit 2: stage1 race1 side1 st0 md0; stage12 race1 side2 st0 md0
+   gameover    
+   complete    
+FS2 event 03  LOAD_UNITS [1, 2, 3, 26, 51]
+   complete    
+   battle19      unit 19: stage26 race2 side0 st0 md5
+   battle19_a    unit 19: stage26 race2 side0 st0 md5
+   battle18      unit 18: stage26 race0 side0 st0 md6
+   battle18_a    unit 18: stage26 race0 side0 st0 md6
+   beat04        unit 4: stage3 race3 side3 st0 md0; stage26 race3 side3 st0 md6
+   beat19        unit 19: stage26 race2 side0 st0 md5
+   beat18        unit 18: stage26 race0 side0 st0 md6
+   beat18_a      unit 18: stage26 race0 side0 st0 md6
+FS2 event 04  LOAD_UNITS [3, 50]
+   beat20        unit 20: stage50 race60 side1 st0 md5
+   complete    
+FS2 event 05  LOAD_UNITS [4, 6, 29, 32, 42]
+   complete    
+FS2 event 06  LOAD_UNITS [5, 150]
+   beat20        unit 20: stage150 race60 side3 st0 md3
+   complete    
+FS2 event 07  LOAD_UNITS [6, 46, 53, 146]
+   beat21        unit 21: stage46 race23 side0 st0 md6
+   complete    
+FS2 event 08  LOAD_UNITS [7, 8, 54]
+   complete    
+FS2 event 09  LOAD_UNITS [8, 27, 30]
+   complete    
+FS2 event 10  LOAD_UNITS [9, 52]
+   beat23        unit 23: stage9 race37 side2 st0 md0; stage52 race37 side2 st0 md0
+   beat23_a      unit 23: stage9 race37 side2 st0 md0; stage52 race37 side2 st0 md0
+   complete    
+FS2 event 11  LOAD_UNITS [8, 27, 56, 74]
+   after24       unit 24: stage56 race2 side0 st0 md6; stage56 race2 side0 st0 md4; stage56 race2 side0 st0 md4; stage56 race3 side0 st0 md6; stage56 race3 side0 st0 md6; stage56 race3 side0 st0 md4; stage56 race3 side0 st0 md4; stage56 race3 side0 st0 md4
+   beat24        unit 24: stage56 race2 side0 st0 md6; stage56 race2 side0 st0 md4; stage56 race2 side0 st0 md4; stage56 race3 side0 st0 md6; stage56 race3 side0 st0 md6; stage56 race3 side0 st0 md4; stage56 race3 side0 st0 md4; stage56 race3 side0 st0 md4
+   complete    
+FS2 event 12  LOAD_UNITS [8, 16, 27, 40, 140]
+   complete    
+   beat11        unit 11: stage40 race62 side1 st0 md0; stage140 race62 side1 st0 md0
+   beat11_skip   unit 11: stage40 race62 side1 st0 md0; stage140 race62 side1 st0 md0
+   beat22        unit 22: stage40 race69 side2 st0 md6; stage140 race69 side2 st0 md6
+FS2 event 13  LOAD_UNITS [8, 13, 27, 43, 44, 67]
+   complete    
+FS2 event 14  LOAD_UNITS [8, 57, 72]
+   beat22        unit 22: stage57 race69 side0 st0 md3
+   complete    
+FS2 event 15  LOAD_UNITS [8, 58, 59, 60, 61, 62, 64, 126]
+   complete    
+   beat27        unit 27: stage64 race21 side1 st0 md6
+   beat28        unit 28: stage64 race50 side1 st0 md6
+   beat29        unit 29: stage64 race49 side1 st0 md2
+FS2 event 16  LOAD_UNITS [8, 34, 37]
+   beat25        unit 25: stage37 race72 side0 st9 md3
+   complete    
+FS2 event 17  LOAD_UNITS [8, 35, 36, 69, 134, 137]
+   complete    
+   beat11        unit 11: stage36 race68 side0 st0 md4
+   beat25        unit 25: stage137 race72 side0 st0 md3
+   beat26        unit 26: stage69 race73 side0 st0 md3
+FS2 event 99  LOAD_UNITS [99]
+   beat20        unit 20: stage99 race60 side2 st9 md6
+   complete    
+   gameover    

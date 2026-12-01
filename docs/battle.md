@@ -201,11 +201,13 @@ There is **no team field**. `0x4373f6(a, b)` (hostile?): false if a==b, or eithe
 
 ### 4.2 Victory / defeat - H (all in 0x402f51 state 8, run after every action)
 * Defeat: count party units (slots 0..9, id != 0) whose state is not in D. If 0: open label **`GAMEOVER` of EVENT99** (`0x40c0f0(0x63, "GAMEOVER")`). FS2: D includes 9, label `GAMEOVER` of EVENT00 (2.4).
+  After the `GAMEOVER` script's `END` the original shows the title's load dialog (traced in FS2: `SYS 20` sets the episode 0, then the title; V2). It never continues into the story; the port ends the run with status `GAME OVER (title)`.
 * Victory: count units in slots 10..49 with id != 0, HP > 0, `mode != 1`, `mode != 7` (FS2 also `state != 9`). If 0: open label **`COMPLETE` of the current EVENT** (`0x45cf8c`). (Menu "強制過關" jumps straight to it.)
 * Other script hooks (labels of the current EVENT file, looked up with `lstrcmpi`):
   * `battleNN` - before an attack: for each target in the list that is hostile to the attacker, where neither unit has id 10 and at least one is `mode 0`, NN = id of the non-party one. If the label exists it runs (script mode 4, END resumes `Execute(-1)`), otherwise the attack proceeds (0x403e21).
-  * `beatNN` - after an action, for each target with `mode != 0`, id != 10, whose state is 1 (killed). NN = target id.
+  * `beatNN` - after an action, for each target with `mode != 0`, id != 10, whose state is 1 (killed). NN = target id. (FS1 0x403b9a.)
   * `afterNN` - same, target survived.
+  * **FS2 (0x403d3c..0x403e3b, V2: `docs/verify/v2-scripted-defeats.md`)**: the loop has no `mode` test. Every result target except the generic id 8 (0x403d8a) gets a hook, party members included; an actor with `mode 0` acting on another `mode 0` unit runs `ASSIST<actor id>` (0x403daa..0x403de7) instead; otherwise `BEAT%02d` when the target's state is 1 else `AFTER%02d` (0x403df7 / 0x403e03), `RunEvent([0x46f184], label)` (0x403e3b). Live proof: EVENT02 `beat01 -> beat02` (SYS 35 = no unit 1/2 left) ran `gameover` when the party units 1 and 2 fell.
   * Both are looked up in 0x402f51 state 3, one second after the effect animation ends.
 
 ## 5. Movement - H

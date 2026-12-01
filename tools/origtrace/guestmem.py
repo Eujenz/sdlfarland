@@ -88,7 +88,7 @@ class GuestMem:
                 continue
             hits = []
             i = ram.find(page)
-            while i >= 0 and len(hits) < 6:
+            while i >= 0 and len(hits) < 64:
                 if i % 4096 == 0x20:
                     hits.append(i - 0x20)
                 i = ram.find(page, i + 1)
@@ -98,14 +98,17 @@ class GuestMem:
             return False
         cands = None
         npages = (len(ram) - 0x20) // 4096
+        votes = {}
         for vaddr, phys in known.items():
             idx = (vaddr >> 12) & 0x3ff
-            hit = set()
             for p in range(0, npages * 4096, 4096):
                 e = struct.unpack_from('<I', ram, p + 0x20 + idx * 4)[0]
                 if (e & 1) and (e & ~0xfff) in phys:
-                    hit.add(p)
-            cands = hit if cands is None else cands & hit
+                    votes[p] = votes.get(p, 0) + 1
+        # a relaunched game can have one .text page that differs from the file (V2): accept the page table that matches most
+        # of the known pages (all but one at most)
+        best = max(votes.values()) if votes else 0
+        cands = {p for p, v in votes.items() if v == best} if best >= max(2, len(known) - 1) else set()
         if not cands:
             return False
         self.pt = sorted(cands)[0]

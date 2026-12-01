@@ -1,0 +1,217 @@
+     48 script ev3  sala_battle          turn 0   pc 9078   {"2": [[0, 66]], "4": [[0, 64]], "18": [[0, 42]], "19": [[0, 46]]}
+   1056 battle ev3               player  turn 13  pc        {"2": [[0, 66]], "4": [[0, 64]], "18": [[0, 42]], "19": [[0, 46]]}
+   3264 battle ev3               enemy   turn 13  pc        {"2": [[0, 66]], "4": [[0, 64]], "18": [[0, 42]], "19": [[0, 46]]}
+   3840 battle ev3                       turn 13  pc        {"2": [[0, 66]], "4": [[0, 64]], "18": [[0, 42]], "19": [[0, 46]]}
+   4416 script ev3  battle18             turn 0   pc 12502  {"2": [[0, 66]], "4": [[0, 64]], "18": [[0, 42]], "19": [[0, 46]]}
+   5808 battle ev3                       turn 13  pc        {"2": [[0, 20]], "4": [[0, 64]], "18": [[0, 42]], "19": [[0, 46]]}
+   8880 battle ev3                       turn 13  pc        {"2": [[1, 0]], "4": [[0, 64]], "18": [[0, 42]], "19": [[0, 46]]}
+  10608 script ev0  gameover             turn 0   pc 3750   {"2": [[1, 0]], "4": [[0, 64]], "18": [[0, 42]], "19": [[0, 46]]}
+  12672 script ev0  abnormal             turn 0   pc 3831   {"2": [[1, 0]], "4": [[0, 64]], "18": [[0, 42]], "19": [[0, 46]]}
+  17664 script ev0  day                  turn 0   pc 2301   {"2": [[1, 0]], "4": [[0, 64]], "18": [[0, 42]], "19": [[0, 46]]}
+  18720 town   ev0  day                  turn 0   pc 2305   {"2": [[1, 0]], "4": [[0, 64]], "18": [[0, 42]], "19": [[0, 46]]}
+  19632 script ev3  outfield             turn 0   pc 8859   {"2": [[1, 0]], "4": [[0, 64]], "18": [[0, 42]], "19": [[0, 46]]}
+  22656 script ev3  outfield             turn 0   pc 8887   {"2": [[0, 0]]}
+  30720 battle ev3               player  turn 0   pc        {"2": [[0, 66]]}
+  32928 battle ev3               enemy   turn 0   pc        {"2": [[0, 66]]}
+  33552 battle ev3                       turn 0   pc        {"2": [[0, 66]]}
+  34224 battle ev3               enemy   turn 0   pc        {"2": [[0, 66]]}
+  34272 battle ev3                       turn 0   pc        {"2": [[0, 66]]}
+  35136 battle ev3               enemy   turn 0   pc        {"2": [[0, 66]]}
+  35184 battle ev3                       turn 0   pc        {"2": [[0, 66]]}
+  36048 battle ev3               enemy   turn 0   pc        {"2": [[0, 66]]}
+  36096 battle ev3                       turn 0   pc        {"2": [[0, 66]]}
+  40224 battle ev3               player  turn 1   pc        {"2": [[0, 66]]}
+  42432 battle ev3               enemy   turn 1   pc        {"2": [[0, 66]]}
+  43056 battle ev3                       turn 1   pc        {"2": [[0, 66]]}
+  43920 battle ev3               enemy   turn 1   pc        {"2": [[0, 66]]}
+  43968 battle ev3                       turn 1   pc        {"2": [[0, 66]]}
+  44832 battle ev3               enemy   turn 1   pc        {"2": [[0, 66]]}
+  44880 battle ev3                       turn 1   pc        {"2": [[0, 66]]}
+  45744 battle ev3               enemy   turn 1   pc        {"2": [[0, 66]]}
+  45792 battle ev3                       turn 1   pc        {"2": [[0, 66]]}
+  49920 battle ev3               player  turn 2   pc        {"2": [[0, 66]]}
+  52128 battle ev3               enemy   turn 2   pc        {"2": [[0, 66]]}
+  52752 battle ev3                       turn 2   pc        {"2": [[0, 66]]}
+  53616 battle ev3               enemy   turn 2   pc        {"2": [[0, 66]]}
+  53664 battle ev3                       turn 2   pc        {"2": [[0, 66]]}
+  55728 battle ev3               enemy   turn 2   pc        {"2": [[0, 66]]}
+  55776 battle ev3                       turn 2   pc        {"2": [[0, 66]]}
+  56448 battle ev3                       turn 2   pc        {"2": [[0, 65]]}
+  58608 battle ev3               enemy   turn 2   pc        {"2": [[0, 65]]}
+  58656 battle ev3                       turn 2   pc        {"2": [[0, 65]]}
+  59520 battle ev3               enemy   turn 2   pc        {"2": [[0, 65]]}
+  59568 battle ev3                       turn 2   pc        {"2": [[0, 65]]}
+  60432 battle ev3               enemy   turn 2   pc        {"2": [[0, 65]]}
+  60480 battle ev3                       turn 2   pc        {"2": [[0, 65]]}
+  61152 battle ev3               player  turn 3   pc        {"2": [[0, 65]]}
+  63360 battle ev3               enemy   turn 3   pc        {"2": [[0, 65]]}
+  63984 battle ev3                       turn 3   pc        {"2": [[0, 65]]}
+  64848 battle ev3                       turn 3   pc        {"2": [[0, 64]]}
+  71712 battle ev3                       turn 3   pc        {"2": [[0, 63]]}
+  73872 battle ev3               enemy   turn 3   pc        {"2": [[0, 63]]}
+  73920 battle ev3                       turn 3   pc        {"2": [[0, 63]]}
+  74784 battle ev3               enemy   turn 3   pc        {"2": [[0, 63]]}
+  74832 battle ev3                       turn 3   pc        {"2": [[0, 63]]}
+  77328 battle ev3               player  turn 4   pc        {"2": [[0, 63]]}
+  79536 battle ev3               enemy   turn 4   pc        {"2": [[0, 63]]}
+  80160 battle ev3                       turn 4   pc        {"2": [[0, 63]]}
+  80640 battle ev3                       turn 4   pc        {"2": [[0, 62]]}
+  82800 battle ev3               enemy   turn 4   pc        {"2": [[0, 62]]}
+  82848 battle ev3                       turn 4   pc        {"2": [[0, 62]]}
+  83712 battle ev3               enemy   turn 4   pc        {"2": [[0, 62]]}
+  83760 battle ev3                       turn 4   pc        {"2": [[0, 62]]}
+  87552 battle ev3                       turn 4   pc        {"2": [[0, 61]]}
+  90144 battle ev3               enemy   turn 4   pc        {"2": [[0, 61]]}
+  90192 battle ev3                       turn 4   pc        {"2": [[0, 61]]}
+  90864 battle ev3               player  turn 5   pc        {"2": [[0, 61]]}
+  93072 battle ev3               enemy   turn 5   pc        {"2": [[0, 61]]}
+  93696 battle ev3                       turn 5   pc        {"2": [[0, 61]]}
+  93744 battle ev3                       turn 5   pc        {"2": [[0, 60]]}
+  95904 battle ev3               enemy   turn 5   pc        {"2": [[0, 60]]}
+  95952 battle ev3                       turn 5   pc        {"2": [[0, 60]]}
+  96816 battle ev3               enemy   turn 5   pc        {"2": [[0, 60]]}
+  96864 battle ev3                       turn 5   pc        {"2": [[0, 60]]}
+  97728 battle ev3               enemy   turn 5   pc        {"2": [[0, 60]]}
+  97776 battle ev3                       turn 5   pc        {"2": [[0, 60]]}
+  98448 battle ev3                       turn 5   pc        {"2": [[0, 59]]}
+ 100704 battle ev3               enemy   turn 5   pc        {"2": [[0, 59]]}
+ 100752 battle ev3                       turn 5   pc        {"2": [[0, 59]]}
+ 103632 battle ev3               player  turn 6   pc        {"2": [[0, 59]]}
+ 105840 battle ev3               enemy   turn 6   pc        {"2": [[0, 59]]}
+ 106464 battle ev3               player  turn 7   pc        {"2": [[0, 59]]}
+ 108672 battle ev3               enemy   turn 7   pc        {"2": [[0, 59]]}
+ 109248 battle ev3               player  turn 8   pc        {"2": [[0, 59]]}
+ 111456 battle ev3               enemy   turn 8   pc        {"2": [[0, 59]]}
+ 112080 battle ev3               player  turn 9   pc        {"2": [[0, 59]]}
+ 114288 battle ev3               enemy   turn 9   pc        {"2": [[0, 59]]}
+ 114912 battle ev3               player  turn 10  pc        {"2": [[0, 59]]}
+ 117120 battle ev3               enemy   turn 10  pc        {"2": [[0, 59]]}
+ 117696 battle ev3               player  turn 11  pc        {"2": [[0, 59]]}
+ 119904 battle ev3               enemy   turn 11  pc        {"2": [[0, 59]]}
+ 120528 battle ev3               player  turn 12  pc        {"2": [[0, 59]]}
+ 122736 battle ev3               enemy   turn 12  pc        {"2": [[0, 59]]}
+ 123360 battle ev3               player  turn 13  pc        {"2": [[0, 59]]}
+ 125568 battle ev3               enemy   turn 13  pc        {"2": [[0, 59]]}
+ 126144 battle ev3               player  turn 14  pc        {"2": [[0, 59]]}
+ 128352 battle ev3               enemy   turn 14  pc        {"2": [[0, 59]]}
+ 128976 battle ev3               player  turn 15  pc        {"2": [[0, 59]]}
+ 131184 battle ev3               enemy   turn 15  pc        {"2": [[0, 59]]}
+ 131808 battle ev3               player  turn 16  pc        {"2": [[0, 59]]}
+ 134016 battle ev3               enemy   turn 16  pc        {"2": [[0, 59]]}
+ 134592 battle ev3               player  turn 17  pc        {"2": [[0, 59]]}
+ 136800 battle ev3               enemy   turn 17  pc        {"2": [[0, 59]]}
+ 137424 battle ev3               player  turn 18  pc        {"2": [[0, 59]]}
+ 139632 battle ev3               enemy   turn 18  pc        {"2": [[0, 59]]}
+ 140256 battle ev3               player  turn 19  pc        {"2": [[0, 59]]}
+ 142464 battle ev3               enemy   turn 19  pc        {"2": [[0, 59]]}
+ 143040 battle ev3               player  turn 20  pc        {"2": [[0, 59]]}
+ 145248 battle ev3               enemy   turn 20  pc        {"2": [[0, 59]]}
+ 145872 battle ev3               player  turn 21  pc        {"2": [[0, 59]]}
+ 148080 battle ev3               enemy   turn 21  pc        {"2": [[0, 59]]}
+ 148704 battle ev3               player  turn 22  pc        {"2": [[0, 59]]}
+ 150912 battle ev3               enemy   turn 22  pc        {"2": [[0, 59]]}
+ 151488 battle ev3               player  turn 23  pc        {"2": [[0, 59]]}
+ 153696 battle ev3               enemy   turn 23  pc        {"2": [[0, 59]]}
+ 154320 battle ev3               player  turn 24  pc        {"2": [[0, 59]]}
+ 156528 battle ev3               enemy   turn 24  pc        {"2": [[0, 59]]}
+ 157152 battle ev3               player  turn 25  pc        {"2": [[0, 59]]}
+ 159360 battle ev3               enemy   turn 25  pc        {"2": [[0, 59]]}
+ 159936 battle ev3               player  turn 26  pc        {"2": [[0, 59]]}
+ 162144 battle ev3               enemy   turn 26  pc        {"2": [[0, 59]]}
+ 162768 battle ev3               player  turn 27  pc        {"2": [[0, 59]]}
+ 164976 battle ev3               enemy   turn 27  pc        {"2": [[0, 59]]}
+ 165600 battle ev3               player  turn 28  pc        {"2": [[0, 59]]}
+ 167808 battle ev3               enemy   turn 28  pc        {"2": [[0, 59]]}
+ 168384 battle ev3               player  turn 29  pc        {"2": [[0, 59]]}
+ 170592 battle ev3               enemy   turn 29  pc        {"2": [[0, 59]]}
+ 171216 battle ev3               player  turn 30  pc        {"2": [[0, 59]]}
+ 173424 battle ev3               enemy   turn 30  pc        {"2": [[0, 59]]}
+ 174048 battle ev3               player  turn 31  pc        {"2": [[0, 59]]}
+ 176256 battle ev3               enemy   turn 31  pc        {"2": [[0, 59]]}
+ 176832 battle ev3               player  turn 32  pc        {"2": [[0, 59]]}
+ 179040 battle ev3               enemy   turn 32  pc        {"2": [[0, 59]]}
+ 179664 battle ev3               player  turn 33  pc        {"2": [[0, 59]]}
+ 181872 battle ev3               enemy   turn 33  pc        {"2": [[0, 59]]}
+ 182496 battle ev3               player  turn 34  pc        {"2": [[0, 59]]}
+ 184704 battle ev3               enemy   turn 34  pc        {"2": [[0, 59]]}
+ 185280 battle ev3               player  turn 35  pc        {"2": [[0, 59]]}
+ 187488 battle ev3               enemy   turn 35  pc        {"2": [[0, 59]]}
+ 188112 battle ev3               player  turn 36  pc        {"2": [[0, 59]]}
+ 190320 battle ev3               enemy   turn 36  pc        {"2": [[0, 59]]}
+ 190944 battle ev3               player  turn 37  pc        {"2": [[0, 59]]}
+ 193152 battle ev3               enemy   turn 37  pc        {"2": [[0, 59]]}
+ 193728 battle ev3               player  turn 38  pc        {"2": [[0, 59]]}
+ 195936 battle ev3               enemy   turn 38  pc        {"2": [[0, 59]]}
+ 196560 battle ev3               player  turn 39  pc        {"2": [[0, 59]]}
+ 198768 battle ev3               enemy   turn 39  pc        {"2": [[0, 59]]}
+ 199392 battle ev3               player  turn 40  pc        {"2": [[0, 59]]}
+ 201600 battle ev3               enemy   turn 40  pc        {"2": [[0, 59]]}
+ 202176 battle ev3               player  turn 41  pc        {"2": [[0, 59]]}
+ 204384 battle ev3               enemy   turn 41  pc        {"2": [[0, 59]]}
+ 205008 battle ev3               player  turn 42  pc        {"2": [[0, 59]]}
+ 207216 battle ev3               enemy   turn 42  pc        {"2": [[0, 59]]}
+ 207840 battle ev3               player  turn 43  pc        {"2": [[0, 59]]}
+ 210048 battle ev3               enemy   turn 43  pc        {"2": [[0, 59]]}
+ 210624 battle ev3               player  turn 44  pc        {"2": [[0, 59]]}
+ 212832 battle ev3               enemy   turn 44  pc        {"2": [[0, 59]]}
+ 213456 battle ev3               player  turn 45  pc        {"2": [[0, 59]]}
+ 215664 battle ev3               enemy   turn 45  pc        {"2": [[0, 59]]}
+ 216288 battle ev3               player  turn 46  pc        {"2": [[0, 59]]}
+ 218496 battle ev3               enemy   turn 46  pc        {"2": [[0, 59]]}
+ 219072 battle ev3               player  turn 47  pc        {"2": [[0, 59]]}
+ 221280 battle ev3               enemy   turn 47  pc        {"2": [[0, 59]]}
+ 221904 battle ev3               player  turn 48  pc        {"2": [[0, 59]]}
+ 224112 battle ev3               enemy   turn 48  pc        {"2": [[0, 59]]}
+ 224736 battle ev3               player  turn 49  pc        {"2": [[0, 59]]}
+ 226944 battle ev3               enemy   turn 49  pc        {"2": [[0, 59]]}
+ 227520 battle ev3               player  turn 50  pc        {"2": [[0, 59]]}
+ 229728 battle ev3               enemy   turn 50  pc        {"2": [[0, 59]]}
+ 230352 battle ev3               player  turn 51  pc        {"2": [[0, 59]]}
+ 232560 battle ev3               enemy   turn 51  pc        {"2": [[0, 59]]}
+ 233184 battle ev3               player  turn 52  pc        {"2": [[0, 59]]}
+ 235392 battle ev3               enemy   turn 52  pc        {"2": [[0, 59]]}
+ 235968 battle ev3               player  turn 53  pc        {"2": [[0, 59]]}
+ 238176 battle ev3               enemy   turn 53  pc        {"2": [[0, 59]]}
+ 238800 battle ev3               player  turn 54  pc        {"2": [[0, 59]]}
+ 241008 battle ev3               enemy   turn 54  pc        {"2": [[0, 59]]}
+ 241632 battle ev3               player  turn 55  pc        {"2": [[0, 59]]}
+ 243840 battle ev3               enemy   turn 55  pc        {"2": [[0, 59]]}
+ 244416 battle ev3               player  turn 56  pc        {"2": [[0, 59]]}
+ 246624 battle ev3               enemy   turn 56  pc        {"2": [[0, 59]]}
+ 247248 battle ev3               player  turn 57  pc        {"2": [[0, 59]]}
+ 249456 battle ev3               enemy   turn 57  pc        {"2": [[0, 59]]}
+ 250080 battle ev3               player  turn 58  pc        {"2": [[0, 59]]}
+ 252288 battle ev3               enemy   turn 58  pc        {"2": [[0, 59]]}
+ 252864 battle ev3               player  turn 59  pc        {"2": [[0, 59]]}
+ 255072 battle ev3               enemy   turn 59  pc        {"2": [[0, 59]]}
+ 255696 battle ev3               player  turn 60  pc        {"2": [[0, 59]]}
+ 257904 battle ev3               enemy   turn 60  pc        {"2": [[0, 59]]}
+ 258528 battle ev3               player  turn 61  pc        {"2": [[0, 59]]}
+ 260736 battle ev3               enemy   turn 61  pc        {"2": [[0, 59]]}
+ 261312 battle ev3               player  turn 62  pc        {"2": [[0, 59]]}
+ 263520 battle ev3               enemy   turn 62  pc        {"2": [[0, 59]]}
+ 264144 battle ev3               player  turn 63  pc        {"2": [[0, 59]]}
+ 266352 battle ev3               enemy   turn 63  pc        {"2": [[0, 59]]}
+ 266976 battle ev3               player  turn 64  pc        {"2": [[0, 59]]}
+ 269184 battle ev3               enemy   turn 64  pc        {"2": [[0, 59]]}
+ 269760 battle ev3               player  turn 65  pc        {"2": [[0, 59]]}
+ 271968 battle ev3               enemy   turn 65  pc        {"2": [[0, 59]]}
+ 272592 battle ev3               player  turn 66  pc        {"2": [[0, 59]]}
+ 274800 battle ev3               enemy   turn 66  pc        {"2": [[0, 59]]}
+ 275424 battle ev3               player  turn 67  pc        {"2": [[0, 59]]}
+ 277632 battle ev3               enemy   turn 67  pc        {"2": [[0, 59]]}
+ 278208 battle ev3               player  turn 68  pc        {"2": [[0, 59]]}
+ 280416 battle ev3               enemy   turn 68  pc        {"2": [[0, 59]]}
+ 281040 battle ev3               player  turn 69  pc        {"2": [[0, 59]]}
+ 283248 battle ev3               enemy   turn 69  pc        {"2": [[0, 59]]}
+ 283872 battle ev3               player  turn 70  pc        {"2": [[0, 59]]}
+ 286080 battle ev3               enemy   turn 70  pc        {"2": [[0, 59]]}
+ 286656 battle ev3               player  turn 71  pc        {"2": [[0, 59]]}
+ 288864 battle ev3               enemy   turn 71  pc        {"2": [[0, 59]]}
+ 289488 battle ev3               player  turn 72  pc        {"2": [[0, 59]]}
+ 291696 battle ev3               enemy   turn 72  pc        {"2": [[0, 59]]}
+ 292320 battle ev3               player  turn 73  pc        {"2": [[0, 59]]}
+ 294528 battle ev3               enemy   turn 73  pc        {"2": [[0, 59]]}
+ 295104 battle ev3               player  turn 74  pc        {"2": [[0, 59]]}
+ 297312 battle ev3               enemy   turn 74  pc        {"2": [[0, 59]]}
+ 297936 battle ev3               player  turn 75  pc        {"2": [[0, 59]]}

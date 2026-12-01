@@ -1085,12 +1085,29 @@ static void run(Game *g, Uint32 now)
                 return;
             }
             game_save(g, 30); /* 1D autosaves to slot 30 */
+            {   /* test aid FARLAND_STOP_AT_BATTLE=N: quit right after the autosave of the Nth battle start (V2 save injection) */
+                static int battles_seen;
+                const char *sb = SDL_getenv("FARLAND_STOP_AT_BATTLE");
+                if (sb && ++battles_seen == atoi(sb)) {
+                    SDL_Event qe = {0};
+                    qe.type = SDL_QUIT;
+                    SDL_PushEvent(&qe);
+                }
+            }
             g->resume_battle = 0; /* an FS2 AUTOSAVE before 1D must not restart the battle at a later END */
             g->mode = 1;
             battle_start(g, now);
             return;
         case OP_END:
         case OP_END24:
+            if (g->game_over) {
+                /* V2 (original traced, docs/verify/v2-scripted-defeats.md): after `gameover:` (SYS 20 episode := 0, then END)
+                 * the original shows the title's load dialog, it does not go on to the town hub / the next event */
+                g->game_over = 0;
+                g->finished = 1;
+                snprintf(g->status, sizeof(g->status), "GAME OVER (title)");
+                return;
+            }
             if (g->resume_battle && g->have_field) {
                 g->resume_battle = 0;
                 g->mode = 1;
@@ -1424,12 +1441,14 @@ void game_update(Game *g, Uint32 now)
             field_hl_clear(&g->field);
             g->field.cursor_on = 0;
             g->field.script_mode = 1;
-            if (won)
+            if (won) {
                 game_run_event(g, g->event_no, "complete");
-            else
+            } else {
                 /* FS1 0x40c0f0(0x63, "GAMEOVER"); FS2 0x403214 pushes event 0 (EVENT00 `gameover:`,
                  * labels compared with lstrcmpiA; FS2's EVENT99 is the town hub and has no such label) */
+                g->game_over = 1;
                 game_run_event(g, g->game == 2 ? 0 : 99, "GAMEOVER");
+            }
         }
         return;
     }

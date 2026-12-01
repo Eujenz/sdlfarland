@@ -1,0 +1,21 @@
+      2 battle ev0               player  turn 2   pc        {"2": [[0, 39]], "25": [[0, 1]]}
+   3320 battle ev0               player  turn 2   pc        
+   3552 battle ev0               player  turn 2   pc        {"2": [[0, 39]], "25": [[0, 1]]}
+   4021 battle ev0               busy    turn 2   pc        {"2": [[0, 39]], "25": [[0, 1]]}
+   4320 battle ev0               enemy   turn 2   pc        {"2": [[0, 39]], "25": [[0, 1]]}
+   4387 battle ev0               enemy   turn 2   pc        {"2": [[0, 39]], "25": [[0, 244]]}
+  10253 battle ev0                       turn 2   pc        {"2": [[0, 39]], "25": [[0, 244]]}
+  12320 battle ev0               enemy   turn 2   pc        {"2": [[0, 39]], "25": [[0, 244]]}
+  12520 battle ev0               busy    turn 2   pc        {"2": [[0, 39]], "25": [[0, 244]]}
+  12955 battle ev0               player  turn 3   pc        {"2": [[0, 39]], "25": [[0, 244]]}
+  12987 other  ev0                       turn 3   pc        {"2": [[0, 39]], "25": [[0, 244]]}
+  13187 battle ev0               player  turn 3   pc        {"2": [[0, 39]], "25": [[0, 244]]}
+  15520 battle ev0               player  turn 3   pc        {"2": [[0, 39]], "25": [[0, 1]]}
+  16820 battle ev0               player  turn 3   pc        {"2": [[0, 39]], "25": [[1, 0]]}
+  17754 battle ev0                       turn 3   pc        {"2": [[0, 39]], "25": [[1, 0]]}
+  19553 script ev16 beat_by_alu          turn 3   pc 5210   {"2": [[0, 39]], "25": [[1, 0]]}
+  24820 battle ev16                      turn 3   pc        {"2": [[0, 39]]}
+  25421 other  ev16                      turn 3   pc        {"2": [[0, 39]]}
+  25554 script ev16 complete             turn 3   pc 5314   {"2": [[0, 39]]}
+  27087 script ev16 complete             turn 3   pc 5338   {"2": [[0, 39]], "25": [[9, 276]]}
+  27288 script ev16 complete             turn 3   pc 5359   {"2": [[0, 39]]}

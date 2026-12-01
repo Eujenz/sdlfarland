@@ -1769,10 +1769,23 @@ static void act_update(Game *g, Uint32 now)
             }
         while (b->act.hook_idx < b->act.nres) {
             Unit *t = b->act.res[b->act.hook_idx++].target;
-            if (t->mode == 0 || t->id == generic_id() || t->mode == 7)
-                continue;
             char label[16];
-            snprintf(label, sizeof(label), "%s%02d", t->hp <= 0 ? "beat" : "after", t->id);
+            if (tables_game() == 2) {
+                /* FS2 0x403d3c..0x403e3b (V2, traced against the original: EVENT02 beat01 -> beat02 -> gameover ran when the party
+                 * units 1 and 2 fell): every result target except the generic id 8 gets a hook, party members included
+                 * (FS1 0x403b9a skips mode 0 / mode 7 targets). A party actor acting on another party member runs
+                 * `ASSIST<actor id>` instead (0x403daa..0x403de7). */
+                if (!t || t->id == generic_id())
+                    continue;
+                if (t != u && u->mode == 0 && t->mode == 0)
+                    snprintf(label, sizeof(label), "ASSIST%02d", u->id);
+                else
+                    snprintf(label, sizeof(label), "%s%02d", t->hp <= 0 ? "beat" : "after", t->id);
+            } else {
+                if (t->mode == 0 || t->id == generic_id() || t->mode == 7)
+                    continue;
+                snprintf(label, sizeof(label), "%s%02d", t->hp <= 0 ? "beat" : "after", t->id);
+            }
             g->hook_target = t;
             if (game_hook(g, label))
                 return;
@@ -3074,6 +3087,16 @@ void battle_start(Game *g, Uint32 now)
             }
         }
     }
+    if (SDL_getenv("FARLAND_TEST_HP")) { /* test aid (V2): "slot:hp,slot:hp" lowers the HP of these slots at the battle start */
+        char tmp[128];
+        snprintf(tmp, sizeof tmp, "%s", SDL_getenv("FARLAND_TEST_HP"));
+        for (char *tok = strtok(tmp, ","); tok; tok = strtok(NULL, ",")) {
+            int sl = 0, hp = 0;
+            if (sscanf(tok, "%d:%d", &sl, &hp) == 2 && sl >= 0 && sl < BATTLE_SLOTS && f->stage.units[sl].used &&
+                hp < f->stage.units[sl].hp)
+                f->stage.units[sl].hp = (int16_t)hp;
+        }
+    }
     begin_player_phase(g, now);
     if (SDL_getenv("FARLAND_TEST_UNITINFO")) /* test aid: open the unit detail dialog of this slot (UI captures) */
         game_open_unit_info(g, &f->stage.units[atoi(SDL_getenv("FARLAND_TEST_UNITINFO")) % MAX_UNITS]);
@@ -3682,6 +3705,12 @@ void battle_update(Game *g, Uint32 now)
         enemy_update(g, now);
         break;
     case BS_PLAYER:
+        if (!b->auto_party && SDL_getenv("FARLAND_TEST_PASS") && !b->dlg && !b->pop && now >= b->msg_until + 1000) {
+            /* test aid (V2 loss runs): the player never acts, every player phase is ended at once (= F10 + yes) */
+            clear_range(g);
+            end_player_phase(g, now);
+            break;
+        }
         if (b->auto_party) {
             if (now < b->msg_until - 600)
                 break;
