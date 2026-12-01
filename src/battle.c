@@ -2578,6 +2578,33 @@ static void begin_player_phase(Game *g, Uint32 now)
                 fprintf(stderr, "autobattle: stalled, cleared %d enemy corpses\n", cleared);
         }
     }
+    if (b->auto_party && b->turn >= 16 && b->turn % 8 == 0) {
+        /* Harness only: the required killer of a boss (SYS 46) may be cut off (FS2 ev 12: unit 11 stands at (7,25), the boss at (16,14),
+         * the AI window is 10 tiles and nothing ever pulls it over). A human would walk it there: put it next to the boss. */
+        for (int i = 0; i < g->req_n; i++) {
+            Unit *k = (Unit *)g->req_killer[i], *bo = (Unit *)g->req_tgt[i];
+            if (!k->used || k->hp <= 0 || !bo->used || bo->hp <= 0 || abs(k->x - bo->x) + abs(k->y - bo->y) <= 6)
+                continue;
+            for (int r = 1; r <= 3; r++) {
+                int done = 0;
+                for (int dy = -r; dy <= r && !done; dy++)
+                    for (int dx = -r; dx <= r && !done; dx++) {
+                        int x = bo->x + dx, y = bo->y + dy;
+                        const MapCell *c = map_cell(f->map, x, y);
+                        if (abs(dx) + abs(dy) != r || !c || c->attr0 || unit_at(&f->stage, x, y))
+                            continue;
+                        k->x = x;
+                        k->y = y;
+                        unit_refresh(k, now);
+                        done = 1;
+                    }
+                if (done)
+                    break;
+            }
+            if (SDL_getenv("FARLAND_DEBUG"))
+                fprintf(stderr, "autobattle: required killer %d moved next to its boss\n", k->id);
+        }
+    }
     if (b->auto_party && b->turn >= 20 && b->turn % 4 == 0) {
         /* Harness only: a bossy last enemy that out-heals the (level-capped, MP-starved) test party
          * (EV16: a level-32 boss healing about as much as the party chips) would run the soak into its

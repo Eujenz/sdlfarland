@@ -170,8 +170,14 @@ chain); weapons of the caster units 3-7 are refused by the port (range > 1, the 
 | S3 | spell shape 2 (line): per step the cell must exist and `attr0 == 0`; id 60 stops on `attr1 != 0` or any height change, id 62 on a tile higher than the caster's, id 77 on `attr1` / a rise; **id 62 hits only the first valid target** (a target more than 4 below the previous tile is skipped) | FS1 0x401902..0x401b84 (FS2 0x401a58..), 0x4371ff | `in_shape` case 2, `spell_hit_list` |
 | S4 | spell targets: `F.MIDDLE_DAMAGE` held to the end | FS1 0x4216c8 | battle.c `sq_react`, stage 4 |
 | S5 | `APD_MAX_SHEETS` 8 -> 16: FS2 `CHAR_72A.APD` (the event 16 boss) has 10 sheets (CHAR_73A 11) and was rejected (`apd: bad or missing`) | - | apd.h; the boss draws in the event 16 battle |
+| S8 | harness aid: required killer placed next to its boss (turn >= 16, every 8) | - | battle.c begin_player_phase |
 | S7 | `units_hostile` tested the unit state (dead) where the exe tests the mode word 1 | FS1 0x4373f6, FS2 0x43f113 | rules.c (see section 8) |
-| S6 | autobattle harness: a party unit near a required-killer boss (SYS 46) no longer blocks the approach tile (2 tiles, from turn 8) | - | battle.c (FS2 ev 9 chain deadlocked at event 14: killer unit stuck behind a wall of party units, boss drained 13 HP per turn, "stalemate" after 60 turns = counted as a loss by the harness) |
+| S6 | autobattle harness: a party unit near a required-killer boss (SYS 46) no longer blocks the approach tile (2 tiles, from turn 8) |  - | battle.c (FS2 ev 9 chain deadlocked at event 14: killer unit stuck behind a wall of party units, boss drained 13 HP per turn, "stalemate" after 60 turns = counted as a loss by the harness) |
+
+Soaks after all fixes (data copies, `--autoplay --autobattle --turbo`, FARLAND_DEBUG): FS1 start events 1 / 6 / 30 / 36 / 41: 3 / 3 / 18 / 15 / 10+ battles won, 0 lost, 0 stalemates (time limit = not a loss);
+FS2 start events 4 / 8 / 9 / 14: 8 / 12 / 16 / 9 won, 0 lost. The FS2 ev 9 chain's event 12 battle stalemated once with the `units_hostile` fix alone (required killer unit 11 stood alone at (7,25), the boss at (16,14), AI window
+10): harness aid S8 (turn >= 16, every 8 turns, the killer is placed next to its boss) fixes it. A "stalemate after 60 turns" is counted as a lost battle by the harness (b->result -1), as before.
+Not verified: FS2 event 16 battle with the boss now drawing (shot checked, battle outcome not soaked).
 
 FS2 status gating note (regression reported against master 82bb219): the D3 sign table and the damage tail were checked against FS2's FS.EXE (same
 9 + 3 structure: 0x405073, 0x40532d, 0x40550c, 0x40578f, 0x405dc6, 0x406176, 0x406343, 0x406507, 0x40674b, 0x406932), so they stay shared; the FS2 losses
