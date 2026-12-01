@@ -537,7 +537,7 @@ int apd_player_pattern(const ApdPlayer *pl)
 void apd_player_offset(const ApdPlayer *pl, Uint32 now, int *ox, int *oy)
 {
     *ox = *oy = 0;
-    if (!pl->apd || pl->anim < 0)
+    if (!pl->apd || pl->anim < 0 || (pl->flags & APD_STILL))
         return;
     const ApdAnim *an = &pl->apd->anims[pl->anim];
     const ApdStep *st = &an->steps[pl->step];

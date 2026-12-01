@@ -33,21 +33,22 @@ int path_dir(char c, int *dx, int *dy)
     }
 }
 
-void unit_play(Unit *u, const char *base, int flags, Uint32 now)
+int unit_play(Unit *u, const char *base, int flags, Uint32 now)
 {
     if (!u->apd)
-        return;
+        return 0;
     char name[48];
     snprintf(name, sizeof(name), "%s%s", facing_prefix(u->facing), base);
     int ai = apd_find_anim(u->apd, name);
     if (ai < 0)
         ai = apd_find_anim(u->apd, base);
     if (ai < 0)
-        return; /* keep current anim */
+        return 0; /* keep current anim */
     if (facing_flip(u->facing) && apd_find_anim(u->apd, base) != ai)
         flags |= APD_HFLIP;
     snprintf(u->anim_base, sizeof(u->anim_base), "%s", base);
     apd_play(&u->anim, u->apd, ai, flags, now);
+    return 1;
 }
 
 static const char *state_anim(const Unit *u)
@@ -63,10 +64,15 @@ static const char *state_anim(const Unit *u)
     return "STAND";
 }
 
+/* game mode 4 (script) as the unit reload 0x435ee0 sees it; set by the game loop (Game.mode == 0) */
+int g_unit_script_mode;
+
 static void unit_idle(Unit *u, Uint32 now)
 {
-    /* in script mode named sprites rest on SET when they have one */
-    if (u->is_char && u->variant == 'V') {
+    /* 0x435ee0: in script mode a unit with id < 30 (not the generic one) whose two turn-done flags (+0x5c, +0x60) are
+     * set rests on F./B.SET, whatever its sprite letter (SET_VARIANT 'd' units too, V1 P3); plain races excepted */
+    if (u->is_char && g_unit_script_mode && u->id != generic_id() && u->id < 30 && u->moved && u->acted &&
+        u->mode != 7 && !script_plain_race(u->race)) {
         if (u->apd) {
             char nm[16];
             snprintf(nm, sizeof(nm), "%sSET", facing_prefix(u->facing));
@@ -85,7 +91,12 @@ static void unit_idle(Unit *u, Uint32 now)
             return;
         }
     }
-    unit_play(u, state_anim(u), APD_RUN | APD_LOOP, now);
+    if (!unit_play(u, state_anim(u), APD_RUN | APD_LOOP, now) && g_unit_script_mode && u->is_char && u->apd) {
+        /* 0x435ee0 / 0x433a13: the row has no such anim: the fresh instance stays without an animation (invisible)
+         * until an ANIM / PATH (V1 P10, EVENT10 unit 99 after `21 99` + PATH: CHAR_21B has no STAND) */
+        u->hidden = 1;
+        u->unanimated = 1;
+    }
 }
 
 void unit_refresh(Unit *u, Uint32 now)
@@ -101,11 +112,19 @@ void unit_refresh(Unit *u, Uint32 now)
 }
 
 /* 0x4366a8 / 0x436777 re-fetch the race's cached sprite row: a stale unit shows again */
+static char g_row_letter[256]; /* see unit_row_letter below */
+static void load_char_sprite(Unit *u, char letter);
+
 void unit_unstale(Unit *u)
 {
     if (u->stale_row) {
         u->stale_row = 0;
         u->hidden = 0;
+        /* the refetch gets the race's current row = the variant the SET_VARIANT unit loaded (V1 P10, EVENT10: the
+         * other race units show `..B` after their first ANIM) */
+        char rl = u->race >= 0 && u->race < 256 ? g_row_letter[u->race] : 0;
+        if (rl && u->is_char && u->variant != rl)
+            load_char_sprite(u, rl);
     }
 }
 
@@ -145,21 +164,49 @@ void unit_set_variant(Field *f, Unit *u, char letter, Uint32 now)
     unit_idle(u, now);
 }
 
+/* The race's cached sprite row (0x462b70[race], 0x435ee0): the first unit of a race loaded since the cache was freed
+ * picks the letter (script mode: 'v' for ids < 30 except the generic one, else 'a'), later units share the row whatever
+ * their own letter would be. LOAD_UNITS frees only the rows of races >= 18 (0x437f3d), CLEAR_SCENE / END free all. */
+void field_rows_clear(int from_race)
+{
+    for (int r = from_race < 0 ? 0 : from_race; r < 256; r++)
+        g_row_letter[r] = 0;
+}
+
+void field_row_set(int race, char letter)
+{
+    if (race >= 0 && race < 256)
+        g_row_letter[race] = (char)toupper((unsigned char)letter);
+}
+
+char unit_row_letter(const Field *f, const Unit *u)
+{
+    int r = u->race;
+    if (r < 0 || r >= 256)
+        return 'A';
+    if (!g_row_letter[r])
+        g_row_letter[r] =
+            (f->script_mode && u->id != generic_id() && u->id < 30 && !script_plain_race(r)) ? 'V' : 'A';
+    return g_row_letter[r];
+}
+
 static void unit_setup(Field *f, Unit *u, Uint32 now)
 {
     u->apd = NULL;
     u->is_char = 0;
     u->unanimated = 0;
     u->stale_row = 0;
-    if (u->race == 68 || u->race >= race_count() || (u->state == 10 && u->mode != 7)) {
+    if (u->race == 68 || u->race >= race_count()) {
         u->hidden = 1; /* invisible placeholder */
+        return;
+    }
+    char letter = unit_row_letter(f, u); /* hidden state-10 records load their row too */
+    if (u->state == 10 && u->mode != 7) {
+        u->hidden = 1;
         return;
     }
     u->is_char = 1;
     u->hidden = 0; /* (re)loaded units are visible (party slots keep old flags) */
-    char letter = 'A';
-    if (f->script_mode && u->id != generic_id() && u->id < 30 && !script_plain_race(u->race))
-        letter = 'V';
     load_char_sprite(u, letter);
     if (!u->apd)
         return;
@@ -171,6 +218,7 @@ static void unit_setup(Field *f, Unit *u, Uint32 now)
 
 void unit_start_path(Unit *u, const char *action, const char *path, Uint32 now)
 {
+    unit_unstale(u);
     if (u->unanimated) {
         u->unanimated = 0;
         u->hidden = 0;
@@ -280,6 +328,7 @@ int field_load_units(Field *f, int stage_no)
         return -1;
     }
     Uint32 now = SDL_GetTicks();
+    field_rows_clear(18); /* 0x437f3d frees the cached rows of races >= 18; the party races keep theirs */
     for (int k = 0; k < MAX_UNITS; k++)
         if (f->stage.units[k].used)
             unit_setup(f, &f->stage.units[k], now);
@@ -289,6 +338,7 @@ int field_load_units(Field *f, int stage_no)
 int field_load(Field *f, int map_no, int stage_no)
 {
     int sm = f->script_mode;
+    field_rows_clear(0);
     memset(f, 0, sizeof(*f));
     stage_clear(&f->stage);
     f->script_mode = sm;
@@ -415,14 +465,14 @@ Unit *field_unit(Field *f, int id)
 
 Unit *field_spawn(Field *f, const char *sprite, int id, int x, int y)
 {
-    Unit *u = field_unit(f, id);
-    if (!u) {
-        for (int k = BATTLE_SLOTS; k < MAX_UNITS && !u; k++)
-            if (!f->stage.units[k].used)
-                u = &f->stage.units[k];
-        if (!u)
-            return NULL; /* all script slots in use: op skipped */
-    }
+    /* 0x437c0d only looks for an existing record when the mode word is 0 (party): script sprites (mode 1) always
+     * take a new slot, so EVENT03 holds two units with id 300 (V1 P2) */
+    Unit *u = NULL;
+    for (int k = BATTLE_SLOTS; k < MAX_UNITS && !u; k++)
+        if (!f->stage.units[k].used)
+            u = &f->stage.units[k];
+    if (!u)
+        return NULL; /* all script slots in use: op skipped */
     memset(u, 0, sizeof(*u));
     u->used = 1;
     u->id = (int16_t)id;

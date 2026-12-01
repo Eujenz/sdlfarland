@@ -191,12 +191,12 @@ python tools/origtrace/diff.py o.jsonl p.jsonl [--pal-detail] [--tol-ms 1500]
     exe's SET_VARIANT (0x40cf31) frees the sprite and creates a new instance without an animation (traced again: match).
   * Unit 10 (cafe NPC) faces 0 in the original and 3 in the port for the pages `pc 3684..5259` of event 1 (cause: a PATH started right after a finished one-shot `ANIM ... 0` counted the finished anim as a completed first step, the unit jumped a tile without turning; fixed in 3c0f164); unit 14 is visible in the
     original and hidden in the port at `pc 6368..6493` (cause: FS2 PICTURE_END shows every unit sprite again; fixed in 3c0f164); unit 1 / 15 flagged hidden for one page at event 0 `pc 1857` (probably a
-    sample during a SYS 15 transition).  Unit 2's APD after a CLEAR_SCENE is the default `V` variant in the original and the
-    old `C` in the port while she is not on the map (invisible on both sides, so the diff ignores it).
+    sample during a SYS 15 transition).  Unit 2's APD after a CLEAR_SCENE is the default `V` variant in the original (CLEAR_SCENE frees every cached
+    race row and reloads with the script letter); the port kept the old `C`. Fixed in 396dd66 (re-traced: `F.SET` `[26,48]` on both sides after the `CLEAR_SCENE`).
   * One page is split differently (`我不是叔叔．．．` vs the port's page that also contains the previous SAY line): the
     original reader only joins SAY lines that touch each other, the port's `last_say` joins all lines since the last click.
   * FS2 original script sprites are race 7 / exp -100, the port's race 68; the diff treats both as script sprites and lists
-    "script sprite missing in port" for effect sprites (F.SMOKE, F.SWORD) the port does not keep in its unit table.
+    "script sprite missing in port" for the effect unit 100 (F.SMOKE, F.SWORD): created by FS2's op 0x21 (`RELOAD_SPRITE 100` on an unknown id creates a race-7 / mode-1 record, 0x411390) with the last SET_VARIANT row = Karen's CHAR_01C. Fixed in the FS2 commit after cac83ec (unit 100 at (11,21) then (14,21), `F.SMOKE` / `F.SWORD`, traced equal).
   * Palette: the port's grade is applied to all classes at once; the original fades UI / map / characters with separate
     calls (the excursion list shows e.g. dims of 3-5 s in the original where the port has 1-2 s at the same spots).
 * **First battle start** (hub save injected into the original, same save loaded by the port with `--load 29`, both pick
