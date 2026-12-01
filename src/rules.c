@@ -95,7 +95,9 @@ int unit_disabled(const Unit *u)
 /* 0x4373f6 */
 int units_hostile(const Unit *a, const Unit *b)
 {
-    if (a == b || a->mode == 7 || b->mode == 7 || a->state == 1 || b->state == 1)
+    /* exe 0x4373f6 (FS2 0x43f113): the two `== 1` tests read +0x12 = the MODE word (mode 1), not the state: dead units are still hostile,
+     * the callers filter them. Testing state 1 here made the whole enemy phase stop once party slot 0 died (V4, FS2 ev 5). */
+    if (a == b || a->mode == 7 || b->mode == 7 || a->mode == 1 || b->mode == 1)
         return 0;
     return ((a->mode != 0) != (b->mode != 0)) ^ (a->state == 7);
 }
@@ -454,13 +456,24 @@ static int in_shape(const Map *m, const Unit *u, int magic, int tx, int ty, int 
         int f = u->facing & 3;
         if (u->facing == 4)
             f = 0; /* M: facing "none" treated as +y */
-        for (int r = mn; r <= mx; r++) {
+        /* exe 0x401902..0x401b7f (FS1; FS2 0x401a58..): r = 1.. , each step 0x4371ff ends the line at a missing cell or one with attr0 != 0
+         * (the stopping tile is not hit); id 60 also stops on attr1 != 0 or any height change to the previous tile, id 62 on a tile higher
+         * than the caster's, id 77 on attr1 != 0 or a rise to the previous tile. The tile counts once r >= min. */
+        int ph = cell_h(m, u->x, u->y), ch0 = ph;
+        for (int r = 1; r <= mx; r++) {
             int px = u->x + DX[f] * r, py = u->y + DY[f] * r;
-            if ((magic == 60 || magic == 62) && r > 0 && cell_h(m, px, py) != cell_h(m, u->x + DX[f] * (r - 1), u->y + DY[f] * (r - 1))) {
-                /* M: ids 60 and 62 stop at height changes (the changed tile is not hit) */
+            const MapCell *c = map_cell(m, px, py);
+            if (!c || c->attr0)
                 return 0;
-            }
-            if (px == x && py == y)
+            int dh = c->height - ph;
+            if (magic == 60 && (c->attr1 || dh != 0))
+                return 0;
+            if (magic == 62 && c->height - ch0 > 0)
+                return 0;
+            if (magic == 77 && (c->attr1 || dh > 0))
+                return 0;
+            ph = c->height;
+            if (r >= mn && px == x && py == y)
                 return 1;
         }
         return 0;
@@ -515,6 +528,27 @@ int spell_hit_list(const Map *m, Stage *st, const Unit *u, int magic, int tx, in
         if (side == 1 && !same)
             continue;
         out[n++] = t;
+    }
+    if (magic == 62 && n > 1) {
+        /* exe 0x401b54..0x401b7f: the line of 62 ends at the first valid target; a target on a tile more than 4 lower than the
+         * previous one (height drop < -4) is skipped and the line goes on */
+        int f = u->facing == 4 ? 0 : (u->facing & 3), best = -1, bd = 1 << 30;
+        for (int k = 0; k < n; k++) {
+            int r = iabs(out[k]->x - u->x) + iabs(out[k]->y - u->y);
+            int drop = cell_h(m, out[k]->x, out[k]->y) - cell_h(m, out[k]->x - DX[f], out[k]->y - DY[f]);
+            if (drop < -4)
+                continue;
+            if (r < bd) {
+                bd = r;
+                best = k;
+            }
+        }
+        if (best < 0)
+            n = 0;
+        else {
+            out[0] = out[best];
+            n = 1;
+        }
     }
     if ((magic == 55 || magic == 81) && n < cap) {
         int have = 0;
@@ -641,6 +675,8 @@ static void resolve_weapon(Unit *att, Unit *t, Result *r, int dash)
 static int status_of_spell(int id, int *basep, int *elem)
 {
     switch (id) {
+    case 19: if (tables_game() != 2) break; *basep = 30; *elem = 0; return 5; /* FS2 0x405fc6 (ids 11 12 19 72) */
+    case 26: if (tables_game() != 2) break; *basep = 30; *elem = 1; return 8; /* FS2 0x4065b5 (ids 26 74 79) */
     case 5: case 51: *basep = 30; *elem = 0; return 8;
     case 74: case 79: case 82: case 86: case 89: *basep = 30; *elem = 1; return 8;
     case 23: *basep = 40; *elem = 1; return 6;
@@ -769,12 +805,38 @@ static void resolve_magic_one(Unit *att, Unit *t, Result *r, int id, int *draine
          * 0x4062a1 - hit or miss - which deals the damage wis + |v| - mgr (docs/battle.md 7.4). The hit chance is
          * base + (E_att - E_def) for paralysis 5/51 / 74.. and silence / sleep 24, but base - (E_att - E_def) for
          * freeze, poison, sleep 53, petrify and charm (0x405b80, 0x405d32, 0x405ee4, 0x406282, 0x4057e5). */
+        int pure = id == 23 || id == 24; /* FS1 0x404e2c / 0x404ff0, FS2 0x405188 / 0x405367: hit -> status, miss -> "miss", NO damage */
+        int ladder = id == 53 && tables_game() == 2; /* FS2 0x406367: hit (30 - d), then one d100 picks the state (0x40652e..0x40658e) */
         if ((t->mode == 0 || t->id == generic_id()) && !unit_disabled(t)) {
             int d = elem_total(att, selem) - elem_total(t, selem);
             int neg = scode == 5 || scode == 2 || scode == 4 || scode == 7 || id == 53;
             int p = neg ? sbase - d : sbase + d;
-            if (hit_roll(att, t, p, 1))
-                set_status(t, r, scode);
+            if (hit_roll(att, t, p, 1)) {
+                if (ladder) {
+                    int q = rng(100), c = 0;
+                    if (q < 50) c = 3;
+                    if (q < 40) c = 6;
+                    if (q < 30) c = 2;
+                    if (q < 20) c = 8;
+                    if (q < 10) c = 7;
+                    if (q < 5) c = 5;
+                    if (q < 1) c = 4;
+                    t->persist = 100;
+                    if (c) {
+                        t->state = (int16_t)c;
+                        r->value = RES_STATUS;
+                    }
+                } else
+                    set_status(t, r, scode);
+                if (pure)
+                    return;
+            } else if (pure) {
+                r->value = RES_MISS;
+                return;
+            }
+        } else if (pure) {
+            r->value = RES_MISS;
+            return;
         }
     }
     if (id == 1 || id == 9) {
