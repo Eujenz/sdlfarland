@@ -426,7 +426,7 @@ the original can only be driven by keyboard and the arrow keys / Enter need a ti
 (10.2), so the reference could not be put on an enemy (see section 11).
 
 Not ported / known differences: the debug menu, and the fullscreen item (the original's is greyed under a windowed Win95; the
-port toggles). The F8 popup of the original opens at the **pointer** (GetCursorPos, seen live), the port's at the unit. The roster's
+port toggles). The F8 popup of the original opens at the **pointer** (GetCursorPos, seen live), the port's at the unit (V7: now at the pointer too). The roster's
 裝備 / 特技 / 道具 pages keep the port's own layout inside the original window frame (not captured from the original). The port
 no longer shows turn / phase banners (the original has no such text).
 
