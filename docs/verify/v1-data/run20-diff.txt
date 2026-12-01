@@ -1,0 +1,211 @@
+== STORY PAGES: 7 in original, 7 in port
+-- ev19 complete pc9194 face7 "快接近遺跡的入口了」�v" (orig t=4.3s, port t=2.8s)
+     cam [544, 448]!=[480, 448]
+     unit 1: sprite [14, 24]!=[18, 22]
+     unit 2: sprite [22, 47]!=[16, 20]
+     unit 3: sprite [10, 13]!=[18, 22]
+     unit 4: sprite [27, 39]!=[16, 20]
+     unit 5: sprite [10, 28]!=[16, 20]
+     unit 6: sprite [12, 20]!=[16, 20]
+     unit 7: sprite [12, 29]!=[16, 20]
+     unit 8: sprite [9, 10]!=[16, 20]
+     unit 9: sprite [9, 14]!=[16, 20]
+     unit 10: hp 128!=0
+     unit 10#2: hp 121!=0
+     unit 10#3: hp 121!=0
+     unit 10#4: hp 115!=0
+     unit 10#5: hp 112!=0
+     unit 10#6: hp 110!=0
+     unit 10#7: hp 110!=0
+     unit 10#8: hp 114!=0
+     unit 10#9: hp 93!=0
+     unit 10#10: hp 93!=0
+     unit 10#11: hp 143!=0
+     unit 10#12: hp 134!=0
+     unit 10#13: hp 143!=0
+     unit 10#14: hp 166!=0
+-- ev19 complete pc9267 face8 "四天王勢必會待機埋伏！" (orig t=5.2s, port t=5.1s)
+     cam [544, 448]!=[480, 448]
+     unit 1: sprite [14, 24]!=[18, 22]
+     unit 2: sprite [22, 47]!=[16, 20]
+     unit 3: sprite [10, 13]!=[18, 22]
+     unit 4: sprite [27, 39]!=[16, 20]
+     unit 5: sprite [10, 28]!=[16, 20]
+     unit 6: sprite [12, 20]!=[16, 20]
+     unit 7: sprite [12, 29]!=[16, 20]
+     unit 8: sprite [9, 10]!=[16, 20]
+     unit 9: sprite [9, 14]!=[16, 20]
+     unit 10: hp 128!=0
+     unit 10#2: hp 121!=0
+     unit 10#3: hp 121!=0
+     unit 10#4: hp 115!=0
+     unit 10#5: hp 112!=0
+     unit 10#6: hp 110!=0
+     unit 10#7: hp 110!=0
+     unit 10#8: hp 114!=0
+     unit 10#9: hp 93!=0
+     unit 10#10: hp 93!=0
+     unit 10#11: hp 143!=0
+     unit 10#12: hp 134!=0
+     unit 10#13: hp 143!=0
+     unit 10#14: hp 166!=0
+-- ev20 begin pc150 face6 "那是．．．剛多！」�v" (orig t=11.4s, port t=12.0s)
+     unit 10: hp 128!=133, maxhp 128!=133, mp 19!=24
+     unit 10#2: hp 128!=130, maxhp 128!=130, mp 21!=20
+     unit 10#3: hp 134!=133, maxhp 134!=133, mp 18!=21
+     unit 10#4: hp 176!=180, maxhp 176!=180, mp 14!=24
+     unit 10#5: hp 167!=158, maxhp 167!=158, mp 49!=43
+     unit 10#6: mp 23!=33
+     unit 10#7: hp 160!=168, maxhp 160!=168, mp 48!=53
+     unit 10#8: hp 178!=172, maxhp 178!=172, mp 74!=76
+     unit 10#9: hp 166!=167, maxhp 166!=167, mp 31!=22
+     unit 10#10: hp 164!=159, maxhp 164!=159, mp 23!=24
+     unit 10#11: hp 161!=171, maxhp 161!=171, mp 21!=22
+     unit 10#12: hp 162!=160, maxhp 162!=160, mp 20!=22
+     unit 10#13: hp 141!=139, maxhp 141!=139, mp 46!=48
+     unit 10#14: hp 143!=146, maxhp 143!=146, mp 49!=48
+     unit 10#15: hp 148!=152, maxhp 148!=152, mp 56!=49
+     unit 10#16: hp 153!=157, maxhp 153!=157, mp 45!=47
+     unit 10#17: px (768,480)!=(760,478)
+     unit 10#18: px (576,448)!=(584,446)
+     unit 15: hp 232!=233, maxhp 232!=233, mp 50!=48
+-- ev20 begin pc243 face15 "終於來到這裡啊！不過" (orig t=13.3s, port t=14.6s)
+     unit 10: hp 128!=133, maxhp 128!=133, mp 19!=24
+     unit 10#2: hp 128!=130, maxhp 128!=130, mp 21!=20
+     unit 10#3: hp 134!=133, maxhp 134!=133, mp 18!=21
+     unit 10#4: hp 176!=180, maxhp 176!=180, mp 14!=24
+     unit 10#5: hp 167!=158, maxhp 167!=158, mp 49!=43
+     unit 10#6: mp 23!=33
+     unit 10#7: hp 160!=168, maxhp 160!=168, mp 48!=53
+     unit 10#8: hp 178!=172, maxhp 178!=172, mp 74!=76
+     unit 10#9: hp 166!=167, maxhp 166!=167, mp 31!=22
+     unit 10#10: hp 164!=159, maxhp 164!=159, mp 23!=24
+     unit 10#11: hp 161!=171, maxhp 161!=171, mp 21!=22
+     unit 10#12: hp 162!=160, maxhp 162!=160, mp 20!=22
+     unit 10#13: hp 141!=139, maxhp 141!=139, mp 46!=48
+     unit 10#14: hp 143!=146, maxhp 143!=146, mp 49!=48
+     unit 10#15: hp 148!=152, maxhp 148!=152, mp 56!=49
+     unit 10#16: hp 153!=157, maxhp 153!=157, mp 45!=47
+     unit 15: hp 232!=233, maxhp 232!=233, mp 50!=48
+-- ev20 begin pc329 face1 "剛多！你們被凱薩和巴路卡" (orig t=14.2s, port t=17.2s)
+     unit 10: hp 128!=133, maxhp 128!=133, mp 19!=24
+     unit 10#2: hp 128!=130, maxhp 128!=130, mp 21!=20
+     unit 10#3: hp 134!=133, maxhp 134!=133, mp 18!=21
+     unit 10#4: hp 176!=180, maxhp 176!=180, mp 14!=24
+     unit 10#5: hp 167!=158, maxhp 167!=158, mp 49!=43
+     unit 10#6: mp 23!=33
+     unit 10#7: hp 160!=168, maxhp 160!=168, mp 48!=53
+     unit 10#8: hp 178!=172, maxhp 178!=172, mp 74!=76
+     unit 10#9: hp 166!=167, maxhp 166!=167, mp 31!=22
+     unit 10#10: hp 164!=159, maxhp 164!=159, mp 23!=24
+     unit 10#11: hp 161!=171, maxhp 161!=171, mp 21!=22
+     unit 10#12: hp 162!=160, maxhp 162!=160, mp 20!=22
+     unit 10#13: hp 141!=139, maxhp 141!=139, mp 46!=48
+     unit 10#14: hp 143!=146, maxhp 143!=146, mp 49!=48
+     unit 10#15: hp 148!=152, maxhp 148!=152, mp 56!=49
+     unit 10#16: hp 153!=157, maxhp 153!=157, mp 45!=47
+     unit 10#17: px (768,480)!=(760,478)
+     unit 10#18: px (576,448)!=(584,446)
+     unit 15: hp 232!=233, maxhp 232!=233, mp 50!=48
+-- ev20 begin pc509 face15 "還以為你們想說什麼呢．．．真是無稽之談。" (orig t=15.2s, port t=19.7s)
+     unit 10: hp 128!=133, maxhp 128!=133, mp 19!=24
+     unit 10#2: hp 128!=130, maxhp 128!=130, mp 21!=20
+     unit 10#3: hp 134!=133, maxhp 134!=133, mp 18!=21
+     unit 10#4: hp 176!=180, maxhp 176!=180, mp 14!=24
+     unit 10#5: hp 167!=158, maxhp 167!=158, mp 49!=43
+     unit 10#6: mp 23!=33
+     unit 10#7: hp 160!=168, maxhp 160!=168, mp 48!=53
+     unit 10#8: hp 178!=172, maxhp 178!=172, mp 74!=76
+     unit 10#9: hp 166!=167, maxhp 166!=167, mp 31!=22
+     unit 10#10: hp 164!=159, maxhp 164!=159, mp 23!=24
+     unit 10#11: hp 161!=171, maxhp 161!=171, mp 21!=22
+     unit 10#12: hp 162!=160, maxhp 162!=160, mp 20!=22
+     unit 10#13: hp 141!=139, maxhp 141!=139, mp 46!=48
+     unit 10#14: hp 143!=146, maxhp 143!=146, mp 49!=48
+     unit 10#15: hp 148!=152, maxhp 148!=152, mp 56!=49
+     unit 10#16: hp 153!=157, maxhp 153!=157, mp 45!=47
+     unit 10#17: px (768,480)!=(760,478)
+     unit 10#18: px (576,448)!=(584,446)
+     unit 15: hp 232!=233, maxhp 232!=233, mp 50!=48
+-- ev20 begin pc588 face15 "所以說，要把你們打倒！" (orig t=16.2s, port t=22.2s)
+     unit 10: hp 128!=133, maxhp 128!=133, mp 19!=24
+     unit 10#2: hp 128!=130, maxhp 128!=130, mp 21!=20
+     unit 10#3: hp 134!=133, maxhp 134!=133, mp 18!=21
+     unit 10#4: hp 176!=180, maxhp 176!=180, mp 14!=24
+     unit 10#5: hp 167!=158, maxhp 167!=158, mp 49!=43
+     unit 10#6: mp 23!=33
+     unit 10#7: hp 160!=168, maxhp 160!=168, mp 48!=53
+     unit 10#8: hp 178!=172, maxhp 178!=172, mp 74!=76
+     unit 10#9: hp 166!=167, maxhp 166!=167, mp 31!=22
+     unit 10#10: hp 164!=159, maxhp 164!=159, mp 23!=24
+     unit 10#11: hp 161!=171, maxhp 161!=171, mp 21!=22
+     unit 10#12: hp 162!=160, maxhp 162!=160, mp 20!=22
+     unit 10#13: hp 141!=139, maxhp 141!=139, mp 46!=48
+     unit 10#14: hp 143!=146, maxhp 143!=146, mp 49!=48
+     unit 10#15: hp 148!=152, maxhp 148!=152, mp 56!=49
+     unit 10#16: hp 153!=157, maxhp 153!=157, mp 45!=47
+     unit 15: hp 232!=233, maxhp 232!=233, mp 50!=48
+   7 scenes compared, 7 with differences
+== BATTLE: 5 in original, 4 in port
+-- player ev19 turn 6 (orig t=0.0s, port t=1.3s)
+     cam [544, 448]!=[480, 448]
+-- ONLY IN ORIGINAL: ('player', 19, 0)
+-- player ev20 turn 0 (orig t=22.3s, port t=24.8s)
+     unit 10: hp 128!=133, maxhp 128!=133, mp 9!=12
+     unit 10#2: hp 128!=130, maxhp 128!=130
+     unit 10#3: hp 134!=133, maxhp 134!=133, mp 9!=10
+     unit 10#4: hp 176!=180, maxhp 176!=180, mp 7!=12
+     unit 10#5: hp 167!=158, maxhp 167!=158, mp 24!=21
+     unit 10#6: mp 11!=16
+     unit 10#7: hp 160!=168, maxhp 160!=168, mp 24!=26
+     unit 10#8: hp 178!=172, maxhp 178!=172, mp 37!=38
+     unit 10#9: hp 166!=167, maxhp 166!=167, mp 15!=11
+     unit 10#10: hp 164!=159, maxhp 164!=159, mp 11!=12
+     unit 10#11: hp 161!=171, maxhp 161!=171, mp 10!=11
+     unit 10#12: hp 162!=160, maxhp 162!=160, mp 10!=11
+     unit 10#13: hp 141!=139, maxhp 141!=139, mp 23!=24
+     unit 10#14: hp 143!=146, maxhp 143!=146
+     unit 10#15: hp 148!=152, maxhp 148!=152, mp 28!=24
+     unit 10#16: hp 153!=157, maxhp 153!=157, mp 22!=23
+     unit 15: hp 232!=233, maxhp 232!=233, mp 25!=24
+-- player ev20 turn 1 (orig t=47.1s, port t=38.2s)
+     unit 10: hp 128!=133, maxhp 128!=133, mp 11!=15
+     unit 10#2: hp 128!=130, maxhp 128!=130, mp 13!=12
+     unit 10#3: hp 134!=133, maxhp 134!=133, mp 11!=13
+     unit 10#4: hp 176!=180, maxhp 176!=180, mp 9!=15
+     unit 10#5: hp 167!=158, maxhp 167!=158, mp 29!=26
+     unit 10#6: mp 14!=20
+     unit 10#7: hp 160!=168, maxhp 160!=168, mp 29!=32
+     unit 10#8: hp 178!=172, maxhp 178!=172, mp 45!=46
+     unit 10#9: facing 1!=3, hp 166!=167, maxhp 166!=167, mp 19!=14, anim 13!=12 (B.STAND), flip 1!=0
+     unit 10#10: hp 164!=159, maxhp 164!=159, mp 14!=15
+     unit 10#11: hp 161!=171, maxhp 161!=171, mp 13!=14
+     unit 10#12: hp 162!=160, maxhp 162!=160, mp 12!=14
+     unit 10#13: hp 141!=139, maxhp 141!=139, mp 28!=29
+     unit 10#14: hp 143!=146, maxhp 143!=146
+     unit 10#15: hp 148!=152, maxhp 148!=152, mp 34!=29
+     unit 10#16: hp 153!=157, maxhp 153!=157, mp 27!=28
+     unit 15: hp 232!=233, maxhp 232!=233, mp 30!=29
+-- enemy-end ev20 turn 1 (orig t=42.8s, port t=38.2s)
+     cam [0, 0]!=[0, 448]
+     unit 10: hp 128!=133, maxhp 128!=133, mp 9!=12
+     unit 10#2: hp 128!=130, maxhp 128!=130
+     unit 10#3: hp 134!=133, maxhp 134!=133, mp 9!=10
+     unit 10#4: hp 176!=180, maxhp 176!=180, mp 7!=12
+     unit 10#5: hp 167!=158, maxhp 167!=158, mp 24!=21
+     unit 10#6: mp 11!=16
+     unit 10#7: hp 160!=168, maxhp 160!=168, mp 24!=26
+     unit 10#8: hp 178!=172, maxhp 178!=172, mp 37!=38
+     unit 10#9: hp 166!=167, maxhp 166!=167, mp 15!=11
+     unit 10#10: hp 164!=159, maxhp 164!=159, mp 11!=12
+     unit 10#11: hp 161!=171, maxhp 161!=171, mp 10!=11
+     unit 10#12: hp 162!=160, maxhp 162!=160, mp 10!=11
+     unit 10#13: hp 141!=139, maxhp 141!=139, mp 23!=24
+     unit 10#14: hp 143!=146, maxhp 143!=146
+     unit 10#15: hp 148!=152, maxhp 148!=152, mp 28!=24
+     unit 10#16: hp 153!=157, maxhp 153!=157, mp 22!=23
+     unit 15: hp 232!=233, maxhp 232!=233, mp 25!=24
+   4 scenes compared, 4 with differences
+== ENEMY PHASE ACTIONS (order of acting units, moves, hp changes)
+-- ev20 turn 1: identical (7 actions)
+== summary by category: u.hp=156, u.mp=131, u.maxhp=128, u.sprite=18, u.px=6, cam=4, page-missing-in-port=1, u.facing=1, u.anim=1, u.flip=1

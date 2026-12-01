@@ -1,0 +1,522 @@
+== STORY PAGES: 68 in original, 68 in port
+-- ev15 complete pc4351 face8 "啊！總算沒有讓下面的敵軍注意到我們，" (orig t=6.4s, port t=4.9s)
+     unit 15: hp 222!=227, maxhp 222!=227, mp 42!=47
+-- ev15 complete pc4520 face15 "怖下這個天羅地網，" (orig t=14.0s, port t=11.6s)
+     unit 15: hp 222!=227, maxhp 222!=227, mp 42!=47
+-- ev15 complete pc4564 face8 "唉呀！糟了！」�v" (orig t=14.9s, port t=14.1s)
+     unit 15: hp 222!=227, maxhp 222!=227, mp 42!=47
+-- ev15 complete pc4641 face15 "這次不會再大意了。" (orig t=15.9s, port t=16.3s)
+     unit 15: hp 222!=227, maxhp 222!=227, mp 42!=47
+-- ev15 complete pc4710 face15 "[S32]那是．．．！？[S16]」" (orig t=17.8s, port t=19.5s)
+     unit 15: hp 222!=227, maxhp 222!=227, mp 42!=47
+-- ev15 complete pc4778 face1 "（怎麼了！？）」�v" (orig t=20.4s, port t=22.0s)
+     unit 15: hp 222!=227, maxhp 222!=227, mp 42!=47
+-- ev15 complete pc4834 face2 "（好像突然之間結凍起來）」�v" (orig t=21.3s, port t=22.8s)
+     unit 15: hp 222!=227, maxhp 222!=227, mp 42!=47
+-- ev15 complete pc4925 face8 "（我也不太清楚，不過現在是個好機會喔！" (orig t=22.3s, port t=25.3s)
+     unit 15: hp 222!=227, maxhp 222!=227, mp 42!=47
+-- ev15 complete pc5126 face15 "雖已經過１０年了。但是，絕不會看錯。" (orig t=28.0s, port t=32.4s)
+     unit 15: hp 222!=227, maxhp 222!=227, mp 42!=47
+-- ev16 begin pc235 face9 "咦？這裡是．．．」�v" (orig t=37.9s, port t=40.7s)
+     cam [64, 48]!=[96, 48]
+     unit 1: x 15!=31, y 24!=31, facing 2!=0
+     unit 2: x 15!=32, y 24!=34, facing 2!=0
+     unit 3: x 15!=37, y 24!=32, facing 2!=0
+     unit 4: x 15!=34, y 24!=33, facing 2!=0
+     unit 5: x 15!=33, y 24!=31, facing 2!=0
+     unit 6: x 15!=35, y 24!=35, facing 2!=0
+     unit 7: x 15!=36, y 24!=34, facing 2!=0
+     unit 8: x 15!=39, y 24!=34, facing 2!=0
+     unit 9: x 15!=40, y 24!=32, facing 2!=0, anim 3!=2 (F.SET), flip 1!=0
+     unit 10: x 15!=22, y 24!=27, facing 2!=1, hp 112!=108, maxhp 112!=108
+     unit 10#2: x 15!=20, facing 2!=1, mp 22!=19
+     unit 10#3: x 15!=18, y 24!=23, facing 2!=1, hp 104!=108, maxhp 104!=108, mp 17!=18
+     unit 10#4: x 15!=33, y 24!=16, facing 2!=0, hp 139!=141, maxhp 139!=141, mp 38!=34
+     unit 10#5: x 15!=39, y 24!=22, facing 2!=0, hp 86!=89, maxhp 86!=89, mp 36!=32
+     unit 10#6: x 15!=31, y 24!=22, facing 2!=0, hp 85!=84, maxhp 85!=84, mp 36!=37
+     unit 10#7: x 15!=18, y 24!=20, facing 2!=0, hp 77!=82, maxhp 77!=82, mp 56!=58
+     unit 10#8: x 15!=34, y 24!=20, facing 2!=0, hp 95!=94, maxhp 95!=94, mp 45!=50
+     unit 10#9: x 15!=29, y 24!=18, facing 2!=0, hp 82!=85, maxhp 82!=85, mp 51!=58
+     unit 10#10: x 15!=26, y 24!=25, facing 2!=0
+     unit 10#11: x 15!=24, y 24!=31, facing 2!=0
+     unit 10#12: x 15!=29, y 24!=17, facing 2!=1
+-- ev16 begin pc295 face21 "請問您有沒有什麼想要的東西？」�v" (orig t=39.0s, port t=42.6s)
+     cam [64, 48]!=[96, 48]
+     unit 1: x 15!=31, y 24!=31, facing 2!=0
+     unit 2: x 15!=32, y 24!=34, facing 2!=0
+     unit 3: x 15!=37, y 24!=32, facing 2!=0
+     unit 4: x 15!=34, y 24!=33, facing 2!=0
+     unit 5: x 15!=33, y 24!=31, facing 2!=0
+     unit 6: x 15!=35, y 24!=35, facing 2!=0
+     unit 7: x 15!=36, y 24!=34, facing 2!=0
+     unit 8: x 15!=39, y 24!=34, facing 2!=0
+     unit 9: x 15!=40, y 24!=32, facing 2!=0, anim 3!=2 (F.SET), flip 1!=0
+     unit 10: x 15!=22, y 24!=27, facing 2!=1, hp 112!=108, maxhp 112!=108
+     unit 10#2: x 15!=20, facing 2!=1, mp 22!=19
+     unit 10#3: x 15!=18, y 24!=23, facing 2!=1, hp 104!=108, maxhp 104!=108, mp 17!=18
+     unit 10#4: x 15!=33, y 24!=16, facing 2!=0, hp 139!=141, maxhp 139!=141, mp 38!=34
+     unit 10#5: x 15!=39, y 24!=22, facing 2!=0, hp 86!=89, maxhp 86!=89, mp 36!=32
+     unit 10#6: x 15!=31, y 24!=22, facing 2!=0, hp 85!=84, maxhp 85!=84, mp 36!=37
+     unit 10#7: x 15!=18, y 24!=20, facing 2!=0, hp 77!=82, maxhp 77!=82, mp 56!=58
+     unit 10#8: x 15!=34, y 24!=20, facing 2!=0, hp 95!=94, maxhp 95!=94, mp 45!=50
+     unit 10#9: x 15!=29, y 24!=18, facing 2!=0, hp 82!=85, maxhp 82!=85, mp 51!=58
+     unit 10#10: x 15!=26, y 24!=25, facing 2!=0
+     unit 10#11: x 15!=24, y 24!=31, facing 2!=0
+     unit 10#12: x 15!=29, y 24!=17, facing 2!=1
+-- ev16 begin pc348 face9 "我想要妳」�v" (orig t=41.0s, port t=45.8s)
+     cam [64, 48]!=[96, 48]
+     unit 1: x 15!=31, y 24!=31, facing 2!=0
+     unit 2: x 15!=32, y 24!=34, facing 2!=0
+     unit 3: x 15!=37, y 24!=32, facing 2!=0
+     unit 4: x 15!=34, y 24!=33, facing 2!=0
+     unit 5: x 15!=33, y 24!=31, facing 2!=0
+     unit 6: x 15!=35, y 24!=35, facing 2!=0
+     unit 7: x 15!=36, y 24!=34, facing 2!=0
+     unit 8: x 15!=39, y 24!=34, facing 2!=0
+     unit 9: x 15!=40, y 24!=32, facing 2!=0, anim 3!=2 (F.SET), flip 1!=0
+     unit 10: x 15!=22, y 24!=27, facing 2!=1, hp 112!=108, maxhp 112!=108
+     unit 10#2: x 15!=20, facing 2!=1, mp 22!=19
+     unit 10#3: x 15!=18, y 24!=23, facing 2!=1, hp 104!=108, maxhp 104!=108, mp 17!=18
+     unit 10#4: x 15!=33, y 24!=16, facing 2!=0, hp 139!=141, maxhp 139!=141, mp 38!=34
+     unit 10#5: x 15!=39, y 24!=22, facing 2!=0, hp 86!=89, maxhp 86!=89, mp 36!=32
+     unit 10#6: x 15!=31, y 24!=22, facing 2!=0, hp 85!=84, maxhp 85!=84, mp 36!=37
+     unit 10#7: x 15!=18, y 24!=20, facing 2!=0, hp 77!=82, maxhp 77!=82, mp 56!=58
+     unit 10#8: x 15!=34, y 24!=20, facing 2!=0, hp 95!=94, maxhp 95!=94, mp 45!=50
+     unit 10#9: x 15!=29, y 24!=18, facing 2!=0, hp 82!=85, maxhp 82!=85, mp 51!=58
+     unit 10#10: x 15!=26, y 24!=25, facing 2!=0
+     unit 10#11: x 15!=24, y 24!=31, facing 2!=0
+     unit 10#12: x 15!=29, y 24!=17, facing 2!=1
+-- ev16 begin pc392 face21 "[S48]啊？[S16]」" (orig t=41.8s, port t=48.3s)
+     cam [64, 48]!=[96, 48]
+     unit 1: x 15!=31, y 24!=31, facing 2!=0
+     unit 2: x 15!=32, y 24!=34, facing 2!=0
+     unit 3: x 15!=37, y 24!=32, facing 2!=0
+     unit 4: x 15!=34, y 24!=33, facing 2!=0
+     unit 5: x 15!=33, y 24!=31, facing 2!=0
+     unit 6: x 15!=35, y 24!=35, facing 2!=0
+     unit 7: x 15!=36, y 24!=34, facing 2!=0
+     unit 8: x 15!=39, y 24!=34, facing 2!=0
+     unit 9: x 15!=40, y 24!=32, facing 2!=0, anim 3!=2 (F.SET), flip 1!=0
+     unit 10: x 15!=22, y 24!=27, facing 2!=1, hp 112!=108, maxhp 112!=108
+     unit 10#2: x 15!=20, facing 2!=1, mp 22!=19
+     unit 10#3: x 15!=18, y 24!=23, facing 2!=1, hp 104!=108, maxhp 104!=108, mp 17!=18
+     unit 10#4: x 15!=33, y 24!=16, facing 2!=0, hp 139!=141, maxhp 139!=141, mp 38!=34
+     unit 10#5: x 15!=39, y 24!=22, facing 2!=0, hp 86!=89, maxhp 86!=89, mp 36!=32
+     unit 10#6: x 15!=31, y 24!=22, facing 2!=0, hp 85!=84, maxhp 85!=84, mp 36!=37
+     unit 10#7: x 15!=18, y 24!=20, facing 2!=0, hp 77!=82, maxhp 77!=82, mp 56!=58
+     unit 10#8: x 15!=34, y 24!=20, facing 2!=0, hp 95!=94, maxhp 95!=94, mp 45!=50
+     unit 10#9: x 15!=29, y 24!=18, facing 2!=0, hp 82!=85, maxhp 82!=85, mp 51!=58
+     unit 10#10: x 15!=26, y 24!=25, facing 2!=0
+     unit 10#11: x 15!=24, y 24!=31, facing 2!=0
+     unit 10#12: x 15!=29, y 24!=17, facing 2!=1
+-- ev16 begin pc448 face9 "我想用我的愛和真心買下妳」�v" (orig t=42.9s, port t=49.1s)
+     cam [64, 48]!=[96, 48]
+     unit 1: x 15!=31, y 24!=31, facing 2!=0
+     unit 2: x 15!=32, y 24!=34, facing 2!=0
+     unit 3: x 15!=37, y 24!=32, facing 2!=0
+     unit 4: x 15!=34, y 24!=33, facing 2!=0
+     unit 5: x 15!=33, y 24!=31, facing 2!=0
+     unit 6: x 15!=35, y 24!=35, facing 2!=0
+     unit 7: x 15!=36, y 24!=34, facing 2!=0
+     unit 8: x 15!=39, y 24!=34, facing 2!=0
+     unit 9: x 15!=40, y 24!=32, facing 2!=0, anim 3!=2 (F.SET), flip 1!=0
+     unit 10: x 15!=22, y 24!=27, facing 2!=1, hp 112!=108, maxhp 112!=108
+     unit 10#2: x 15!=20, facing 2!=1, mp 22!=19
+     unit 10#3: x 15!=18, y 24!=23, facing 2!=1, hp 104!=108, maxhp 104!=108, mp 17!=18
+     unit 10#4: x 15!=33, y 24!=16, facing 2!=0, hp 139!=141, maxhp 139!=141, mp 38!=34
+     unit 10#5: x 15!=39, y 24!=22, facing 2!=0, hp 86!=89, maxhp 86!=89, mp 36!=32
+     unit 10#6: x 15!=31, y 24!=22, facing 2!=0, hp 85!=84, maxhp 85!=84, mp 36!=37
+     unit 10#7: x 15!=18, y 24!=20, facing 2!=0, hp 77!=82, maxhp 77!=82, mp 56!=58
+     unit 10#8: x 15!=34, y 24!=20, facing 2!=0, hp 95!=94, maxhp 95!=94, mp 45!=50
+     unit 10#9: x 15!=29, y 24!=18, facing 2!=0, hp 82!=85, maxhp 82!=85, mp 51!=58
+     unit 10#10: x 15!=26, y 24!=25, facing 2!=0
+     unit 10#11: x 15!=24, y 24!=31, facing 2!=0
+     unit 10#12: x 15!=29, y 24!=17, facing 2!=1
+-- ev16 begin pc511 face21 "抱歉．．．" (orig t=43.9s, port t=51.6s)
+     cam [64, 48]!=[96, 48]
+     unit 1: x 15!=31, y 24!=31, facing 2!=0
+     unit 2: x 15!=32, y 24!=34, facing 2!=0
+     unit 3: x 15!=37, y 24!=32, facing 2!=0
+     unit 4: x 15!=34, y 24!=33, facing 2!=0
+     unit 5: x 15!=33, y 24!=31, facing 2!=0
+     unit 6: x 15!=35, y 24!=35, facing 2!=0
+     unit 7: x 15!=36, y 24!=34, facing 2!=0
+     unit 8: x 15!=39, y 24!=34, facing 2!=0
+     unit 9: x 15!=40, y 24!=32, facing 2!=0, anim 3!=2 (F.SET), flip 1!=0
+     unit 10: x 15!=22, y 24!=27, facing 2!=1, hp 112!=108, maxhp 112!=108
+     unit 10#2: x 15!=20, facing 2!=1, mp 22!=19
+     unit 10#3: x 15!=18, y 24!=23, facing 2!=1, hp 104!=108, maxhp 104!=108, mp 17!=18
+     unit 10#4: x 15!=33, y 24!=16, facing 2!=0, hp 139!=141, maxhp 139!=141, mp 38!=34
+     unit 10#5: x 15!=39, y 24!=22, facing 2!=0, hp 86!=89, maxhp 86!=89, mp 36!=32
+     unit 10#6: x 15!=31, y 24!=22, facing 2!=0, hp 85!=84, maxhp 85!=84, mp 36!=37
+     unit 10#7: x 15!=18, y 24!=20, facing 2!=0, hp 77!=82, maxhp 77!=82, mp 56!=58
+     unit 10#8: x 15!=34, y 24!=20, facing 2!=0, hp 95!=94, maxhp 95!=94, mp 45!=50
+     unit 10#9: x 15!=29, y 24!=18, facing 2!=0, hp 82!=85, maxhp 82!=85, mp 51!=58
+     unit 10#10: x 15!=26, y 24!=25, facing 2!=0
+     unit 10#11: x 15!=24, y 24!=31, facing 2!=0
+     unit 10#12: x 15!=29, y 24!=17, facing 2!=1
+-- ev16 begin pc567 face9 "噯喲．．．妳不用害羞啦！」�v" (orig t=44.9s, port t=54.1s)
+     cam [64, 48]!=[96, 48]
+     unit 1: x 15!=31, y 24!=31, facing 2!=0
+     unit 2: x 15!=32, y 24!=34, facing 2!=0
+     unit 3: x 15!=37, y 24!=32, facing 2!=0
+     unit 4: x 15!=34, y 24!=33, facing 2!=0
+     unit 5: x 15!=33, y 24!=31, facing 2!=0
+     unit 6: x 15!=35, y 24!=35, facing 2!=0
+     unit 7: x 15!=36, y 24!=34, facing 2!=0
+     unit 8: x 15!=39, y 24!=34, facing 2!=0
+     unit 9: x 15!=40, y 24!=32, facing 2!=0, anim 3!=2 (F.SET), flip 1!=0
+     unit 10: x 15!=22, y 24!=27, facing 2!=1, hp 112!=108, maxhp 112!=108
+     unit 10#2: x 15!=20, facing 2!=1, mp 22!=19
+     unit 10#3: x 15!=18, y 24!=23, facing 2!=1, hp 104!=108, maxhp 104!=108, mp 17!=18
+     unit 10#4: x 15!=33, y 24!=16, facing 2!=0, hp 139!=141, maxhp 139!=141, mp 38!=34
+     unit 10#5: x 15!=39, y 24!=22, facing 2!=0, hp 86!=89, maxhp 86!=89, mp 36!=32
+     unit 10#6: x 15!=31, y 24!=22, facing 2!=0, hp 85!=84, maxhp 85!=84, mp 36!=37
+     unit 10#7: x 15!=18, y 24!=20, facing 2!=0, hp 77!=82, maxhp 77!=82, mp 56!=58
+     unit 10#8: x 15!=34, y 24!=20, facing 2!=0, hp 95!=94, maxhp 95!=94, mp 45!=50
+     unit 10#9: x 15!=29, y 24!=18, facing 2!=0, hp 82!=85, maxhp 82!=85, mp 51!=58
+     unit 10#10: x 15!=26, y 24!=25, facing 2!=0
+     unit 10#11: x 15!=24, y 24!=31, facing 2!=0
+     unit 10#12: x 15!=29, y 24!=17, facing 2!=1
+-- ev16 begin pc633 face21 "不是啦．．．我！（什麼嘛？這個人）」�v" (orig t=46.0s, port t=56.6s)
+     cam [64, 48]!=[96, 48]
+     unit 1: x 15!=31, y 24!=31, facing 2!=0
+     unit 2: x 15!=32, y 24!=34, facing 2!=0
+     unit 3: x 15!=37, y 24!=32, facing 2!=0
+     unit 4: x 15!=34, y 24!=33, facing 2!=0
+     unit 5: x 15!=33, y 24!=31, facing 2!=0
+     unit 6: x 15!=35, y 24!=35, facing 2!=0
+     unit 7: x 15!=36, y 24!=34, facing 2!=0
+     unit 8: x 15!=39, y 24!=34, facing 2!=0
+     unit 9: x 15!=40, y 24!=32, facing 2!=0, anim 3!=2 (F.SET), flip 1!=0
+     unit 10: x 15!=22, y 24!=27, facing 2!=1, hp 112!=108, maxhp 112!=108
+     unit 10#2: x 15!=20, facing 2!=1, mp 22!=19
+     unit 10#3: x 15!=18, y 24!=23, facing 2!=1, hp 104!=108, maxhp 104!=108, mp 17!=18
+     unit 10#4: x 15!=33, y 24!=16, facing 2!=0, hp 139!=141, maxhp 139!=141, mp 38!=34
+     unit 10#5: x 15!=39, y 24!=22, facing 2!=0, hp 86!=89, maxhp 86!=89, mp 36!=32
+     unit 10#6: x 15!=31, y 24!=22, facing 2!=0, hp 85!=84, maxhp 85!=84, mp 36!=37
+     unit 10#7: x 15!=18, y 24!=20, facing 2!=0, hp 77!=82, maxhp 77!=82, mp 56!=58
+     unit 10#8: x 15!=34, y 24!=20, facing 2!=0, hp 95!=94, maxhp 95!=94, mp 45!=50
+     unit 10#9: x 15!=29, y 24!=18, facing 2!=0, hp 82!=85, maxhp 82!=85, mp 51!=58
+     unit 10#10: x 15!=26, y 24!=25, facing 2!=0
+     unit 10#11: x 15!=24, y 24!=31, facing 2!=0
+     unit 10#12: x 15!=29, y 24!=17, facing 2!=1
+-- ev16 begin pc778 face21 "啊！不行！別再靠過來．．．」�v" (orig t=50.3s, port t=61.7s)
+     cam [64, 48]!=[96, 48]
+     unit 1: x 15!=31, y 24!=31, facing 2!=0
+     unit 2: x 15!=32, y 24!=34, facing 2!=0
+     unit 3: x 15!=37, y 24!=32, facing 2!=0
+     unit 4: x 15!=34, y 24!=33, facing 2!=0
+     unit 5: x 15!=33, y 24!=31, facing 2!=0
+     unit 6: x 15!=35, y 24!=35, facing 2!=0
+     unit 7: x 15!=36, y 24!=34, facing 2!=0
+     unit 8: x 15!=39, y 24!=34, facing 2!=0
+     unit 9: x 14!=39, y 24!=32
+     unit 10: x 15!=22, y 24!=27, facing 2!=1, hp 112!=108, maxhp 112!=108
+     unit 10#2: x 15!=20, facing 2!=1, mp 22!=19
+     unit 10#3: x 15!=18, y 24!=23, facing 2!=1, hp 104!=108, maxhp 104!=108, mp 17!=18
+     unit 10#4: x 15!=33, y 24!=16, facing 2!=0, hp 139!=141, maxhp 139!=141, mp 38!=34
+     unit 10#5: x 15!=39, y 24!=22, facing 2!=0, hp 86!=89, maxhp 86!=89, mp 36!=32
+     unit 10#6: x 15!=31, y 24!=22, facing 2!=0, hp 85!=84, maxhp 85!=84, mp 36!=37
+     unit 10#7: x 15!=18, y 24!=20, facing 2!=0, hp 77!=82, maxhp 77!=82, mp 56!=58
+     unit 10#8: x 15!=34, y 24!=20, facing 2!=0, hp 95!=94, maxhp 95!=94, mp 45!=50
+     unit 10#9: x 15!=29, y 24!=18, facing 2!=0, hp 82!=85, maxhp 82!=85, mp 51!=58
+     unit 10#10: x 15!=26, y 24!=25, facing 2!=0
+     unit 10#11: x 15!=24, y 24!=31, facing 2!=0
+     unit 10#12: x 15!=29, y 24!=17, facing 2!=1
+-- ONLY IN ORIGINAL: ev16 "我是要告訴你，
+防犯裝置開始運作了嘛．．．」�v" #1
+-- ONLY IN PORT: ev16 "[S32]哇啊！！[S16]」 我是要告訴你， 防犯裝置開始" #1
+-- ev16 begin pc1168 face21 "[S24]嘻！嘻！[S16]」" (orig t=58.6s, port t=72.4s)
+     cam [64, 48]!=[96, 48]
+     unit 1: x 15!=31, y 24!=31, facing 2!=0
+     unit 2: x 15!=32, y 24!=34, facing 2!=0
+     unit 3: x 15!=37, y 24!=32, facing 2!=0
+     unit 4: x 15!=34, y 24!=33, facing 2!=0
+     unit 5: x 15!=33, y 24!=31, facing 2!=0
+     unit 6: x 15!=35, y 24!=35, facing 2!=0
+     unit 7: x 15!=36, y 24!=34, facing 2!=0
+     unit 8: x 15!=39, y 24!=34, facing 2!=0
+     unit 9: facing 2!=0
+     unit 10: x 15!=22, y 24!=27, facing 2!=1, hp 108!=112, maxhp 108!=112, mp 19!=17
+     unit 10#2: x 15!=20, facing 2!=1, hp 102!=110, maxhp 102!=110
+     unit 10#3: x 15!=18, y 24!=23, facing 2!=1, hp 107!=106, maxhp 107!=106, mp 19!=18
+     unit 10#4: x 15!=33, y 24!=16, facing 2!=0, hp 139!=137, maxhp 139!=137
+     unit 10#5: x 15!=39, y 24!=22, facing 2!=0, hp 87!=93, maxhp 87!=93, mp 40!=37
+     unit 10#6: x 15!=31, y 24!=22, facing 2!=0, hp 87!=85, maxhp 87!=85, mp 34!=35
+     unit 10#7: x 15!=18, y 24!=20, facing 2!=0, hp 80!=77, maxhp 80!=77, mp 53!=51
+     unit 10#8: x 15!=34, y 24!=20, facing 2!=0, hp 93!=95, maxhp 93!=95, mp 46!=41
+     unit 10#9: x 15!=29, y 24!=18, facing 2!=0, mp 52!=57
+     unit 10#10: x 15!=26, y 24!=25, facing 2!=0
+     unit 10#11: x 15!=24, y 24!=31, facing 2!=0
+     unit 10#12: x 15!=29, y 24!=17, facing 2!=1
+-- ev16 begin pc1229 face9 "這麼害羞的模樣，" (orig t=59.5s, port t=73.2s)
+     cam [64, 48]!=[96, 48]
+     unit 1: x 15!=31, y 24!=31, facing 2!=0
+     unit 2: x 15!=32, y 24!=34, facing 2!=0
+     unit 3: x 15!=37, y 24!=32, facing 2!=0
+     unit 4: x 15!=34, y 24!=33, facing 2!=0
+     unit 5: x 15!=33, y 24!=31, facing 2!=0
+     unit 6: x 15!=35, y 24!=35, facing 2!=0
+     unit 7: x 15!=36, y 24!=34, facing 2!=0
+     unit 8: x 15!=39, y 24!=34, facing 2!=0
+     unit 9: facing 2!=0
+     unit 10: x 15!=22, y 24!=27, facing 2!=1, hp 108!=112, maxhp 108!=112, mp 19!=17
+     unit 10#2: x 15!=20, facing 2!=1, hp 102!=110, maxhp 102!=110
+     unit 10#3: x 15!=18, y 24!=23, facing 2!=1, hp 107!=106, maxhp 107!=106, mp 19!=18
+     unit 10#4: x 15!=33, y 24!=16, facing 2!=0, hp 139!=137, maxhp 139!=137
+     unit 10#5: x 15!=39, y 24!=22, facing 2!=0, hp 87!=93, maxhp 87!=93, mp 40!=37
+     unit 10#6: x 15!=31, y 24!=22, facing 2!=0, hp 87!=85, maxhp 87!=85, mp 34!=35
+     unit 10#7: x 15!=18, y 24!=20, facing 2!=0, hp 80!=77, maxhp 80!=77, mp 53!=51
+     unit 10#8: x 15!=34, y 24!=20, facing 2!=0, hp 93!=95, maxhp 93!=95, mp 46!=41
+     unit 10#9: x 15!=29, y 24!=18, facing 2!=0, mp 52!=57
+     unit 10#10: x 15!=26, y 24!=25, facing 2!=0
+     unit 10#11: x 15!=24, y 24!=31, facing 2!=0
+     unit 10#12: x 15!=29, y 24!=17, facing 2!=1
+-- ev16 begin pc1318 face21 "．．．（什麼東西嘛！？" (orig t=60.5s, port t=75.7s)
+     cam [64, 48]!=[96, 48]
+     unit 1: x 15!=31, y 24!=31, facing 2!=0
+     unit 2: x 15!=32, y 24!=34, facing 2!=0
+     unit 3: x 15!=37, y 24!=32, facing 2!=0
+     unit 4: x 15!=34, y 24!=33, facing 2!=0
+     unit 5: x 15!=33, y 24!=31, facing 2!=0
+     unit 6: x 15!=35, y 24!=35, facing 2!=0
+     unit 7: x 15!=36, y 24!=34, facing 2!=0
+     unit 8: x 15!=39, y 24!=34, facing 2!=0
+     unit 9: facing 2!=0
+     unit 10: x 15!=22, y 24!=27, facing 2!=1, hp 108!=112, maxhp 108!=112, mp 19!=17
+     unit 10#2: x 15!=20, facing 2!=1, hp 102!=110, maxhp 102!=110
+     unit 10#3: x 15!=18, y 24!=23, facing 2!=1, hp 107!=106, maxhp 107!=106, mp 19!=18
+     unit 10#4: x 15!=33, y 24!=16, facing 2!=0, hp 139!=137, maxhp 139!=137
+     unit 10#5: x 15!=39, y 24!=22, facing 2!=0, hp 87!=93, maxhp 87!=93, mp 40!=37
+     unit 10#6: x 15!=31, y 24!=22, facing 2!=0, hp 87!=85, maxhp 87!=85, mp 34!=35
+     unit 10#7: x 15!=18, y 24!=20, facing 2!=0, hp 80!=77, maxhp 80!=77, mp 53!=51
+     unit 10#8: x 15!=34, y 24!=20, facing 2!=0, hp 93!=95, maxhp 93!=95, mp 46!=41
+     unit 10#9: x 15!=29, y 24!=18, facing 2!=0, mp 52!=57
+     unit 10#10: x 15!=26, y 24!=25, facing 2!=0
+     unit 10#11: x 15!=24, y 24!=31, facing 2!=0
+     unit 10#12: x 15!=29, y 24!=17, facing 2!=1
+-- ev16 begin pc1378 face9 "不要害怕，請接受我的愛．．．」�v" (orig t=61.6s, port t=78.2s)
+     cam [64, 48]!=[96, 48]
+     unit 1: x 15!=31, y 24!=31, facing 2!=0
+     unit 2: x 15!=32, y 24!=34, facing 2!=0
+     unit 3: x 15!=37, y 24!=32, facing 2!=0
+     unit 4: x 15!=34, y 24!=33, facing 2!=0
+     unit 5: x 15!=33, y 24!=31, facing 2!=0
+     unit 6: x 15!=35, y 24!=35, facing 2!=0
+     unit 7: x 15!=36, y 24!=34, facing 2!=0
+     unit 8: x 15!=39, y 24!=34, facing 2!=0
+     unit 9: facing 2!=0
+     unit 10: x 15!=22, y 24!=27, facing 2!=1, hp 108!=112, maxhp 108!=112, mp 19!=17
+     unit 10#2: x 15!=20, facing 2!=1, hp 102!=110, maxhp 102!=110
+     unit 10#3: x 15!=18, y 24!=23, facing 2!=1, hp 107!=106, maxhp 107!=106, mp 19!=18
+     unit 10#4: x 15!=33, y 24!=16, facing 2!=0, hp 139!=137, maxhp 139!=137
+     unit 10#5: x 15!=39, y 24!=22, facing 2!=0, hp 87!=93, maxhp 87!=93, mp 40!=37
+     unit 10#6: x 15!=31, y 24!=22, facing 2!=0, hp 87!=85, maxhp 87!=85, mp 34!=35
+     unit 10#7: x 15!=18, y 24!=20, facing 2!=0, hp 80!=77, maxhp 80!=77, mp 53!=51
+     unit 10#8: x 15!=34, y 24!=20, facing 2!=0, hp 93!=95, maxhp 93!=95, mp 46!=41
+     unit 10#9: x 15!=29, y 24!=18, facing 2!=0, mp 52!=57
+     unit 10#10: x 15!=26, y 24!=25, facing 2!=0
+     unit 10#11: x 15!=24, y 24!=31, facing 2!=0
+     unit 10#12: x 15!=29, y 24!=17, facing 2!=1
+-- ONLY IN ORIGINAL: ev16 "喂！可不可以請您放棄，
+正經一點買東西呢？」�v" #1
+-- ONLY IN PORT: ev16 "[S32]哇啊！！[S16]」 喂！可不可以請您放棄， 正經" #1
+-- ev16 begin pc1884 face9 "今天算是我輸了。但是，" (orig t=89.0s, port t=91.6s)
+     cam [64, 48]!=[96, 48]
+     unit 1: x 15!=31, y 24!=31, facing 2!=0
+     unit 2: x 15!=32, y 24!=34, facing 2!=0
+     unit 3: x 15!=37, y 24!=32, facing 2!=0
+     unit 4: x 15!=34, y 24!=33, facing 2!=0
+     unit 5: x 15!=33, y 24!=31, facing 2!=0
+     unit 6: x 15!=35, y 24!=35, facing 2!=0
+     unit 7: x 15!=36, y 24!=34, facing 2!=0
+     unit 8: x 15!=39, y 24!=34, facing 2!=0
+     unit 10: x 15!=22, y 24!=27, facing 2!=1, hp 108!=112, maxhp 108!=112, mp 19!=17
+     unit 10#2: x 15!=20, facing 2!=1, hp 102!=110, maxhp 102!=110
+     unit 10#3: x 15!=18, y 24!=23, facing 2!=1, hp 107!=106, maxhp 107!=106, mp 19!=18
+     unit 10#4: x 15!=33, y 24!=16, facing 2!=0, hp 139!=137, maxhp 139!=137
+     unit 10#5: x 15!=39, y 24!=22, facing 2!=0, hp 87!=93, maxhp 87!=93, mp 40!=37
+     unit 10#6: x 15!=31, y 24!=22, facing 2!=0, hp 87!=85, maxhp 87!=85, mp 34!=35
+     unit 10#7: x 15!=18, y 24!=20, facing 2!=0, hp 80!=77, maxhp 80!=77, mp 53!=51
+     unit 10#8: x 15!=34, y 24!=20, facing 2!=0, hp 93!=95, maxhp 93!=95, mp 46!=41
+     unit 10#9: x 15!=29, y 24!=18, facing 2!=0, mp 52!=57
+     unit 10#10: x 15!=26, y 24!=25, facing 2!=0
+     unit 10#11: x 15!=24, y 24!=31, facing 2!=0
+     unit 10#12: x 15!=29, y 24!=17, facing 2!=1
+-- ev16 begin pc1973 face21 "謝．．．謝謝您的光臨．．．" (orig t=89.8s, port t=94.1s)
+     cam [64, 48]!=[96, 48]
+     unit 1: x 15!=31, y 24!=31, facing 2!=0
+     unit 2: x 15!=32, y 24!=34, facing 2!=0
+     unit 3: x 15!=37, y 24!=32, facing 2!=0
+     unit 4: x 15!=34, y 24!=33, facing 2!=0
+     unit 5: x 15!=33, y 24!=31, facing 2!=0
+     unit 6: x 15!=35, y 24!=35, facing 2!=0
+     unit 7: x 15!=36, y 24!=34, facing 2!=0
+     unit 8: x 15!=39, y 24!=34, facing 2!=0
+     unit 10: x 15!=22, y 24!=27, facing 2!=1, hp 108!=112, maxhp 108!=112, mp 19!=17
+     unit 10#2: x 15!=20, facing 2!=1, hp 102!=110, maxhp 102!=110
+     unit 10#3: x 15!=18, y 24!=23, facing 2!=1, hp 107!=106, maxhp 107!=106, mp 19!=18
+     unit 10#4: x 15!=33, y 24!=16, facing 2!=0, hp 139!=137, maxhp 139!=137
+     unit 10#5: x 15!=39, y 24!=22, facing 2!=0, hp 87!=93, maxhp 87!=93, mp 40!=37
+     unit 10#6: x 15!=31, y 24!=22, facing 2!=0, hp 87!=85, maxhp 87!=85, mp 34!=35
+     unit 10#7: x 15!=18, y 24!=20, facing 2!=0, hp 80!=77, maxhp 80!=77, mp 53!=51
+     unit 10#8: x 15!=34, y 24!=20, facing 2!=0, hp 93!=95, maxhp 93!=95, mp 46!=41
+     unit 10#9: x 15!=29, y 24!=18, facing 2!=0, mp 52!=57
+     unit 10#10: x 15!=26, y 24!=25, facing 2!=0
+     unit 10#11: x 15!=24, y 24!=31, facing 2!=0
+     unit 10#12: x 15!=29, y 24!=17, facing 2!=1
+-- ev16 begin pc2130 face8 "那我到朋友那裡去，借調一艘船看看，" (orig t=98.0s, port t=102.9s) : identical
+-- ev16 begin pc2198 face3 "[S32]爺爺！[S16]" (orig t=98.9s, port t=105.4s) : identical
+-- ev16 begin pc2254 face4 "卡．．．卡羚！小心腳底！」�v" (orig t=100.0s, port t=107.9s) : identical
+-- ev16 begin pc2316 face1 "哇啊！好棒哦！我是第一次看到海」�v" (orig t=101.0s, port t=110.4s) : identical
+-- ev16 begin pc2379 face2 "哦！" (orig t=102.1s, port t=112.9s) : identical
+-- ONLY IN ORIGINAL: ev16 "[S32]好棒哦－－－－！！[S16]」" #1
+-- ONLY IN PORT: ev16 "[S32]好棒哦－－－－！！[S16]」 [S32]好棒哦－" #1
+-- ev16 begin pc2603 face8 "喂喂！站在那邊的小鬼們．．．" (orig t=106.0s, port t=119.6s) : identical
+-- ev16 begin pc2807 face8 "總算讓我弄到一艘船了。" (orig t=117.8s, port t=132.6s) : identical
+-- ev16 begin pc2904 face2 "真奇怪，同在一個島上卻不能用走的過去。" (orig t=118.7s, port t=135.2s) : identical
+-- ev16 begin pc3006 face8 "所以，" (orig t=119.7s, port t=137.7s) : identical
+-- ev16 begin pc3048 face5 "什麼傳聞？」�v" (orig t=120.8s, port t=140.2s) : identical
+-- ev16 begin pc3185 face8 "聽說這城市附近，" (orig t=121.8s, port t=141.0s) : identical
+-- ev16 begin pc3231 face1 "什麼是活屍體？」�v" (orig t=122.9s, port t=143.5s) : identical
+-- ev16 begin pc3336 face8 "簡單的說，就是利用屍體作為木偶來操縱啊！" (orig t=124.0s, port t=144.6s) : identical
+-- ev16 begin pc3384 face6 "難道，凱薩他！？」�v" (orig t=125.0s, port t=147.1s) : identical
+-- ev16 begin pc3543 face8 "嗯！不知道他會怎麼做，" (orig t=126.1s, port t=148.7s) : identical
+-- ev16 begin pc3597 face1 "那．．．梨安該怎麼辦？」�v" (orig t=127.2s, port t=151.2s) : identical
+-- ev16 begin pc3749 face8 "我想．．．先把她寄放在我朋友的地方，" (orig t=129.4s, port t=154.3s) : identical
+-- ev16 begin pc3812 face1 "那太好了。是吧！梨安」�v" (orig t=130.7s, port t=157.3s) : identical
+-- ev16 begin pc3859 face7 "嗯．．．」�v" (orig t=131.6s, port t=159.8s) : identical
+-- ev16 begin pc4257 face1 "梨安？．．．」�v" (orig t=145.0s, port t=172.7s) : identical
+-- ev16 begin pc4474 face1 "咦！梨安．．．那麼晚要去哪兒．．．？」�v" (orig t=159.4s, port t=187.2s) : identical
+-- ev16 begin pc4635 face1 "咦？．．．我還以為她會到這裡來」�v" (orig t=167.1s, port t=196.2s)
+     unit 7: hp 83!=84, maxhp 83!=84, mp 63!=62
+     unit 17: hp 98!=101, maxhp 98!=101, mp 73!=72
+-- ev16 begin pc4736 face1 "想想，梨安怎麼可能會到這種地方來呢？" (orig t=168.9s, port t=199.7s)
+     unit 7: hp 83!=84, maxhp 83!=84, mp 63!=62
+     unit 17: hp 98!=101, maxhp 98!=101, mp 73!=72
+-- ev16 begin pc4963 face1 "誰啊！？」�N�����I�H�v" (orig t=178.3s, port t=208.7s)
+     unit 7: hp 83!=84, maxhp 83!=84, mp 63!=62
+     unit 17: hp 98!=101, maxhp 98!=101, mp 73!=72
+-- ev16 begin pc5037 face17 "你好。我叫衛爾納」�v" (orig t=182.0s, port t=212.1s)
+     unit 7: hp 83!=84, maxhp 83!=84, mp 63!=62
+     unit 17: hp 98!=101, maxhp 98!=101, mp 73!=72
+-- ev16 begin pc5109 face1 "是小孩子嗎？．．．為什麼會在這種地方呢？」�v" (orig t=182.9s, port t=214.7s)
+     unit 7: hp 83!=84, maxhp 83!=84, mp 63!=62
+     unit 17: hp 98!=101, maxhp 98!=101, mp 73!=72
+-- ev16 begin pc5189 face5 "雷龍！小心！那傢伙是．．．」�v" (orig t=185.5s, port t=218.6s)
+     cam [832, 1180]!=[798, 1159]
+     unit 7: hp 83!=84, maxhp 83!=84, mp 63!=62
+     unit 17: hp 98!=101, maxhp 98!=101, mp 73!=72
+-- ev16 begin pc5263 face1 "大家怎麼了！？」�v" (orig t=187.3s, port t=221.8s)
+     unit 7: hp 83!=84, maxhp 83!=84, mp 63!=62
+     unit 17: hp 98!=101, maxhp 98!=101, mp 73!=72
+-- ev16 begin pc5479 face1 "啊．．．全身無法動彈？」�v" (orig t=195.1s, port t=226.3s)
+     unit 7: hp 83!=84, maxhp 83!=84, mp 63!=62
+     unit 17: hp 98!=101, maxhp 98!=101, mp 73!=72
+-- ev16 begin pc5577 face17 "讓我重新自我介紹吧！" (orig t=195.9s, port t=228.8s)
+     unit 7: hp 83!=84, maxhp 83!=84, mp 63!=62
+     unit 17: hp 98!=101, maxhp 98!=101, mp 73!=72
+-- ev16 begin pc5649 face1 "原來你就是凱薩的．．．四天王之一啊．．．」�v" (orig t=196.9s, port t=231.4s)
+     unit 7: hp 83!=84, maxhp 83!=84, mp 63!=62
+     unit 17: hp 98!=101, maxhp 98!=101, mp 73!=72
+-- ev16 begin pc5711 face4 "雷龍！我馬上就到！」�v" (orig t=198.0s, port t=233.9s)
+     unit 7: hp 83!=84, maxhp 83!=84, mp 63!=62
+     unit 17: hp 98!=101, maxhp 98!=101, mp 73!=72
+-- ev16 begin pc5966 face7 "衛爾！不要傷害那個人！」�v" (orig t=210.1s, port t=243.0s)
+     unit 7: hp 83!=84, maxhp 83!=84, mp 63!=62, sprite [12, 29]!=[9, 25]
+     unit 17: hp 98!=101, maxhp 98!=101, mp 73!=72
+-- ev16 begin pc6006 face17 "梨安！？」�v" (orig t=211.0s, port t=245.0s)
+     unit 7: hp 83!=84, maxhp 83!=84, mp 63!=62, sprite [12, 29]!=[9, 25]
+     unit 17: hp 98!=101, maxhp 98!=101, mp 73!=72
+-- ev16 begin pc6098 face17 "你這小子．．．對梨安做了什麼！？」�v" (orig t=212.5s, port t=247.1s)
+     unit 7: hp 83!=84, maxhp 83!=84, mp 63!=62, sprite [12, 29]!=[9, 25]
+     unit 17: hp 98!=101, maxhp 98!=101, mp 73!=72
+-- ev16 begin pc6172 face1 "這是怎麼回事．．．為什麼會認識梨安．．．？」�v" (orig t=213.4s, port t=249.6s)
+     unit 7: hp 83!=84, maxhp 83!=84, mp 63!=62, sprite [12, 29]!=[9, 25]
+     unit 17: hp 98!=101, maxhp 98!=101, mp 73!=72
+-- ev16 begin pc6229 face17 "你這小子．．．去死吧！」�v" (orig t=214.4s, port t=252.1s)
+     unit 7: hp 83!=84, maxhp 83!=84, mp 63!=62, sprite [12, 29]!=[9, 25]
+     unit 17: hp 98!=101, maxhp 98!=101, mp 73!=72
+-- ev16 begin pc6307 face7 "[S24]不行！！[16]」" (orig t=216.0s, port t=255.1s)
+     unit 7: hp 83!=84, maxhp 83!=84, mp 63!=62, sprite [12, 29]!=[9, 25]
+     unit 17: hp 98!=101, maxhp 98!=101, mp 73!=72
+-- ev16 begin pc6483 face1 "啊．．．可以動了！？」�v" (orig t=220.8s, port t=259.4s)
+     unit 7: hp 83!=84, maxhp 83!=84, mp 63!=62
+     unit 17: hp 98!=101, maxhp 98!=101, mp 73!=72
+-- ev16 begin pc6529 face7 "雷龍！快逃呀！」�v" (orig t=221.6s, port t=260.9s)
+     unit 7: hp 83!=84, maxhp 83!=84, mp 63!=62
+     unit 17: hp 98!=101, maxhp 98!=101, mp 73!=72
+-- ev16 begin pc6692 face17 "你們．．．你們大家都去死吧！！」�v" (orig t=228.3s, port t=267.1s)
+     unit 7: hp 83!=84, maxhp 83!=84, mp 63!=62
+     unit 17: hp 98!=101, maxhp 98!=101, mp 73!=72
+   65 scenes compared, 44 with differences
+== BATTLE: 5 in original, 4 in port
+-- player ev15 turn 22 (orig t=0.0s, port t=1.3s)
+     cam [352, 496]!=[448, 416]
+-- ONLY IN ORIGINAL: ('player', 15, 0)
+-- player ev16 turn 0 (orig t=238.8s, port t=270.7s)
+     unit 7: hp 83!=84, maxhp 83!=84
+     unit 10: hp 76!=80, maxhp 76!=80, mp 27!=28
+     unit 10#2: hp 77!=82, maxhp 77!=82, mp 27!=28
+     unit 10#3: hp 82!=83, maxhp 82!=83
+     unit 10#4: hp 85!=80, maxhp 85!=80, mp 18!=20
+     unit 10#5: hp 82!=84, maxhp 82!=84, mp 20!=21
+     unit 10#6: hp 82!=84, maxhp 82!=84, mp 22!=20
+     unit 10#7: hp 76!=91, maxhp 76!=91, mp 18!=20
+     unit 10#8: mp 8!=12
+     unit 10#9: hp 103!=107, maxhp 103!=107, mp 7!=9
+     unit 10#10: hp 104!=113, maxhp 104!=113, mp 8!=11
+     unit 10#11: hp 109!=112, maxhp 109!=112, mp 8!=9
+     unit 10#12: hp 94!=98, maxhp 94!=98, mp 11!=8
+     unit 10#13: hp 98!=95, maxhp 98!=95, mp 11!=10
+     unit 10#14: hp 95!=101, maxhp 95!=101, mp 5!=10
+     unit 17: hp 108!=109, maxhp 108!=109, mp 41!=39
+-- player ev16 turn 1 (orig t=275.6s, port t=294.8s)
+     unit 1: hp 61!=67
+     unit 7: hp 83!=84, maxhp 83!=84
+     unit 10: hp 76!=80, maxhp 76!=80, mp 33!=34
+     unit 10#2: hp 77!=82, maxhp 77!=82, mp 33!=34
+     unit 10#3: hp 82!=83, maxhp 82!=83
+     unit 10#4: hp 85!=80, maxhp 85!=80, mp 22!=25
+     unit 10#5: hp 82!=84, maxhp 82!=84, mp 25!=26
+     unit 10#6: hp 82!=84, maxhp 82!=84, mp 27!=25
+     unit 10#7: hp 76!=91, maxhp 76!=91, mp 22!=24
+     unit 10#8: mp 10!=15
+     unit 10#9: hp 103!=107, maxhp 103!=107, mp 9!=11
+     unit 10#10: hp 104!=113, maxhp 104!=113, mp 10!=14
+     unit 10#11: hp 109!=112, maxhp 109!=112, mp 10!=11
+     unit 10#12: hp 94!=98, maxhp 94!=98, mp 14!=10
+     unit 10#13: hp 98!=95, maxhp 98!=95, mp 14!=12
+     unit 10#14: hp 95!=101, maxhp 95!=101, mp 7!=13
+     unit 17: hp 108!=109, maxhp 108!=109, mp 50!=47
+-- enemy-end ev16 turn 1 (orig t=271.2s, port t=294.7s)
+     phase 'enemy'!='act'
+     cam [96, 800]!=[160, 800]
+     unit 1: hp 61!=67
+     unit 7: hp 83!=84, maxhp 83!=84
+     unit 10: hp 76!=80, maxhp 76!=80, mp 27!=28
+     unit 10#2: hp 77!=82, maxhp 77!=82, mp 27!=28
+     unit 10#3: hp 82!=83, maxhp 82!=83
+     unit 10#4: hp 85!=80, maxhp 85!=80, mp 18!=20
+     unit 10#5: hp 82!=84, maxhp 82!=84, mp 20!=21
+     unit 10#6: hp 82!=84, maxhp 82!=84, mp 22!=20
+     unit 10#7: hp 76!=91, maxhp 76!=91, mp 18!=20
+     unit 10#8: mp 8!=12
+     unit 10#9: hp 103!=107, maxhp 103!=107, mp 7!=9
+     unit 10#10: hp 104!=113, maxhp 104!=113, mp 8!=11
+     unit 10#11: hp 109!=112, maxhp 109!=112, mp 8!=9
+     unit 10#12: hp 94!=98, maxhp 94!=98, mp 11!=8
+     unit 10#13: hp 98!=95, maxhp 98!=95, mp 11!=10
+     unit 10#14: hp 95!=101, maxhp 95!=101, mp 5!=10
+     unit 10#15: px (320,1504)!=(328,1502)
+     unit 17: hp 108!=109, maxhp 108!=109, mp 41!=39
+   4 scenes compared, 4 with differences
+== ENEMY PHASE ACTIONS (order of acting units, moves, hp changes)
+-- ev16 turn 1: DIFFERENT (orig 15 actions, port 16)
+     -move 10#12 33,43 -> 38,43
+     +move 10#12 33,43 -> 37,43
+     +move 10#12 37,43 -> 38,43
+     -hp 1 90 -> 61
+     +hp 1 90 -> 67
+== summary by category: u.facing=312, u.x=309, u.y=294, u.hp=216, u.maxhp=214, u.mp=205, cam=18, u.anim=8, u.flip=8, u.sprite=6, page-missing-in-port=4, page-extra-in-port=3, phase=1, u.px=1, enemy-actions=1

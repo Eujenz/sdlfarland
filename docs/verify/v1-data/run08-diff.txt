@@ -1,0 +1,426 @@
+== STORY PAGES: 40 in original, 40 in port
+-- ev7 complete pc1229 face6 "謝謝妳在危險之際救了我」" (orig t=12.5s, port t=5.6s)
+     unit 8: hp 41!=43, maxhp 41!=43, mp 35!=32
+-- ev7 complete pc1328 face8 "對我們精靈來說，黑精靈" (orig t=13.4s, port t=8.1s)
+     unit 8: hp 41!=43, maxhp 41!=43, mp 35!=32
+-- ev7 complete pc1373 face1 "小．．．小姐！？」" (orig t=14.5s, port t=10.6s)
+     unit 8: hp 41!=43, maxhp 41!=43, mp 35!=32
+-- ev7 complete pc1428 face6 "請問．．．妳知道我是誰嗎？」" (orig t=15.6s, port t=12.0s)
+     unit 8: hp 41!=43, maxhp 41!=43, mp 35!=32
+-- ev7 complete pc1518 face8 "我知道有關妳小時候的一些事。" (orig t=16.6s, port t=14.4s)
+     unit 8: hp 41!=43, maxhp 41!=43, mp 35!=32
+-- ev7 complete pc1588 face6 "原來是這樣啊．．．可是，" (orig t=17.7s, port t=16.9s)
+     unit 8: hp 41!=43, maxhp 41!=43, mp 35!=32
+-- ev7 complete pc1651 face8 "我已知道了．．．我想妳一定很難過吧」" (orig t=18.7s, port t=19.5s)
+     unit 8: hp 41!=43, maxhp 41!=43, mp 35!=32
+-- ev7 complete pc1676 face6 "．．．．．．」" (orig t=19.8s, port t=22.0s)
+     unit 8: hp 41!=43, maxhp 41!=43, mp 35!=32
+-- ev7 complete pc1748 face8 "凱薩好像已經宣稱要對" (orig t=20.8s, port t=22.8s)
+     unit 8: hp 41!=43, maxhp 41!=43, mp 35!=32
+-- ev7 complete pc1801 face6 "．．．這些都是因我而起的」" (orig t=21.8s, port t=25.3s)
+     unit 8: hp 41!=43, maxhp 41!=43, mp 35!=32
+-- ev7 complete pc1854 face1 "可是那只是個誤會啊．．．」" (orig t=22.9s, port t=26.4s)
+     unit 8: hp 41!=43, maxhp 41!=43, mp 35!=32
+-- ev7 complete pc1918 face2 "是啊。這件事，在此的人" (orig t=24.0s, port t=28.0s)
+     unit 8: hp 41!=43, maxhp 41!=43, mp 35!=32
+-- ev7 complete pc1957 face6 "可是．．．」" (orig t=25.0s, port t=30.5s)
+     unit 8: hp 41!=43, maxhp 41!=43, mp 35!=32
+-- ev7 complete pc2074 face8 "發牡公主。過去的事再去想" (orig t=26.1s, port t=31.3s)
+     unit 8: hp 41!=43, maxhp 41!=43, mp 35!=32
+-- ev7 complete pc2134 face6 "．．．我們去優葛吧」" (orig t=28.1s, port t=34.8s)
+     unit 8: hp 41!=43, maxhp 41!=43, mp 35!=32
+-- ev7 complete pc2169 face8 "優葛？」" (orig t=28.9s, port t=35.6s)
+     unit 8: hp 41!=43, maxhp 41!=43, mp 35!=32
+-- ev7 complete pc2253 face6 "是啊。我們應該趕緊將這危機" (orig t=30.1s, port t=36.4s)
+     unit 8: hp 41!=43, maxhp 41!=43, mp 35!=32
+-- ev7 complete pc2352 face8 "知道了。可是，要越過這險峻的" (orig t=32.1s, port t=40.0s)
+     unit 8: hp 41!=43, maxhp 41!=43, mp 35!=32
+-- ev7 complete pc2397 face6 "我早已做好準備了」" (orig t=32.9s, port t=42.5s)
+     unit 8: hp 41!=43, maxhp 41!=43, mp 35!=32
+-- ev7 complete pc2475 face8 "我就知道妳會這麼說．．．好吧，" (orig t=34.0s, port t=43.4s)
+     unit 8: hp 41!=43, maxhp 41!=43, mp 35!=32
+-- ev7 complete pc2514 face6 "可以嗎！？」" (orig t=35.2s, port t=45.9s)
+     unit 8: hp 41!=43, maxhp 41!=43, mp 35!=32
+-- ev7 complete pc2569 face8 "是好友的女兒。當然要幫忙囉」" (orig t=36.1s, port t=46.9s)
+     unit 8: hp 41!=43, maxhp 41!=43, mp 35!=32
+-- ev7 complete pc2612 face6 "謝．．．謝謝您」" (orig t=37.1s, port t=49.4s)
+     unit 8: hp 41!=43, maxhp 41!=43, mp 35!=32
+-- ev7 complete pc2715 face8 "既然決定了，那就快走吧！剛才" (orig t=38.2s, port t=50.4s)
+     unit 8: hp 41!=43, maxhp 41!=43, mp 35!=32
+-- ev8 begin pc162 face9 "我已經等候你們多時了。」" (orig t=45.1s, port t=58.0s)
+     unit 9: hp 58!=60, maxhp 58!=60, mp 43!=46
+     unit 10: hp 91!=86, maxhp 91!=86, mp 9!=13
+     unit 10#2: hp 83!=92, maxhp 83!=92, mp 16!=14
+     unit 10#3: hp 85!=86, maxhp 85!=86, mp 11!=9
+     unit 10#4: hp 86!=84, maxhp 86!=84, mp 8!=14
+     unit 10#5: hp 57!=58, maxhp 57!=58
+     unit 10#6: hp 58!=65, maxhp 58!=65, mp 22!=17
+     unit 10#7: hp 60!=59, maxhp 60!=59
+     unit 10#8: hp 66!=61, maxhp 66!=61, mp 17!=18
+     unit 10#9: hp 65!=67, maxhp 65!=67
+     unit 10#10: hp 65!=68, maxhp 65!=68, mp 19!=16
+     unit 10#11: hp 53!=59, maxhp 53!=59, mp 34!=33
+     unit 10#12: hp 60!=52, maxhp 60!=52, mp 37!=30
+     unit 10#13: hp 62!=63, maxhp 62!=63, mp 38!=40
+     unit 10#14: mp 22!=25
+     unit 10#15: hp 36!=39, maxhp 36!=39, mp 23!=26
+     unit 10#16: hp 38!=40, maxhp 38!=40, mp 21!=23
+     unit 10#17: hp 42!=47, maxhp 42!=47, mp 23!=27
+-- ev8 begin pc230 face1 "咦？氣氛好像和平常不一樣耶」" (orig t=46.9s, port t=61.1s)
+     unit 9: hp 58!=60, maxhp 58!=60, mp 43!=46
+     unit 10: hp 91!=86, maxhp 91!=86, mp 9!=13
+     unit 10#2: hp 83!=92, maxhp 83!=92, mp 16!=14
+     unit 10#3: hp 85!=86, maxhp 85!=86, mp 11!=9
+     unit 10#4: hp 86!=84, maxhp 86!=84, mp 8!=14
+     unit 10#5: hp 57!=58, maxhp 57!=58
+     unit 10#6: hp 58!=65, maxhp 58!=65, mp 22!=17
+     unit 10#7: hp 60!=59, maxhp 60!=59
+     unit 10#8: hp 66!=61, maxhp 66!=61, mp 17!=18
+     unit 10#9: hp 65!=67, maxhp 65!=67
+     unit 10#10: hp 65!=68, maxhp 65!=68, mp 19!=16
+     unit 10#11: hp 53!=59, maxhp 53!=59, mp 34!=33
+     unit 10#12: hp 60!=52, maxhp 60!=52, mp 37!=30
+     unit 10#13: hp 62!=63, maxhp 62!=63, mp 38!=40
+     unit 10#14: mp 22!=25
+     unit 10#15: hp 36!=39, maxhp 36!=39, mp 23!=26
+     unit 10#16: hp 38!=40, maxhp 38!=40, mp 21!=23
+     unit 10#17: hp 42!=47, maxhp 42!=47, mp 23!=27
+-- ev8 begin pc283 face2 "你是不是吃壞了什麼東西？」" (orig t=47.8s, port t=63.6s)
+     unit 9: hp 58!=60, maxhp 58!=60, mp 43!=46
+     unit 10: hp 91!=86, maxhp 91!=86, mp 9!=13
+     unit 10#2: hp 83!=92, maxhp 83!=92, mp 16!=14
+     unit 10#3: hp 85!=86, maxhp 85!=86, mp 11!=9
+     unit 10#4: hp 86!=84, maxhp 86!=84, mp 8!=14
+     unit 10#5: hp 57!=58, maxhp 57!=58
+     unit 10#6: hp 58!=65, maxhp 58!=65, mp 22!=17
+     unit 10#7: hp 60!=59, maxhp 60!=59
+     unit 10#8: hp 66!=61, maxhp 66!=61, mp 17!=18
+     unit 10#9: hp 65!=67, maxhp 65!=67
+     unit 10#10: hp 65!=68, maxhp 65!=68, mp 19!=16
+     unit 10#11: hp 53!=59, maxhp 53!=59, mp 34!=33
+     unit 10#12: hp 60!=52, maxhp 60!=52, mp 37!=30
+     unit 10#13: hp 62!=63, maxhp 62!=63, mp 38!=40
+     unit 10#14: mp 22!=25
+     unit 10#15: hp 36!=39, maxhp 36!=39, mp 23!=26
+     unit 10#16: hp 38!=40, maxhp 38!=40, mp 21!=23
+     unit 10#17: hp 42!=47, maxhp 42!=47, mp 23!=27
+-- ev8 begin pc338 face9 "我一直在想」" (orig t=49.9s, port t=66.9s)
+     unit 9: hp 58!=60, maxhp 58!=60, mp 43!=46
+     unit 10: hp 91!=86, maxhp 91!=86, mp 9!=13
+     unit 10#2: hp 83!=92, maxhp 83!=92, mp 16!=14
+     unit 10#3: hp 85!=86, maxhp 85!=86, mp 11!=9
+     unit 10#4: hp 86!=84, maxhp 86!=84, mp 8!=14
+     unit 10#5: hp 57!=58, maxhp 57!=58
+     unit 10#6: hp 58!=65, maxhp 58!=65, mp 22!=17
+     unit 10#7: hp 60!=59, maxhp 60!=59
+     unit 10#8: hp 66!=61, maxhp 66!=61, mp 17!=18
+     unit 10#9: hp 65!=67, maxhp 65!=67
+     unit 10#10: hp 65!=68, maxhp 65!=68, mp 19!=16
+     unit 10#11: hp 53!=59, maxhp 53!=59, mp 34!=33
+     unit 10#12: hp 60!=52, maxhp 60!=52, mp 37!=30
+     unit 10#13: hp 62!=63, maxhp 62!=63, mp 38!=40
+     unit 10#14: mp 22!=25
+     unit 10#15: hp 36!=39, maxhp 36!=39, mp 23!=26
+     unit 10#16: hp 38!=40, maxhp 38!=40, mp 21!=23
+     unit 10#17: hp 42!=47, maxhp 42!=47, mp 23!=27
+     unit 10#18: px (1216,192)!=(1224,190)
+     unit 10#20: px (96,768)!=(104,766)
+-- ev8 begin pc375 face5 "想什麼？」" (orig t=50.8s, port t=68.4s)
+     unit 9: hp 58!=60, maxhp 58!=60, mp 43!=46
+     unit 10: hp 91!=86, maxhp 91!=86, mp 9!=13
+     unit 10#2: hp 83!=92, maxhp 83!=92, mp 16!=14
+     unit 10#3: hp 85!=86, maxhp 85!=86, mp 11!=9
+     unit 10#4: hp 86!=84, maxhp 86!=84, mp 8!=14
+     unit 10#5: hp 57!=58, maxhp 57!=58
+     unit 10#6: hp 58!=65, maxhp 58!=65, mp 22!=17
+     unit 10#7: hp 60!=59, maxhp 60!=59
+     unit 10#8: hp 66!=61, maxhp 66!=61, mp 17!=18
+     unit 10#9: hp 65!=67, maxhp 65!=67
+     unit 10#10: hp 65!=68, maxhp 65!=68, mp 19!=16
+     unit 10#11: hp 53!=59, maxhp 53!=59, mp 34!=33
+     unit 10#12: hp 60!=52, maxhp 60!=52, mp 37!=30
+     unit 10#13: hp 62!=63, maxhp 62!=63, mp 38!=40
+     unit 10#14: mp 22!=25
+     unit 10#15: hp 36!=39, maxhp 36!=39, mp 23!=26
+     unit 10#16: hp 38!=40, maxhp 38!=40, mp 21!=23
+     unit 10#17: hp 42!=47, maxhp 42!=47, mp 23!=27
+-- ev8 begin pc459 face9 "回想起我到今天的人生，都是由" (orig t=51.8s, port t=69.2s)
+     unit 9: hp 58!=60, maxhp 58!=60, mp 43!=46
+     unit 10: hp 91!=86, maxhp 91!=86, mp 9!=13
+     unit 10#2: hp 83!=92, maxhp 83!=92, mp 16!=14
+     unit 10#3: hp 85!=86, maxhp 85!=86, mp 11!=9
+     unit 10#4: hp 86!=84, maxhp 86!=84, mp 8!=14
+     unit 10#5: hp 57!=58, maxhp 57!=58
+     unit 10#6: hp 58!=65, maxhp 58!=65, mp 22!=17
+     unit 10#7: hp 60!=59, maxhp 60!=59
+     unit 10#8: hp 66!=61, maxhp 66!=61, mp 17!=18
+     unit 10#9: hp 65!=67, maxhp 65!=67
+     unit 10#10: hp 65!=68, maxhp 65!=68, mp 19!=16
+     unit 10#11: hp 53!=59, maxhp 53!=59, mp 34!=33
+     unit 10#12: hp 60!=52, maxhp 60!=52, mp 37!=30
+     unit 10#13: hp 62!=63, maxhp 62!=63, mp 38!=40
+     unit 10#14: mp 22!=25
+     unit 10#15: hp 36!=39, maxhp 36!=39, mp 23!=26
+     unit 10#16: hp 38!=40, maxhp 38!=40, mp 21!=23
+     unit 10#17: hp 42!=47, maxhp 42!=47, mp 23!=27
+-- ev8 begin pc496 face4 "是這樣啊」" (orig t=52.9s, port t=71.7s)
+     unit 9: hp 58!=60, maxhp 58!=60, mp 43!=46
+     unit 10: hp 91!=86, maxhp 91!=86, mp 9!=13
+     unit 10#2: hp 83!=92, maxhp 83!=92, mp 16!=14
+     unit 10#3: hp 85!=86, maxhp 85!=86, mp 11!=9
+     unit 10#4: hp 86!=84, maxhp 86!=84, mp 8!=14
+     unit 10#5: hp 57!=58, maxhp 57!=58
+     unit 10#6: hp 58!=65, maxhp 58!=65, mp 22!=17
+     unit 10#7: hp 60!=59, maxhp 60!=59
+     unit 10#8: hp 66!=61, maxhp 66!=61, mp 17!=18
+     unit 10#9: hp 65!=67, maxhp 65!=67
+     unit 10#10: hp 65!=68, maxhp 65!=68, mp 19!=16
+     unit 10#11: hp 53!=59, maxhp 53!=59, mp 34!=33
+     unit 10#12: hp 60!=52, maxhp 60!=52, mp 37!=30
+     unit 10#13: hp 62!=63, maxhp 62!=63, mp 38!=40
+     unit 10#14: mp 22!=25
+     unit 10#15: hp 36!=39, maxhp 36!=39, mp 23!=26
+     unit 10#16: hp 38!=40, maxhp 38!=40, mp 21!=23
+     unit 10#17: hp 42!=47, maxhp 42!=47, mp 23!=27
+-- ev8 begin pc570 face9 "可是！你們卻在這光榮的歷史上" (orig t=53.9s, port t=72.5s)
+     unit 9: hp 58!=60, maxhp 58!=60, mp 43!=46
+     unit 10: hp 91!=86, maxhp 91!=86, mp 9!=13
+     unit 10#2: hp 83!=92, maxhp 83!=92, mp 16!=14
+     unit 10#3: hp 85!=86, maxhp 85!=86, mp 11!=9
+     unit 10#4: hp 86!=84, maxhp 86!=84, mp 8!=14
+     unit 10#5: hp 57!=58, maxhp 57!=58
+     unit 10#6: hp 58!=65, maxhp 58!=65, mp 22!=17
+     unit 10#7: hp 60!=59, maxhp 60!=59
+     unit 10#8: hp 66!=61, maxhp 66!=61, mp 17!=18
+     unit 10#9: hp 65!=67, maxhp 65!=67
+     unit 10#10: hp 65!=68, maxhp 65!=68, mp 19!=16
+     unit 10#11: hp 53!=59, maxhp 53!=59, mp 34!=33
+     unit 10#12: hp 60!=52, maxhp 60!=52, mp 37!=30
+     unit 10#13: hp 62!=63, maxhp 62!=63, mp 38!=40
+     unit 10#14: mp 22!=25
+     unit 10#15: hp 36!=39, maxhp 36!=39, mp 23!=26
+     unit 10#16: hp 38!=40, maxhp 38!=40, mp 21!=23
+     unit 10#17: hp 42!=47, maxhp 42!=47, mp 23!=27
+-- ev8 begin pc609 face1 "兩個才對啊」" (orig t=55.0s, port t=75.0s)
+     unit 1: sprite [0, 0]!=[14, 24]
+     unit 9: hp 58!=60, maxhp 58!=60, mp 43!=46
+     unit 10: hp 91!=86, maxhp 91!=86, mp 9!=13
+     unit 10#2: hp 83!=92, maxhp 83!=92, mp 16!=14
+     unit 10#3: hp 85!=86, maxhp 85!=86, mp 11!=9
+     unit 10#4: hp 86!=84, maxhp 86!=84, mp 8!=14
+     unit 10#5: hp 57!=58, maxhp 57!=58
+     unit 10#6: hp 58!=65, maxhp 58!=65, mp 22!=17
+     unit 10#7: hp 60!=59, maxhp 60!=59
+     unit 10#8: hp 66!=61, maxhp 66!=61, mp 17!=18
+     unit 10#9: hp 65!=67, maxhp 65!=67
+     unit 10#10: hp 65!=68, maxhp 65!=68, mp 19!=16
+     unit 10#11: hp 53!=59, maxhp 53!=59, mp 34!=33
+     unit 10#12: hp 60!=52, maxhp 60!=52, mp 37!=30
+     unit 10#13: hp 62!=63, maxhp 62!=63, mp 38!=40
+     unit 10#14: mp 22!=25
+     unit 10#15: hp 36!=39, maxhp 36!=39, mp 23!=26
+     unit 10#16: hp 38!=40, maxhp 38!=40, mp 21!=23
+     unit 10#17: hp 42!=47, maxhp 42!=47, mp 23!=27
+-- ev8 begin pc689 face9 "除了將你們打倒之外，我已經" (orig t=56.0s, port t=75.8s)
+     unit 9: hp 58!=60, maxhp 58!=60, mp 43!=46
+     unit 10: hp 91!=86, maxhp 91!=86, mp 9!=13
+     unit 10#2: hp 83!=92, maxhp 83!=92, mp 16!=14
+     unit 10#3: hp 85!=86, maxhp 85!=86, mp 11!=9
+     unit 10#4: hp 86!=84, maxhp 86!=84, mp 8!=14
+     unit 10#5: hp 57!=58, maxhp 57!=58
+     unit 10#6: hp 58!=65, maxhp 58!=65, mp 22!=17
+     unit 10#7: hp 60!=59, maxhp 60!=59
+     unit 10#8: hp 66!=61, maxhp 66!=61, mp 17!=18
+     unit 10#9: hp 65!=67, maxhp 65!=67
+     unit 10#10: hp 65!=68, maxhp 65!=68, mp 19!=16
+     unit 10#11: hp 53!=59, maxhp 53!=59, mp 34!=33
+     unit 10#12: hp 60!=52, maxhp 60!=52, mp 37!=30
+     unit 10#13: hp 62!=63, maxhp 62!=63, mp 38!=40
+     unit 10#14: mp 22!=25
+     unit 10#15: hp 36!=39, maxhp 36!=39, mp 23!=26
+     unit 10#16: hp 38!=40, maxhp 38!=40, mp 21!=23
+     unit 10#17: hp 42!=47, maxhp 42!=47, mp 23!=27
+-- ev8 begin pc740 face6 "可是，你還是會逃跑啊？」" (orig t=57.1s, port t=78.3s)
+     unit 9: hp 58!=60, maxhp 58!=60, mp 43!=46
+     unit 10: hp 91!=86, maxhp 91!=86, mp 9!=13
+     unit 10#2: hp 83!=92, maxhp 83!=92, mp 16!=14
+     unit 10#3: hp 85!=86, maxhp 85!=86, mp 11!=9
+     unit 10#4: hp 86!=84, maxhp 86!=84, mp 8!=14
+     unit 10#5: hp 57!=58, maxhp 57!=58
+     unit 10#6: hp 58!=65, maxhp 58!=65, mp 22!=17
+     unit 10#7: hp 60!=59, maxhp 60!=59
+     unit 10#8: hp 66!=61, maxhp 66!=61, mp 17!=18
+     unit 10#9: hp 65!=67, maxhp 65!=67
+     unit 10#10: hp 65!=68, maxhp 65!=68, mp 19!=16
+     unit 10#11: hp 53!=59, maxhp 53!=59, mp 34!=33
+     unit 10#12: hp 60!=52, maxhp 60!=52, mp 37!=30
+     unit 10#13: hp 62!=63, maxhp 62!=63, mp 38!=40
+     unit 10#14: mp 22!=25
+     unit 10#15: hp 36!=39, maxhp 36!=39, mp 23!=26
+     unit 10#16: hp 38!=40, maxhp 38!=40, mp 21!=23
+     unit 10#17: hp 42!=47, maxhp 42!=47, mp 23!=27
+-- ev8 begin pc845 face9 "佩服你們能把我追到這個地步，" (orig t=58.1s, port t=79.5s)
+     unit 9: hp 58!=60, maxhp 58!=60, mp 43!=46
+     unit 10: hp 91!=86, maxhp 91!=86, mp 9!=13
+     unit 10#2: hp 83!=92, maxhp 83!=92, mp 16!=14
+     unit 10#3: hp 85!=86, maxhp 85!=86, mp 11!=9
+     unit 10#4: hp 86!=84, maxhp 86!=84, mp 8!=14
+     unit 10#5: hp 57!=58, maxhp 57!=58
+     unit 10#6: hp 58!=65, maxhp 58!=65, mp 22!=17
+     unit 10#7: hp 60!=59, maxhp 60!=59
+     unit 10#8: hp 66!=61, maxhp 66!=61, mp 17!=18
+     unit 10#9: hp 65!=67, maxhp 65!=67
+     unit 10#10: hp 65!=68, maxhp 65!=68, mp 19!=16
+     unit 10#11: hp 53!=59, maxhp 53!=59, mp 34!=33
+     unit 10#12: hp 60!=52, maxhp 60!=52, mp 37!=30
+     unit 10#13: hp 62!=63, maxhp 62!=63, mp 38!=40
+     unit 10#14: mp 22!=25
+     unit 10#15: hp 36!=39, maxhp 36!=39, mp 23!=26
+     unit 10#16: hp 38!=40, maxhp 38!=40, mp 21!=23
+     unit 10#17: hp 42!=47, maxhp 42!=47, mp 23!=27
+-- ev8 begin pc916 face1 "這次看起來好像很認真的樣子」" (orig t=60.2s, port t=83.1s)
+     unit 9: hp 58!=60, maxhp 58!=60, mp 43!=46
+     unit 10: hp 91!=86, maxhp 91!=86, mp 9!=13
+     unit 10#2: hp 83!=92, maxhp 83!=92, mp 16!=14
+     unit 10#3: hp 85!=86, maxhp 85!=86, mp 11!=9
+     unit 10#4: hp 86!=84, maxhp 86!=84, mp 8!=14
+     unit 10#5: hp 57!=58, maxhp 57!=58
+     unit 10#6: hp 58!=65, maxhp 58!=65, mp 22!=17
+     unit 10#7: hp 60!=59, maxhp 60!=59
+     unit 10#8: hp 66!=61, maxhp 66!=61, mp 17!=18
+     unit 10#9: hp 65!=67, maxhp 65!=67
+     unit 10#10: hp 65!=68, maxhp 65!=68, mp 19!=16
+     unit 10#11: hp 53!=59, maxhp 53!=59, mp 34!=33
+     unit 10#12: hp 60!=52, maxhp 60!=52, mp 37!=30
+     unit 10#13: hp 62!=63, maxhp 62!=63, mp 38!=40
+     unit 10#14: mp 22!=25
+     unit 10#15: hp 36!=39, maxhp 36!=39, mp 23!=26
+     unit 10#16: hp 38!=40, maxhp 38!=40, mp 21!=23
+     unit 10#17: hp 42!=47, maxhp 42!=47, mp 23!=27
+-- ev8 begin pc955 face8 "．．．．．」" (orig t=61.0s, port t=84.7s)
+     unit 9: hp 58!=60, maxhp 58!=60, mp 43!=46
+     unit 10: hp 91!=86, maxhp 91!=86, mp 9!=13
+     unit 10#2: hp 83!=92, maxhp 83!=92, mp 16!=14
+     unit 10#3: hp 85!=86, maxhp 85!=86, mp 11!=9
+     unit 10#4: hp 86!=84, maxhp 86!=84, mp 8!=14
+     unit 10#5: hp 57!=58, maxhp 57!=58
+     unit 10#6: hp 58!=65, maxhp 58!=65, mp 22!=17
+     unit 10#7: hp 60!=59, maxhp 60!=59
+     unit 10#8: hp 66!=61, maxhp 66!=61, mp 17!=18
+     unit 10#9: hp 65!=67, maxhp 65!=67
+     unit 10#10: hp 65!=68, maxhp 65!=68, mp 19!=16
+     unit 10#11: hp 53!=59, maxhp 53!=59, mp 34!=33
+     unit 10#12: hp 60!=52, maxhp 60!=52, mp 37!=30
+     unit 10#13: hp 62!=63, maxhp 62!=63, mp 38!=40
+     unit 10#14: mp 22!=25
+     unit 10#15: hp 36!=39, maxhp 36!=39, mp 23!=26
+     unit 10#16: hp 38!=40, maxhp 38!=40, mp 21!=23
+     unit 10#17: hp 42!=47, maxhp 42!=47, mp 23!=27
+-- ev8 begin pc1008 face4 "快把他解決掉，我們好趕路」" (orig t=62.1s, port t=85.5s)
+     unit 9: hp 58!=60, maxhp 58!=60, mp 43!=46
+     unit 10: hp 91!=86, maxhp 91!=86, mp 9!=13
+     unit 10#2: hp 83!=92, maxhp 83!=92, mp 16!=14
+     unit 10#3: hp 85!=86, maxhp 85!=86, mp 11!=9
+     unit 10#4: hp 86!=84, maxhp 86!=84, mp 8!=14
+     unit 10#5: hp 57!=58, maxhp 57!=58
+     unit 10#6: hp 58!=65, maxhp 58!=65, mp 22!=17
+     unit 10#7: hp 60!=59, maxhp 60!=59
+     unit 10#8: hp 66!=61, maxhp 66!=61, mp 17!=18
+     unit 10#9: hp 65!=67, maxhp 65!=67
+     unit 10#10: hp 65!=68, maxhp 65!=68, mp 19!=16
+     unit 10#11: hp 53!=59, maxhp 53!=59, mp 34!=33
+     unit 10#12: hp 60!=52, maxhp 60!=52, mp 37!=30
+     unit 10#13: hp 62!=63, maxhp 62!=63, mp 38!=40
+     unit 10#14: mp 22!=25
+     unit 10#15: hp 36!=39, maxhp 36!=39, mp 23!=26
+     unit 10#16: hp 38!=40, maxhp 38!=40, mp 21!=23
+     unit 10#17: hp 42!=47, maxhp 42!=47, mp 23!=27
+-- ev8 begin pc1045 face6 "說的也是」" (orig t=63.1s, port t=87.5s)
+     unit 9: hp 58!=60, maxhp 58!=60, mp 43!=46
+     unit 10: hp 91!=86, maxhp 91!=86, mp 9!=13
+     unit 10#2: hp 83!=92, maxhp 83!=92, mp 16!=14
+     unit 10#3: hp 85!=86, maxhp 85!=86, mp 11!=9
+     unit 10#4: hp 86!=84, maxhp 86!=84, mp 8!=14
+     unit 10#5: hp 57!=58, maxhp 57!=58
+     unit 10#6: hp 58!=65, maxhp 58!=65, mp 22!=17
+     unit 10#7: hp 60!=59, maxhp 60!=59
+     unit 10#8: hp 66!=61, maxhp 66!=61, mp 17!=18
+     unit 10#9: hp 65!=67, maxhp 65!=67
+     unit 10#10: hp 65!=68, maxhp 65!=68, mp 19!=16
+     unit 10#11: hp 53!=59, maxhp 53!=59, mp 34!=33
+     unit 10#12: hp 60!=52, maxhp 60!=52, mp 37!=30
+     unit 10#13: hp 62!=63, maxhp 62!=63, mp 38!=40
+     unit 10#14: mp 22!=25
+     unit 10#15: hp 36!=39, maxhp 36!=39, mp 23!=26
+     unit 10#16: hp 38!=40, maxhp 38!=40, mp 21!=23
+     unit 10#17: hp 42!=47, maxhp 42!=47, mp 23!=27
+   40 scenes compared, 40 with differences
+== BATTLE: 5 in original, 4 in port
+-- player ev7 turn 17 (orig t=5.0s, port t=1.1s)
+     cam [320, 288]!=[416, 288]
+-- ONLY IN ORIGINAL: ('player', 7, 0)
+-- player ev8 turn 0 (orig t=71.2s, port t=90.3s)
+     unit 9: hp 58!=60, maxhp 58!=60, mp 21!=23
+     unit 10: hp 91!=86, maxhp 91!=86, mp 4!=6
+     unit 10#2: hp 83!=92, maxhp 83!=92, mp 8!=7
+     unit 10#3: hp 85!=86, maxhp 85!=86, mp 5!=4
+     unit 10#4: hp 86!=84, maxhp 86!=84, mp 4!=7
+     unit 10#5: hp 57!=58, maxhp 57!=58
+     unit 10#6: hp 58!=65, maxhp 58!=65, mp 11!=8
+     unit 10#7: hp 60!=59, maxhp 60!=59
+     unit 10#8: hp 66!=61, maxhp 66!=61, mp 8!=9
+     unit 10#9: hp 65!=67, maxhp 65!=67
+     unit 10#10: hp 65!=68, maxhp 65!=68, mp 9!=8
+     unit 10#11: hp 53!=59, maxhp 53!=59, mp 17!=16
+     unit 10#12: hp 60!=52, maxhp 60!=52, mp 18!=15
+     unit 10#13: hp 62!=63, maxhp 62!=63, mp 19!=20
+     unit 10#14: mp 11!=12
+     unit 10#15: hp 36!=39, maxhp 36!=39, mp 11!=13
+     unit 10#16: hp 38!=40, maxhp 38!=40, mp 10!=11
+     unit 10#17: hp 42!=47, maxhp 42!=47, mp 11!=13
+-- player ev8 turn 1 (orig t=96.7s, port t=99.2s)
+     unit 9: hp 58!=60, maxhp 58!=60, mp 26!=28
+     unit 10: hp 91!=86, maxhp 91!=86, mp 5!=8
+     unit 10#2: hp 83!=92, maxhp 83!=92, mp 10!=9
+     unit 10#3: facing 0!=1, hp 85!=86, maxhp 85!=86, mp 7!=5, flip 0!=1
+     unit 10#4: hp 86!=84, maxhp 86!=84, mp 5!=9
+     unit 10#5: hp 57!=58, maxhp 57!=58
+     unit 10#6: hp 58!=65, maxhp 58!=65, mp 14!=10
+     unit 10#7: hp 60!=59, maxhp 60!=59
+     unit 10#8: hp 66!=61, maxhp 66!=61, mp 10!=11
+     unit 10#9: hp 65!=67, maxhp 65!=67
+     unit 10#10: hp 65!=68, maxhp 65!=68, mp 11!=10
+     unit 10#11: hp 53!=59, maxhp 53!=59, mp 21!=20
+     unit 10#12: hp 60!=52, maxhp 60!=52, mp 22!=18
+     unit 10#13: hp 62!=63, maxhp 62!=63, mp 23!=24
+     unit 10#14: mp 14!=15
+     unit 10#15: hp 36!=39, maxhp 36!=39, mp 14!=16
+     unit 10#16: hp 38!=40, maxhp 38!=40, mp 13!=14
+     unit 10#17: hp 42!=47, maxhp 42!=47, mp 14!=16
+-- enemy-end ev8 turn 1 (orig t=92.5s, port t=99.2s)
+     phase 'enemy'!='act'
+     cam [0, 0]!=[0, 352]
+     unit 9: hp 58!=60, maxhp 58!=60, mp 21!=23
+     unit 10: hp 91!=86, maxhp 91!=86, mp 4!=6
+     unit 10#2: hp 83!=92, maxhp 83!=92, mp 8!=7
+     unit 10#3: facing 0!=1, hp 85!=86, maxhp 85!=86, mp 5!=4, flip 0!=1
+     unit 10#4: hp 86!=84, maxhp 86!=84, mp 4!=7
+     unit 10#5: hp 57!=58, maxhp 57!=58
+     unit 10#6: hp 58!=65, maxhp 58!=65, mp 11!=8
+     unit 10#7: hp 60!=59, maxhp 60!=59
+     unit 10#8: hp 66!=61, maxhp 66!=61, mp 8!=9
+     unit 10#9: hp 65!=67, maxhp 65!=67
+     unit 10#10: hp 65!=68, maxhp 65!=68, mp 9!=8
+     unit 10#11: hp 53!=59, maxhp 53!=59, mp 17!=16
+     unit 10#12: hp 60!=52, maxhp 60!=52, mp 18!=15
+     unit 10#13: hp 62!=63, maxhp 62!=63, mp 19!=20
+     unit 10#14: mp 11!=12
+     unit 10#15: hp 36!=39, maxhp 36!=39, mp 11!=13
+     unit 10#16: hp 38!=40, maxhp 38!=40, mp 10!=11
+     unit 10#17: hp 42!=47, maxhp 42!=47, mp 11!=13
+     unit 10#18: px (1216,192)!=(1224,190)
+     unit 10#20: px (96,768)!=(104,766)
+   4 scenes compared, 4 with differences
+== ENEMY PHASE ACTIONS (order of acting units, moves, hp changes)
+-- ev8 turn 1: identical (6 actions)
+== summary by category: u.hp=347, u.maxhp=347, u.mp=309, u.px=4, cam=2, u.facing=2, u.flip=2, u.sprite=1, page-missing-in-port=1, phase=1

@@ -177,6 +177,13 @@ int save_write(int slot, const SaveGame *s)
 {
     if (!slot_ok(slot) || !s || !g_root[0])
         return -1;
+    /* test aid (docs/verify): FARLAND_SAVE_MIRROR=1 also keeps every battle-start autosave (slot 30) as slot <event> */
+    static unsigned mirrored; /* only the FIRST slot-30 save of an event (the battle start) is kept; later ones (op 0x35 at `complete`) are not */
+    if (slot == SAVE_SLOT_AUTO_SCRIPT && !s->fs2 && s->event > 0 && s->event < 30 && getenv("FARLAND_SAVE_MIRROR") &&
+        !(mirrored & (1u << s->event))) {
+        mirrored |= 1u << s->event;
+        save_write(s->event, s);
+    }
     size_t fsize = s->fs2 ? FILE2_SIZE : FILE_SIZE;
     uint8_t *buf = calloc(1, fsize);
     if (!buf)

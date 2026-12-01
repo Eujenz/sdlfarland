@@ -1,0 +1,1586 @@
+== STORY PAGES: 138 in original, 138 in port
+-- ev13 complete pc4374 face5 "露西亞，還是住手吧！" (orig t=4.7s, port t=5.0s)
+     cam [480, 480]!=[384, 480]
+     unit 1: sprite [14, 24]!=[18, 22]
+     unit 2: sprite [22, 47]!=[16, 20]
+     unit 3: sprite [10, 13]!=[18, 22]
+     unit 4: sprite [27, 39]!=[16, 20]
+     unit 5: sprite [10, 28]!=[16, 20]
+     unit 6: sprite [12, 20]!=[16, 20]
+     unit 8: sprite [9, 10]!=[16, 20]
+     unit 9: sprite [9, 14]!=[16, 20]
+     unit 10: hp 80!=0
+     unit 10#2: hp 108!=0
+     unit 10#3: hp 140!=0
+     unit 10#4: hp 83!=0
+     unit 10#5: hp 69!=0
+     unit 10#6: hp 77!=0
+     unit 10#7: hp 77!=0
+     unit 10#8: hp 108!=0
+     unit 10#9: hp 86!=0
+     unit 10#10: hp 71!=0
+     unit 10#11: hp 108!=0
+     unit 10#12: hp 68!=0
+     unit 10#13: hp 83!=0
+     unit 10#14: hp 145!=0
+     unit 10#15: px (160,656)!=(168,654)
+-- ev13 complete pc4472 face16 "．．．瑪希亞．．．" (orig t=5.6s, port t=7.6s)
+     cam [480, 480]!=[384, 480]
+     unit 1: sprite [14, 24]!=[18, 22]
+     unit 2: sprite [22, 47]!=[16, 20]
+     unit 3: sprite [10, 13]!=[18, 22]
+     unit 4: sprite [27, 39]!=[16, 20]
+     unit 5: sprite [10, 28]!=[16, 20]
+     unit 6: sprite [12, 20]!=[16, 20]
+     unit 8: sprite [9, 10]!=[16, 20]
+     unit 9: sprite [9, 14]!=[16, 20]
+     unit 10: hp 80!=0
+     unit 10#2: hp 108!=0
+     unit 10#3: hp 140!=0
+     unit 10#4: hp 83!=0
+     unit 10#5: hp 69!=0
+     unit 10#6: hp 77!=0
+     unit 10#7: hp 77!=0
+     unit 10#8: hp 108!=0
+     unit 10#9: hp 86!=0
+     unit 10#10: hp 71!=0
+     unit 10#11: hp 108!=0
+     unit 10#12: hp 68!=0
+     unit 10#13: hp 83!=0
+     unit 10#14: hp 145!=0
+-- ev13 complete pc4534 face5 "各位！拜託你們，別殺害露西亞！」�v" (orig t=6.7s, port t=10.1s)
+     cam [480, 480]!=[384, 480]
+     unit 1: sprite [14, 24]!=[18, 22]
+     unit 2: sprite [22, 47]!=[16, 20]
+     unit 3: sprite [10, 13]!=[18, 22]
+     unit 4: sprite [27, 39]!=[16, 20]
+     unit 5: sprite [10, 28]!=[16, 20]
+     unit 6: sprite [12, 20]!=[16, 20]
+     unit 8: sprite [9, 10]!=[16, 20]
+     unit 9: sprite [9, 14]!=[16, 20]
+     unit 10: hp 80!=0
+     unit 10#2: hp 108!=0
+     unit 10#3: hp 140!=0
+     unit 10#4: hp 83!=0
+     unit 10#5: hp 69!=0
+     unit 10#6: hp 77!=0
+     unit 10#7: hp 77!=0
+     unit 10#8: hp 108!=0
+     unit 10#9: hp 86!=0
+     unit 10#10: hp 71!=0
+     unit 10#11: hp 108!=0
+     unit 10#12: hp 68!=0
+     unit 10#13: hp 83!=0
+     unit 10#14: hp 145!=0
+-- ev13 complete pc4578 face16 "瑪希亞．．．」�v" (orig t=7.7s, port t=12.6s)
+     cam [480, 480]!=[384, 480]
+     unit 1: sprite [14, 24]!=[18, 22]
+     unit 2: sprite [22, 47]!=[16, 20]
+     unit 3: sprite [10, 13]!=[18, 22]
+     unit 4: sprite [27, 39]!=[16, 20]
+     unit 5: sprite [10, 28]!=[16, 20]
+     unit 6: sprite [12, 20]!=[16, 20]
+     unit 8: sprite [9, 10]!=[16, 20]
+     unit 9: sprite [9, 14]!=[16, 20]
+     unit 10: hp 80!=0
+     unit 10#2: hp 108!=0
+     unit 10#3: hp 140!=0
+     unit 10#4: hp 83!=0
+     unit 10#5: hp 69!=0
+     unit 10#6: hp 77!=0
+     unit 10#7: hp 77!=0
+     unit 10#8: hp 108!=0
+     unit 10#9: hp 86!=0
+     unit 10#10: hp 71!=0
+     unit 10#11: hp 108!=0
+     unit 10#12: hp 68!=0
+     unit 10#13: hp 83!=0
+     unit 10#14: hp 145!=0
+-- ev13 complete pc4659 face8 "瑪希亞的好友，" (orig t=9.8s, port t=14.4s)
+     unit 1: sprite [14, 24]!=[18, 22]
+     unit 2: sprite [22, 47]!=[16, 20]
+     unit 3: sprite [10, 13]!=[18, 22]
+     unit 4: sprite [27, 39]!=[16, 20]
+     unit 5: sprite [10, 28]!=[16, 20]
+     unit 6: sprite [12, 20]!=[16, 20]
+     unit 8: sprite [9, 10]!=[16, 20]
+     unit 9: sprite [9, 14]!=[16, 20]
+     unit 10: hp 80!=0
+     unit 10#2: hp 108!=0
+     unit 10#3: hp 140!=0
+     unit 10#4: hp 83!=0
+     unit 10#5: hp 69!=0
+     unit 10#6: hp 77!=0
+     unit 10#7: hp 77!=0
+     unit 10#8: hp 108!=0
+     unit 10#9: hp 86!=0
+     unit 10#10: hp 71!=0
+     unit 10#11: hp 108!=0
+     unit 10#12: hp 68!=0
+     unit 10#13: hp 83!=0
+     unit 10#14: hp 145!=0
+     unit 10#15: px (160,656)!=(168,654)
+-- ev13 complete pc4713 face6 "我也贊成甌菲莉亞的說法」�v" (orig t=10.7s, port t=16.9s)
+     unit 1: sprite [14, 24]!=[18, 22]
+     unit 2: sprite [22, 47]!=[16, 20]
+     unit 3: sprite [10, 13]!=[18, 22]
+     unit 4: sprite [27, 39]!=[16, 20]
+     unit 5: sprite [10, 28]!=[16, 20]
+     unit 6: sprite [12, 20]!=[16, 20]
+     unit 8: sprite [9, 10]!=[16, 20]
+     unit 9: sprite [9, 14]!=[16, 20]
+     unit 10: hp 80!=0
+     unit 10#2: hp 108!=0
+     unit 10#3: hp 140!=0
+     unit 10#4: hp 83!=0
+     unit 10#5: hp 69!=0
+     unit 10#6: hp 77!=0
+     unit 10#7: hp 77!=0
+     unit 10#8: hp 108!=0
+     unit 10#9: hp 86!=0
+     unit 10#10: hp 71!=0
+     unit 10#11: hp 108!=0
+     unit 10#12: hp 68!=0
+     unit 10#13: hp 83!=0
+     unit 10#14: hp 145!=0
+-- ev13 complete pc4784 face1 "是啊！好友怎能相互殘殺？" (orig t=11.7s, port t=19.4s)
+     unit 1: sprite [14, 24]!=[18, 22]
+     unit 2: sprite [22, 47]!=[16, 20]
+     unit 3: sprite [10, 13]!=[18, 22]
+     unit 4: sprite [27, 39]!=[16, 20]
+     unit 5: sprite [10, 28]!=[16, 20]
+     unit 6: sprite [12, 20]!=[16, 20]
+     unit 8: sprite [9, 10]!=[16, 20]
+     unit 9: sprite [9, 14]!=[16, 20]
+     unit 10: hp 80!=0
+     unit 10#2: hp 108!=0
+     unit 10#3: hp 140!=0
+     unit 10#4: hp 83!=0
+     unit 10#5: hp 69!=0
+     unit 10#6: hp 77!=0
+     unit 10#7: hp 77!=0
+     unit 10#8: hp 108!=0
+     unit 10#9: hp 86!=0
+     unit 10#10: hp 71!=0
+     unit 10#11: hp 108!=0
+     unit 10#12: hp 68!=0
+     unit 10#13: hp 83!=0
+     unit 10#14: hp 145!=0
+-- ev13 complete pc4846 face2 "．．．就是這樣，妳趕快離開吧！」�v" (orig t=12.8s, port t=21.9s)
+     unit 1: sprite [14, 24]!=[18, 22]
+     unit 2: sprite [22, 47]!=[16, 20]
+     unit 3: sprite [10, 13]!=[18, 22]
+     unit 4: sprite [27, 39]!=[16, 20]
+     unit 5: sprite [10, 28]!=[16, 20]
+     unit 6: sprite [12, 20]!=[16, 20]
+     unit 8: sprite [9, 10]!=[16, 20]
+     unit 9: sprite [9, 14]!=[16, 20]
+     unit 10: hp 80!=0
+     unit 10#2: hp 108!=0
+     unit 10#3: hp 140!=0
+     unit 10#4: hp 83!=0
+     unit 10#5: hp 69!=0
+     unit 10#6: hp 77!=0
+     unit 10#7: hp 77!=0
+     unit 10#8: hp 108!=0
+     unit 10#9: hp 86!=0
+     unit 10#10: hp 71!=0
+     unit 10#11: hp 108!=0
+     unit 10#12: hp 68!=0
+     unit 10#13: hp 83!=0
+     unit 10#14: hp 145!=0
+-- ev13 complete pc4976 face16 "嗯！真是難得，" (orig t=14.9s, port t=25.2s)
+     unit 1: sprite [14, 24]!=[18, 22]
+     unit 2: sprite [22, 47]!=[16, 20]
+     unit 3: sprite [10, 13]!=[18, 22]
+     unit 4: sprite [27, 39]!=[16, 20]
+     unit 5: sprite [10, 28]!=[16, 20]
+     unit 6: sprite [12, 20]!=[16, 20]
+     unit 8: sprite [9, 10]!=[16, 20]
+     unit 9: sprite [9, 14]!=[16, 20]
+     unit 10: hp 80!=0
+     unit 10#2: hp 108!=0
+     unit 10#3: hp 140!=0
+     unit 10#4: hp 83!=0
+     unit 10#5: hp 69!=0
+     unit 10#6: hp 77!=0
+     unit 10#7: hp 77!=0
+     unit 10#8: hp 108!=0
+     unit 10#9: hp 86!=0
+     unit 10#10: hp 71!=0
+     unit 10#11: hp 108!=0
+     unit 10#12: hp 68!=0
+     unit 10#13: hp 83!=0
+     unit 10#14: hp 145!=0
+-- ev13 complete pc5094 face16 "你們給我好好記住！" (orig t=15.8s, port t=27.7s)
+     unit 1: sprite [14, 24]!=[18, 22]
+     unit 2: sprite [22, 47]!=[16, 20]
+     unit 3: sprite [10, 13]!=[18, 22]
+     unit 4: sprite [27, 39]!=[16, 20]
+     unit 5: sprite [10, 28]!=[16, 20]
+     unit 6: sprite [12, 20]!=[16, 20]
+     unit 8: sprite [9, 10]!=[16, 20]
+     unit 9: sprite [9, 14]!=[16, 20]
+     unit 10: hp 80!=0
+     unit 10#2: hp 108!=0
+     unit 10#3: hp 140!=0
+     unit 10#4: hp 83!=0
+     unit 10#5: hp 69!=0
+     unit 10#6: hp 77!=0
+     unit 10#7: hp 77!=0
+     unit 10#8: hp 108!=0
+     unit 10#9: hp 86!=0
+     unit 10#10: hp 71!=0
+     unit 10#11: hp 108!=0
+     unit 10#12: hp 68!=0
+     unit 10#13: hp 83!=0
+     unit 10#14: hp 145!=0
+-- ev14 begin pc136 face8 "道拉格，您好點沒？」�v" (orig t=22.8s, port t=35.4s) : identical
+-- ev14 begin pc248 face23 "啊！好多了．．．" (orig t=23.7s, port t=36.7s) : identical
+-- ev14 begin pc335 face8 "您在說什麼老。" (orig t=24.7s, port t=39.2s) : identical
+-- ev14 begin pc404 face3 "喂！喂！這位爺爺是誰啊？」�v" (orig t=26.7s, port t=42.7s) : identical
+-- ev14 begin pc477 face23 "呵！呵！呵！妳是在說我嗎？" (orig t=27.6s, port t=45.2s) : identical
+-- ev14 begin pc515 face3 "對啊！」�v" (orig t=28.7s, port t=47.8s) : identical
+-- ev14 begin pc559 face23 "妳猜我是誰？」�v" (orig t=29.7s, port t=48.7s) : identical
+-- ev14 begin pc657 face1 "（這個人到底是誰啊？）」�v" (orig t=33.8s, port t=52.1s) : identical
+-- ev14 begin pc726 face8 "都幾歲人了，還玩這種把戲」�v" (orig t=35.1s, port t=54.0s) : identical
+-- ev14 begin pc821 face8 "你們別小看道拉格這副德性，" (orig t=36.0s, port t=56.1s) : identical
+-- ev14 begin pc869 face2 "神．．．神龍！？」�v" (orig t=37.0s, port t=58.6s) : identical
+-- ev14 begin pc937 face1 "但．．．但怎麼看也只是像個平凡人啊？」�v" (orig t=38.1s, port t=61.1s) : identical
+-- ev14 begin pc1045 face23 "哈！哈！哈！�z�b�z�b�z�B" (orig t=39.2s, port t=63.5s) : identical
+-- ev14 begin pc1099 face5 "那您一定非常精通魔法囉！」" (orig t=40.2s, port t=66.0s) : identical
+-- ev14 begin pc1178 face23 "當然囉！不過不能隨便亂用，" (orig t=41.2s, port t=68.5s) : identical
+-- ev14 begin pc1251 face8 "愛吹噓！" (orig t=42.3s, port t=71.0s) : identical
+-- ev14 begin pc1291 face23 "少囉嗦！」�v" (orig t=43.3s, port t=73.5s) : identical
+-- ev14 begin pc1414 face8 "雖然如此，還沒老到痴呆狀態，" (orig t=44.4s, port t=74.8s) : identical
+-- ev14 begin pc1493 face23 "妳說什麼呀！" (orig t=45.5s, port t=77.3s) : identical
+-- ev14 begin pc1582 face8 "噯呀！跟您鬧著玩的。" (orig t=46.5s, port t=79.8s) : identical
+-- ev14 begin pc1620 face23 "啥事？」�v" (orig t=47.6s, port t=82.4s) : identical
+-- ev14 begin pc1741 face23 "被誰使用了？」�v" (orig t=53.9s, port t=86.6s) : identical
+-- ev14 begin pc1869 face8 "被優葛國王爛用了。但他也因此" (orig t=54.8s, port t=87.7s) : identical
+-- ev14 begin pc2033 face23 "那個之所以會被稱為禁咒，" (orig t=56.8s, port t=91.2s) : identical
+-- ev14 begin pc2081 face8 "那到底是什麼啊？」�v" (orig t=57.7s, port t=93.7s) : identical
+-- ev14 begin pc2199 face23 "那是召喚魔者回魔界的咒語術。" (orig t=58.7s, port t=94.6s) : identical
+-- ev14 begin pc2269 face5 "怎麼會這樣．．．是誰？有什麼目的呢！？」�v" (orig t=59.8s, port t=97.1s) : identical
+-- ev14 begin pc2418 face23 "其目的就是將整個世界變成黑夜。" (orig t=60.8s, port t=99.6s) : identical
+-- ev14 begin pc2499 face8 "啊！我也聽說過了．．．" (orig t=61.9s, port t=102.1s) : identical
+-- ev14 begin pc2675 face23 "這些全是真的。妳應該知道吧！" (orig t=62.9s, port t=104.6s) : identical
+-- ev14 begin pc2772 face8 "恐怕再也沒有任何人能繼承魯西達之名了吧！" (orig t=63.9s, port t=107.1s) : identical
+-- ev14 begin pc2810 face23 "是嗎？」�v" (orig t=65.0s, port t=109.6s) : identical
+-- ev14 begin pc2877 face1 "你們在說些什麼啊？」�v" (orig t=67.1s, port t=111.7s) : identical
+-- ev14 begin pc2937 face2 "什麼嘛！像是古老神話似的」�v" (orig t=67.9s, port t=113.0s) : identical
+-- ev14 begin pc3055 face8 "好了。別裝腔作勢了，趕快告訴我，" (orig t=69.5s, port t=116.0s) : identical
+-- ev14 begin pc3138 face23 "據我所知，會使用這個" (orig t=70.4s, port t=118.6s) : identical
+-- ev14 begin pc3188 face8 "是誰？叫什麼名字？」�v" (orig t=71.4s, port t=121.1s) : identical
+-- ev14 begin pc3248 face23 "．．．巴路卡。是我以前的徒弟」�v" (orig t=72.5s, port t=121.9s) : identical
+-- ev14  pc3356 face13 "你所提出的那個計劃，" (orig t=77.7s, port t=125.4s)
+     label ''!='begin'
+     unit 13: hp 138!=137, maxhp 138!=137
+     unit 14: hp 88!=97, maxhp 88!=97, mp 55!=53
+-- ev14 begin pc3450 face14 "已經進行到最後一個階段了。" (orig t=78.5s, port t=127.9s)
+     unit 13: hp 138!=137, maxhp 138!=137
+     unit 14: hp 88!=97, maxhp 88!=97, mp 55!=53
+-- ev14 begin pc3506 face13 "是嗎？什麼時候可以出發？」�v" (orig t=79.6s, port t=130.4s)
+     unit 13: hp 138!=137, maxhp 138!=137
+     unit 14: hp 88!=97, maxhp 88!=97, mp 55!=53
+-- ev14 begin pc3546 face14 "隨時皆可」�v" (orig t=80.7s, port t=132.9s)
+     unit 13: hp 138!=137, maxhp 138!=137
+     unit 14: hp 88!=97, maxhp 88!=97, mp 55!=53
+-- ev14 begin pc3713 face13 "．．．到目前為止，我全聽你的諫言行事。" (orig t=83.8s, port t=135.7s)
+     unit 13: hp 138!=137, maxhp 138!=137
+     unit 14: hp 88!=97, maxhp 88!=97, mp 55!=53
+-- ev14 begin pc3771 face14 "我絕對不會做出對魔族不利的事」" (orig t=84.6s, port t=138.2s)
+     unit 13: hp 138!=137, maxhp 138!=137
+     unit 14: hp 88!=97, maxhp 88!=97, mp 55!=53
+-- ev14 begin pc3876 face13 "明天一大早就從這兒出發，快去準備！」�v" (orig t=90.2s, port t=143.3s)
+     unit 13: hp 138!=137, maxhp 138!=137
+     unit 14: hp 88!=97, maxhp 88!=97, mp 55!=53
+-- ev14 begin pc3965 face14 "是．．．。對了！那之後，" (orig t=91.1s, port t=145.8s)
+     unit 13: hp 138!=137, maxhp 138!=137
+     unit 14: hp 88!=97, maxhp 88!=97, mp 55!=53
+-- ev14 begin pc4107 face13 "沒有。不過，我想他鐵定會反對這種做法的。" (orig t=92.2s, port t=148.3s)
+     unit 13: hp 138!=137, maxhp 138!=137
+     unit 14: hp 88!=97, maxhp 88!=97, mp 55!=53
+-- ev14 begin pc4188 face14 "遵命！可是，" (orig t=93.2s, port t=150.8s)
+     unit 13: hp 138!=137, maxhp 138!=137
+     unit 14: hp 88!=97, maxhp 88!=97, mp 55!=53
+-- ev14 begin pc4279 face13 "．．．衛爾納啊！我給了他另一個任務，" (orig t=94.3s, port t=153.3s)
+     unit 13: hp 138!=137, maxhp 138!=137
+     unit 14: hp 88!=97, maxhp 88!=97, mp 55!=53
+-- ev14 begin pc4323 face14 "是的，遵命！」�v" (orig t=95.3s, port t=155.9s)
+     unit 13: hp 138!=137, maxhp 138!=137
+     unit 14: hp 88!=97, maxhp 88!=97, mp 55!=53
+-- ev14 begin pc4453 face23 "．．．巴路卡不只憎恨人類，" (orig t=102.2s, port t=161.8s)
+     unit 1: hp 82!=78, maxhp 82!=78, mp 17!=32, level 13!=12, exp 1208!=1100
+     unit 2: hp 97!=92, maxhp 97!=92, mp 16!=30, level 13!=12, exp 1200!=1100
+     unit 3: hp 60!=57, maxhp 60!=57, mp 30!=57, level 13!=12, exp 1200!=1100
+     unit 4: hp 90!=86, maxhp 90!=86, mp 18!=34, level 13!=12, exp 1200!=1100
+     unit 5: hp 79!=75, maxhp 79!=75, mp 24!=45, level 13!=12, exp 1200!=1100
+     unit 6: hp 78!=74, maxhp 78!=74, mp 28!=54, level 13!=12, exp 1200!=1100
+     unit 8: hp 63!=64, maxhp 63!=64, mp 23!=47, exp 1163!=1100
+     unit 9: hp 72!=68, maxhp 72!=68, mp 27!=51, level 13!=12, exp 1200!=1100
+-- ev14 begin pc4495 face5 "為什麼！？」�v" (orig t=103.1s, port t=164.3s)
+     unit 1: hp 82!=78, maxhp 82!=78, mp 17!=32, level 13!=12, exp 1208!=1100
+     unit 2: hp 97!=92, maxhp 97!=92, mp 16!=30, level 13!=12, exp 1200!=1100
+     unit 3: hp 60!=57, maxhp 60!=57, mp 30!=57, level 13!=12, exp 1200!=1100
+     unit 4: hp 90!=86, maxhp 90!=86, mp 18!=34, level 13!=12, exp 1200!=1100
+     unit 5: hp 79!=75, maxhp 79!=75, mp 24!=45, level 13!=12, exp 1200!=1100
+     unit 6: hp 78!=74, maxhp 78!=74, mp 28!=54, level 13!=12, exp 1200!=1100
+     unit 8: hp 63!=64, maxhp 63!=64, mp 23!=47, exp 1163!=1100
+     unit 9: hp 72!=68, maxhp 72!=68, mp 27!=51, level 13!=12, exp 1200!=1100
+-- ev14 begin pc4555 face23 "甌菲莉亞啊！妳應該明白的啊！」�v" (orig t=104.1s, port t=165.1s)
+     unit 1: hp 82!=78, maxhp 82!=78, mp 17!=32, level 13!=12, exp 1208!=1100
+     unit 2: hp 97!=92, maxhp 97!=92, mp 16!=30, level 13!=12, exp 1200!=1100
+     unit 3: hp 60!=57, maxhp 60!=57, mp 30!=57, level 13!=12, exp 1200!=1100
+     unit 4: hp 90!=86, maxhp 90!=86, mp 18!=34, level 13!=12, exp 1200!=1100
+     unit 5: hp 79!=75, maxhp 79!=75, mp 24!=45, level 13!=12, exp 1200!=1100
+     unit 6: hp 78!=74, maxhp 78!=74, mp 28!=54, level 13!=12, exp 1200!=1100
+     unit 8: hp 63!=64, maxhp 63!=64, mp 23!=47, exp 1163!=1100
+     unit 9: hp 72!=68, maxhp 72!=68, mp 27!=51, level 13!=12, exp 1200!=1100
+-- ev14 begin pc4669 face8 "沒錯！" (orig t=105.2s, port t=167.3s)
+     unit 1: hp 82!=78, maxhp 82!=78, mp 17!=32, level 13!=12, exp 1208!=1100
+     unit 2: hp 97!=92, maxhp 97!=92, mp 16!=30, level 13!=12, exp 1200!=1100
+     unit 3: hp 60!=57, maxhp 60!=57, mp 30!=57, level 13!=12, exp 1200!=1100
+     unit 4: hp 90!=86, maxhp 90!=86, mp 18!=34, level 13!=12, exp 1200!=1100
+     unit 5: hp 79!=75, maxhp 79!=75, mp 24!=45, level 13!=12, exp 1200!=1100
+     unit 6: hp 78!=74, maxhp 78!=74, mp 28!=54, level 13!=12, exp 1200!=1100
+     unit 8: hp 63!=64, maxhp 63!=64, mp 23!=47, exp 1163!=1100
+     unit 9: hp 72!=68, maxhp 72!=68, mp 27!=51, level 13!=12, exp 1200!=1100
+-- ev14 begin pc4795 face23 "或許．．．或許正如妳所言吧！" (orig t=106.2s, port t=169.8s)
+     unit 1: hp 82!=78, maxhp 82!=78, mp 17!=32, level 13!=12, exp 1208!=1100
+     unit 2: hp 97!=92, maxhp 97!=92, mp 16!=30, level 13!=12, exp 1200!=1100
+     unit 3: hp 60!=57, maxhp 60!=57, mp 30!=57, level 13!=12, exp 1200!=1100
+     unit 4: hp 90!=86, maxhp 90!=86, mp 18!=34, level 13!=12, exp 1200!=1100
+     unit 5: hp 79!=75, maxhp 79!=75, mp 24!=45, level 13!=12, exp 1200!=1100
+     unit 6: hp 78!=74, maxhp 78!=74, mp 28!=54, level 13!=12, exp 1200!=1100
+     unit 8: hp 63!=64, maxhp 63!=64, mp 23!=47, exp 1163!=1100
+     unit 9: hp 72!=68, maxhp 72!=68, mp 27!=51, level 13!=12, exp 1200!=1100
+-- ev14 begin pc4866 face8 "那我們到底要怎麼做才好呢？」�v" (orig t=108.3s, port t=173.4s)
+     unit 1: hp 82!=78, maxhp 82!=78, mp 17!=32, level 13!=12, exp 1208!=1100
+     unit 2: hp 97!=92, maxhp 97!=92, mp 16!=30, level 13!=12, exp 1200!=1100
+     unit 3: hp 60!=57, maxhp 60!=57, mp 30!=57, level 13!=12, exp 1200!=1100
+     unit 4: hp 90!=86, maxhp 90!=86, mp 18!=34, level 13!=12, exp 1200!=1100
+     unit 5: hp 79!=75, maxhp 79!=75, mp 24!=45, level 13!=12, exp 1200!=1100
+     unit 6: hp 78!=74, maxhp 78!=74, mp 28!=54, level 13!=12, exp 1200!=1100
+     unit 8: hp 63!=64, maxhp 63!=64, mp 23!=47, exp 1163!=1100
+     unit 9: hp 72!=68, maxhp 72!=68, mp 27!=51, level 13!=12, exp 1200!=1100
+-- ev14 begin pc4984 face23 "據說好久好久以前，在土耳克內地裡，" (orig t=109.2s, port t=175.9s)
+     unit 1: hp 82!=78, maxhp 82!=78, mp 17!=32, level 13!=12, exp 1208!=1100
+     unit 2: hp 97!=92, maxhp 97!=92, mp 16!=30, level 13!=12, exp 1200!=1100
+     unit 3: hp 60!=57, maxhp 60!=57, mp 30!=57, level 13!=12, exp 1200!=1100
+     unit 4: hp 90!=86, maxhp 90!=86, mp 18!=34, level 13!=12, exp 1200!=1100
+     unit 5: hp 79!=75, maxhp 79!=75, mp 24!=45, level 13!=12, exp 1200!=1100
+     unit 6: hp 78!=74, maxhp 78!=74, mp 28!=54, level 13!=12, exp 1200!=1100
+     unit 8: hp 63!=64, maxhp 63!=64, mp 23!=47, exp 1163!=1100
+     unit 9: hp 72!=68, maxhp 72!=68, mp 27!=51, level 13!=12, exp 1200!=1100
+-- ev14 begin pc5042 face6 "他們的目的是打開那扇門嗎？」�v" (orig t=110.2s, port t=178.4s)
+     unit 1: hp 82!=78, maxhp 82!=78, mp 17!=32, level 13!=12, exp 1208!=1100
+     unit 2: hp 97!=92, maxhp 97!=92, mp 16!=30, level 13!=12, exp 1200!=1100
+     unit 3: hp 60!=57, maxhp 60!=57, mp 30!=57, level 13!=12, exp 1200!=1100
+     unit 4: hp 90!=86, maxhp 90!=86, mp 18!=34, level 13!=12, exp 1200!=1100
+     unit 5: hp 79!=75, maxhp 79!=75, mp 24!=45, level 13!=12, exp 1200!=1100
+     unit 6: hp 78!=74, maxhp 78!=74, mp 28!=54, level 13!=12, exp 1200!=1100
+     unit 8: hp 63!=64, maxhp 63!=64, mp 23!=47, exp 1163!=1100
+     unit 9: hp 72!=68, maxhp 72!=68, mp 27!=51, level 13!=12, exp 1200!=1100
+-- ev14 begin pc5088 face23 "八九不離十吧！」�v" (orig t=111.3s, port t=180.9s)
+     unit 1: hp 82!=78, maxhp 82!=78, mp 17!=32, level 13!=12, exp 1208!=1100
+     unit 2: hp 97!=92, maxhp 97!=92, mp 16!=30, level 13!=12, exp 1200!=1100
+     unit 3: hp 60!=57, maxhp 60!=57, mp 30!=57, level 13!=12, exp 1200!=1100
+     unit 4: hp 90!=86, maxhp 90!=86, mp 18!=34, level 13!=12, exp 1200!=1100
+     unit 5: hp 79!=75, maxhp 79!=75, mp 24!=45, level 13!=12, exp 1200!=1100
+     unit 6: hp 78!=74, maxhp 78!=74, mp 28!=54, level 13!=12, exp 1200!=1100
+     unit 8: hp 63!=64, maxhp 63!=64, mp 23!=47, exp 1163!=1100
+     unit 9: hp 72!=68, maxhp 72!=68, mp 27!=51, level 13!=12, exp 1200!=1100
+-- ev14 begin pc5148 face1 "若打開那扇門，會變得如何？」�H�v" (orig t=112.3s, port t=182.5s)
+     unit 1: hp 82!=78, maxhp 82!=78, mp 17!=32, level 13!=12, exp 1208!=1100
+     unit 2: hp 97!=92, maxhp 97!=92, mp 16!=30, level 13!=12, exp 1200!=1100
+     unit 3: hp 60!=57, maxhp 60!=57, mp 30!=57, level 13!=12, exp 1200!=1100
+     unit 4: hp 90!=86, maxhp 90!=86, mp 18!=34, level 13!=12, exp 1200!=1100
+     unit 5: hp 79!=75, maxhp 79!=75, mp 24!=45, level 13!=12, exp 1200!=1100
+     unit 6: hp 78!=74, maxhp 78!=74, mp 28!=54, level 13!=12, exp 1200!=1100
+     unit 8: hp 63!=64, maxhp 63!=64, mp 23!=47, exp 1163!=1100
+     unit 9: hp 72!=68, maxhp 72!=68, mp 27!=51, level 13!=12, exp 1200!=1100
+-- ev14 begin pc5237 face23 "恐怕世界將籠罩在黑暗中，" (orig t=113.4s, port t=183.5s)
+     unit 1: hp 82!=78, maxhp 82!=78, mp 17!=32, level 13!=12, exp 1208!=1100
+     unit 2: hp 97!=92, maxhp 97!=92, mp 16!=30, level 13!=12, exp 1200!=1100
+     unit 3: hp 60!=57, maxhp 60!=57, mp 30!=57, level 13!=12, exp 1200!=1100
+     unit 4: hp 90!=86, maxhp 90!=86, mp 18!=34, level 13!=12, exp 1200!=1100
+     unit 5: hp 79!=75, maxhp 79!=75, mp 24!=45, level 13!=12, exp 1200!=1100
+     unit 6: hp 78!=74, maxhp 78!=74, mp 28!=54, level 13!=12, exp 1200!=1100
+     unit 8: hp 63!=64, maxhp 63!=64, mp 23!=47, exp 1163!=1100
+     unit 9: hp 72!=68, maxhp 72!=68, mp 27!=51, level 13!=12, exp 1200!=1100
+-- ev14 begin pc5304 face5 "絕對不會讓他們這麼做！」�v" (orig t=115.4s, port t=187.0s)
+     unit 1: hp 82!=78, maxhp 82!=78, mp 17!=32, level 13!=12, exp 1208!=1100
+     unit 2: hp 97!=92, maxhp 97!=92, mp 16!=30, level 13!=12, exp 1200!=1100
+     unit 3: hp 60!=57, maxhp 60!=57, mp 30!=57, level 13!=12, exp 1200!=1100
+     unit 4: hp 90!=86, maxhp 90!=86, mp 18!=34, level 13!=12, exp 1200!=1100
+     unit 5: hp 79!=75, maxhp 79!=75, mp 24!=45, level 13!=12, exp 1200!=1100
+     unit 6: hp 78!=74, maxhp 78!=74, mp 28!=54, level 13!=12, exp 1200!=1100
+     unit 8: hp 63!=64, maxhp 63!=64, mp 23!=47, exp 1163!=1100
+     unit 9: hp 72!=68, maxhp 72!=68, mp 27!=51, level 13!=12, exp 1200!=1100
+-- ev14 begin pc5389 face2 "對呀！如果讓他們得逞了，" (orig t=116.3s, port t=188.9s)
+     unit 1: hp 82!=78, maxhp 82!=78, mp 17!=32, level 13!=12, exp 1208!=1100
+     unit 2: hp 97!=92, maxhp 97!=92, mp 16!=30, level 13!=12, exp 1200!=1100
+     unit 3: hp 60!=57, maxhp 60!=57, mp 30!=57, level 13!=12, exp 1200!=1100
+     unit 4: hp 90!=86, maxhp 90!=86, mp 18!=34, level 13!=12, exp 1200!=1100
+     unit 5: hp 79!=75, maxhp 79!=75, mp 24!=45, level 13!=12, exp 1200!=1100
+     unit 6: hp 78!=74, maxhp 78!=74, mp 28!=54, level 13!=12, exp 1200!=1100
+     unit 8: hp 63!=64, maxhp 63!=64, mp 23!=47, exp 1163!=1100
+     unit 9: hp 72!=68, maxhp 72!=68, mp 27!=51, level 13!=12, exp 1200!=1100
+-- ev14 begin pc5481 face8 "只好阻止他們了。但是，敵人的勢力很強啊！」�v" (orig t=117.8s, port t=192.0s)
+     unit 1: hp 82!=78, maxhp 82!=78, mp 17!=32, level 13!=12, exp 1208!=1100
+     unit 2: hp 97!=92, maxhp 97!=92, mp 16!=30, level 13!=12, exp 1200!=1100
+     unit 3: hp 60!=57, maxhp 60!=57, mp 30!=57, level 13!=12, exp 1200!=1100
+     unit 4: hp 90!=86, maxhp 90!=86, mp 18!=34, level 13!=12, exp 1200!=1100
+     unit 5: hp 79!=75, maxhp 79!=75, mp 24!=45, level 13!=12, exp 1200!=1100
+     unit 6: hp 78!=74, maxhp 78!=74, mp 28!=54, level 13!=12, exp 1200!=1100
+     unit 8: hp 63!=64, maxhp 63!=64, mp 23!=47, exp 1163!=1100
+     unit 9: hp 72!=68, maxhp 72!=68, mp 27!=51, level 13!=12, exp 1200!=1100
+-- ev14 begin pc5562 face6 "為了拯救島上的人們，只好試一試了」�v" (orig t=119.7s, port t=195.5s)
+     unit 1: hp 82!=78, maxhp 82!=78, mp 17!=32, level 13!=12, exp 1208!=1100
+     unit 2: hp 97!=92, maxhp 97!=92, mp 16!=30, level 13!=12, exp 1200!=1100
+     unit 3: hp 60!=57, maxhp 60!=57, mp 30!=57, level 13!=12, exp 1200!=1100
+     unit 4: hp 90!=86, maxhp 90!=86, mp 18!=34, level 13!=12, exp 1200!=1100
+     unit 5: hp 79!=75, maxhp 79!=75, mp 24!=45, level 13!=12, exp 1200!=1100
+     unit 6: hp 78!=74, maxhp 78!=74, mp 28!=54, level 13!=12, exp 1200!=1100
+     unit 8: hp 63!=64, maxhp 63!=64, mp 23!=47, exp 1163!=1100
+     unit 9: hp 72!=68, maxhp 72!=68, mp 27!=51, level 13!=12, exp 1200!=1100
+-- ev14 begin pc5622 face2 "我也要加入！我也要加入！」�v" (orig t=120.6s, port t=197.9s)
+     unit 1: hp 82!=78, maxhp 82!=78, mp 17!=32, level 13!=12, exp 1208!=1100
+     unit 2: hp 97!=92, maxhp 97!=92, mp 16!=30, level 13!=12, exp 1200!=1100
+     unit 3: hp 60!=57, maxhp 60!=57, mp 30!=57, level 13!=12, exp 1200!=1100
+     unit 4: hp 90!=86, maxhp 90!=86, mp 18!=34, level 13!=12, exp 1200!=1100
+     unit 5: hp 79!=75, maxhp 79!=75, mp 24!=45, level 13!=12, exp 1200!=1100
+     unit 6: hp 78!=74, maxhp 78!=74, mp 28!=54, level 13!=12, exp 1200!=1100
+     unit 8: hp 63!=64, maxhp 63!=64, mp 23!=47, exp 1163!=1100
+     unit 9: hp 72!=68, maxhp 72!=68, mp 27!=51, level 13!=12, exp 1200!=1100
+-- ev14 begin pc5678 face4 "騎士之責，本是為君主效勞」�v" (orig t=121.6s, port t=199.5s)
+     unit 1: hp 82!=78, maxhp 82!=78, mp 17!=32, level 13!=12, exp 1208!=1100
+     unit 2: hp 97!=92, maxhp 97!=92, mp 16!=30, level 13!=12, exp 1200!=1100
+     unit 3: hp 60!=57, maxhp 60!=57, mp 30!=57, level 13!=12, exp 1200!=1100
+     unit 4: hp 90!=86, maxhp 90!=86, mp 18!=34, level 13!=12, exp 1200!=1100
+     unit 5: hp 79!=75, maxhp 79!=75, mp 24!=45, level 13!=12, exp 1200!=1100
+     unit 6: hp 78!=74, maxhp 78!=74, mp 28!=54, level 13!=12, exp 1200!=1100
+     unit 8: hp 63!=64, maxhp 63!=64, mp 23!=47, exp 1163!=1100
+     unit 9: hp 72!=68, maxhp 72!=68, mp 27!=51, level 13!=12, exp 1200!=1100
+-- ev14 begin pc5748 face1 "不知能不能幫上什麼忙，但我願出一臂之力」�v" (orig t=122.6s, port t=201.5s)
+     unit 1: hp 82!=78, maxhp 82!=78, mp 17!=32, level 13!=12, exp 1208!=1100
+     unit 2: hp 97!=92, maxhp 97!=92, mp 16!=30, level 13!=12, exp 1200!=1100
+     unit 3: hp 60!=57, maxhp 60!=57, mp 30!=57, level 13!=12, exp 1200!=1100
+     unit 4: hp 90!=86, maxhp 90!=86, mp 18!=34, level 13!=12, exp 1200!=1100
+     unit 5: hp 79!=75, maxhp 79!=75, mp 24!=45, level 13!=12, exp 1200!=1100
+     unit 6: hp 78!=74, maxhp 78!=74, mp 28!=54, level 13!=12, exp 1200!=1100
+     unit 8: hp 63!=64, maxhp 63!=64, mp 23!=47, exp 1163!=1100
+     unit 9: hp 72!=68, maxhp 72!=68, mp 27!=51, level 13!=12, exp 1200!=1100
+-- ev14 begin pc5792 face5 "我想救露西亞」�v" (orig t=123.7s, port t=203.5s)
+     unit 1: hp 82!=78, maxhp 82!=78, mp 17!=32, level 13!=12, exp 1208!=1100
+     unit 2: hp 97!=92, maxhp 97!=92, mp 16!=30, level 13!=12, exp 1200!=1100
+     unit 3: hp 60!=57, maxhp 60!=57, mp 30!=57, level 13!=12, exp 1200!=1100
+     unit 4: hp 90!=86, maxhp 90!=86, mp 18!=34, level 13!=12, exp 1200!=1100
+     unit 5: hp 79!=75, maxhp 79!=75, mp 24!=45, level 13!=12, exp 1200!=1100
+     unit 6: hp 78!=74, maxhp 78!=74, mp 28!=54, level 13!=12, exp 1200!=1100
+     unit 8: hp 63!=64, maxhp 63!=64, mp 23!=47, exp 1163!=1100
+     unit 9: hp 72!=68, maxhp 72!=68, mp 27!=51, level 13!=12, exp 1200!=1100
+-- ev14 begin pc5899 face9 "如要費力做事的話，我是很棘手。但若為" (orig t=124.8s, port t=205.5s)
+     unit 1: hp 82!=78, maxhp 82!=78, mp 17!=32, level 13!=12, exp 1208!=1100
+     unit 2: hp 97!=92, maxhp 97!=92, mp 16!=30, level 13!=12, exp 1200!=1100
+     unit 3: hp 60!=57, maxhp 60!=57, mp 30!=57, level 13!=12, exp 1200!=1100
+     unit 4: hp 90!=86, maxhp 90!=86, mp 18!=34, level 13!=12, exp 1200!=1100
+     unit 5: hp 79!=75, maxhp 79!=75, mp 24!=45, level 13!=12, exp 1200!=1100
+     unit 6: hp 78!=74, maxhp 78!=74, mp 28!=54, level 13!=12, exp 1200!=1100
+     unit 8: hp 63!=64, maxhp 63!=64, mp 23!=47, exp 1163!=1100
+     unit 9: hp 72!=68, maxhp 72!=68, mp 27!=51, level 13!=12, exp 1200!=1100
+-- ONLY IN ORIGINAL: ev14 "[S32]卡羚也要去！！[S16]」" #1
+-- ONLY IN PORT: ev14 "．．．．．．」�E�E�E�E�E�v [S32]卡羚也要去" #1
+-- ev14 begin pc6162 face8 "好！就這麼決定。讓我們前往土耳克吧！」�v" (orig t=132.1s, port t=214.6s)
+     unit 1: hp 82!=78, maxhp 82!=78, mp 17!=32, level 13!=12, exp 1208!=1100
+     unit 2: hp 97!=92, maxhp 97!=92, mp 16!=30, level 13!=12, exp 1200!=1100
+     unit 3: hp 60!=57, maxhp 60!=57, mp 30!=57, level 13!=12, exp 1200!=1100
+     unit 4: hp 90!=86, maxhp 90!=86, mp 18!=34, level 13!=12, exp 1200!=1100
+     unit 5: hp 79!=75, maxhp 79!=75, mp 24!=45, level 13!=12, exp 1200!=1100
+     unit 6: hp 78!=74, maxhp 78!=74, mp 28!=54, level 13!=12, exp 1200!=1100
+     unit 8: hp 63!=64, maxhp 63!=64, mp 23!=47, exp 1163!=1100
+     unit 9: hp 72!=68, maxhp 72!=68, mp 27!=51, level 13!=12, exp 1200!=1100
+-- ev14 begin pc6228 face23 "隨你們的便吧！老夫我可絕對不會去的」�v" (orig t=133.1s, port t=217.1s)
+     unit 1: hp 82!=78, maxhp 82!=78, mp 17!=32, level 13!=12, exp 1208!=1100
+     unit 2: hp 97!=92, maxhp 97!=92, mp 16!=30, level 13!=12, exp 1200!=1100
+     unit 3: hp 60!=57, maxhp 60!=57, mp 30!=57, level 13!=12, exp 1200!=1100
+     unit 4: hp 90!=86, maxhp 90!=86, mp 18!=34, level 13!=12, exp 1200!=1100
+     unit 5: hp 79!=75, maxhp 79!=75, mp 24!=45, level 13!=12, exp 1200!=1100
+     unit 6: hp 78!=74, maxhp 78!=74, mp 28!=54, level 13!=12, exp 1200!=1100
+     unit 8: hp 63!=64, maxhp 63!=64, mp 23!=47, exp 1163!=1100
+     unit 9: hp 72!=68, maxhp 72!=68, mp 27!=51, level 13!=12, exp 1200!=1100
+-- ev14 begin pc6305 face8 "知道啦！" (orig t=134.1s, port t=219.6s)
+     unit 1: hp 82!=78, maxhp 82!=78, mp 17!=32, level 13!=12, exp 1208!=1100
+     unit 2: hp 97!=92, maxhp 97!=92, mp 16!=30, level 13!=12, exp 1200!=1100
+     unit 3: hp 60!=57, maxhp 60!=57, mp 30!=57, level 13!=12, exp 1200!=1100
+     unit 4: hp 90!=86, maxhp 90!=86, mp 18!=34, level 13!=12, exp 1200!=1100
+     unit 5: hp 79!=75, maxhp 79!=75, mp 24!=45, level 13!=12, exp 1200!=1100
+     unit 6: hp 78!=74, maxhp 78!=74, mp 28!=54, level 13!=12, exp 1200!=1100
+     unit 8: hp 63!=64, maxhp 63!=64, mp 23!=47, exp 1163!=1100
+     unit 9: hp 72!=68, maxhp 72!=68, mp 27!=51, level 13!=12, exp 1200!=1100
+-- ev14 begin pc6367 face1 "甌菲莉亞小姐，妳擁有溫泉啊？」" (orig t=135.1s, port t=222.0s)
+     unit 1: hp 82!=78, maxhp 82!=78, mp 17!=32, level 13!=12, exp 1208!=1100
+     unit 2: hp 97!=92, maxhp 97!=92, mp 16!=30, level 13!=12, exp 1200!=1100
+     unit 3: hp 60!=57, maxhp 60!=57, mp 30!=57, level 13!=12, exp 1200!=1100
+     unit 4: hp 90!=86, maxhp 90!=86, mp 18!=34, level 13!=12, exp 1200!=1100
+     unit 5: hp 79!=75, maxhp 79!=75, mp 24!=45, level 13!=12, exp 1200!=1100
+     unit 6: hp 78!=74, maxhp 78!=74, mp 28!=54, level 13!=12, exp 1200!=1100
+     unit 8: hp 63!=64, maxhp 63!=64, mp 23!=47, exp 1163!=1100
+     unit 9: hp 72!=68, maxhp 72!=68, mp 27!=51, level 13!=12, exp 1200!=1100
+-- ev14 begin pc6496 face8 "其實，嚮導只不過是個副業，" (orig t=136.2s, port t=224.5s)
+     unit 1: hp 82!=78, maxhp 82!=78, mp 17!=32, level 13!=12, exp 1208!=1100
+     unit 2: hp 97!=92, maxhp 97!=92, mp 16!=30, level 13!=12, exp 1200!=1100
+     unit 3: hp 60!=57, maxhp 60!=57, mp 30!=57, level 13!=12, exp 1200!=1100
+     unit 4: hp 90!=86, maxhp 90!=86, mp 18!=34, level 13!=12, exp 1200!=1100
+     unit 5: hp 79!=75, maxhp 79!=75, mp 24!=45, level 13!=12, exp 1200!=1100
+     unit 6: hp 78!=74, maxhp 78!=74, mp 28!=54, level 13!=12, exp 1200!=1100
+     unit 8: hp 63!=64, maxhp 63!=64, mp 23!=47, exp 1163!=1100
+     unit 9: hp 72!=68, maxhp 72!=68, mp 27!=51, level 13!=12, exp 1200!=1100
+-- ev14 begin pc6588 face6 "沒想到這地方好暖和喔！」�v" (orig t=141.4s, port t=231.1s)
+     unit 1: hp 82!=78, maxhp 82!=78, mp 17!=32, level 13!=12, exp 1208!=1100
+     unit 2: hp 97!=92, maxhp 97!=92, mp 16!=30, level 13!=12, exp 1200!=1100
+     unit 3: hp 60!=57, maxhp 60!=57, mp 30!=57, level 13!=12, exp 1200!=1100, sprite [14, 27]!=[10, 13]
+     unit 4: hp 90!=86, maxhp 90!=86, mp 18!=34, level 13!=12, exp 1200!=1100
+     unit 5: hp 79!=75, maxhp 79!=75, mp 24!=45, level 13!=12, exp 1200!=1100
+     unit 6: hp 78!=74, maxhp 78!=74, mp 28!=54, level 13!=12, exp 1200!=1100
+     unit 8: hp 63!=64, maxhp 63!=64, mp 23!=47, exp 1163!=1100
+     unit 9: hp 72!=68, maxhp 72!=68, mp 27!=51, level 13!=12, exp 1200!=1100
+-- ev14 begin pc6715 face8 "只有這附近而已，" (orig t=142.3s, port t=233.4s)
+     unit 1: hp 82!=78, maxhp 82!=78, mp 17!=32, level 13!=12, exp 1208!=1100
+     unit 2: hp 97!=92, maxhp 97!=92, mp 16!=30, level 13!=12, exp 1200!=1100
+     unit 3: hp 60!=57, maxhp 60!=57, mp 30!=57, level 13!=12, exp 1200!=1100, sprite [14, 27]!=[10, 13]
+     unit 4: hp 90!=86, maxhp 90!=86, mp 18!=34, level 13!=12, exp 1200!=1100
+     unit 5: hp 79!=75, maxhp 79!=75, mp 24!=45, level 13!=12, exp 1200!=1100
+     unit 6: hp 78!=74, maxhp 78!=74, mp 28!=54, level 13!=12, exp 1200!=1100
+     unit 8: hp 63!=64, maxhp 63!=64, mp 23!=47, exp 1163!=1100
+     unit 9: hp 72!=68, maxhp 72!=68, mp 27!=51, level 13!=12, exp 1200!=1100
+-- ev14 begin pc6765 face2 "啊！還要再爬山啊！」�v" (orig t=143.3s, port t=236.0s)
+     unit 1: hp 82!=78, maxhp 82!=78, mp 17!=32, level 13!=12, exp 1208!=1100
+     unit 2: hp 97!=92, maxhp 97!=92, mp 16!=30, level 13!=12, exp 1200!=1100
+     unit 3: hp 60!=57, maxhp 60!=57, mp 30!=57, level 13!=12, exp 1200!=1100, sprite [14, 27]!=[10, 13]
+     unit 4: hp 90!=86, maxhp 90!=86, mp 18!=34, level 13!=12, exp 1200!=1100
+     unit 5: hp 79!=75, maxhp 79!=75, mp 24!=45, level 13!=12, exp 1200!=1100
+     unit 6: hp 78!=74, maxhp 78!=74, mp 28!=54, level 13!=12, exp 1200!=1100
+     unit 8: hp 63!=64, maxhp 63!=64, mp 23!=47, exp 1163!=1100
+     unit 9: hp 72!=68, maxhp 72!=68, mp 27!=51, level 13!=12, exp 1200!=1100
+-- ev14 begin pc6821 face6 "難道你已經不行了嗎？」�v" (orig t=144.4s, port t=238.5s)
+     unit 1: hp 82!=78, maxhp 82!=78, mp 17!=32, level 13!=12, exp 1208!=1100
+     unit 2: hp 97!=92, maxhp 97!=92, mp 16!=30, level 13!=12, exp 1200!=1100
+     unit 3: hp 60!=57, maxhp 60!=57, mp 30!=57, level 13!=12, exp 1200!=1100, sprite [14, 27]!=[10, 13]
+     unit 4: hp 90!=86, maxhp 90!=86, mp 18!=34, level 13!=12, exp 1200!=1100
+     unit 5: hp 79!=75, maxhp 79!=75, mp 24!=45, level 13!=12, exp 1200!=1100
+     unit 6: hp 78!=74, maxhp 78!=74, mp 28!=54, level 13!=12, exp 1200!=1100
+     unit 8: hp 63!=64, maxhp 63!=64, mp 23!=47, exp 1163!=1100
+     unit 9: hp 72!=68, maxhp 72!=68, mp 27!=51, level 13!=12, exp 1200!=1100
+-- ev14 begin pc6898 face2 "那是因為歐菲莉亞小姐說" (orig t=145.4s, port t=240.0s)
+     unit 1: hp 82!=78, maxhp 82!=78, mp 17!=32, level 13!=12, exp 1208!=1100
+     unit 2: hp 97!=92, maxhp 97!=92, mp 16!=30, level 13!=12, exp 1200!=1100
+     unit 3: hp 60!=57, maxhp 60!=57, mp 30!=57, level 13!=12, exp 1200!=1100, sprite [14, 27]!=[10, 13]
+     unit 4: hp 90!=86, maxhp 90!=86, mp 18!=34, level 13!=12, exp 1200!=1100
+     unit 5: hp 79!=75, maxhp 79!=75, mp 24!=45, level 13!=12, exp 1200!=1100
+     unit 6: hp 78!=74, maxhp 78!=74, mp 28!=54, level 13!=12, exp 1200!=1100
+     unit 8: hp 63!=64, maxhp 63!=64, mp 23!=47, exp 1163!=1100
+     unit 9: hp 72!=68, maxhp 72!=68, mp 27!=51, level 13!=12, exp 1200!=1100
+-- ev14 begin pc6991 face6 "像我都沒有滿腹牢騷，這麼忍耐著。" (orig t=146.5s, port t=242.4s)
+     unit 1: hp 82!=78, maxhp 82!=78, mp 17!=32, level 13!=12, exp 1208!=1100
+     unit 2: hp 97!=92, maxhp 97!=92, mp 16!=30, level 13!=12, exp 1200!=1100
+     unit 3: hp 60!=57, maxhp 60!=57, mp 30!=57, level 13!=12, exp 1200!=1100, sprite [14, 27]!=[10, 13]
+     unit 4: hp 90!=86, maxhp 90!=86, mp 18!=34, level 13!=12, exp 1200!=1100
+     unit 5: hp 79!=75, maxhp 79!=75, mp 24!=45, level 13!=12, exp 1200!=1100
+     unit 6: hp 78!=74, maxhp 78!=74, mp 28!=54, level 13!=12, exp 1200!=1100
+     unit 8: hp 63!=64, maxhp 63!=64, mp 23!=47, exp 1163!=1100
+     unit 9: hp 72!=68, maxhp 72!=68, mp 27!=51, level 13!=12, exp 1200!=1100
+-- ev14 begin pc7064 face2 "真囉嗦！！" (orig t=147.5s, port t=245.0s)
+     unit 1: hp 82!=78, maxhp 82!=78, mp 17!=32, level 13!=12, exp 1208!=1100
+     unit 2: hp 97!=92, maxhp 97!=92, mp 16!=30, level 13!=12, exp 1200!=1100
+     unit 3: hp 60!=57, maxhp 60!=57, mp 30!=57, level 13!=12, exp 1200!=1100, sprite [14, 27]!=[10, 13]
+     unit 4: hp 90!=86, maxhp 90!=86, mp 18!=34, level 13!=12, exp 1200!=1100
+     unit 5: hp 79!=75, maxhp 79!=75, mp 24!=45, level 13!=12, exp 1200!=1100
+     unit 6: hp 78!=74, maxhp 78!=74, mp 28!=54, level 13!=12, exp 1200!=1100
+     unit 8: hp 63!=64, maxhp 63!=64, mp 23!=47, exp 1163!=1100
+     unit 9: hp 72!=68, maxhp 72!=68, mp 27!=51, level 13!=12, exp 1200!=1100
+-- ev14 begin pc7116 face6 "[S24]你說什麼！？[S16]」" (orig t=148.5s, port t=247.5s)
+     unit 1: hp 82!=78, maxhp 82!=78, mp 17!=32, level 13!=12, exp 1208!=1100
+     unit 2: hp 97!=92, maxhp 97!=92, mp 16!=30, level 13!=12, exp 1200!=1100
+     unit 3: hp 60!=57, maxhp 60!=57, mp 30!=57, level 13!=12, exp 1200!=1100, sprite [14, 27]!=[10, 13]
+     unit 4: hp 90!=86, maxhp 90!=86, mp 18!=34, level 13!=12, exp 1200!=1100
+     unit 5: hp 79!=75, maxhp 79!=75, mp 24!=45, level 13!=12, exp 1200!=1100
+     unit 6: hp 78!=74, maxhp 78!=74, mp 28!=54, level 13!=12, exp 1200!=1100
+     unit 8: hp 63!=64, maxhp 63!=64, mp 23!=47, exp 1163!=1100
+     unit 9: hp 72!=68, maxhp 72!=68, mp 27!=51, level 13!=12, exp 1200!=1100
+-- ev14 begin pc7189 face8 "好了！好了！你們小倆口就別再吵了」�v" (orig t=149.6s, port t=249.1s)
+     unit 1: hp 82!=78, maxhp 82!=78, mp 17!=32, level 13!=12, exp 1208!=1100
+     unit 2: hp 97!=92, maxhp 97!=92, mp 16!=30, level 13!=12, exp 1200!=1100
+     unit 3: hp 60!=57, maxhp 60!=57, mp 30!=57, level 13!=12, exp 1200!=1100, sprite [14, 27]!=[10, 13]
+     unit 4: hp 90!=86, maxhp 90!=86, mp 18!=34, level 13!=12, exp 1200!=1100
+     unit 5: hp 79!=75, maxhp 79!=75, mp 24!=45, level 13!=12, exp 1200!=1100
+     unit 6: hp 78!=74, maxhp 78!=74, mp 28!=54, level 13!=12, exp 1200!=1100
+     unit 8: hp 63!=64, maxhp 63!=64, mp 23!=47, exp 1163!=1100
+     unit 9: hp 72!=68, maxhp 72!=68, mp 27!=51, level 13!=12, exp 1200!=1100
+-- ONLY IN ORIGINAL: ev14 "[S32]有沒有搞錯啊！[S16]」" #1
+-- ONLY IN PORT: ev14 "[S32]才不是呢！[S16]」 [S32]有沒有搞錯啊！[" #1
+-- ev14 begin pc7360 face2 "對了，雷龍呢？到哪兒去了？」" (orig t=154.1s, port t=254.9s)
+     unit 1: hp 82!=78, maxhp 82!=78, mp 17!=32, level 13!=12, exp 1208!=1100
+     unit 2: hp 97!=92, maxhp 97!=92, mp 16!=30, level 13!=12, exp 1200!=1100
+     unit 3: hp 60!=57, maxhp 60!=57, mp 30!=57, level 13!=12, exp 1200!=1100, sprite [14, 27]!=[10, 13]
+     unit 4: hp 90!=86, maxhp 90!=86, mp 18!=34, level 13!=12, exp 1200!=1100
+     unit 5: hp 79!=75, maxhp 79!=75, mp 24!=45, level 13!=12, exp 1200!=1100
+     unit 6: hp 78!=74, maxhp 78!=74, mp 28!=54, level 13!=12, exp 1200!=1100
+     unit 8: hp 63!=64, maxhp 63!=64, mp 23!=47, exp 1163!=1100
+     unit 9: hp 72!=68, maxhp 72!=68, mp 27!=51, level 13!=12, exp 1200!=1100
+-- ev14 begin pc7433 face9 "剛才，他說要去喝水，" (orig t=154.9s, port t=257.4s)
+     unit 1: hp 82!=78, maxhp 82!=78, mp 17!=32, level 13!=12, exp 1208!=1100
+     unit 2: hp 97!=92, maxhp 97!=92, mp 16!=30, level 13!=12, exp 1200!=1100
+     unit 3: hp 60!=57, maxhp 60!=57, mp 30!=57, level 13!=12, exp 1200!=1100, sprite [14, 27]!=[10, 13]
+     unit 4: hp 90!=86, maxhp 90!=86, mp 18!=34, level 13!=12, exp 1200!=1100
+     unit 5: hp 79!=75, maxhp 79!=75, mp 24!=45, level 13!=12, exp 1200!=1100
+     unit 6: hp 78!=74, maxhp 78!=74, mp 28!=54, level 13!=12, exp 1200!=1100
+     unit 8: hp 63!=64, maxhp 63!=64, mp 23!=47, exp 1163!=1100
+     unit 9: hp 72!=68, maxhp 72!=68, mp 27!=51, level 13!=12, exp 1200!=1100
+-- ev14 begin pc7489 face4 "一個人擅自離開多危險啊！」�v" (orig t=156.0s, port t=259.9s)
+     unit 1: hp 82!=78, maxhp 82!=78, mp 17!=32, level 13!=12, exp 1208!=1100
+     unit 2: hp 97!=92, maxhp 97!=92, mp 16!=30, level 13!=12, exp 1200!=1100
+     unit 3: hp 60!=57, maxhp 60!=57, mp 30!=57, level 13!=12, exp 1200!=1100, sprite [14, 27]!=[10, 13]
+     unit 4: hp 90!=86, maxhp 90!=86, mp 18!=34, level 13!=12, exp 1200!=1100
+     unit 5: hp 79!=75, maxhp 79!=75, mp 24!=45, level 13!=12, exp 1200!=1100
+     unit 6: hp 78!=74, maxhp 78!=74, mp 28!=54, level 13!=12, exp 1200!=1100
+     unit 8: hp 63!=64, maxhp 63!=64, mp 23!=47, exp 1163!=1100
+     unit 9: hp 72!=68, maxhp 72!=68, mp 27!=51, level 13!=12, exp 1200!=1100
+-- ev14 begin pc7568 face8 "這附近沒什麼危險的魔物，" (orig t=157.1s, port t=261.9s)
+     unit 1: hp 82!=78, maxhp 82!=78, mp 17!=32, level 13!=12, exp 1208!=1100
+     unit 2: hp 97!=92, maxhp 97!=92, mp 16!=30, level 13!=12, exp 1200!=1100
+     unit 3: hp 60!=57, maxhp 60!=57, mp 30!=57, level 13!=12, exp 1200!=1100, sprite [14, 27]!=[10, 13]
+     unit 4: hp 90!=86, maxhp 90!=86, mp 18!=34, level 13!=12, exp 1200!=1100
+     unit 5: hp 79!=75, maxhp 79!=75, mp 24!=45, level 13!=12, exp 1200!=1100
+     unit 6: hp 78!=74, maxhp 78!=74, mp 28!=54, level 13!=12, exp 1200!=1100
+     unit 8: hp 63!=64, maxhp 63!=64, mp 23!=47, exp 1163!=1100
+     unit 9: hp 72!=68, maxhp 72!=68, mp 27!=51, level 13!=12, exp 1200!=1100
+-- ev14 begin pc7680 face1 "人類與魔族之間．．．」�v" (orig t=166.7s, port t=272.4s)
+     unit 1: hp 82!=78, maxhp 82!=78, mp 17!=32, level 13!=12, exp 1208!=1100
+     unit 2: hp 97!=92, maxhp 97!=92, mp 16!=30, level 13!=12, exp 1200!=1100
+     unit 3: hp 60!=57, maxhp 60!=57, mp 30!=57, level 13!=12, exp 1200!=1100
+     unit 4: hp 90!=86, maxhp 90!=86, mp 18!=34, level 13!=12, exp 1200!=1100
+     unit 5: hp 79!=75, maxhp 79!=75, mp 24!=45, level 13!=12, exp 1200!=1100
+     unit 6: hp 78!=74, maxhp 78!=74, mp 28!=54, level 13!=12, exp 1200!=1100
+     unit 8: hp 63!=64, maxhp 63!=64, mp 23!=47, exp 1163!=1100
+     unit 9: hp 72!=68, maxhp 72!=68, mp 27!=51, level 13!=12, exp 1200!=1100
+-- ev14 begin pc7807 face1 "妳是誰？從剛才就一直在那裡嗎？」�v" (orig t=180.0s, port t=285.7s)
+     unit 1: hp 82!=78, maxhp 82!=78, mp 17!=32, level 13!=12, exp 1208!=1100
+     unit 2: hp 97!=92, maxhp 97!=92, mp 16!=30, level 13!=12, exp 1200!=1100
+     unit 3: hp 60!=57, maxhp 60!=57, mp 30!=57, level 13!=12, exp 1200!=1100
+     unit 4: hp 90!=86, maxhp 90!=86, mp 18!=34, level 13!=12, exp 1200!=1100
+     unit 5: hp 79!=75, maxhp 79!=75, mp 24!=45, level 13!=12, exp 1200!=1100
+     unit 6: hp 78!=74, maxhp 78!=74, mp 28!=54, level 13!=12, exp 1200!=1100
+     unit 8: hp 63!=64, maxhp 63!=64, mp 23!=47, exp 1163!=1100
+     unit 9: hp 72!=68, maxhp 72!=68, mp 27!=51, level 13!=12, exp 1200!=1100
+-- ev14 begin pc7851 face7 "．．．．．．」�v" (orig t=180.9s, port t=288.3s)
+     unit 1: hp 82!=78, maxhp 82!=78, mp 17!=32, level 13!=12, exp 1208!=1100
+     unit 2: hp 97!=92, maxhp 97!=92, mp 16!=30, level 13!=12, exp 1200!=1100
+     unit 3: hp 60!=57, maxhp 60!=57, mp 30!=57, level 13!=12, exp 1200!=1100
+     unit 4: hp 90!=86, maxhp 90!=86, mp 18!=34, level 13!=12, exp 1200!=1100
+     unit 5: hp 79!=75, maxhp 79!=75, mp 24!=45, level 13!=12, exp 1200!=1100
+     unit 6: hp 78!=74, maxhp 78!=74, mp 28!=54, level 13!=12, exp 1200!=1100
+     unit 8: hp 63!=64, maxhp 63!=64, mp 23!=47, exp 1163!=1100
+     unit 9: hp 72!=68, maxhp 72!=68, mp 27!=51, level 13!=12, exp 1200!=1100
+-- ev14 begin pc7934 face1 "．．．妳一個人嗎？父母親呢？" (orig t=181.9s, port t=289.3s)
+     unit 1: hp 82!=78, maxhp 82!=78, mp 17!=32, level 13!=12, exp 1208!=1100
+     unit 2: hp 97!=92, maxhp 97!=92, mp 16!=30, level 13!=12, exp 1200!=1100
+     unit 3: hp 60!=57, maxhp 60!=57, mp 30!=57, level 13!=12, exp 1200!=1100
+     unit 4: hp 90!=86, maxhp 90!=86, mp 18!=34, level 13!=12, exp 1200!=1100
+     unit 5: hp 79!=75, maxhp 79!=75, mp 24!=45, level 13!=12, exp 1200!=1100
+     unit 6: hp 78!=74, maxhp 78!=74, mp 28!=54, level 13!=12, exp 1200!=1100
+     unit 8: hp 63!=64, maxhp 63!=64, mp 23!=47, exp 1163!=1100
+     unit 9: hp 72!=68, maxhp 72!=68, mp 27!=51, level 13!=12, exp 1200!=1100
+-- ev14 begin pc8005 face7 "爸爸和媽媽．．．全都死了，" (orig t=182.9s, port t=291.8s)
+     unit 1: hp 82!=78, maxhp 82!=78, mp 17!=32, level 13!=12, exp 1208!=1100
+     unit 2: hp 97!=92, maxhp 97!=92, mp 16!=30, level 13!=12, exp 1200!=1100
+     unit 3: hp 60!=57, maxhp 60!=57, mp 30!=57, level 13!=12, exp 1200!=1100
+     unit 4: hp 90!=86, maxhp 90!=86, mp 18!=34, level 13!=12, exp 1200!=1100
+     unit 5: hp 79!=75, maxhp 79!=75, mp 24!=45, level 13!=12, exp 1200!=1100
+     unit 6: hp 78!=74, maxhp 78!=74, mp 28!=54, level 13!=12, exp 1200!=1100
+     unit 8: hp 63!=64, maxhp 63!=64, mp 23!=47, exp 1163!=1100
+     unit 9: hp 72!=68, maxhp 72!=68, mp 27!=51, level 13!=12, exp 1200!=1100
+-- ev14 begin pc8081 face1 "是嗎？．．．跟我一樣」�v" (orig t=186.0s, port t=296.4s)
+     unit 1: hp 82!=78, maxhp 82!=78, mp 17!=32, level 13!=12, exp 1208!=1100
+     unit 2: hp 97!=92, maxhp 97!=92, mp 16!=30, level 13!=12, exp 1200!=1100
+     unit 3: hp 60!=57, maxhp 60!=57, mp 30!=57, level 13!=12, exp 1200!=1100
+     unit 4: hp 90!=86, maxhp 90!=86, mp 18!=34, level 13!=12, exp 1200!=1100
+     unit 5: hp 79!=75, maxhp 79!=75, mp 24!=45, level 13!=12, exp 1200!=1100
+     unit 6: hp 78!=74, maxhp 78!=74, mp 28!=54, level 13!=12, exp 1200!=1100
+     unit 8: hp 63!=64, maxhp 63!=64, mp 23!=47, exp 1163!=1100
+     unit 9: hp 72!=68, maxhp 72!=68, mp 27!=51, level 13!=12, exp 1200!=1100
+-- ev14 begin pc8176 face1 "喂！喂！如果妳不介意的話，" (orig t=188.9s, port t=300.9s)
+     unit 1: hp 82!=78, maxhp 82!=78, mp 17!=32, level 13!=12, exp 1208!=1100
+     unit 2: hp 97!=92, maxhp 97!=92, mp 16!=30, level 13!=12, exp 1200!=1100
+     unit 3: hp 60!=57, maxhp 60!=57, mp 30!=57, level 13!=12, exp 1200!=1100
+     unit 4: hp 90!=86, maxhp 90!=86, mp 18!=34, level 13!=12, exp 1200!=1100
+     unit 5: hp 79!=75, maxhp 79!=75, mp 24!=45, level 13!=12, exp 1200!=1100
+     unit 6: hp 78!=74, maxhp 78!=74, mp 28!=54, level 13!=12, exp 1200!=1100
+     unit 8: hp 63!=64, maxhp 63!=64, mp 23!=47, exp 1163!=1100
+     unit 9: hp 72!=68, maxhp 72!=68, mp 27!=51, level 13!=12, exp 1200!=1100
+-- ev14 begin pc8233 face7 "為何？」�v" (orig t=191.7s, port t=305.4s)
+     unit 1: hp 82!=78, maxhp 82!=78, mp 17!=32, level 13!=12, exp 1208!=1100
+     unit 2: hp 97!=92, maxhp 97!=92, mp 16!=30, level 13!=12, exp 1200!=1100
+     unit 3: hp 60!=57, maxhp 60!=57, mp 30!=57, level 13!=12, exp 1200!=1100
+     unit 4: hp 90!=86, maxhp 90!=86, mp 18!=34, level 13!=12, exp 1200!=1100
+     unit 5: hp 79!=75, maxhp 79!=75, mp 24!=45, level 13!=12, exp 1200!=1100
+     unit 6: hp 78!=74, maxhp 78!=74, mp 28!=54, level 13!=12, exp 1200!=1100
+     unit 8: hp 63!=64, maxhp 63!=64, mp 23!=47, exp 1163!=1100
+     unit 9: hp 72!=68, maxhp 72!=68, mp 27!=51, level 13!=12, exp 1200!=1100
+-- ev14 begin pc8359 face1 "啊！不要誤會。妳看，" (orig t=192.6s, port t=306.2s)
+     unit 1: hp 82!=78, maxhp 82!=78, mp 17!=32, level 13!=12, exp 1208!=1100
+     unit 2: hp 97!=92, maxhp 97!=92, mp 16!=30, level 13!=12, exp 1200!=1100
+     unit 3: hp 60!=57, maxhp 60!=57, mp 30!=57, level 13!=12, exp 1200!=1100
+     unit 4: hp 90!=86, maxhp 90!=86, mp 18!=34, level 13!=12, exp 1200!=1100
+     unit 5: hp 79!=75, maxhp 79!=75, mp 24!=45, level 13!=12, exp 1200!=1100
+     unit 6: hp 78!=74, maxhp 78!=74, mp 28!=54, level 13!=12, exp 1200!=1100
+     unit 8: hp 63!=64, maxhp 63!=64, mp 23!=47, exp 1163!=1100
+     unit 9: hp 72!=68, maxhp 72!=68, mp 27!=51, level 13!=12, exp 1200!=1100
+-- ev14 begin pc8407 face7 "．．．．．．嗯！」�v" (orig t=193.7s, port t=308.7s)
+     unit 1: hp 82!=78, maxhp 82!=78, mp 17!=32, level 13!=12, exp 1208!=1100
+     unit 2: hp 97!=92, maxhp 97!=92, mp 16!=30, level 13!=12, exp 1200!=1100
+     unit 3: hp 60!=57, maxhp 60!=57, mp 30!=57, level 13!=12, exp 1200!=1100
+     unit 4: hp 90!=86, maxhp 90!=86, mp 18!=34, level 13!=12, exp 1200!=1100
+     unit 5: hp 79!=75, maxhp 79!=75, mp 24!=45, level 13!=12, exp 1200!=1100
+     unit 6: hp 78!=74, maxhp 78!=74, mp 28!=54, level 13!=12, exp 1200!=1100
+     unit 8: hp 63!=64, maxhp 63!=64, mp 23!=47, exp 1163!=1100
+     unit 9: hp 72!=68, maxhp 72!=68, mp 27!=51, level 13!=12, exp 1200!=1100
+-- ev14 begin pc8475 face1 "（啊．．．笑了）．．．妳叫什麼名字？」�v" (orig t=194.7s, port t=309.7s)
+     unit 1: hp 82!=78, maxhp 82!=78, mp 17!=32, level 13!=12, exp 1208!=1100
+     unit 2: hp 97!=92, maxhp 97!=92, mp 16!=30, level 13!=12, exp 1200!=1100
+     unit 3: hp 60!=57, maxhp 60!=57, mp 30!=57, level 13!=12, exp 1200!=1100
+     unit 4: hp 90!=86, maxhp 90!=86, mp 18!=34, level 13!=12, exp 1200!=1100
+     unit 5: hp 79!=75, maxhp 79!=75, mp 24!=45, level 13!=12, exp 1200!=1100
+     unit 6: hp 78!=74, maxhp 78!=74, mp 28!=54, level 13!=12, exp 1200!=1100
+     unit 8: hp 63!=64, maxhp 63!=64, mp 23!=47, exp 1163!=1100
+     unit 9: hp 72!=68, maxhp 72!=68, mp 27!=51, level 13!=12, exp 1200!=1100
+-- ev14 begin pc8558 face7 "．．．梨安」�v" (orig t=213.8s, port t=329.9s)
+     unit 1: hp 82!=78, maxhp 82!=78, mp 17!=32, level 13!=12, exp 1208!=1100, visible 0!=1
+     unit 2: hp 97!=92, maxhp 97!=92, mp 16!=30, level 13!=12, exp 1200!=1100
+     unit 3: hp 60!=57, maxhp 60!=57, mp 30!=57, level 13!=12, exp 1200!=1100
+     unit 4: hp 90!=86, maxhp 90!=86, mp 18!=34, level 13!=12, exp 1200!=1100
+     unit 5: hp 79!=75, maxhp 79!=75, mp 24!=45, level 13!=12, exp 1200!=1100
+     unit 6: hp 78!=74, maxhp 78!=74, mp 28!=54, level 13!=12, exp 1200!=1100
+     unit 7: visible 0!=1
+     unit 8: hp 63!=64, maxhp 63!=64, mp 23!=47, exp 1163!=1100
+     unit 9: hp 72!=68, maxhp 72!=68, mp 27!=51, level 13!=12, exp 1200!=1100
+-- ev14 begin pc8652 face5 "喂！雷龍！」�v" (orig t=219.2s, port t=334.3s)
+     unit 1: hp 82!=78, maxhp 82!=78, mp 17!=32, level 13!=12, exp 1208!=1100
+     unit 2: hp 97!=92, maxhp 97!=92, mp 16!=30, level 13!=12, exp 1200!=1100
+     unit 3: hp 60!=57, maxhp 60!=57, mp 30!=57, level 13!=12, exp 1200!=1100, sprite [14, 27]!=[10, 13]
+     unit 4: hp 90!=86, maxhp 90!=86, mp 18!=34, level 13!=12, exp 1200!=1100
+     unit 5: hp 79!=75, maxhp 79!=75, mp 24!=45, level 13!=12, exp 1200!=1100
+     unit 6: hp 78!=74, maxhp 78!=74, mp 28!=54, level 13!=12, exp 1200!=1100
+     unit 8: hp 63!=64, maxhp 63!=64, mp 23!=47, exp 1163!=1100
+     unit 9: hp 72!=68, maxhp 72!=68, mp 27!=51, level 13!=12, exp 1200!=1100
+     unit 10: hp 88!=89, maxhp 88!=89, mp 32!=30
+     unit 10#2: hp 89!=93, maxhp 89!=93, mp 29!=30
+     unit 10#3: hp 91!=90, maxhp 91!=90, mp 29!=30
+     unit 10#4: hp 104!=103, maxhp 104!=103, mp 27!=28
+     unit 10#5: hp 103!=104, maxhp 103!=104, mp 15!=14
+     unit 10#6: hp 103!=99, maxhp 103!=99, mp 22!=15
+     unit 10#7: hp 110!=107, maxhp 110!=107, mp 16!=25
+     unit 10#8: hp 107!=111, maxhp 107!=111, mp 16!=21
+     unit 10#9: hp 110!=113, maxhp 110!=113
+     unit 10#10: mp 34!=38
+     unit 10#11: hp 113!=111, maxhp 113!=111, mp 55!=51
+     unit 10#12: hp 61!=58, maxhp 61!=58, mp 36!=37
+     unit 10#13: hp 114!=107, maxhp 114!=107, mp 51!=53
+     unit 10#14: hp 113!=116, maxhp 113!=116
+     unit 10#15: hp 130!=127, maxhp 130!=127, mp 19!=18
+     unit 10#16: hp 128!=126, maxhp 128!=126, mp 20!=13
+     unit 10#17: hp 139!=133, maxhp 139!=133
+     unit 10#18: hp 151!=158, maxhp 151!=158, mp 64!=62
+     unit 10#19: hp 63!=65, maxhp 63!=65, mp 38!=32
+-- ev14 begin pc8694 face1 "幹嘛？」�v" (orig t=220.1s, port t=335.6s)
+     unit 1: hp 82!=78, maxhp 82!=78, mp 17!=32, level 13!=12, exp 1208!=1100
+     unit 2: hp 97!=92, maxhp 97!=92, mp 16!=30, level 13!=12, exp 1200!=1100
+     unit 3: hp 60!=57, maxhp 60!=57, mp 30!=57, level 13!=12, exp 1200!=1100, sprite [14, 27]!=[10, 13]
+     unit 4: hp 90!=86, maxhp 90!=86, mp 18!=34, level 13!=12, exp 1200!=1100
+     unit 5: hp 79!=75, maxhp 79!=75, mp 24!=45, level 13!=12, exp 1200!=1100
+     unit 6: hp 78!=74, maxhp 78!=74, mp 28!=54, level 13!=12, exp 1200!=1100
+     unit 8: hp 63!=64, maxhp 63!=64, mp 23!=47, exp 1163!=1100
+     unit 9: hp 72!=68, maxhp 72!=68, mp 27!=51, level 13!=12, exp 1200!=1100
+     unit 10: hp 88!=89, maxhp 88!=89, mp 32!=30
+     unit 10#2: hp 89!=93, maxhp 89!=93, mp 29!=30
+     unit 10#3: hp 91!=90, maxhp 91!=90, mp 29!=30
+     unit 10#4: hp 104!=103, maxhp 104!=103, mp 27!=28
+     unit 10#5: hp 103!=104, maxhp 103!=104, mp 15!=14
+     unit 10#6: hp 103!=99, maxhp 103!=99, mp 22!=15
+     unit 10#7: hp 110!=107, maxhp 110!=107, mp 16!=25
+     unit 10#8: hp 107!=111, maxhp 107!=111, mp 16!=21
+     unit 10#9: hp 110!=113, maxhp 110!=113
+     unit 10#10: mp 34!=38
+     unit 10#11: hp 113!=111, maxhp 113!=111, mp 55!=51
+     unit 10#12: hp 61!=58, maxhp 61!=58, mp 36!=37
+     unit 10#13: hp 114!=107, maxhp 114!=107, mp 51!=53
+     unit 10#14: hp 113!=116, maxhp 113!=116
+     unit 10#15: hp 130!=127, maxhp 130!=127, mp 19!=18
+     unit 10#16: hp 128!=126, maxhp 128!=126, mp 20!=13
+     unit 10#17: hp 139!=133, maxhp 139!=133
+     unit 10#18: hp 151!=158, maxhp 151!=158, mp 64!=62
+     unit 10#19: hp 63!=65, maxhp 63!=65, mp 38!=32
+-- ev14 begin pc8773 face5 "那個可愛的小女孩，" (orig t=221.1s, port t=336.8s)
+     unit 1: hp 82!=78, maxhp 82!=78, mp 17!=32, level 13!=12, exp 1208!=1100
+     unit 2: hp 97!=92, maxhp 97!=92, mp 16!=30, level 13!=12, exp 1200!=1100
+     unit 3: hp 60!=57, maxhp 60!=57, mp 30!=57, level 13!=12, exp 1200!=1100, sprite [14, 27]!=[10, 13]
+     unit 4: hp 90!=86, maxhp 90!=86, mp 18!=34, level 13!=12, exp 1200!=1100
+     unit 5: hp 79!=75, maxhp 79!=75, mp 24!=45, level 13!=12, exp 1200!=1100
+     unit 6: hp 78!=74, maxhp 78!=74, mp 28!=54, level 13!=12, exp 1200!=1100
+     unit 8: hp 63!=64, maxhp 63!=64, mp 23!=47, exp 1163!=1100
+     unit 9: hp 72!=68, maxhp 72!=68, mp 27!=51, level 13!=12, exp 1200!=1100
+     unit 10: hp 88!=89, maxhp 88!=89, mp 32!=30
+     unit 10#2: hp 89!=93, maxhp 89!=93, mp 29!=30
+     unit 10#3: hp 91!=90, maxhp 91!=90, mp 29!=30
+     unit 10#4: hp 104!=103, maxhp 104!=103, mp 27!=28
+     unit 10#5: hp 103!=104, maxhp 103!=104, mp 15!=14
+     unit 10#6: hp 103!=99, maxhp 103!=99, mp 22!=15
+     unit 10#7: hp 110!=107, maxhp 110!=107, mp 16!=25
+     unit 10#8: hp 107!=111, maxhp 107!=111, mp 16!=21
+     unit 10#9: hp 110!=113, maxhp 110!=113
+     unit 10#10: mp 34!=38
+     unit 10#11: hp 113!=111, maxhp 113!=111, mp 55!=51
+     unit 10#12: hp 61!=58, maxhp 61!=58, mp 36!=37
+     unit 10#13: hp 114!=107, maxhp 114!=107, mp 51!=53
+     unit 10#14: hp 113!=116, maxhp 113!=116
+     unit 10#15: hp 130!=127, maxhp 130!=127, mp 19!=18
+     unit 10#16: hp 128!=126, maxhp 128!=126, mp 20!=13
+     unit 10#17: hp 139!=133, maxhp 139!=133
+     unit 10#18: hp 151!=158, maxhp 151!=158, mp 64!=62
+     unit 10#19: hp 63!=65, maxhp 63!=65, mp 38!=32
+-- ev14 begin pc8843 face1 "什．．．什麼搭訕，這麼難聽的字眼．．．」�v" (orig t=222.2s, port t=339.3s)
+     unit 1: hp 82!=78, maxhp 82!=78, mp 17!=32, level 13!=12, exp 1208!=1100
+     unit 2: hp 97!=92, maxhp 97!=92, mp 16!=30, level 13!=12, exp 1200!=1100
+     unit 3: hp 60!=57, maxhp 60!=57, mp 30!=57, level 13!=12, exp 1200!=1100, sprite [14, 27]!=[10, 13]
+     unit 4: hp 90!=86, maxhp 90!=86, mp 18!=34, level 13!=12, exp 1200!=1100
+     unit 5: hp 79!=75, maxhp 79!=75, mp 24!=45, level 13!=12, exp 1200!=1100
+     unit 6: hp 78!=74, maxhp 78!=74, mp 28!=54, level 13!=12, exp 1200!=1100
+     unit 8: hp 63!=64, maxhp 63!=64, mp 23!=47, exp 1163!=1100
+     unit 9: hp 72!=68, maxhp 72!=68, mp 27!=51, level 13!=12, exp 1200!=1100
+     unit 10: hp 88!=89, maxhp 88!=89, mp 32!=30
+     unit 10#2: hp 89!=93, maxhp 89!=93, mp 29!=30
+     unit 10#3: hp 91!=90, maxhp 91!=90, mp 29!=30
+     unit 10#4: hp 104!=103, maxhp 104!=103, mp 27!=28
+     unit 10#5: hp 103!=104, maxhp 103!=104, mp 15!=14
+     unit 10#6: hp 103!=99, maxhp 103!=99, mp 22!=15
+     unit 10#7: hp 110!=107, maxhp 110!=107, mp 16!=25
+     unit 10#8: hp 107!=111, maxhp 107!=111, mp 16!=21
+     unit 10#9: hp 110!=113, maxhp 110!=113
+     unit 10#10: mp 34!=38
+     unit 10#11: hp 113!=111, maxhp 113!=111, mp 55!=51
+     unit 10#12: hp 61!=58, maxhp 61!=58, mp 36!=37
+     unit 10#13: hp 114!=107, maxhp 114!=107, mp 51!=53
+     unit 10#14: hp 113!=116, maxhp 113!=116
+     unit 10#15: hp 130!=127, maxhp 130!=127, mp 19!=18
+     unit 10#16: hp 128!=126, maxhp 128!=126, mp 20!=13
+     unit 10#17: hp 139!=133, maxhp 139!=133
+     unit 10#18: hp 151!=158, maxhp 151!=158, mp 64!=62
+     unit 10#19: hp 63!=65, maxhp 63!=65, mp 38!=32
+-- ev14 begin pc8967 face2 "雷龍！！你這傢伙，���I���I�I" (orig t=223.3s, port t=341.8s)
+     unit 1: hp 82!=78, maxhp 82!=78, mp 17!=32, level 13!=12, exp 1208!=1100
+     unit 2: hp 97!=92, maxhp 97!=92, mp 16!=30, level 13!=12, exp 1200!=1100
+     unit 3: hp 60!=57, maxhp 60!=57, mp 30!=57, level 13!=12, exp 1200!=1100, sprite [14, 27]!=[10, 13]
+     unit 4: hp 90!=86, maxhp 90!=86, mp 18!=34, level 13!=12, exp 1200!=1100
+     unit 5: hp 79!=75, maxhp 79!=75, mp 24!=45, level 13!=12, exp 1200!=1100
+     unit 6: hp 78!=74, maxhp 78!=74, mp 28!=54, level 13!=12, exp 1200!=1100
+     unit 8: hp 63!=64, maxhp 63!=64, mp 23!=47, exp 1163!=1100
+     unit 9: hp 72!=68, maxhp 72!=68, mp 27!=51, level 13!=12, exp 1200!=1100
+     unit 10: hp 88!=89, maxhp 88!=89, mp 32!=30
+     unit 10#2: hp 89!=93, maxhp 89!=93, mp 29!=30
+     unit 10#3: hp 91!=90, maxhp 91!=90, mp 29!=30
+     unit 10#4: hp 104!=103, maxhp 104!=103, mp 27!=28
+     unit 10#5: hp 103!=104, maxhp 103!=104, mp 15!=14
+     unit 10#6: hp 103!=99, maxhp 103!=99, mp 22!=15
+     unit 10#7: hp 110!=107, maxhp 110!=107, mp 16!=25
+     unit 10#8: hp 107!=111, maxhp 107!=111, mp 16!=21
+     unit 10#9: hp 110!=113, maxhp 110!=113
+     unit 10#10: mp 34!=38
+     unit 10#11: hp 113!=111, maxhp 113!=111, mp 55!=51
+     unit 10#12: hp 61!=58, maxhp 61!=58, mp 36!=37
+     unit 10#13: hp 114!=107, maxhp 114!=107, mp 51!=53
+     unit 10#14: hp 113!=116, maxhp 113!=116
+     unit 10#15: hp 130!=127, maxhp 130!=127, mp 19!=18
+     unit 10#16: hp 128!=126, maxhp 128!=126, mp 20!=13
+     unit 10#17: hp 139!=133, maxhp 139!=133
+     unit 10#18: hp 151!=158, maxhp 151!=158, mp 64!=62
+     unit 10#19: hp 63!=65, maxhp 63!=65, mp 38!=32
+-- ev14 begin pc9091 face1 "我不是說過了嗎。不是什麼搭訕的嘛！" (orig t=224.3s, port t=344.4s)
+     unit 1: hp 82!=78, maxhp 82!=78, mp 17!=32, level 13!=12, exp 1208!=1100
+     unit 2: hp 97!=92, maxhp 97!=92, mp 16!=30, level 13!=12, exp 1200!=1100
+     unit 3: hp 60!=57, maxhp 60!=57, mp 30!=57, level 13!=12, exp 1200!=1100, sprite [14, 27]!=[10, 13]
+     unit 4: hp 90!=86, maxhp 90!=86, mp 18!=34, level 13!=12, exp 1200!=1100
+     unit 5: hp 79!=75, maxhp 79!=75, mp 24!=45, level 13!=12, exp 1200!=1100
+     unit 6: hp 78!=74, maxhp 78!=74, mp 28!=54, level 13!=12, exp 1200!=1100
+     unit 8: hp 63!=64, maxhp 63!=64, mp 23!=47, exp 1163!=1100
+     unit 9: hp 72!=68, maxhp 72!=68, mp 27!=51, level 13!=12, exp 1200!=1100
+     unit 10: hp 88!=89, maxhp 88!=89, mp 32!=30
+     unit 10#2: hp 89!=93, maxhp 89!=93, mp 29!=30
+     unit 10#3: hp 91!=90, maxhp 91!=90, mp 29!=30
+     unit 10#4: hp 104!=103, maxhp 104!=103, mp 27!=28
+     unit 10#5: hp 103!=104, maxhp 103!=104, mp 15!=14
+     unit 10#6: hp 103!=99, maxhp 103!=99, mp 22!=15
+     unit 10#7: hp 110!=107, maxhp 110!=107, mp 16!=25
+     unit 10#8: hp 107!=111, maxhp 107!=111, mp 16!=21
+     unit 10#9: hp 110!=113, maxhp 110!=113
+     unit 10#10: mp 34!=38
+     unit 10#11: hp 113!=111, maxhp 113!=111, mp 55!=51
+     unit 10#12: hp 61!=58, maxhp 61!=58, mp 36!=37
+     unit 10#13: hp 114!=107, maxhp 114!=107, mp 51!=53
+     unit 10#14: hp 113!=116, maxhp 113!=116
+     unit 10#15: hp 130!=127, maxhp 130!=127, mp 19!=18
+     unit 10#16: hp 128!=126, maxhp 128!=126, mp 20!=13
+     unit 10#17: hp 139!=133, maxhp 139!=133
+     unit 10#18: hp 151!=158, maxhp 151!=158, mp 64!=62
+     unit 10#19: hp 63!=65, maxhp 63!=65, mp 38!=32
+-- ev14 begin pc9487 face7 "．．．．．．」�v" (orig t=239.3s, port t=358.1s)
+     unit 1: hp 82!=78, maxhp 82!=78, mp 17!=32, level 13!=12, exp 1208!=1100
+     unit 2: hp 97!=92, maxhp 97!=92, mp 16!=30, level 13!=12, exp 1200!=1100
+     unit 3: hp 60!=57, maxhp 60!=57, mp 30!=57, level 13!=12, exp 1200!=1100, sprite [14, 27]!=[10, 13]
+     unit 4: hp 90!=86, maxhp 90!=86, mp 18!=34, level 13!=12, exp 1200!=1100
+     unit 5: hp 79!=75, maxhp 79!=75, mp 24!=45, level 13!=12, exp 1200!=1100
+     unit 6: hp 78!=74, maxhp 78!=74, mp 28!=54, level 13!=12, exp 1200!=1100
+     unit 8: hp 63!=64, maxhp 63!=64, mp 23!=47, exp 1163!=1100
+     unit 9: hp 72!=68, maxhp 72!=68, mp 27!=51, level 13!=12, exp 1200!=1100
+     unit 10: hp 88!=89, maxhp 88!=89, mp 32!=30
+     unit 10#2: hp 89!=93, maxhp 89!=93, mp 29!=30
+     unit 10#3: hp 91!=90, maxhp 91!=90, mp 29!=30
+     unit 10#4: hp 104!=103, maxhp 104!=103, mp 27!=28
+     unit 10#5: hp 103!=104, maxhp 103!=104, mp 15!=14
+     unit 10#6: hp 103!=99, maxhp 103!=99, mp 22!=15
+     unit 10#7: hp 110!=107, maxhp 110!=107, mp 16!=25
+     unit 10#8: hp 107!=111, maxhp 107!=111, mp 16!=21
+     unit 10#9: hp 110!=113, maxhp 110!=113
+     unit 10#10: mp 34!=38
+     unit 10#11: hp 113!=111, maxhp 113!=111, mp 55!=51
+     unit 10#12: hp 61!=58, maxhp 61!=58, mp 36!=37
+     unit 10#13: hp 114!=107, maxhp 114!=107, mp 51!=53
+     unit 10#14: hp 113!=116, maxhp 113!=116
+     unit 10#15: hp 130!=127, maxhp 130!=127, mp 19!=18
+     unit 10#16: hp 128!=126, maxhp 128!=126, mp 20!=13
+     unit 10#17: hp 139!=133, maxhp 139!=133
+     unit 10#18: hp 151!=158, maxhp 151!=158, mp 64!=62
+     unit 10#19: hp 63!=65, maxhp 63!=65, mp 38!=32
+-- ev14 begin pc9554 face6 "怎麼了？" (orig t=240.4s, port t=358.9s)
+     unit 1: hp 82!=78, maxhp 82!=78, mp 17!=32, level 13!=12, exp 1208!=1100
+     unit 2: hp 97!=92, maxhp 97!=92, mp 16!=30, level 13!=12, exp 1200!=1100
+     unit 3: hp 60!=57, maxhp 60!=57, mp 30!=57, level 13!=12, exp 1200!=1100, sprite [14, 27]!=[10, 13]
+     unit 4: hp 90!=86, maxhp 90!=86, mp 18!=34, level 13!=12, exp 1200!=1100
+     unit 5: hp 79!=75, maxhp 79!=75, mp 24!=45, level 13!=12, exp 1200!=1100
+     unit 6: hp 78!=74, maxhp 78!=74, mp 28!=54, level 13!=12, exp 1200!=1100
+     unit 8: hp 63!=64, maxhp 63!=64, mp 23!=47, exp 1163!=1100
+     unit 9: hp 72!=68, maxhp 72!=68, mp 27!=51, level 13!=12, exp 1200!=1100
+     unit 10: hp 88!=89, maxhp 88!=89, mp 32!=30
+     unit 10#2: hp 89!=93, maxhp 89!=93, mp 29!=30
+     unit 10#3: hp 91!=90, maxhp 91!=90, mp 29!=30
+     unit 10#4: hp 104!=103, maxhp 104!=103, mp 27!=28
+     unit 10#5: hp 103!=104, maxhp 103!=104, mp 15!=14
+     unit 10#6: hp 103!=99, maxhp 103!=99, mp 22!=15
+     unit 10#7: hp 110!=107, maxhp 110!=107, mp 16!=25
+     unit 10#8: hp 107!=111, maxhp 107!=111, mp 16!=21
+     unit 10#9: hp 110!=113, maxhp 110!=113
+     unit 10#10: mp 34!=38
+     unit 10#11: hp 113!=111, maxhp 113!=111, mp 55!=51
+     unit 10#12: hp 61!=58, maxhp 61!=58, mp 36!=37
+     unit 10#13: hp 114!=107, maxhp 114!=107, mp 51!=53
+     unit 10#14: hp 113!=116, maxhp 113!=116
+     unit 10#15: hp 130!=127, maxhp 130!=127, mp 19!=18
+     unit 10#16: hp 128!=126, maxhp 128!=126, mp 20!=13
+     unit 10#17: hp 139!=133, maxhp 139!=133
+     unit 10#18: hp 151!=158, maxhp 151!=158, mp 64!=62
+     unit 10#19: hp 63!=65, maxhp 63!=65, mp 38!=32
+-- ev14 begin pc9622 face7 "不要碰我！！」�v" (orig t=242.2s, port t=362.3s)
+     unit 1: hp 82!=78, maxhp 82!=78, mp 17!=32, level 13!=12, exp 1208!=1100
+     unit 2: hp 97!=92, maxhp 97!=92, mp 16!=30, level 13!=12, exp 1200!=1100
+     unit 3: hp 60!=57, maxhp 60!=57, mp 30!=57, level 13!=12, exp 1200!=1100, sprite [14, 27]!=[10, 13]
+     unit 4: hp 90!=86, maxhp 90!=86, mp 18!=34, level 13!=12, exp 1200!=1100
+     unit 5: hp 79!=75, maxhp 79!=75, mp 24!=45, level 13!=12, exp 1200!=1100
+     unit 6: hp 78!=74, maxhp 78!=74, mp 28!=54, level 13!=12, exp 1200!=1100
+     unit 8: hp 63!=64, maxhp 63!=64, mp 23!=47, exp 1163!=1100
+     unit 9: hp 72!=68, maxhp 72!=68, mp 27!=51, level 13!=12, exp 1200!=1100
+     unit 10: hp 88!=89, maxhp 88!=89, mp 32!=30
+     unit 10#2: hp 89!=93, maxhp 89!=93, mp 29!=30
+     unit 10#3: hp 91!=90, maxhp 91!=90, mp 29!=30
+     unit 10#4: hp 104!=103, maxhp 104!=103, mp 27!=28
+     unit 10#5: hp 103!=104, maxhp 103!=104, mp 15!=14
+     unit 10#6: hp 103!=99, maxhp 103!=99, mp 22!=15
+     unit 10#7: hp 110!=107, maxhp 110!=107, mp 16!=25
+     unit 10#8: hp 107!=111, maxhp 107!=111, mp 16!=21
+     unit 10#9: hp 110!=113, maxhp 110!=113
+     unit 10#10: mp 34!=38
+     unit 10#11: hp 113!=111, maxhp 113!=111, mp 55!=51
+     unit 10#12: hp 61!=58, maxhp 61!=58, mp 36!=37
+     unit 10#13: hp 114!=107, maxhp 114!=107, mp 51!=53
+     unit 10#14: hp 113!=116, maxhp 113!=116
+     unit 10#15: hp 130!=127, maxhp 130!=127, mp 19!=18
+     unit 10#16: hp 128!=126, maxhp 128!=126, mp 20!=13
+     unit 10#17: hp 139!=133, maxhp 139!=133
+     unit 10#18: hp 151!=158, maxhp 151!=158, mp 64!=62
+     unit 10#19: hp 63!=65, maxhp 63!=65, mp 38!=32
+-- ev14 begin pc9664 face6 "．．．咦？」�v" (orig t=243.1s, port t=363.2s)
+     unit 1: hp 82!=78, maxhp 82!=78, mp 17!=32, level 13!=12, exp 1208!=1100
+     unit 2: hp 97!=92, maxhp 97!=92, mp 16!=30, level 13!=12, exp 1200!=1100
+     unit 3: hp 60!=57, maxhp 60!=57, mp 30!=57, level 13!=12, exp 1200!=1100, sprite [14, 27]!=[10, 13]
+     unit 4: hp 90!=86, maxhp 90!=86, mp 18!=34, level 13!=12, exp 1200!=1100
+     unit 5: hp 79!=75, maxhp 79!=75, mp 24!=45, level 13!=12, exp 1200!=1100
+     unit 6: hp 78!=74, maxhp 78!=74, mp 28!=54, level 13!=12, exp 1200!=1100
+     unit 8: hp 63!=64, maxhp 63!=64, mp 23!=47, exp 1163!=1100
+     unit 9: hp 72!=68, maxhp 72!=68, mp 27!=51, level 13!=12, exp 1200!=1100
+     unit 10: hp 88!=89, maxhp 88!=89, mp 32!=30
+     unit 10#2: hp 89!=93, maxhp 89!=93, mp 29!=30
+     unit 10#3: hp 91!=90, maxhp 91!=90, mp 29!=30
+     unit 10#4: hp 104!=103, maxhp 104!=103, mp 27!=28
+     unit 10#5: hp 103!=104, maxhp 103!=104, mp 15!=14
+     unit 10#6: hp 103!=99, maxhp 103!=99, mp 22!=15
+     unit 10#7: hp 110!=107, maxhp 110!=107, mp 16!=25
+     unit 10#8: hp 107!=111, maxhp 107!=111, mp 16!=21
+     unit 10#9: hp 110!=113, maxhp 110!=113
+     unit 10#10: mp 34!=38
+     unit 10#11: hp 113!=111, maxhp 113!=111, mp 55!=51
+     unit 10#12: hp 61!=58, maxhp 61!=58, mp 36!=37
+     unit 10#13: hp 114!=107, maxhp 114!=107, mp 51!=53
+     unit 10#14: hp 113!=116, maxhp 113!=116
+     unit 10#15: hp 130!=127, maxhp 130!=127, mp 19!=18
+     unit 10#16: hp 128!=126, maxhp 128!=126, mp 20!=13
+     unit 10#17: hp 139!=133, maxhp 139!=133
+     unit 10#18: hp 151!=158, maxhp 151!=158, mp 64!=62
+     unit 10#19: hp 63!=65, maxhp 63!=65, mp 38!=32
+-- ev14 begin pc9755 face1 "梨安？」�v" (orig t=245.8s, port t=365.7s)
+     unit 1: hp 82!=78, maxhp 82!=78, mp 17!=32, level 13!=12, exp 1208!=1100
+     unit 2: hp 97!=92, maxhp 97!=92, mp 16!=30, level 13!=12, exp 1200!=1100
+     unit 3: hp 60!=57, maxhp 60!=57, mp 30!=57, level 13!=12, exp 1200!=1100, sprite [14, 27]!=[10, 13]
+     unit 4: hp 90!=86, maxhp 90!=86, mp 18!=34, level 13!=12, exp 1200!=1100
+     unit 5: hp 79!=75, maxhp 79!=75, mp 24!=45, level 13!=12, exp 1200!=1100
+     unit 6: hp 78!=74, maxhp 78!=74, mp 28!=54, level 13!=12, exp 1200!=1100
+     unit 8: hp 63!=64, maxhp 63!=64, mp 23!=47, exp 1163!=1100
+     unit 9: hp 72!=68, maxhp 72!=68, mp 27!=51, level 13!=12, exp 1200!=1100
+     unit 10: hp 88!=89, maxhp 88!=89, mp 32!=30
+     unit 10#2: hp 89!=93, maxhp 89!=93, mp 29!=30
+     unit 10#3: hp 91!=90, maxhp 91!=90, mp 29!=30
+     unit 10#4: hp 104!=103, maxhp 104!=103, mp 27!=28
+     unit 10#5: hp 103!=104, maxhp 103!=104, mp 15!=14
+     unit 10#6: hp 103!=99, maxhp 103!=99, mp 22!=15
+     unit 10#7: hp 110!=107, maxhp 110!=107, mp 16!=25
+     unit 10#8: hp 107!=111, maxhp 107!=111, mp 16!=21
+     unit 10#9: hp 110!=113, maxhp 110!=113
+     unit 10#10: mp 34!=38
+     unit 10#11: hp 113!=111, maxhp 113!=111, mp 55!=51
+     unit 10#12: hp 61!=58, maxhp 61!=58, mp 36!=37
+     unit 10#13: hp 114!=107, maxhp 114!=107, mp 51!=53
+     unit 10#14: hp 113!=116, maxhp 113!=116
+     unit 10#15: hp 130!=127, maxhp 130!=127, mp 19!=18
+     unit 10#16: hp 128!=126, maxhp 128!=126, mp 20!=13
+     unit 10#17: hp 139!=133, maxhp 139!=133
+     unit 10#18: hp 151!=158, maxhp 151!=158, mp 64!=62
+     unit 10#19: hp 63!=65, maxhp 63!=65, mp 38!=32
+-- ev14 begin pc9803 face2 "看妳多麼令人討厭」�v" (orig t=246.7s, port t=366.5s)
+     unit 1: hp 82!=78, maxhp 82!=78, mp 17!=32, level 13!=12, exp 1208!=1100
+     unit 2: hp 97!=92, maxhp 97!=92, mp 16!=30, level 13!=12, exp 1200!=1100
+     unit 3: hp 60!=57, maxhp 60!=57, mp 30!=57, level 13!=12, exp 1200!=1100, sprite [14, 27]!=[10, 13]
+     unit 4: hp 90!=86, maxhp 90!=86, mp 18!=34, level 13!=12, exp 1200!=1100
+     unit 5: hp 79!=75, maxhp 79!=75, mp 24!=45, level 13!=12, exp 1200!=1100
+     unit 6: hp 78!=74, maxhp 78!=74, mp 28!=54, level 13!=12, exp 1200!=1100
+     unit 8: hp 63!=64, maxhp 63!=64, mp 23!=47, exp 1163!=1100
+     unit 9: hp 72!=68, maxhp 72!=68, mp 27!=51, level 13!=12, exp 1200!=1100
+     unit 10: hp 88!=89, maxhp 88!=89, mp 32!=30
+     unit 10#2: hp 89!=93, maxhp 89!=93, mp 29!=30
+     unit 10#3: hp 91!=90, maxhp 91!=90, mp 29!=30
+     unit 10#4: hp 104!=103, maxhp 104!=103, mp 27!=28
+     unit 10#5: hp 103!=104, maxhp 103!=104, mp 15!=14
+     unit 10#6: hp 103!=99, maxhp 103!=99, mp 22!=15
+     unit 10#7: hp 110!=107, maxhp 110!=107, mp 16!=25
+     unit 10#8: hp 107!=111, maxhp 107!=111, mp 16!=21
+     unit 10#9: hp 110!=113, maxhp 110!=113
+     unit 10#10: mp 34!=38
+     unit 10#11: hp 113!=111, maxhp 113!=111, mp 55!=51
+     unit 10#12: hp 61!=58, maxhp 61!=58, mp 36!=37
+     unit 10#13: hp 114!=107, maxhp 114!=107, mp 51!=53
+     unit 10#14: hp 113!=116, maxhp 113!=116
+     unit 10#15: hp 130!=127, maxhp 130!=127, mp 19!=18
+     unit 10#16: hp 128!=126, maxhp 128!=126, mp 20!=13
+     unit 10#17: hp 139!=133, maxhp 139!=133
+     unit 10#18: hp 151!=158, maxhp 151!=158, mp 64!=62
+     unit 10#19: hp 63!=65, maxhp 63!=65, mp 38!=32
+-- ev14 begin pc9857 face6 "[S24]少囉嗦！！[S16]」" (orig t=247.7s, port t=368.2s)
+     unit 1: hp 82!=78, maxhp 82!=78, mp 17!=32, level 13!=12, exp 1208!=1100
+     unit 2: hp 97!=92, maxhp 97!=92, mp 16!=30, level 13!=12, exp 1200!=1100
+     unit 3: hp 60!=57, maxhp 60!=57, mp 30!=57, level 13!=12, exp 1200!=1100, sprite [14, 27]!=[10, 13]
+     unit 4: hp 90!=86, maxhp 90!=86, mp 18!=34, level 13!=12, exp 1200!=1100
+     unit 5: hp 79!=75, maxhp 79!=75, mp 24!=45, level 13!=12, exp 1200!=1100
+     unit 6: hp 78!=74, maxhp 78!=74, mp 28!=54, level 13!=12, exp 1200!=1100
+     unit 8: hp 63!=64, maxhp 63!=64, mp 23!=47, exp 1163!=1100
+     unit 9: hp 72!=68, maxhp 72!=68, mp 27!=51, level 13!=12, exp 1200!=1100
+     unit 10: hp 88!=89, maxhp 88!=89, mp 32!=30
+     unit 10#2: hp 89!=93, maxhp 89!=93, mp 29!=30
+     unit 10#3: hp 91!=90, maxhp 91!=90, mp 29!=30
+     unit 10#4: hp 104!=103, maxhp 104!=103, mp 27!=28
+     unit 10#5: hp 103!=104, maxhp 103!=104, mp 15!=14
+     unit 10#6: hp 103!=99, maxhp 103!=99, mp 22!=15
+     unit 10#7: hp 110!=107, maxhp 110!=107, mp 16!=25
+     unit 10#8: hp 107!=111, maxhp 107!=111, mp 16!=21
+     unit 10#9: hp 110!=113, maxhp 110!=113
+     unit 10#10: mp 34!=38
+     unit 10#11: hp 113!=111, maxhp 113!=111, mp 55!=51
+     unit 10#12: hp 61!=58, maxhp 61!=58, mp 36!=37
+     unit 10#13: hp 114!=107, maxhp 114!=107, mp 51!=53
+     unit 10#14: hp 113!=116, maxhp 113!=116
+     unit 10#15: hp 130!=127, maxhp 130!=127, mp 19!=18
+     unit 10#16: hp 128!=126, maxhp 128!=126, mp 20!=13
+     unit 10#17: hp 139!=133, maxhp 139!=133
+     unit 10#18: hp 151!=158, maxhp 151!=158, mp 64!=62
+     unit 10#19: hp 63!=65, maxhp 63!=65, mp 38!=32
+-- ev14 begin pc9936 face8 "好了！好了！" (orig t=248.8s, port t=370.0s)
+     unit 1: hp 82!=78, maxhp 82!=78, mp 17!=32, level 13!=12, exp 1208!=1100
+     unit 2: hp 97!=92, maxhp 97!=92, mp 16!=30, level 13!=12, exp 1200!=1100
+     unit 3: hp 60!=57, maxhp 60!=57, mp 30!=57, level 13!=12, exp 1200!=1100, sprite [14, 27]!=[10, 13]
+     unit 4: hp 90!=86, maxhp 90!=86, mp 18!=34, level 13!=12, exp 1200!=1100
+     unit 5: hp 79!=75, maxhp 79!=75, mp 24!=45, level 13!=12, exp 1200!=1100
+     unit 6: hp 78!=74, maxhp 78!=74, mp 28!=54, level 13!=12, exp 1200!=1100
+     unit 8: hp 63!=64, maxhp 63!=64, mp 23!=47, exp 1163!=1100
+     unit 9: hp 72!=68, maxhp 72!=68, mp 27!=51, level 13!=12, exp 1200!=1100
+     unit 10: hp 88!=89, maxhp 88!=89, mp 32!=30
+     unit 10#2: hp 89!=93, maxhp 89!=93, mp 29!=30
+     unit 10#3: hp 91!=90, maxhp 91!=90, mp 29!=30
+     unit 10#4: hp 104!=103, maxhp 104!=103, mp 27!=28
+     unit 10#5: hp 103!=104, maxhp 103!=104, mp 15!=14
+     unit 10#6: hp 103!=99, maxhp 103!=99, mp 22!=15
+     unit 10#7: hp 110!=107, maxhp 110!=107, mp 16!=25
+     unit 10#8: hp 107!=111, maxhp 107!=111, mp 16!=21
+     unit 10#9: hp 110!=113, maxhp 110!=113
+     unit 10#10: mp 34!=38
+     unit 10#11: hp 113!=111, maxhp 113!=111, mp 55!=51
+     unit 10#12: hp 61!=58, maxhp 61!=58, mp 36!=37
+     unit 10#13: hp 114!=107, maxhp 114!=107, mp 51!=53
+     unit 10#14: hp 113!=116, maxhp 113!=116
+     unit 10#15: hp 130!=127, maxhp 130!=127, mp 19!=18
+     unit 10#16: hp 128!=126, maxhp 128!=126, mp 20!=13
+     unit 10#17: hp 139!=133, maxhp 139!=133
+     unit 10#18: hp 151!=158, maxhp 151!=158, mp 64!=62
+     unit 10#19: hp 63!=65, maxhp 63!=65, mp 38!=32
+-- ev14 begin pc10020 face1 "啊！這裡有好多魔物哦！」�v" (orig t=253.2s, port t=375.9s)
+     unit 1: hp 82!=78, maxhp 82!=78, mp 17!=32, level 13!=12, exp 1208!=1100
+     unit 2: hp 97!=92, maxhp 97!=92, mp 16!=30, level 13!=12, exp 1200!=1100
+     unit 3: hp 60!=57, maxhp 60!=57, mp 30!=57, level 13!=12, exp 1200!=1100, sprite [14, 27]!=[10, 13]
+     unit 4: hp 90!=86, maxhp 90!=86, mp 18!=34, level 13!=12, exp 1200!=1100
+     unit 5: hp 79!=75, maxhp 79!=75, mp 24!=45, level 13!=12, exp 1200!=1100
+     unit 6: hp 78!=74, maxhp 78!=74, mp 28!=54, level 13!=12, exp 1200!=1100
+     unit 8: hp 63!=64, maxhp 63!=64, mp 23!=47, exp 1163!=1100
+     unit 9: hp 72!=68, maxhp 72!=68, mp 27!=51, level 13!=12, exp 1200!=1100
+     unit 10: hp 88!=89, maxhp 88!=89, mp 32!=30
+     unit 10#2: hp 89!=93, maxhp 89!=93, mp 29!=30
+     unit 10#3: hp 91!=90, maxhp 91!=90, mp 29!=30
+     unit 10#4: hp 104!=103, maxhp 104!=103, mp 27!=28
+     unit 10#5: hp 103!=104, maxhp 103!=104, mp 15!=14
+     unit 10#6: hp 103!=99, maxhp 103!=99, mp 22!=15
+     unit 10#7: hp 110!=107, maxhp 110!=107, mp 16!=25
+     unit 10#8: hp 107!=111, maxhp 107!=111, mp 16!=21
+     unit 10#9: hp 110!=113, maxhp 110!=113
+     unit 10#10: mp 34!=38
+     unit 10#11: hp 113!=111, maxhp 113!=111, mp 55!=51
+     unit 10#12: hp 61!=58, maxhp 61!=58, mp 36!=37
+     unit 10#13: hp 114!=107, maxhp 114!=107, mp 51!=53
+     unit 10#14: hp 113!=116, maxhp 113!=116
+     unit 10#15: hp 130!=127, maxhp 130!=127, mp 19!=18
+     unit 10#16: hp 128!=126, maxhp 128!=126, mp 20!=13
+     unit 10#17: hp 139!=133, maxhp 139!=133
+     unit 10#18: hp 151!=158, maxhp 151!=158, mp 64!=62
+     unit 10#19: hp 63!=65, maxhp 63!=65, mp 38!=32
+-- ev14 begin pc10100 face8 "稍微一離神就變成這樣，" (orig t=255.1s, port t=379.4s)
+     unit 1: hp 82!=78, maxhp 82!=78, mp 17!=32, level 13!=12, exp 1208!=1100
+     unit 2: hp 97!=92, maxhp 97!=92, mp 16!=30, level 13!=12, exp 1200!=1100
+     unit 3: hp 60!=57, maxhp 60!=57, mp 30!=57, level 13!=12, exp 1200!=1100, sprite [14, 27]!=[10, 13]
+     unit 4: hp 90!=86, maxhp 90!=86, mp 18!=34, level 13!=12, exp 1200!=1100
+     unit 5: hp 79!=75, maxhp 79!=75, mp 24!=45, level 13!=12, exp 1200!=1100
+     unit 6: hp 78!=74, maxhp 78!=74, mp 28!=54, level 13!=12, exp 1200!=1100
+     unit 8: hp 63!=64, maxhp 63!=64, mp 23!=47, exp 1163!=1100
+     unit 9: hp 72!=68, maxhp 72!=68, mp 27!=51, level 13!=12, exp 1200!=1100
+     unit 10: hp 88!=89, maxhp 88!=89, mp 32!=30
+     unit 10#2: hp 89!=93, maxhp 89!=93, mp 29!=30
+     unit 10#3: hp 91!=90, maxhp 91!=90, mp 29!=30
+     unit 10#4: hp 104!=103, maxhp 104!=103, mp 27!=28
+     unit 10#5: hp 103!=104, maxhp 103!=104, mp 15!=14
+     unit 10#6: hp 103!=99, maxhp 103!=99, mp 22!=15
+     unit 10#7: hp 110!=107, maxhp 110!=107, mp 16!=25
+     unit 10#8: hp 107!=111, maxhp 107!=111, mp 16!=21
+     unit 10#9: hp 110!=113, maxhp 110!=113
+     unit 10#10: mp 34!=38
+     unit 10#11: hp 113!=111, maxhp 113!=111, mp 55!=51
+     unit 10#12: hp 61!=58, maxhp 61!=58, mp 36!=37
+     unit 10#13: hp 114!=107, maxhp 114!=107, mp 51!=53
+     unit 10#14: hp 113!=116, maxhp 113!=116
+     unit 10#15: hp 130!=127, maxhp 130!=127, mp 19!=18
+     unit 10#16: hp 128!=126, maxhp 128!=126, mp 20!=13
+     unit 10#17: hp 139!=133, maxhp 139!=133
+     unit 10#18: hp 151!=158, maxhp 151!=158, mp 64!=62
+     unit 10#19: hp 63!=65, maxhp 63!=65, mp 38!=32
+-- ev14 begin pc10158 face5 "喂．．．不覺得這裡很臭嗎？」�v" (orig t=255.9s, port t=381.9s)
+     unit 1: hp 82!=78, maxhp 82!=78, mp 17!=32, level 13!=12, exp 1208!=1100
+     unit 2: hp 97!=92, maxhp 97!=92, mp 16!=30, level 13!=12, exp 1200!=1100
+     unit 3: hp 60!=57, maxhp 60!=57, mp 30!=57, level 13!=12, exp 1200!=1100, sprite [14, 27]!=[10, 13]
+     unit 4: hp 90!=86, maxhp 90!=86, mp 18!=34, level 13!=12, exp 1200!=1100
+     unit 5: hp 79!=75, maxhp 79!=75, mp 24!=45, level 13!=12, exp 1200!=1100
+     unit 6: hp 78!=74, maxhp 78!=74, mp 28!=54, level 13!=12, exp 1200!=1100
+     unit 8: hp 63!=64, maxhp 63!=64, mp 23!=47, exp 1163!=1100
+     unit 9: hp 72!=68, maxhp 72!=68, mp 27!=51, level 13!=12, exp 1200!=1100
+     unit 10: hp 88!=89, maxhp 88!=89, mp 32!=30
+     unit 10#2: hp 89!=93, maxhp 89!=93, mp 29!=30
+     unit 10#3: hp 91!=90, maxhp 91!=90, mp 29!=30
+     unit 10#4: hp 104!=103, maxhp 104!=103, mp 27!=28
+     unit 10#5: hp 103!=104, maxhp 103!=104, mp 15!=14
+     unit 10#6: hp 103!=99, maxhp 103!=99, mp 22!=15
+     unit 10#7: hp 110!=107, maxhp 110!=107, mp 16!=25
+     unit 10#8: hp 107!=111, maxhp 107!=111, mp 16!=21
+     unit 10#9: hp 110!=113, maxhp 110!=113
+     unit 10#10: mp 34!=38
+     unit 10#11: hp 113!=111, maxhp 113!=111, mp 55!=51
+     unit 10#12: hp 61!=58, maxhp 61!=58, mp 36!=37
+     unit 10#13: hp 114!=107, maxhp 114!=107, mp 51!=53
+     unit 10#14: hp 113!=116, maxhp 113!=116
+     unit 10#15: hp 130!=127, maxhp 130!=127, mp 19!=18
+     unit 10#16: hp 128!=126, maxhp 128!=126, mp 20!=13
+     unit 10#17: hp 139!=133, maxhp 139!=133
+     unit 10#18: hp 151!=158, maxhp 151!=158, mp 64!=62
+     unit 10#19: hp 63!=65, maxhp 63!=65, mp 38!=32
+-- ev14 begin pc10227 face2 "是啊．．．有酒臭味．．．」�v" (orig t=258.9s, port t=386.4s)
+     unit 1: hp 82!=78, maxhp 82!=78, mp 17!=32, level 13!=12, exp 1208!=1100
+     unit 2: hp 97!=92, maxhp 97!=92, mp 16!=30, level 13!=12, exp 1200!=1100
+     unit 3: hp 60!=57, maxhp 60!=57, mp 30!=57, level 13!=12, exp 1200!=1100, sprite [14, 27]!=[10, 13]
+     unit 4: hp 90!=86, maxhp 90!=86, mp 18!=34, level 13!=12, exp 1200!=1100
+     unit 5: hp 79!=75, maxhp 79!=75, mp 24!=45, level 13!=12, exp 1200!=1100
+     unit 6: hp 78!=74, maxhp 78!=74, mp 28!=54, level 13!=12, exp 1200!=1100
+     unit 8: hp 63!=64, maxhp 63!=64, mp 23!=47, exp 1163!=1100
+     unit 9: hp 72!=68, maxhp 72!=68, mp 27!=51, level 13!=12, exp 1200!=1100
+     unit 10: hp 88!=89, maxhp 88!=89, mp 32!=30
+     unit 10#2: hp 89!=93, maxhp 89!=93, mp 29!=30
+     unit 10#3: hp 91!=90, maxhp 91!=90, mp 29!=30
+     unit 10#4: hp 104!=103, maxhp 104!=103, mp 27!=28
+     unit 10#5: hp 103!=104, maxhp 103!=104, mp 15!=14
+     unit 10#6: hp 103!=99, maxhp 103!=99, mp 22!=15
+     unit 10#7: hp 110!=107, maxhp 110!=107, mp 16!=25
+     unit 10#8: hp 107!=111, maxhp 107!=111, mp 16!=21
+     unit 10#9: hp 110!=113, maxhp 110!=113
+     unit 10#10: mp 34!=38
+     unit 10#11: hp 113!=111, maxhp 113!=111, mp 55!=51
+     unit 10#12: hp 61!=58, maxhp 61!=58, mp 36!=37
+     unit 10#13: hp 114!=107, maxhp 114!=107, mp 51!=53
+     unit 10#14: hp 113!=116, maxhp 113!=116
+     unit 10#15: hp 130!=127, maxhp 130!=127, mp 19!=18
+     unit 10#16: hp 128!=126, maxhp 128!=126, mp 20!=13
+     unit 10#17: hp 139!=133, maxhp 139!=133
+     unit 10#18: hp 151!=158, maxhp 151!=158, mp 64!=62
+     unit 10#19: hp 63!=65, maxhp 63!=65, mp 38!=32
+-- ev14 begin pc10449 face8 "這．．．這群傢伙，" (orig t=267.1s, port t=395.4s)
+     unit 1: hp 82!=78, maxhp 82!=78, mp 17!=32, level 13!=12, exp 1208!=1100
+     unit 2: hp 97!=92, maxhp 97!=92, mp 16!=30, level 13!=12, exp 1200!=1100
+     unit 3: hp 60!=57, maxhp 60!=57, mp 30!=57, level 13!=12, exp 1200!=1100, sprite [14, 27]!=[10, 13]
+     unit 4: hp 90!=86, maxhp 90!=86, mp 18!=34, level 13!=12, exp 1200!=1100
+     unit 5: hp 79!=75, maxhp 79!=75, mp 24!=45, level 13!=12, exp 1200!=1100
+     unit 6: hp 78!=74, maxhp 78!=74, mp 28!=54, level 13!=12, exp 1200!=1100
+     unit 8: hp 63!=64, maxhp 63!=64, mp 23!=47, exp 1163!=1100
+     unit 9: hp 72!=68, maxhp 72!=68, mp 27!=51, level 13!=12, exp 1200!=1100
+     unit 10: hp 88!=89, maxhp 88!=89, mp 32!=30
+     unit 10#2: hp 89!=93, maxhp 89!=93, mp 29!=30
+     unit 10#3: hp 91!=90, maxhp 91!=90, mp 29!=30
+     unit 10#4: hp 104!=103, maxhp 104!=103, mp 27!=28
+     unit 10#5: hp 103!=104, maxhp 103!=104, mp 15!=14
+     unit 10#6: hp 103!=99, maxhp 103!=99, mp 22!=15
+     unit 10#7: hp 110!=107, maxhp 110!=107, mp 16!=25
+     unit 10#8: hp 107!=111, maxhp 107!=111, mp 16!=21
+     unit 10#9: hp 110!=113, maxhp 110!=113
+     unit 10#10: mp 34!=38
+     unit 10#11: hp 113!=111, maxhp 113!=111, mp 55!=51
+     unit 10#12: hp 61!=58, maxhp 61!=58, mp 36!=37
+     unit 10#13: hp 114!=107, maxhp 114!=107, mp 51!=53
+     unit 10#14: hp 113!=116, maxhp 113!=116
+     unit 10#15: hp 130!=127, maxhp 130!=127, mp 19!=18
+     unit 10#16: hp 128!=126, maxhp 128!=126, mp 20!=13
+     unit 10#17: hp 139!=133, maxhp 139!=133
+     unit 10#18: hp 151!=158, maxhp 151!=158, mp 64!=62
+     unit 10#19: hp 63!=65, maxhp 63!=65, mp 38!=32
+-- ev14 begin pc10505 face4 "甌菲莉亞小姐，妳怎麼了？」�v" (orig t=267.9s, port t=398.0s)
+     unit 1: hp 82!=78, maxhp 82!=78, mp 17!=32, level 13!=12, exp 1208!=1100
+     unit 2: hp 97!=92, maxhp 97!=92, mp 16!=30, level 13!=12, exp 1200!=1100
+     unit 3: hp 60!=57, maxhp 60!=57, mp 30!=57, level 13!=12, exp 1200!=1100, sprite [14, 27]!=[10, 13]
+     unit 4: hp 90!=86, maxhp 90!=86, mp 18!=34, level 13!=12, exp 1200!=1100
+     unit 5: hp 79!=75, maxhp 79!=75, mp 24!=45, level 13!=12, exp 1200!=1100
+     unit 6: hp 78!=74, maxhp 78!=74, mp 28!=54, level 13!=12, exp 1200!=1100
+     unit 8: hp 63!=64, maxhp 63!=64, mp 23!=47, exp 1163!=1100
+     unit 9: hp 72!=68, maxhp 72!=68, mp 27!=51, level 13!=12, exp 1200!=1100
+     unit 10: hp 88!=89, maxhp 88!=89, mp 32!=30
+     unit 10#2: hp 89!=93, maxhp 89!=93, mp 29!=30
+     unit 10#3: hp 91!=90, maxhp 91!=90, mp 29!=30
+     unit 10#4: hp 104!=103, maxhp 104!=103, mp 27!=28
+     unit 10#5: hp 103!=104, maxhp 103!=104, mp 15!=14
+     unit 10#6: hp 103!=99, maxhp 103!=99, mp 22!=15
+     unit 10#7: hp 110!=107, maxhp 110!=107, mp 16!=25
+     unit 10#8: hp 107!=111, maxhp 107!=111, mp 16!=21
+     unit 10#9: hp 110!=113, maxhp 110!=113
+     unit 10#10: mp 34!=38
+     unit 10#11: hp 113!=111, maxhp 113!=111, mp 55!=51
+     unit 10#12: hp 61!=58, maxhp 61!=58, mp 36!=37
+     unit 10#13: hp 114!=107, maxhp 114!=107, mp 51!=53
+     unit 10#14: hp 113!=116, maxhp 113!=116
+     unit 10#15: hp 130!=127, maxhp 130!=127, mp 19!=18
+     unit 10#16: hp 128!=126, maxhp 128!=126, mp 20!=13
+     unit 10#17: hp 139!=133, maxhp 139!=133
+     unit 10#18: hp 151!=158, maxhp 151!=158, mp 64!=62
+     unit 10#19: hp 63!=65, maxhp 63!=65, mp 38!=32
+-- ev14 begin pc10576 face8 "[S32]我要把他們全部殺光[S16]」" (orig t=270.0s, port t=400.9s)
+     unit 1: hp 82!=78, maxhp 82!=78, mp 17!=32, level 13!=12, exp 1208!=1100
+     unit 2: hp 97!=92, maxhp 97!=92, mp 16!=30, level 13!=12, exp 1200!=1100
+     unit 3: hp 60!=57, maxhp 60!=57, mp 30!=57, level 13!=12, exp 1200!=1100, sprite [14, 27]!=[10, 13]
+     unit 4: hp 90!=86, maxhp 90!=86, mp 18!=34, level 13!=12, exp 1200!=1100
+     unit 5: hp 79!=75, maxhp 79!=75, mp 24!=45, level 13!=12, exp 1200!=1100
+     unit 6: hp 78!=74, maxhp 78!=74, mp 28!=54, level 13!=12, exp 1200!=1100
+     unit 8: hp 63!=64, maxhp 63!=64, mp 23!=47, exp 1163!=1100
+     unit 9: hp 72!=68, maxhp 72!=68, mp 27!=51, level 13!=12, exp 1200!=1100
+     unit 10: hp 88!=89, maxhp 88!=89, mp 32!=30
+     unit 10#2: hp 89!=93, maxhp 89!=93, mp 29!=30
+     unit 10#3: hp 91!=90, maxhp 91!=90, mp 29!=30
+     unit 10#4: hp 104!=103, maxhp 104!=103, mp 27!=28
+     unit 10#5: hp 103!=104, maxhp 103!=104, mp 15!=14
+     unit 10#6: hp 103!=99, maxhp 103!=99, mp 22!=15
+     unit 10#7: hp 110!=107, maxhp 110!=107, mp 16!=25
+     unit 10#8: hp 107!=111, maxhp 107!=111, mp 16!=21
+     unit 10#9: hp 110!=113, maxhp 110!=113
+     unit 10#10: mp 34!=38
+     unit 10#11: hp 113!=111, maxhp 113!=111, mp 55!=51
+     unit 10#12: hp 61!=58, maxhp 61!=58, mp 36!=37
+     unit 10#13: hp 114!=107, maxhp 114!=107, mp 51!=53
+     unit 10#14: hp 113!=116, maxhp 113!=116
+     unit 10#15: hp 130!=127, maxhp 130!=127, mp 19!=18
+     unit 10#16: hp 128!=126, maxhp 128!=126, mp 20!=13
+     unit 10#17: hp 139!=133, maxhp 139!=133
+     unit 10#18: hp 151!=158, maxhp 151!=158, mp 64!=62
+     unit 10#19: hp 63!=65, maxhp 63!=65, mp 38!=32
+-- ev14 begin pc10634 face1 "啊！．．．把她激怒了．．．」�v" (orig t=270.9s, port t=402.9s)
+     unit 1: hp 82!=78, maxhp 82!=78, mp 17!=32, level 13!=12, exp 1208!=1100
+     unit 2: hp 97!=92, maxhp 97!=92, mp 16!=30, level 13!=12, exp 1200!=1100
+     unit 3: hp 60!=57, maxhp 60!=57, mp 30!=57, level 13!=12, exp 1200!=1100, sprite [14, 27]!=[10, 13]
+     unit 4: hp 90!=86, maxhp 90!=86, mp 18!=34, level 13!=12, exp 1200!=1100
+     unit 5: hp 79!=75, maxhp 79!=75, mp 24!=45, level 13!=12, exp 1200!=1100
+     unit 6: hp 78!=74, maxhp 78!=74, mp 28!=54, level 13!=12, exp 1200!=1100
+     unit 8: hp 63!=64, maxhp 63!=64, mp 23!=47, exp 1163!=1100
+     unit 9: hp 72!=68, maxhp 72!=68, mp 27!=51, level 13!=12, exp 1200!=1100
+     unit 10: hp 88!=89, maxhp 88!=89, mp 32!=30
+     unit 10#2: hp 89!=93, maxhp 89!=93, mp 29!=30
+     unit 10#3: hp 91!=90, maxhp 91!=90, mp 29!=30
+     unit 10#4: hp 104!=103, maxhp 104!=103, mp 27!=28
+     unit 10#5: hp 103!=104, maxhp 103!=104, mp 15!=14
+     unit 10#6: hp 103!=99, maxhp 103!=99, mp 22!=15
+     unit 10#7: hp 110!=107, maxhp 110!=107, mp 16!=25
+     unit 10#8: hp 107!=111, maxhp 107!=111, mp 16!=21
+     unit 10#9: hp 110!=113, maxhp 110!=113
+     unit 10#10: mp 34!=38
+     unit 10#11: hp 113!=111, maxhp 113!=111, mp 55!=51
+     unit 10#12: hp 61!=58, maxhp 61!=58, mp 36!=37
+     unit 10#13: hp 114!=107, maxhp 114!=107, mp 51!=53
+     unit 10#14: hp 113!=116, maxhp 113!=116
+     unit 10#15: hp 130!=127, maxhp 130!=127, mp 19!=18
+     unit 10#16: hp 128!=126, maxhp 128!=126, mp 20!=13
+     unit 10#17: hp 139!=133, maxhp 139!=133
+     unit 10#18: hp 151!=158, maxhp 151!=158, mp 64!=62
+     unit 10#19: hp 63!=65, maxhp 63!=65, mp 38!=32
+-- ev14 begin pc10723 face9 "哎呀呀！一卡到酒，人就變了。" (orig t=271.9s, port t=404.0s)
+     unit 1: hp 82!=78, maxhp 82!=78, mp 17!=32, level 13!=12, exp 1208!=1100
+     unit 2: hp 97!=92, maxhp 97!=92, mp 16!=30, level 13!=12, exp 1200!=1100
+     unit 3: hp 60!=57, maxhp 60!=57, mp 30!=57, level 13!=12, exp 1200!=1100, sprite [14, 27]!=[10, 13]
+     unit 4: hp 90!=86, maxhp 90!=86, mp 18!=34, level 13!=12, exp 1200!=1100
+     unit 5: hp 79!=75, maxhp 79!=75, mp 24!=45, level 13!=12, exp 1200!=1100
+     unit 6: hp 78!=74, maxhp 78!=74, mp 28!=54, level 13!=12, exp 1200!=1100
+     unit 8: hp 63!=64, maxhp 63!=64, mp 23!=47, exp 1163!=1100
+     unit 9: hp 72!=68, maxhp 72!=68, mp 27!=51, level 13!=12, exp 1200!=1100
+     unit 10: hp 88!=89, maxhp 88!=89, mp 32!=30
+     unit 10#2: hp 89!=93, maxhp 89!=93, mp 29!=30
+     unit 10#3: hp 91!=90, maxhp 91!=90, mp 29!=30
+     unit 10#4: hp 104!=103, maxhp 104!=103, mp 27!=28
+     unit 10#5: hp 103!=104, maxhp 103!=104, mp 15!=14
+     unit 10#6: hp 103!=99, maxhp 103!=99, mp 22!=15
+     unit 10#7: hp 110!=107, maxhp 110!=107, mp 16!=25
+     unit 10#8: hp 107!=111, maxhp 107!=111, mp 16!=21
+     unit 10#9: hp 110!=113, maxhp 110!=113
+     unit 10#10: mp 34!=38
+     unit 10#11: hp 113!=111, maxhp 113!=111, mp 55!=51
+     unit 10#12: hp 61!=58, maxhp 61!=58, mp 36!=37
+     unit 10#13: hp 114!=107, maxhp 114!=107, mp 51!=53
+     unit 10#14: hp 113!=116, maxhp 113!=116
+     unit 10#15: hp 130!=127, maxhp 130!=127, mp 19!=18
+     unit 10#16: hp 128!=126, maxhp 128!=126, mp 20!=13
+     unit 10#17: hp 139!=133, maxhp 139!=133
+     unit 10#18: hp 151!=158, maxhp 151!=158, mp 64!=62
+     unit 10#19: hp 63!=65, maxhp 63!=65, mp 38!=32
+-- ev14 begin pc10781 face2 "洗溫泉之前，先大開殺戒呀！」�v" (orig t=273.0s, port t=406.5s)
+     unit 1: hp 82!=78, maxhp 82!=78, mp 17!=32, level 13!=12, exp 1208!=1100
+     unit 2: hp 97!=92, maxhp 97!=92, mp 16!=30, level 13!=12, exp 1200!=1100
+     unit 3: hp 60!=57, maxhp 60!=57, mp 30!=57, level 13!=12, exp 1200!=1100, sprite [14, 27]!=[10, 13]
+     unit 4: hp 90!=86, maxhp 90!=86, mp 18!=34, level 13!=12, exp 1200!=1100
+     unit 5: hp 79!=75, maxhp 79!=75, mp 24!=45, level 13!=12, exp 1200!=1100
+     unit 6: hp 78!=74, maxhp 78!=74, mp 28!=54, level 13!=12, exp 1200!=1100
+     unit 8: hp 63!=64, maxhp 63!=64, mp 23!=47, exp 1163!=1100
+     unit 9: hp 72!=68, maxhp 72!=68, mp 27!=51, level 13!=12, exp 1200!=1100
+     unit 10: hp 88!=89, maxhp 88!=89, mp 32!=30
+     unit 10#2: hp 89!=93, maxhp 89!=93, mp 29!=30
+     unit 10#3: hp 91!=90, maxhp 91!=90, mp 29!=30
+     unit 10#4: hp 104!=103, maxhp 104!=103, mp 27!=28
+     unit 10#5: hp 103!=104, maxhp 103!=104, mp 15!=14
+     unit 10#6: hp 103!=99, maxhp 103!=99, mp 22!=15
+     unit 10#7: hp 110!=107, maxhp 110!=107, mp 16!=25
+     unit 10#8: hp 107!=111, maxhp 107!=111, mp 16!=21
+     unit 10#9: hp 110!=113, maxhp 110!=113
+     unit 10#10: mp 34!=38
+     unit 10#11: hp 113!=111, maxhp 113!=111, mp 55!=51
+     unit 10#12: hp 61!=58, maxhp 61!=58, mp 36!=37
+     unit 10#13: hp 114!=107, maxhp 114!=107, mp 51!=53
+     unit 10#14: hp 113!=116, maxhp 113!=116
+     unit 10#15: hp 130!=127, maxhp 130!=127, mp 19!=18
+     unit 10#16: hp 128!=126, maxhp 128!=126, mp 20!=13
+     unit 10#17: hp 139!=133, maxhp 139!=133
+     unit 10#18: hp 151!=158, maxhp 151!=158, mp 64!=62
+     unit 10#19: hp 63!=65, maxhp 63!=65, mp 38!=32
+-- ev14 begin pc10845 face1 "梨安！這裡很危險，退到後面去」�v" (orig t=274.1s, port t=409.1s)
+     unit 1: hp 82!=78, maxhp 82!=78, mp 17!=32, level 13!=12, exp 1208!=1100
+     unit 2: hp 97!=92, maxhp 97!=92, mp 16!=30, level 13!=12, exp 1200!=1100
+     unit 3: hp 60!=57, maxhp 60!=57, mp 30!=57, level 13!=12, exp 1200!=1100, sprite [14, 27]!=[10, 13]
+     unit 4: hp 90!=86, maxhp 90!=86, mp 18!=34, level 13!=12, exp 1200!=1100
+     unit 5: hp 79!=75, maxhp 79!=75, mp 24!=45, level 13!=12, exp 1200!=1100
+     unit 6: hp 78!=74, maxhp 78!=74, mp 28!=54, level 13!=12, exp 1200!=1100
+     unit 8: hp 63!=64, maxhp 63!=64, mp 23!=47, exp 1163!=1100
+     unit 9: hp 72!=68, maxhp 72!=68, mp 27!=51, level 13!=12, exp 1200!=1100
+     unit 10: hp 88!=89, maxhp 88!=89, mp 32!=30
+     unit 10#2: hp 89!=93, maxhp 89!=93, mp 29!=30
+     unit 10#3: hp 91!=90, maxhp 91!=90, mp 29!=30
+     unit 10#4: hp 104!=103, maxhp 104!=103, mp 27!=28
+     unit 10#5: hp 103!=104, maxhp 103!=104, mp 15!=14
+     unit 10#6: hp 103!=99, maxhp 103!=99, mp 22!=15
+     unit 10#7: hp 110!=107, maxhp 110!=107, mp 16!=25
+     unit 10#8: hp 107!=111, maxhp 107!=111, mp 16!=21
+     unit 10#9: hp 110!=113, maxhp 110!=113
+     unit 10#10: mp 34!=38
+     unit 10#11: hp 113!=111, maxhp 113!=111, mp 55!=51
+     unit 10#12: hp 61!=58, maxhp 61!=58, mp 36!=37
+     unit 10#13: hp 114!=107, maxhp 114!=107, mp 51!=53
+     unit 10#14: hp 113!=116, maxhp 113!=116
+     unit 10#15: hp 130!=127, maxhp 130!=127, mp 19!=18
+     unit 10#16: hp 128!=126, maxhp 128!=126, mp 20!=13
+     unit 10#17: hp 139!=133, maxhp 139!=133
+     unit 10#18: hp 151!=158, maxhp 151!=158, mp 64!=62
+     unit 10#19: hp 63!=65, maxhp 63!=65, mp 38!=32
+-- ev14 begin pc10891 face7 "．．．嗯！」�v" (orig t=275.1s, port t=410.8s)
+     unit 1: hp 82!=78, maxhp 82!=78, mp 17!=32, level 13!=12, exp 1208!=1100
+     unit 2: hp 97!=92, maxhp 97!=92, mp 16!=30, level 13!=12, exp 1200!=1100
+     unit 3: hp 60!=57, maxhp 60!=57, mp 30!=57, level 13!=12, exp 1200!=1100, sprite [14, 27]!=[10, 13]
+     unit 4: hp 90!=86, maxhp 90!=86, mp 18!=34, level 13!=12, exp 1200!=1100
+     unit 5: hp 79!=75, maxhp 79!=75, mp 24!=45, level 13!=12, exp 1200!=1100
+     unit 6: hp 78!=74, maxhp 78!=74, mp 28!=54, level 13!=12, exp 1200!=1100
+     unit 8: hp 63!=64, maxhp 63!=64, mp 23!=47, exp 1163!=1100
+     unit 9: hp 72!=68, maxhp 72!=68, mp 27!=51, level 13!=12, exp 1200!=1100
+     unit 10: hp 88!=89, maxhp 88!=89, mp 32!=30
+     unit 10#2: hp 89!=93, maxhp 89!=93, mp 29!=30
+     unit 10#3: hp 91!=90, maxhp 91!=90, mp 29!=30
+     unit 10#4: hp 104!=103, maxhp 104!=103, mp 27!=28
+     unit 10#5: hp 103!=104, maxhp 103!=104, mp 15!=14
+     unit 10#6: hp 103!=99, maxhp 103!=99, mp 22!=15
+     unit 10#7: hp 110!=107, maxhp 110!=107, mp 16!=25
+     unit 10#8: hp 107!=111, maxhp 107!=111, mp 16!=21
+     unit 10#9: hp 110!=113, maxhp 110!=113
+     unit 10#10: mp 34!=38
+     unit 10#11: hp 113!=111, maxhp 113!=111, mp 55!=51
+     unit 10#12: hp 61!=58, maxhp 61!=58, mp 36!=37
+     unit 10#13: hp 114!=107, maxhp 114!=107, mp 51!=53
+     unit 10#14: hp 113!=116, maxhp 113!=116
+     unit 10#15: hp 130!=127, maxhp 130!=127, mp 19!=18
+     unit 10#16: hp 128!=126, maxhp 128!=126, mp 20!=13
+     unit 10#17: hp 139!=133, maxhp 139!=133
+     unit 10#18: hp 151!=158, maxhp 151!=158, mp 64!=62
+     unit 10#19: hp 63!=65, maxhp 63!=65, mp 38!=32
+   136 scenes compared, 98 with differences
+== BATTLE: 5 in original, 4 in port
+-- player ev13 turn 17 (orig t=0.0s, port t=1.3s)
+     cam [480, 480]!=[384, 480]
+-- ONLY IN ORIGINAL: ('player', 13, 0)
+-- player ev14 turn 0 (orig t=283.5s, port t=413.7s)
+     bgm 0!=7
+     gold 0!=2290
+     cam [0, 0]!=[576, 640]
+     unit 1: hp 82!=78, maxhp 82!=78, mp 17!=16, level 13!=12, exp 1208!=1100, px (384,352)!=(960,992)
+     unit 2: hp 97!=92, maxhp 97!=92, mp 16!=15, level 13!=12, exp 1200!=1100, px (416,304)!=(992,944)
+     unit 3: hp 60!=57, maxhp 60!=57, mp 30!=28, level 13!=12, exp 1200!=1100, px (480,384)!=(1056,1024)
+     unit 4: hp 90!=86, maxhp 90!=86, mp 18!=17, level 13!=12, exp 1200!=1100, px (384,432)!=(960,1072)
+     unit 5: hp 79!=75, maxhp 79!=75, mp 24!=22, level 13!=12, exp 1200!=1100, px (544,336)!=(1120,976)
+     unit 6: hp 78!=74, maxhp 78!=74, mp 28!=27, level 13!=12, exp 1200!=1100, px (448,432)!=(1024,1072)
+     unit 7: px (544,416)!=(1120,1056)
+     unit 8: hp 63!=64, maxhp 63!=64, exp 1163!=1100, px (320,256)!=(896,896)
+     unit 9: hp 72!=68, maxhp 72!=68, mp 27!=25, level 13!=12, exp 1200!=1100, px (480,304)!=(1056,944)
+     unit 10: hp 90!=91, maxhp 90!=91, mp 13!=15, px (288,-32)!=(864,608)
+     unit 10#2: hp 93!=97, maxhp 93!=97, mp 13!=12, px (352,-128)!=(928,512)
+     unit 10#3: hp 89!=94, maxhp 89!=94, mp 15!=14, px (-128,240)!=(448,880)
+     unit 10#4: hp 94!=96, maxhp 94!=96, px (-256,192)!=(320,832)
+     unit 10#5: hp 106!=100, maxhp 106!=100, mp 8!=10, px (64,-112)!=(640,528)
+     unit 10#6: hp 106!=103, maxhp 106!=103, mp 7!=9, px (32,-176)!=(608,464)
+     unit 10#7: hp 104!=105, maxhp 104!=105, mp 7!=10, px (-32,-160)!=(544,480)
+     unit 10#8: hp 109!=112, maxhp 109!=112, px (32,-240)!=(608,400)
+     unit 10#9: hp 107!=112, maxhp 107!=112, mp 26!=29, px (-224,32)!=(352,672)
+     unit 10#10: hp 107!=108, maxhp 107!=108, mp 26!=28, px (192,-496)!=(768,144)
+     unit 10#11: hp 105!=112, maxhp 105!=112, mp 26!=28, px (-128,-304)!=(448,336)
+     unit 10#12: hp 128!=131, maxhp 128!=131, mp 10!=12, px (-128,96)!=(448,736)
+     unit 10#13: hp 128!=131, maxhp 128!=131, mp 5!=7, px (0,-320)!=(576,320)
+     unit 10#14: hp 134!=137, maxhp 134!=137, mp 10!=11, px (-288,-368)!=(288,272)
+     unit 10#15: hp 153!=152, maxhp 153!=152, px (-416,-512)!=(160,128)
+     unit 10#16: px (288,-384)!=(858,260)
+     unit 10#17: px (-160,16)!=(416,656)
+     unit 10#18: px (-448,-528)!=(128,112)
+     unit 10#19: px (-416,-544)!=(160,96)
+     unit 10#20: px (-480,-512)!=(96,128)
+-- player ev14 turn 1 (orig t=307.8s, port t=426.0s)
+     unit 1: hp 82!=78, maxhp 82!=78, mp 21!=20, level 13!=12, exp 1208!=1100
+     unit 2: hp 97!=92, maxhp 97!=92, mp 20!=18, level 13!=12, exp 1200!=1100
+     unit 3: hp 60!=57, maxhp 60!=57, mp 36!=34, level 13!=12, exp 1200!=1100
+     unit 4: hp 90!=86, maxhp 90!=86, mp 22!=21, level 13!=12, exp 1200!=1100
+     unit 5: hp 79!=75, maxhp 79!=75, mp 29!=27, level 13!=12, exp 1200!=1100
+     unit 6: hp 78!=74, maxhp 78!=74, mp 34!=33, level 13!=12, exp 1200!=1100
+     unit 8: hp 63!=64, maxhp 63!=64, exp 1163!=1100
+     unit 9: hp 72!=68, maxhp 72!=68, mp 33!=31, level 13!=12, exp 1200!=1100
+     unit 10: hp 90!=91, maxhp 90!=91, mp 16!=19
+     unit 10#2: hp 93!=97, maxhp 93!=97, mp 16!=15
+     unit 10#3: hp 89!=94, maxhp 89!=94, mp 19!=17
+     unit 10#4: hp 94!=96, maxhp 94!=96
+     unit 10#5: hp 106!=100, maxhp 106!=100, mp 10!=12
+     unit 10#6: hp 106!=103, maxhp 106!=103, mp 9!=11
+     unit 10#7: hp 104!=105, maxhp 104!=105, mp 9!=13
+     unit 10#8: hp 109!=112, maxhp 109!=112
+     unit 10#9: hp 107!=112, maxhp 107!=112, mp 32!=35
+     unit 10#10: hp 107!=108, maxhp 107!=108, mp 32!=34
+     unit 10#11: hp 105!=112, maxhp 105!=112, mp 32!=34
+     unit 10#12: hp 128!=131, maxhp 128!=131, mp 12!=15
+     unit 10#13: hp 128!=131, maxhp 128!=131, mp 7!=9
+     unit 10#14: hp 134!=137, maxhp 134!=137, mp 12!=14
+     unit 10#15: hp 153!=152, maxhp 153!=152
+-- enemy-end ev14 turn 1 (orig t=303.6s, port t=425.9s)
+     cam [0, 0]!=[448, 0]
+     unit 1: hp 82!=78, maxhp 82!=78, mp 17!=16, level 13!=12, exp 1208!=1100
+     unit 2: hp 97!=92, maxhp 97!=92, mp 16!=15, level 13!=12, exp 1200!=1100
+     unit 3: hp 60!=57, maxhp 60!=57, mp 30!=28, level 13!=12, exp 1200!=1100
+     unit 4: hp 90!=86, maxhp 90!=86, mp 18!=17, level 13!=12, exp 1200!=1100
+     unit 5: hp 79!=75, maxhp 79!=75, mp 24!=22, level 13!=12, exp 1200!=1100
+     unit 6: hp 78!=74, maxhp 78!=74, mp 28!=27, level 13!=12, exp 1200!=1100
+     unit 8: hp 63!=64, maxhp 63!=64, exp 1163!=1100
+     unit 9: hp 72!=68, maxhp 72!=68, mp 27!=25, level 13!=12, exp 1200!=1100
+     unit 10: hp 90!=91, maxhp 90!=91, mp 13!=15
+     unit 10#2: hp 93!=97, maxhp 93!=97, mp 13!=12
+     unit 10#3: hp 89!=94, maxhp 89!=94, mp 15!=14
+     unit 10#4: hp 94!=96, maxhp 94!=96
+     unit 10#5: hp 106!=100, maxhp 106!=100, mp 8!=10
+     unit 10#6: hp 106!=103, maxhp 106!=103, mp 7!=9
+     unit 10#7: hp 104!=105, maxhp 104!=105, mp 7!=10
+     unit 10#8: hp 109!=112, maxhp 109!=112
+     unit 10#9: hp 107!=112, maxhp 107!=112, mp 26!=29
+     unit 10#10: hp 107!=108, maxhp 107!=108, mp 26!=28, flip 1!=0
+     unit 10#11: hp 105!=112, maxhp 105!=112, mp 26!=28
+     unit 10#12: hp 128!=131, maxhp 128!=131, mp 10!=12
+     unit 10#13: hp 128!=131, maxhp 128!=131, mp 5!=7
+     unit 10#14: hp 134!=137, maxhp 134!=137, mp 10!=11
+     unit 10#15: hp 153!=152, maxhp 153!=152
+   4 scenes compared, 4 with differences
+== ENEMY PHASE ACTIONS (order of acting units, moves, hp changes)
+-- ev14 turn 1: identical (7 actions)
+== summary by category: u.hp=1309, u.maxhp=1169, u.mp=1093, u.exp=632, u.level=553, u.sprite=119, u.px=31, cam=7, page-missing-in-port=3, page-extra-in-port=2, u.visible=2, label=1, bgm=1, gold=1, u.flip=1
