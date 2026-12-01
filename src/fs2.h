@@ -36,4 +36,7 @@ void fs2_load_state(struct Game *g, const SaveGame *s);
 /* Speaker name shown above a portrait (FS2 table 0x45fb0c; face 14 = name set by op 3D; face >= 30 = that unit's name), or NULL. */
 const char *fs2_speaker_name(struct Game *g, int face_id);
 
+/* Text of the last OBJECTIVE op (the stage's victory condition, shown by the battle popup 過關條件). */
+const char *fs2_objective(void);
+
 #endif

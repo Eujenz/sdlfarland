@@ -833,6 +833,8 @@ int fs2_op(Game *g, const Inst *in, Uint32 now)
     }
 }
 
+const char *fs2_objective(void) { return S.msg; }
+
 const char *fs2_speaker_name(struct Game *g, int face_id)
 {
     if (face_id == 14)

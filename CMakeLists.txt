@@ -42,6 +42,7 @@ add_executable(farland
     src/save.c
     src/fs2.c
     src/ui.c
+    src/bui.c
     src/scenes.c
     src/credits.c
     src/config.c

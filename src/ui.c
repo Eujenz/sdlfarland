@@ -7,6 +7,7 @@
 #include <string.h>
 
 #include "apd.h"
+#include "bui.h"
 #include "audio.h"
 #include "exe.h"
 #include "game.h"
@@ -81,6 +82,11 @@ struct UiScreen {
 /* drawing helpers                                                         */
 /* ---------------------------------------------------------------------- */
 
+static void fillr_rgb(SDL_Surface *d, SDL_Rect r, uint32_t rgb)
+{
+    SDL_FillRect(d, &r, 0xFF000000u | rgb);
+}
+
 static int inr(const SDL_Rect *r, int x, int y)
 {
     return x >= r->x && y >= r->y && x < r->x + r->w && y < r->y + r->h;
@@ -124,12 +130,14 @@ static void fill_alpha(SDL_Surface *d, SDL_Rect r, uint32_t rgb, int a)
     }
 }
 
+static int g_plain; /* Win95 dialogs: text without the game's shadow */
+
 static TextStyle tstyle(uint32_t col)
 {
     TextStyle st = text_style_default();
     st.size = 16;
     st.color = col;
-    st.effect = TEXT_SHADOW;
+    st.effect = g_plain ? TEXT_PLAIN : TEXT_SHADOW;
     st.effect_color = COL_SHADOW;
     return st;
 }
@@ -794,16 +802,17 @@ static void menu_done_shop(UiScreen *s, Game *g, int tag, int arg, int id)
 /* roster                                                                  */
 /* ---------------------------------------------------------------------- */
 
-#define R_CX 228
+#define R_CX 340 /* content of the non-ability tabs (Win95 dialog 107 layout, measured from the original) */
 #define R_CY 64
 
-static SDL_Rect r_unit_row(int i) { return mkr(26, 30 + i * 30, 160, 28); }
-static SDL_Rect r_tab(int i) { return mkr(R_CX + i * 96, 24, 92, 26); }
-static SDL_Rect r_close(void) { return mkr(516, 424, 100, 28); }
-static SDL_Rect r_sell_btn(void) { return mkr(R_CX + 280, R_CY + 262, 100, 28); }
-static SDL_Rect r_eq_row(int i) { return mkr(R_CX, R_CY + i * 26, 380, 24); }
-static SDL_Rect r_sk_row(int i) { return mkr(R_CX, R_CY + i * 24, 380, 22); }
-static SDL_Rect r_it_row(int i) { return mkr(R_CX, R_CY + 26 + i * 22, 380, 22); }
+static SDL_Rect r_unit_row(int i) { return mkr(22, 35 + i * 80, 301, 80); }
+static SDL_Rect r_tab(int i) { return mkr(330 + i * 63, 34, 59, 23); }
+static SDL_Rect r_close(void) { return mkr(488, 404, 112, 29); }
+static SDL_Rect r_move(void) { return mkr(344, 404, 113, 29); }
+static SDL_Rect r_sell_btn(void) { return mkr(R_CX + 128, R_CY + 262, 100, 28); }
+static SDL_Rect r_eq_row(int i) { return mkr(R_CX, R_CY + i * 26, 233, 24); }
+static SDL_Rect r_sk_row(int i) { return mkr(R_CX, R_CY + i * 24, 233, 22); }
+static SDL_Rect r_it_row(int i) { return mkr(R_CX, R_CY + 26 + i * 22, 233, 22); }
 
 UiScreen *ui_roster_open(Game *g)
 {
@@ -1062,6 +1071,15 @@ static void roster_event(UiScreen *s, Game *g, const SDL_Event *e)
             s->result = 0;
             return;
         }
+        SDL_Rect mv = r_move();
+        if (inr(&mv, x, y)) { /* 移動(M): scroll the map to the selected unit and close */
+            Unit *cu = cur_unit(s);
+            if (cu && g->have_field)
+                field_center_on(&g->field, cu->x, cu->y);
+            s->done = 1;
+            s->result = 0;
+            return;
+        }
         for (int i = 0; i < s->np; i++) {
             SDL_Rect r = r_unit_row(i);
             if (inr(&r, x, y))
@@ -1121,137 +1139,215 @@ static void face_ensure(UiScreen *s, const Unit *u)
     }
 }
 
+static const char *state_text(int st)
+{
+    static const char *n[9] = {UI_STATE0, UI_STATE1, UI_STATE2, UI_STATE3, UI_STATE4, UI_STATE5, UI_STATE6, UI_STATE7, UI_STATE8};
+    return st >= 0 && st < 9 ? n[st] : n[0];
+}
+
+#define RC_TEXT 0x000000u
+#define RC_DIM 0x808080u
+
+static void sunken(SDL_Surface *d, SDL_Rect r)
+{
+    w95_bevel(d, r, 1);
+}
+
 static void stats_draw(UiScreen *s, Game *g, SDL_Surface *d, const Unit *u)
 {
     (void)g;
-    int tx = R_CX;
+    /* portrait frame: WALL texture, the face (240 x 192) cut to the frame */
+    SDL_Rect fr = mkr(336, 60, 241, 177);
+    sunken(d, fr);
+    w95_wall(d, mkr(338, 62, 237, 173));
     if (s->face) {
-        SDL_Rect src = {0, 0, s->face->w, s->face->h > 176 ? 176 : s->face->h};
-        SDL_Rect dr = {R_CX, R_CY, 0, 0};
-        SDL_BlitSurface(s->face, &src, d, &dr);
-        tx = R_CX + s->face->w + 14;
-    } else
-        tx = R_CX + 120;
-    int y = R_CY;
-    T(d, tx, y, COL_GOLD, uname(u));
-    {
-        char lv[32];
-        snprintf(lv, sizeof lv, "%s %d", UI_LV, u->level);
-        Tr(d, 606, y, COL_TEXT, lv);
+        SDL_Rect clip;
+        SDL_GetClipRect(d, &clip);
+        SDL_Rect cr = mkr(338, 62, 237, 173);
+        SDL_SetClipRect(d, &cr);
+        SDL_Rect dr = {338, 62, 0, 0};
+        SDL_BlitSurface(s->face, NULL, d, &dr);
+        SDL_SetClipRect(d, &clip);
     }
-    y += 24;
-    if (strcmp(race_name(u->race), uname(u)) != 0) {
-        T(d, tx, y, COL_TEXT, race_name(u->race));
-        y += 4;
-    }
-    y += 22;
-    T(d, tx, y, COL_GOLD, UI_LBL_HP);
-    Tf(d, tx + 64, y, COL_TEXT, "%3d/%3d", u->hp, u->maxhp);
-    y += 22;
-    T(d, tx, y, COL_GOLD, UI_LBL_MP);
-    Tf(d, tx + 64, y, COL_TEXT, "%3d/%3d", u->mp, u->maxmp);
-    y += 26;
-    static const char *lbl[5] = {UI_LBL_ATK, UI_LBL_DEF, UI_LBL_WIS, UI_LBL_MGR, UI_LBL_AGR};
+    /* name / race / level row */
+    sunken(d, mkr(334, 241, 245, 22));
+    T(d, 343, 244, RC_TEXT, bui_unit_name(u));
+    T(d, 507, 244, RC_TEXT, race_name(u->race));
+    char lv[16];
+    snprintf(lv, sizeof lv, "L%d", u->level);
+    T(d, 557, 244, RC_TEXT, lv);
+    /* stat block */
+    sunken(d, mkr(334, 266, 177, 135));
+    static const char *lbl[7] = {UI_LBL_HP "(HP)", UI_LBL_MP "(MP)", UI_LBL_ATK, UI_LBL_DEF, UI_LBL_WIS, UI_LBL_MGR, UI_LBL_AGR};
     int val[5] = {unit_atk(u), unit_dfn(u), unit_wis(u), unit_mgr(u), unit_agr(u)};
-    for (int k = 0; k < 5; k++) {
-        T(d, tx, y, COL_GOLD, lbl[k]);
-        int b = u->buff[k];
-        Tf(d, tx + 64, y, COL_TEXT, "%3d(%c%2d)", val[k], b < 0 ? '-' : '+', b < 0 ? -b : b);
-        y += 22;
+    int base[5] = {u->str + u->buff[0], u->def + u->buff[1], u->wis + u->buff[2], u->mgr + u->buff[3], u->agr + u->buff[4]};
+    for (int k = 0; k < 7; k++) {
+        int y = 267 + (int)(k * 19.5f);
+        T(d, 343, y, RC_TEXT, lbl[k]);
+        if (k == 0)
+            Tf(d, 433, y, RC_TEXT, "%3d/%3d", u->hp, u->maxhp);
+        else if (k == 1)
+            Tf(d, 433, y, RC_TEXT, "%3d/%3d", u->mp, u->maxmp);
+        else {
+            int b = val[k - 2] - base[k - 2]; /* the equipment part */
+            Tf(d, 433, y, RC_TEXT, "%3d(%c%2d)", val[k - 2], b < 0 ? '-' : '+', b < 0 ? -b : b);
+        }
     }
-    y += 4;
-    T(d, tx, y, COL_GOLD, UI_LBL_EXP);
-    Tf(d, tx + 64, y, COL_TEXT, "%5d", u->exp);
+    /* experience / elements */
+    sunken(d, mkr(519, 266, 60, 46));
+    T(d, 519 + (60 - tw(UI_LBL_EXP)) / 2, 270, RC_TEXT, UI_LBL_EXP);
+    char ex[16];
+    snprintf(ex, sizeof ex, "%d", u->exp);
+    Tr(d, 572, 291, RC_TEXT, ex);
+    sunken(d, mkr(519, 317, 60, 84));
+    T(d, 519 + (60 - tw(UI_LBL_ELEM)) / 2, 322, RC_TEXT, UI_LBL_ELEM);
+    for (int k = 0, row = 0; k < 3; k++) { /* element icons with their strength (WALL.BMP sheet, 16 px cells) */
+        int v = unit_elem(u, k);
+        if (!v)
+            continue;
+        w95_sheet_blit(d, mkr((k * 2 + (v < 0)) * 16, 208, 16, 16), 527, 346 + row * 22);
+        char nb[16];
+        snprintf(nb, sizeof nb, "%d", v < 0 ? -v : v);
+        Tr(d, 572, 346 + row * 22, RC_TEXT, nb);
+        row++;
+    }
+}
+
+static void win_button(SDL_Surface *d, SDL_Rect r, const char *label, int enabled, int focus, int pressed)
+{
+    fillr_rgb(d, r, 0xC0C0C0u);
+    w95_bevel(d, r, pressed);
+    int x = r.x + (r.w - tw(label)) / 2 + pressed, y = r.y + (r.h - 16) / 2 - 1 + pressed;
+    T(d, x, y, enabled ? RC_TEXT : RC_DIM, label);
+    const char *hk = strrchr(label, '(');
+    if (hk && hk[1] && hk[2] == ')') { /* "(M)": the letter is underlined */
+        char pre[64];
+        snprintf(pre, sizeof pre, "%.*s(", (int)(hk - label), label);
+        fillr_rgb(d, mkr(x + tw(pre), y + 15, 8, 1), enabled ? RC_TEXT : RC_DIM);
+    }
+    if (focus)
+        for (int xx = r.x + 4; xx < r.x + r.w - 4; xx += 2) {
+            fillr_rgb(d, mkr(xx, r.y + 4, 1, 1), 0);
+            fillr_rgb(d, mkr(xx, r.y + r.h - 5, 1, 1), 0);
+        }
+    if (focus)
+        for (int yy = r.y + 4; yy < r.y + r.h - 4; yy += 2) {
+            fillr_rgb(d, mkr(r.x + 4, yy, 1, 1), 0);
+            fillr_rgb(d, mkr(r.x + r.w - 5, yy, 1, 1), 0);
+        }
 }
 
 static void roster_draw(UiScreen *s, Game *g, SDL_Surface *d)
 {
     Unit *u = cur_unit(s);
     roster_clamp(s, g);
-    /* left: party list */
-    panel(d, 8, 8, 192, 360);
+    g_plain = 1;
+    w95_window(d, mkr(17, 10, 605, 431), UI_ROSTER);
+    /* left: one 80-px row per unit on the WALL texture */
+    SDL_Rect lp = mkr(20, 33, 305, 401);
+    sunken(d, lp);
+    w95_wall(d, mkr(22, 35, 301, 397));
     for (int i = 0; i < s->np; i++) {
         SDL_Rect r = r_unit_row(i);
+        const Unit *pu = s->party[i];
         if (i == s->uc)
-            row_cursor(d, r);
-        T(d, r.x + 6, r.y + 4, s->party[i]->hp > 0 ? COL_TEXT : COL_DIM, uname(s->party[i]));
-        char b[24];
-        snprintf(b, sizeof b, "%2d", s->party[i]->level);
-        Tr(d, r.x + r.w - 4, r.y + 4, COL_GOLD, b);
+            w95_wall_sel(d, r);
+        if (pu->apd && pu->anim.anim >= 0)
+            apd_player_draw(&pu->anim, s->now, d, r.x + 31, r.y + 72);
+        T(d, r.x + 65, r.y + 10, RC_TEXT, bui_unit_name(pu));
+        T(d, r.x + 210, r.y + 10, RC_TEXT, state_text(pu->state));
+        T(d, r.x + 65, r.y + 30, RC_TEXT, "HP");
+        T(d, r.x + 65, r.y + 50, RC_TEXT, "MP");
+        {
+            SDL_Rect fr = i == s->uc ? mkr(160, 192, 154, 16) : mkr(0, 160, 154, 16);
+            w95_sheet_blit(d, fr, r.x + 86, r.y + 31);
+            w95_sheet_blit(d, fr, r.x + 88, r.y + 51);
+        }
+        int maxhp = pu->maxhp > 0 ? pu->maxhp : 1, hp = pu->hp < 0 ? 0 : pu->hp > maxhp ? maxhp : pu->hp;
+        int hw = hp > 148 ? 148 : hp;
+        bui_bar(d, r.x + 88, r.y + 33, hw, 0);
+        int mw = (pu->mp > 0 ? pu->mp : 0) * 2 + 2;
+        bui_bar(d, r.x + 90, r.y + 53, mw > 148 ? 148 : mw, 2);
     }
-    /* right: tabs + panel */
-    panel(d, 208, 8, 424, 360);
+    /* right: tabs and the page */
     static const char *tabs[4] = {UI_TAB_STATS, UI_TAB_EQUIP, UI_TAB_SKILL, UI_ITEM};
     for (int i = 0; i < 4; i++) {
         SDL_Rect r = r_tab(i);
-        fill_alpha(d, r, i == s->tab ? COL_HI : 0x101830u, i == s->tab ? 230 : 160);
-        Tc(d, r, i == s->tab ? COL_GOLD : COL_TEXT, tabs[i]);
+        win_button(d, r, tabs[i], 1, i == s->tab, 0);
     }
-    /* bottom: description */
-    panel(d, 8, 376, 624, 96);
     char desc[512] = "";
     if (u) {
         if (s->tab == TAB_STATS) {
             face_ensure(s, u);
             stats_draw(s, g, d, u);
-        } else if (s->tab == TAB_EQUIP) {
-            static const char *slot_lbl[4] = {UI_SLOT_WEAPON, UI_SLOT_ARMOR, UI_SLOT_ACC1, UI_SLOT_ACC2};
-            for (int i = 0; i < 8; i++) {
-                SDL_Rect r = r_eq_row(i);
-                if (i == s->row[TAB_EQUIP])
-                    row_cursor(d, r);
-                T(d, r.x + 6, r.y + 3, COL_GOLD, i < 4 ? slot_lbl[i] : UI_CARRY);
-                int it = eq_item_at(u, i);
-                if (it)
-                    T(d, r.x + 100, r.y + 3, COL_TEXT, item_name(it));
-                if (i == 3)
-                    fill_alpha(d, mkr(r.x, r.y + r.h + 1, r.w, 1), 0xB8C0E8u, 120);
-            }
-            int it = eq_item_at(u, s->row[TAB_EQUIP]);
-            if (it)
-                snprintf(desc, sizeof desc, "%s", com_text(0, it));
-        } else if (s->tab == TAB_SKILL) {
-            int row = 0;
-            for (int k = 0; k < 10; k++) {
-                int m = u->magic[k];
-                if (m <= 0)
-                    continue;
-                SDL_Rect r = r_sk_row(row);
-                if (row == s->row[TAB_SKILL])
-                    row_cursor(d, r);
-                T(d, r.x + 6, r.y + 2, COL_TEXT, magic_name(m));
-                int cost = magic_w(m, 0x16);
-                Tf(d, r.x + 200, r.y + 2, COL_TEXT, "%s %3d", UI_MP, cost < 0 ? -cost : cost);
-                row++;
-            }
         } else {
-            int idx[80];
-            int n = inv_list(g, idx);
-            T(d, R_CX + 8, R_CY + 2, COL_GOLD, UI_HDR_NAME);
-            Tr(d, R_CX + 372, R_CY + 2, COL_GOLD, UI_HDR_COUNT);
-            for (int i = 0; i < 10 && s->rtop + i < n; i++) {
-                int k = s->rtop + i;
-                SDL_Rect r = r_it_row(i);
-                if (k == s->row[TAB_ITEM])
-                    row_cursor(d, r);
-                T(d, r.x + 8, r.y + 2, COL_TEXT, item_name(g->inv[idx[k]].item));
-                Tf(d, r.x + r.w - 40, r.y + 2, COL_TEXT, "%2d", g->inv[idx[k]].count);
+            SDL_Rect pr = mkr(336, 60, 241, 341);
+            sunken(d, pr);
+            w95_wall(d, mkr(338, 62, 237, 337));
+            if (s->tab == TAB_EQUIP) {
+                static const char *slot_lbl[4] = {UI_SLOT_WEAPON, UI_SLOT_ARMOR, UI_SLOT_ACC1, UI_SLOT_ACC2};
+                for (int i = 0; i < 8; i++) {
+                    SDL_Rect r = r_eq_row(i);
+                    int sel = i == s->row[TAB_EQUIP];
+                    if (sel)
+                        fill_alpha(d, r, 0x000080u, 255);
+                    T(d, r.x + 6, r.y + 3, sel ? 0xFFFFFFu : RC_TEXT, i < 4 ? slot_lbl[i] : UI_CARRY);
+                    int it = eq_item_at(u, i);
+                    if (it)
+                        T(d, r.x + 70, r.y + 3, sel ? 0xFFFFFFu : RC_TEXT, item_name(it));
+                    if (i == 3)
+                        fill_alpha(d, mkr(r.x, r.y + r.h + 1, r.w, 1), 0x808080u, 255);
+                }
+                int it = eq_item_at(u, s->row[TAB_EQUIP]);
+                if (it)
+                    snprintf(desc, sizeof desc, "%s", com_text(0, it));
+            } else if (s->tab == TAB_SKILL) {
+                int row = 0;
+                for (int k = 0; k < 10; k++) {
+                    int m = u->magic[k];
+                    if (m <= 0)
+                        continue;
+                    SDL_Rect r = r_sk_row(row);
+                    int sel = row == s->row[TAB_SKILL];
+                    if (sel)
+                        fill_alpha(d, r, 0x000080u, 255);
+                    T(d, r.x + 6, r.y + 2, sel ? 0xFFFFFFu : RC_TEXT, magic_name(m));
+                    int cost = magic_w(m, 0x16);
+                    Tf(d, r.x + 150, r.y + 2, sel ? 0xFFFFFFu : RC_TEXT, "%s %3d", UI_MP, cost < 0 ? -cost : cost);
+                    row++;
+                }
+            } else {
+                int idx[80];
+                int n = inv_list(g, idx);
+                T(d, R_CX + 8, R_CY + 2, RC_TEXT, UI_HDR_NAME);
+                Tr(d, R_CX + 225, R_CY + 2, RC_TEXT, UI_HDR_COUNT);
+                for (int i = 0; i < 10 && s->rtop + i < n; i++) {
+                    int k = s->rtop + i;
+                    SDL_Rect r = r_it_row(i);
+                    int sel = k == s->row[TAB_ITEM];
+                    if (sel)
+                        fill_alpha(d, r, 0x000080u, 255);
+                    T(d, r.x + 8, r.y + 2, sel ? 0xFFFFFFu : RC_TEXT, item_name(g->inv[idx[k]].item));
+                    Tf(d, r.x + r.w - 30, r.y + 2, sel ? 0xFFFFFFu : RC_TEXT, "%2d", g->inv[idx[k]].count);
+                }
+                if (n) {
+                    int k = s->row[TAB_ITEM];
+                    if (k < n)
+                        snprintf(desc, sizeof desc, "%s", com_text(0, g->inv[idx[k]].item));
+                }
+                win_button(d, r_sell_btn(), UI_SELL, n > 0, 0, 0);
+                T(d, 344, 376, RC_TEXT, UI_HELD_GOLD);
+                Tf(d, 424, 376, RC_TEXT, "%7d", g->gold);
+                if (!desc[0])
+                    snprintf(desc, sizeof desc, "%s", UI_SELL_HINT);
             }
-            if (n) {
-                int k = s->row[TAB_ITEM];
-                if (k < n)
-                    snprintf(desc, sizeof desc, "%s", com_text(0, g->inv[idx[k]].item));
-            }
-            button(s, d, r_sell_btn(), UI_SELL, n > 0);
-            T(d, 28, 450, COL_TEXT, UI_HELD_GOLD);
-            Tf(d, 108, 450, COL_GOLD, "%7d", g->gold);
-            if (!desc[0])
-                snprintf(desc, sizeof desc, "%s", UI_SELL_HINT);
+            if (desc[0])
+                draw_text_block(d, 344, 336, 226, 2, 18, RC_TEXT, desc);
         }
     }
-    if (desc[0])
-        draw_text_block(d, 28, 392, 470, 2, 20, COL_TEXT, desc);
-    button(s, d, r_close(), UI_CLOSE, 1);
+    win_button(d, r_move(), UI_MOVE "(M)", 1, 0, 0);
+    win_button(d, r_close(), UI_CLOSE "(C)", 1, 1, 0);
+    g_plain = 0;
 }
 
 /* ---------------------------------------------------------------------- */
@@ -1666,7 +1762,8 @@ void ui_draw(UiScreen *s, Game *g, SDL_Surface *dst, Uint32 now)
         return;
     s->now = now;
     refresh(s, g);
-    fill_alpha(dst, mkr(0, 0, dst->w, dst->h), 0x000000u, 150);
+    if (s->kind != K_ROSTER) /* the roster is a window of its own, the battle stays visible around it */
+        fill_alpha(dst, mkr(0, 0, dst->w, dst->h), 0x000000u, 150);
     switch (s->kind) {
     case K_SHOP: shop_draw(s, g, dst); break;
     case K_ROSTER: roster_draw(s, g, dst); break;

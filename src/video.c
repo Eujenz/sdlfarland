@@ -40,6 +40,11 @@ void video_set_fullscreen(int on)
         SDL_SetWindowFullscreen(g_window, on ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0);
 }
 
+int video_is_fullscreen(void)
+{
+    return g_window && (SDL_GetWindowFlags(g_window) & SDL_WINDOW_FULLSCREEN_DESKTOP) != 0;
+}
+
 void video_set_scale(int scale)
 {
     if (!g_window || scale < 1)

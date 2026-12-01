@@ -285,3 +285,82 @@ of it (hard-coded sequences, a port needs its own scripts using GRPLIST names).
 * g1..g5 timelines (per-keyframe times and picture order); only their structure and picture sets are documented.
 * `SYS 20` in FS2 `gameover` (returns to the title) and the FS2 SYS table are not traced.
 * The roster dialog's per-tab content and the exact equip-swap rules were read from the popup code, not every branch.
+
+## 10. Battle HUD and controls (FS1 `FS.EXE`, main window procedure 0x41622e; ported in `src/bui.c`, `src/battle.c`)
+
+Checked against the owner's nine screenshots of the original and live captures of the original under DOSBox
+(section 11). UI state word 0x45cfdc: 0 idle, 1 move/attack mode, 2 facing, 3 spell target, 4 item target, 5/6 busy.
+Mouse messages go through one switch: 0x201 left down 0x41698a, 0x204 right down 0x416796 (the swap-buttons option maps
+the two before the switch), 0x200 motion 0x4172f6; keys: arrows move the tile cursor (up = 3 north, left = 2 west,
+right = 1 east, down = 0 south), Enter (Space = Enter) = left click on the cursor tile, **Esc = right click**, F-keys are
+the menu accelerators.
+
+* **Left click in state 0**: own unit (team 0, not state 7) that has not moved and is not in D -> command 0x66 at once
+  (no menu); moved or disabled -> 0x66 only if it can still attack (`0x402066`), else its popup. Enemy -> unit detail
+  dialog (0x43c777, not ported).
+* **Command 0x66 (0x417f1f)** = move/attack mode (state 1): nothing if moved and acted; range overlay; hint box text
+  = `移動目的地` (only while `moved` = +0x5c is 0) + `或` / `欲攻擊的對象` (only if a target is reachable, `或` only when
+  both) + `請按左鍵`. Left click in state 1: an enemy mark -> walk + attack; an empty reachable tile -> the unit is moved
+  **virtually** (x,y only, `moved` untouched, no walk), the overlay shrinks to the own tile + the targets from there
+  (0x67; hint unchanged), or when nothing can be attacked from there / the own tile is clicked -> the facing choice
+  (0x68). The walk runs when the action is committed (0x69).
+* **State 2 (facing)**: hint `請指定方向` (frame fixed 11 cells), four arrows `TURN_SOUTH/EAST/WEST/NORTH` drawn at the
+  unit's screen point - 0x30 (the one under the mouse is `S.TURN_*`); direction = quadrant of the mouse relative to that
+  point (below right = 1, below left = 0, above right = 3, above left = 2); the unit turns live; a click commits (sets
+  facing, `moved`, runs 0x69); no direction chosen = click ignored.
+* **Right click**: state 0 popup (below); state 1 -> if the unit was moved virtually put it back and re-enter 0x66, else
+  back to state 0; state 2 -> restore position and facing, re-enter 0x66; states 3/4 -> state 0.
+* **Popup (0x4186b0)** = a Windows `TrackPopupMenu` of sub-menu 0 of menu 103 at the mouse position, with items
+  inserted in front when the unit under the mouse is the player's (team 0, state != 7): `<name>的行動<TAB>(HP:c/m)` (cmd
+  0x66; grey if `moved` or state in {1,3,4,5,8}), `<name>的魔法/特技<TAB>(MP:c/m)` + sub-menu `<spell><TAB>MP:<cost>` (cmd
+  5000 + id, grey when MP < cost; the parent is grey when acted, state in D or 6; omitted without spells), `使用道具(&U)` +
+  sub-menu `<item><TAB>%3d個` (cmd 6000 + item; grey when acted or in D), a separator, then the `地圖` menu: 角色一覽(&L) F2,
+  整體地圖(V) F3 (no accelerator letter in the resource), 回合結束(&T) F10, 全畫面顯示(&F) F4 (checked / greyed from the display
+  mode), 過關條件(&C), separator, 系統(&S) > 讀取(&L) F1, 儲存(&S) F5, separator, 環境設定(&E) F11, 結束遊戲(&Q) ALT+F4.
+  Geometry (px): rows 18, separators 9, text at +22, accelerator column after the widest label, 3-px border, highlight
+  dark blue.
+* **F8 / Tab** (0x417954): next unit (slot after the last one used, wrapping) that is not in D and not (moved and acted):
+  scroll to it and show its popup; none -> message `沒有可行動的角色` + `meter`, then the end-turn question.
+  **F10**: `您確定要結束回合嗎？` (dialog 126 with the `BMP/WHAT.BMP` mascot, 是(&Y) / 否(&N)). **F3**: whole-map view
+  (letterboxed map scaled to the screen width, blue dot per own unit, red per enemy, cross at the view centre; any key or
+  click leaves it). **過關條件** shows `objective[event]` (0x44e56c) in the centred message frame.
+* **Hint box** = `DrawFrame(0, 0, len/2 + 1, 1)` + 16 px text at (16, 20); **unit panel** (0x436d31) = frame 16 x 4 cells at
+  (-2, 378) for the player's side, (350, 378) otherwise, shown for the unit under the tile cursor in states 0/1/3: the
+  unit's `F.STAND` pose, name (party: face-name table 0x44e65c by unit id, else RACE name), state word (正常 絕息 毒氣 昏睡
+  石化 冷凍 沉默 出神 痲痺), `HP` + bar (1 px per HP: green = HP, red = lost), `MP` + bar (2 px per MP + 2); the bar
+  gradients are original art (rows measured from the screenshots).
+* **EXP dialog** (0x403d9e): frame 19 x 4 cells at (160, 300), `獲得%3d 點的經驗值` at (+16, +20), 300-px meter at (+20, +64)
+  filling from the old to the new percent over the meter time (0x403226), a second line `等級提升到%d！` on a level up.
+* `BMP/WALL.BMP` (320 x 256, colour key index 5) is the dialog art sheet: list background (0,0,320,80), selected row
+  (0,80), bar frames (0,160,154,16) / (160,192,154,16), 16 px element icons from y = 208 (fire ice wind earth light dark).
+  The roster (dialog 107) is a plain Win95 window: caption 角色一覽, list rows 80 px (portrait, name, state, HP/MP tracks),
+  tabs 能力 裝備 特技 道具, face 240 x 192 in a sunken frame, stat block `%3d/%3d`, `%3d(%c%2d)` (value, equipment part),
+  經驗值 box, 屬性 box with element icons, buttons 移動(&M) / 關閉(&C).
+
+Not ported / known differences: the spell cast confirmation popups (menu 103 `魔法1` 施魔法 / 不施魔法, `魔法2`), the enemy
+detail dialog (left click on a hostile unit), Shift/drag map scrolling (cursor id 0x69), the Windows cursors (the port uses
+the system arrow / hand), the debug menu, and the fullscreen item (the original's is greyed under a windowed Win95; the
+port toggles). The roster's 裝備 / 特技 / 道具 pages keep the port's own layout inside the original window frame (not
+captured from the original). The port no longer shows turn / phase banners (the original has no such text).
+
+## 11. Reference driver workflow (live original under DOSBox)
+
+`tools/refdrive.ps1` drives the original game (Win95 in DOSBox-Daum on a hidden desktop `farref`, nothing is shown on the
+user's screen). Set `FARREF_DIR` to the folder with `DOSBox-Daum.exe`, `ref.conf`, `c.img` (default: next to the script).
+`start` boots (about 60 s, wait for the desktop before sending keys), `keys "C+ESC WAIT500 ESC WAIT300 A+M WAIT500 HOME DOWN DOWN ENTER"`
+launches FS1, then after about 8 s `ENTER` (launcher dialog), after about 20 s `END UP A+D` loads the save in slot 31 (plain
+Enter on the save list quits the game). `keys "C+F5"` writes an exact 640 x 480 frame to `capture\boot_NNN.png`. Tokens: `C+ A+ S+`
+modifiers, `F1..F12`, `WAIT<ms>`, numpad `N0..N9`, `FOCUS`, mouse `MV:x,y LC RC LD LU RD RU MR:dx,dy`.
+
+**The mouse does not reach the guest.** Posted `WM_MOUSEMOVE` / button messages are ignored by this DOSBox build (SDL 1.2
+windib takes the relative motion from the real cursor, which cannot be moved without disturbing the user, and the PS/2
+mouse needs a captured pointer); `refdrive.ps1 activate` (a helper process inside the hidden desktop that activates the
+DOSBox window) makes clicks arrive but not motion. Win95 MouseKeys is not installed. Keyboard-reachable states were
+captured live (F2 roster, F10 confirm, F3 whole map, F8 popup); the mouse-only states (range overlay, facing, EXP, popup on a
+unit) were compared with the owner's screenshots.
+
+Port side: `farland <dir> --load N --input FILE --shots DIR 100000 --max-ms MS` with `SDL_VIDEODRIVER=offscreen` replays a
+timed script (`<ms> move X Y | click L|R X Y | down/up L|R X Y | key NAME | shot NAME | quit`, ms from the start of the run
+loop) and writes `NAME.bmp` into DIR; `FARLAND_UNITS=1` prints every unit's tile and screen position at the start of a
+player phase. The saves are the original format: copy the game data to a scratch folder and drop the owner's `Save30.dat`
+there as `SAVE/SAVE30.DAT` (slot 31 of the dialog = `--load 30`).

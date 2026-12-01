@@ -1,0 +1,677 @@
+/* Battle HUD and Win95 widgets, see bui.h. Geometry measured from the original (screenshots of the owner's game and
+ * a live DOSBox capture) and FS.EXE 0x403d9e (EXP dialog), 0x418018 (hint), 0x436d31 (unit panel), 0x417709 (arrows). */
+#include "bui.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "apd.h"
+#include "exe.h"
+#include "fs2.h"
+#include "field.h"
+#include "rules.h"
+#include "text.h"
+#include "ui_strings.h"
+#include "video.h"
+
+/* ---------------------------------------------------------------------- */
+/* helpers                                                                  */
+/* ---------------------------------------------------------------------- */
+
+static void fillr(SDL_Surface *d, int x, int y, int w, int h, uint32_t rgb)
+{
+    SDL_Rect r = {x, y, w, h};
+    SDL_FillRect(d, &r, 0xFF000000u | rgb);
+}
+
+static int game_text(SDL_Surface *d, int x, int y, const char *s)
+{
+    TextStyle st = text_style_default();
+    st.size = 16;
+    st.color = 0xFCFCFC;
+    st.effect = TEXT_SHADOW;
+    st.effect_color = 0x101010u;
+    return text_draw(d, x, y, (const uint8_t *)s, (int)strlen(s), &st);
+}
+
+int w95_text(SDL_Surface *d, int x, int y, uint32_t rgb, const char *s)
+{
+    TextStyle st = text_style_default();
+    st.size = 12;
+    st.color = rgb;
+    st.effect = TEXT_PLAIN;
+    return text_draw(d, x, y, (const uint8_t *)s, (int)strlen(s), &st);
+}
+
+int w95_text_w(const char *s)
+{
+    TextStyle st = text_style_default();
+    st.size = 12;
+    return text_measure((const uint8_t *)s, (int)strlen(s), &st, NULL);
+}
+
+/* ---------------------------------------------------------------------- */
+/* ornate frame, hint, message, panel, EXP dialog                            */
+/* ---------------------------------------------------------------------- */
+
+void game_draw_frame(SDL_Surface *ui, int x, int y, int wcells, int hcells)
+{
+    Apd *sys = apd_get("SYSTEM");
+    SDL_Surface *s = sys && sys->nsheets > 0 ? sys->sheets[0] : NULL;
+    if (!s)
+        return;
+    SDL_SetColorKey(s, SDL_TRUE, 249);
+    x += 2;
+    y += 2;
+    static const SDL_Rect TL = {0, 0, 16, 16}, T = {16, 0, 16, 16}, TR = {48, 0, 16, 16};
+    static const SDL_Rect L = {0, 24, 16, 16}, F = {16, 16, 16, 16}, R = {48, 16, 16, 16};
+    static const SDL_Rect BL = {0, 40, 16, 24}, B = {24, 40, 16, 24}, BR = {48, 40, 16, 24};
+    for (int row = 0; row < hcells + 2; row++)
+        for (int col = 0; col < wcells + 2; col++) {
+            const SDL_Rect *src;
+            int last_col = col == wcells + 1, last_row = row == hcells + 1;
+            if (row == 0)
+                src = col == 0 ? &TL : last_col ? &TR : &T;
+            else if (last_row)
+                src = col == 0 ? &BL : last_col ? &BR : &B;
+            else
+                src = col == 0 ? &L : last_col ? &R : &F;
+            SDL_Rect sr = *src;
+            SDL_Rect dr = {x + 16 * col, y + 16 * row, 0, 0};
+            SDL_BlitSurface(s, &sr, ui, &dr);
+        }
+}
+
+void bui_hint(SDL_Surface *dst, const char *text, int fixed_cells)
+{
+    int cells = fixed_cells > 0 ? fixed_cells : (int)strlen(text) / 2 + 1;
+    game_draw_frame(dst, 0, 0, cells, 1);
+    game_text(dst, 16, 20 - 3, text);
+}
+
+void bui_message(SDL_Surface *dst, const char *text)
+{
+    int len = (int)strlen(text), w = (len + 3) / 2, x = (640 - (len * 8 + 0x30)) / 2, y = 0xd2;
+    game_draw_frame(dst, x, y, w, 1);
+    game_text(dst, x + 0x12, y + 0x12 - 3, text);
+}
+
+/* The name the original shows: the unit's own (named monsters), the character name of its id (the party: 雷龍 ...), else the
+ * race name (generic units, id 10). */
+const char *bui_unit_name(const Unit *u)
+{
+    if (u->name[0])
+        return u->name;
+    if (u->id != generic_id()) {
+        const char *n = tables_game() == 2 ? (u->id < 30 ? fs2_speaker_name(NULL, u->id) : NULL) : exe_speaker_name(u->id);
+        if (n && n[0])
+            return n;
+    }
+    return race_name(u->race);
+}
+
+static const char *state_name(int st)
+{
+    static const char *n[9] = {UI_STATE0, UI_STATE1, UI_STATE2, UI_STATE3, UI_STATE4, UI_STATE5, UI_STATE6, UI_STATE7, UI_STATE8};
+    return st >= 0 && st < 9 ? n[st] : n[0];
+}
+
+/* 12 row gradients of the bars (read from the original's frames) */
+static const uint32_t HP_GREEN[12] = {0x447430, 0x549844, 0x64B854, 0x74CC54, 0x8CE46C, 0x74CC54, 0x64B854, 0x549844, 0x447430, 0x305420, 0x203010, 0x203010};
+static const uint32_t HP_RED[12] = {0x740030, 0xA80030, 0xDC0030, 0xFC4430, 0xFC8C38, 0xFC4430, 0xDC0030, 0xA80030, 0x800000, 0x740030, 0x441010, 0x441010};
+static const uint32_t BAR_TRACK[12] = {0x102064, 0x104488, 0x1064A8, 0x1098CC, 0x9CE0FC, 0x1098CC, 0x1064A8, 0x0044A8, 0x104488, 0x102064, 0x101054, 0x101010};
+static const uint32_t BAR_FILL[12] = {0x1098CC, 0x20B8CC, 0x74B8FC, 0x9CE0FC, 0xFCFCFC, 0x9CE0FC, 0x74B8FC, 0x20B8CC, 0x1098CC, 0x1064A8, 0x0044A8, 0x0044A8};
+
+static void bar(SDL_Surface *d, int x, int y, int w, const uint32_t *col)
+{
+    if (w <= 0)
+        return;
+    for (int r = 0; r < 12; r++)
+        fillr(d, x, y + r, w, 1, col[r]);
+}
+
+void bui_unit_panel(SDL_Surface *dst, const Unit *u, Uint32 now)
+{
+    int right = u->mode != 0;
+    int px = right ? 352 : 0, py = 380;
+    game_draw_frame(dst, px - 2, py - 2, 16, 4);
+    if (u->apd) { /* the unit's front stand pose (first frame of F.STAND) */
+        static ApdPlayer pl;
+        int ai = apd_find_anim(u->apd, "F.STAND");
+        if (ai < 0)
+            ai = apd_find_anim(u->apd, "STAND");
+        if (ai >= 0) {
+            apd_play(&pl, u->apd, ai, 0, 0);
+            apd_player_draw(&pl, 0, dst, px + 50, py + 70);
+        }
+    }
+    (void)now;
+    const char *nm = bui_unit_name(u);
+    game_text(dst, px + 85, py + 21, nm);
+    game_text(dst, px + 230, py + 21, state_name(u->state));
+    game_text(dst, px + 83, py + 41, "HP");
+    game_text(dst, px + 83, py + 61, "MP");
+    int maxhp = u->maxhp > 0 ? u->maxhp : 1, hp = u->hp < 0 ? 0 : u->hp > maxhp ? maxhp : u->hp;
+    int scale = maxhp > 130; /* the bar is 1 px per point in the original; keep long bars inside the panel */
+    int hw = scale ? hp * 130 / maxhp : hp, tw = scale ? 130 : maxhp;
+    bar(dst, px + 107, py + 46, hw, HP_GREEN);
+    bar(dst, px + 107 + hw, py + 46, tw - hw, HP_RED);
+    int mw = (u->mp > 0 ? u->mp : 0) * 2 + 2; /* the MP bar is 2 px per point + 2 */
+    if (mw > 130)
+        mw = 130;
+    bar(dst, px + 107, py + 66, mw, BAR_TRACK);
+}
+
+void bui_exp_dialog(SDL_Surface *dst, int gain, int pct_from, int pct_to, float t, int lvl)
+{
+    const int X = 160, Y = 300;
+    game_draw_frame(dst, X, Y, 19, 4);
+    char buf[64];
+    snprintf(buf, sizeof buf, UI_D_EXP, gain);
+    game_text(dst, X + 0x10, Y + 0x14 - 3, buf);
+    if (lvl > 0) {
+        snprintf(buf, sizeof buf, UI_D_LVUP, lvl);
+        game_text(dst, X + 0x10, Y + 0x28 - 3, buf);
+    }
+    /* meter: 300 px = 100 % of the level (3 px per percent); the part up to the animated value is bright */
+    int bx = X + 0x14, by = Y + 0x40 + 2;
+    float p = pct_from + (pct_to - pct_from) * (t < 0 ? 0 : t > 1 ? 1 : t);
+    int fill = (int)(p * 3.f);
+    if (fill > 300)
+        fill = 300;
+    bar(dst, bx, by, 300, BAR_TRACK);
+    bar(dst, bx, by, fill, BAR_FILL);
+}
+
+void bui_turn_arrows(SDL_Surface *dst, Field *f, int cx, int cy, int sel)
+{
+    static const char *dirn[4] = {"SOUTH", "EAST", "WEST", "NORTH"};
+    if (!f->system)
+        return;
+    for (int d = 0; d < 4; d++) {
+        char nm[32];
+        snprintf(nm, sizeof nm, "%sTURN_%s", d == sel ? "S." : "", dirn[d]);
+        int ai = apd_find_anim(f->system, nm);
+        if (ai < 0)
+            continue;
+        const ApdAnim *an = &f->system->anims[ai];
+        for (int k = 0; k < an->nentries; k++)
+            apd_draw_pattern(f->system, an->entries[k].pattern, dst, cx, cy, 0);
+    }
+}
+
+/* ---------------------------------------------------------------------- */
+/* Win95 look                                                                */
+/* ---------------------------------------------------------------------- */
+
+#define C_FACE 0xC0C0C0u
+#define C_WHITE 0xFFFFFFu
+#define C_LIGHT 0xDFDFDFu
+#define C_SHADOW 0x808080u
+#define C_BLACK 0x000000u
+#define C_NAVY 0x000080u
+
+/* raised 2-px edge (menus, buttons, windows): outer light / black, inner white / grey */
+void w95_bevel(SDL_Surface *d, SDL_Rect r, int sunken)
+{
+    uint32_t tl0 = sunken ? C_SHADOW : C_LIGHT, br0 = sunken ? C_WHITE : C_BLACK;
+    uint32_t tl1 = sunken ? C_BLACK : C_WHITE, br1 = sunken ? C_LIGHT : C_SHADOW;
+    fillr(d, r.x, r.y, r.w - 1, 1, tl0);
+    fillr(d, r.x, r.y, 1, r.h - 1, tl0);
+    fillr(d, r.x, r.y + r.h - 1, r.w, 1, br0);
+    fillr(d, r.x + r.w - 1, r.y, 1, r.h, br0);
+    fillr(d, r.x + 1, r.y + 1, r.w - 3, 1, tl1);
+    fillr(d, r.x + 1, r.y + 1, 1, r.h - 3, tl1);
+    fillr(d, r.x + 1, r.y + r.h - 2, r.w - 2, 1, br1);
+    fillr(d, r.x + r.w - 2, r.y + 1, 1, r.h - 2, br1);
+}
+
+void w95_window(SDL_Surface *d, SDL_Rect o, const char *title)
+{
+    fillr(d, o.x, o.y, o.w, o.h, C_FACE);
+    fillr(d, o.x, o.y, o.w - 1, 1, C_LIGHT);
+    fillr(d, o.x, o.y, 1, o.h - 1, C_LIGHT);
+    fillr(d, o.x + 1, o.y + 1, o.w - 3, 1, C_WHITE);
+    fillr(d, o.x + 1, o.y + 1, 1, o.h - 3, C_WHITE);
+    fillr(d, o.x, o.y + o.h - 1, o.w, 1, C_BLACK);
+    fillr(d, o.x + o.w - 1, o.y, 1, o.h, C_BLACK);
+    fillr(d, o.x + 1, o.y + o.h - 2, o.w - 2, 1, C_SHADOW);
+    fillr(d, o.x + o.w - 2, o.y + 1, 1, o.h - 2, C_SHADOW);
+    fillr(d, o.x + 3, o.y + 3, o.w - 6, 18, C_NAVY);
+    w95_text(d, o.x + 5, o.y + 4, C_WHITE, title);
+    w95_text(d, o.x + 6, o.y + 4, C_WHITE, title); /* the caption font is bold */
+}
+
+/* BMP/WALL.BMP is the sheet of the original's dialog art: (0,0,320,80) the list background, (0,80,320,80) the same in
+ * blue (selected row), (0,160,154,16) / (160,192,154,16) bar frames, 16 x 16 element icons from y = 208 (fire, ice,
+ * wind, earth, light, dark). Colour key = palette index 5. */
+static SDL_Surface *wall_sheet(void)
+{
+    static SDL_Surface *sh;
+    if (!sh) {
+        SDL_Surface *raw = video_load_bmp("BMP/WALL.BMP");
+        if (raw) {
+            sh = video_to_argb(raw, 5);
+            SDL_FreeSurface(raw);
+            if (sh)
+                SDL_SetSurfaceBlendMode(sh, SDL_BLENDMODE_BLEND);
+        }
+    }
+    return sh;
+}
+
+void w95_sheet_blit(SDL_Surface *d, SDL_Rect src, int x, int y)
+{
+    SDL_Surface *sh = wall_sheet();
+    if (!sh)
+        return;
+    SDL_Rect dr = {x, y, 0, 0};
+    SDL_BlitSurface(sh, &src, d, &dr);
+}
+
+static void wall_tiles(SDL_Surface *d, SDL_Rect r, int sheet_y)
+{
+    SDL_Surface *sh = wall_sheet();
+    if (!sh) {
+        fillr(d, r.x, r.y, r.w, r.h, sheet_y ? 0x74B8FCu : 0xE0E0E0u);
+        return;
+    }
+    SDL_Rect clip;
+    SDL_GetClipRect(d, &clip);
+    SDL_SetClipRect(d, &r);
+    for (int y = r.y; y < r.y + r.h; y += 80)
+        for (int x = r.x; x < r.x + r.w; x += 320) {
+            SDL_Rect src = {0, sheet_y, 320, 80}, dr = {x, y, 0, 0};
+            SDL_BlitSurface(sh, &src, d, &dr);
+        }
+    SDL_SetClipRect(d, &clip);
+}
+
+void w95_wall(SDL_Surface *d, SDL_Rect r) { wall_tiles(d, r, 0); }
+void w95_wall_sel(SDL_Surface *d, SDL_Rect r) { wall_tiles(d, r, 80); }
+
+void bui_bar(SDL_Surface *d, int x, int y, int w, int kind)
+{
+    const uint32_t *c[4] = {HP_GREEN, HP_RED, BAR_TRACK, BAR_FILL};
+    bar(d, x, y, w, c[kind & 3]);
+}
+
+int w95_text16(SDL_Surface *d, int x, int y, uint32_t rgb, const char *s)
+{
+    TextStyle st = text_style_default();
+    st.size = 16;
+    st.color = rgb;
+    st.effect = TEXT_PLAIN;
+    return text_draw(d, x, y, (const uint8_t *)s, (int)strlen(s), &st);
+}
+
+int w95_text16_w(const char *s)
+{
+    TextStyle st = text_style_default();
+    st.size = 16;
+    return text_measure((const uint8_t *)s, (int)strlen(s), &st, NULL);
+}
+
+/* ---- popup menu ------------------------------------------------------------------------------------------ */
+
+#define PI_MAX 16
+typedef struct {
+    char text[64], accel[24];
+    int id, flags, sub;
+    int ul; /* byte offset of the accelerator letter in text, -1 none */
+} PItem;
+typedef struct {
+    PItem it[PI_MAX];
+    int n;
+    SDL_Rect box;
+    int ry[PI_MAX]; /* row top (screen) */
+    int rh[PI_MAX];
+    int accel_x;
+} PList;
+struct W95Popup {
+    PList l[4];
+    int x, y;
+    int open;  /* sub-menu list currently shown (0 none) */
+    int hot[4]; /* highlighted row per list, -1 none */
+    int focus; /* list that has the keyboard focus */
+};
+
+W95Popup *w95_popup_new(void)
+{
+    W95Popup *p = calloc(1, sizeof *p);
+    for (int i = 0; i < 4; i++)
+        p->hot[i] = -1;
+    return p;
+}
+
+void w95_popup_free(W95Popup *p) { free(p); }
+
+void w95_popup_add(W95Popup *p, int list, const char *text, const char *accel, int id, int flags, int sub)
+{
+    PList *l = &p->l[list];
+    if (l->n >= PI_MAX)
+        return;
+    PItem *it = &l->it[l->n++];
+    memset(it, 0, sizeof *it);
+    it->ul = -1;
+    int o = 0;
+    for (const char *c = text; *c && o < 62; c++) {
+        if (*c == '&' && c[1]) {
+            it->ul = o;
+            continue;
+        }
+        it->text[o++] = *c;
+    }
+    if (accel)
+        snprintf(it->accel, sizeof it->accel, "%s", accel);
+    it->id = id;
+    it->flags = flags;
+    it->sub = sub;
+}
+
+static void layout(W95Popup *p, int which, int x, int y)
+{
+    PList *l = &p->l[which];
+    int tw = 0, aw = 0, has_sub = 0, h = 0;
+    for (int i = 0; i < l->n; i++) {
+        int w = w95_text_w(l->it[i].text);
+        if (w > tw)
+            tw = w;
+        w = w95_text_w(l->it[i].accel);
+        if (w > aw)
+            aw = w;
+        has_sub |= l->it[i].sub > 0;
+        l->rh[i] = (l->it[i].flags & W95_SEP) ? 9 : 18;
+        h += l->rh[i];
+    }
+    int w = 22 + tw + (aw ? 8 + aw : 0) + 14 + (which == 0 || has_sub ? 0 : 0);
+    if (which == 0 && w < 150)
+        w = 150;
+    l->box.x = x;
+    l->box.y = y;
+    l->box.w = w;
+    l->box.h = h + 6;
+    l->accel_x = x + 22 + tw + 8;
+    int yy = y + 3;
+    for (int i = 0; i < l->n; i++) {
+        l->ry[i] = yy;
+        yy += l->rh[i];
+    }
+}
+
+static void relayout(W95Popup *p)
+{
+    layout(p, 0, p->x, p->y);
+    for (int s = 1; s < 4; s++) {
+        if (!p->l[s].n)
+            continue;
+        int row = -1;
+        for (int i = 0; i < p->l[0].n; i++)
+            if (p->l[0].it[i].sub == s)
+                row = i;
+        int y = row >= 0 ? p->l[0].ry[row] - 3 : p->y;
+        int x = p->l[0].box.x + p->l[0].box.w - 5;
+        layout(p, s, x, y);
+        if (x + p->l[s].box.w > 640) { /* no room on the right: open to the left of the parent */
+            x = p->l[0].box.x - p->l[s].box.w + 5;
+            layout(p, s, x, y);
+        }
+        if (y + p->l[s].box.h > 480)
+            layout(p, s, p->l[s].box.x, 480 - p->l[s].box.h);
+    }
+}
+
+void w95_popup_open(W95Popup *p, int x, int y)
+{
+    layout(p, 0, 0, 0);
+    int w = p->l[0].box.w, h = p->l[0].box.h;
+    if (x + w > 640)
+        x = 640 - w;
+    if (y + h > 480)
+        y = 480 - h;
+    if (x < 0)
+        x = 0;
+    if (y < 0)
+        y = 0;
+    p->x = x;
+    p->y = y;
+    p->open = 0;
+    p->focus = 0;
+    for (int i = 0; i < 4; i++)
+        p->hot[i] = -1;
+    relayout(p);
+}
+
+static int row_at(const PList *l, int x, int y)
+{
+    if (x < l->box.x + 3 || x >= l->box.x + l->box.w - 3)
+        return -1;
+    for (int i = 0; i < l->n; i++)
+        if (y >= l->ry[i] && y < l->ry[i] + l->rh[i])
+            return (l->it[i].flags & W95_SEP) ? -1 : i;
+    return -1;
+}
+
+static int in_box(const PList *l, int x, int y)
+{
+    return x >= l->box.x && y >= l->box.y && x < l->box.x + l->box.w && y < l->box.y + l->box.h;
+}
+
+int w95_popup_mouse(W95Popup *p, int x, int y, int button, int *id)
+{
+    int over = -1, row = -1;
+    for (int s = 3; s >= 0; s--) {
+        if (s && s != p->open)
+            continue;
+        if (in_box(&p->l[s], x, y)) {
+            over = s;
+            row = row_at(&p->l[s], x, y);
+            break;
+        }
+    }
+    if (button == 0) {
+        if (over < 0)
+            return 1;
+        p->focus = over;
+        p->hot[over] = row;
+        if (over == 0 && row >= 0) {
+            const PItem *it = &p->l[0].it[row];
+            p->open = it->sub > 0 && !(it->flags & W95_GREY) ? it->sub : 0;
+            if (p->open)
+                p->hot[p->open] = -1;
+        }
+        return 1;
+    }
+    if (over < 0)
+        return 3; /* click outside: dismissed */
+    if (button == 3 && row < 0)
+        return 1;
+    if (row < 0)
+        return 1;
+    const PItem *it = &p->l[over].it[row];
+    if (it->flags & W95_GREY)
+        return 1;
+    if (it->sub > 0) {
+        p->open = it->sub;
+        return 1;
+    }
+    *id = it->id;
+    return 2;
+}
+
+int w95_popup_key(W95Popup *p, SDL_Keycode key, int *id)
+{
+    PList *l = &p->l[p->focus];
+    int dir = key == SDLK_DOWN ? 1 : key == SDLK_UP ? -1 : 0;
+    if (dir) {
+        int r = p->hot[p->focus];
+        for (int k = 0; k < l->n; k++) {
+            r = (r + dir + l->n) % l->n;
+            if (!(l->it[r].flags & W95_SEP))
+                break;
+        }
+        p->hot[p->focus] = r;
+        if (p->focus == 0)
+            p->open = 0;
+        return 1;
+    }
+    if (key == SDLK_RIGHT && p->focus == 0 && p->hot[0] >= 0 && p->l[0].it[p->hot[0]].sub > 0 &&
+        !(p->l[0].it[p->hot[0]].flags & W95_GREY)) {
+        p->open = p->l[0].it[p->hot[0]].sub;
+        p->focus = p->open;
+        p->hot[p->open] = 0;
+        return 1;
+    }
+    if (key == SDLK_LEFT && p->focus > 0) {
+        p->focus = 0;
+        p->open = 0;
+        return 1;
+    }
+    if (key == SDLK_RETURN || key == SDLK_SPACE) {
+        int r = p->hot[p->focus];
+        if (r < 0)
+            return 1;
+        const PItem *it = &l->it[r];
+        if (it->flags & W95_GREY)
+            return 1;
+        if (it->sub > 0) {
+            p->open = it->sub;
+            p->focus = p->open;
+            p->hot[p->open] = 0;
+            return 1;
+        }
+        *id = it->id;
+        return 2;
+    }
+    if (key == SDLK_ESCAPE) {
+        if (p->focus > 0) {
+            p->focus = 0;
+            p->open = 0;
+            return 1;
+        }
+        return 3;
+    }
+    return 1;
+}
+
+static void draw_list(const W95Popup *p, int which, SDL_Surface *d)
+{
+    const PList *l = &p->l[which];
+    fillr(d, l->box.x, l->box.y, l->box.w, l->box.h, C_FACE);
+    w95_bevel(d, l->box, 0);
+    for (int i = 0; i < l->n; i++) {
+        const PItem *it = &l->it[i];
+        int ry = l->ry[i], rh = l->rh[i];
+        int x0 = l->box.x + 3, w = l->box.w - 6;
+        if (it->flags & W95_SEP) {
+            fillr(d, x0, ry + 4, w, 1, C_SHADOW);
+            fillr(d, x0, ry + 5, w, 1, C_WHITE);
+            continue;
+        }
+        int hot = p->hot[which] == i && !(it->flags & W95_GREY && 0);
+        uint32_t col = C_BLACK;
+        if (hot) {
+            fillr(d, x0, ry, w, rh, C_NAVY);
+            col = C_WHITE;
+        }
+        int tx = l->box.x + 22, ty = ry + 2;
+        if (it->flags & W95_GREY) {
+            if (!hot) {
+                w95_text(d, tx + 1, ty + 1, C_WHITE, it->text);
+                w95_text(d, tx, ty, C_SHADOW, it->text);
+            } else
+                w95_text(d, tx, ty, C_SHADOW, it->text);
+        } else
+            w95_text(d, tx, ty, col, it->text);
+        if (it->ul >= 0) { /* underline of the accelerator letter */
+            char pre[64];
+            snprintf(pre, sizeof pre, "%.*s", it->ul, it->text);
+            char ch[4] = {0};
+            int cl = ((unsigned char)it->text[it->ul] >= 0x80) ? 2 : 1;
+            memcpy(ch, it->text + it->ul, (size_t)cl);
+            int ux = tx + w95_text_w(pre);
+            fillr(d, ux, ty + 13, w95_text_w(ch), 1, (it->flags & W95_GREY) ? C_SHADOW : col);
+        }
+        if (it->accel[0]) {
+            if (it->flags & W95_GREY && !hot)
+                w95_text(d, l->accel_x + 1, ty + 1, C_WHITE, it->accel);
+            w95_text(d, l->accel_x, ty, (it->flags & W95_GREY) ? C_SHADOW : col, it->accel);
+        }
+        if (it->flags & W95_CHECK) {
+            uint32_t cc = (it->flags & W95_GREY) ? C_SHADOW : col;
+            int cx = l->box.x + 8, cy = ry + 8;
+            for (int k = 0; k < 3; k++) {
+                fillr(d, cx + k, cy + k, 1, 2, cc);
+            }
+            for (int k = 0; k < 5; k++)
+                fillr(d, cx + 3 + k, cy + 2 - k, 1, 2, cc);
+        }
+        if (it->sub > 0) { /* right arrow */
+            int ax = l->box.x + l->box.w - 12, ay = ry + 5;
+            uint32_t ac = (it->flags & W95_GREY) ? C_SHADOW : col;
+            for (int k = 0; k < 4; k++)
+                fillr(d, ax + k, ay + k, 1, 8 - 2 * k, ac);
+        }
+    }
+}
+
+void w95_popup_draw(const W95Popup *p, SDL_Surface *dst)
+{
+    draw_list(p, 0, dst);
+    if (p->open)
+        draw_list(p, p->open, dst);
+}
+
+/* ---- yes / no dialog (resource 126, FS.EXE 0x43df4a) ------------------------------------------------------- */
+
+static const SDL_Rect DLG = {203, 174, 233, 106};
+
+SDL_Rect w95_dialog_button(int which)
+{
+    SDL_Rect r = {DLG.x + 76 + which * 77, DLG.y + 68, 65, 24};
+    return r;
+}
+
+void w95_dialog_draw(SDL_Surface *dst, const char *title, const char *text, int focus, int pressed)
+{
+    static SDL_Surface *what;
+    if (!what) {
+        SDL_Surface *raw = video_load_bmp("BMP/WHAT.BMP");
+        if (raw) {
+            what = video_to_argb(raw, 7);
+            SDL_FreeSurface(raw);
+        }
+    }
+    w95_window(dst, DLG, title);
+    if (what) {
+        SDL_Rect dr = {DLG.x + 13, DLG.y + 24, 0, 0};
+        SDL_BlitSurface(what, NULL, dst, &dr);
+    }
+    w95_text(dst, DLG.x + 88, DLG.y + 32, C_BLACK, text);
+    static const char *lbl[2] = {UI_D_YES "(Y)", UI_D_NO "(N)"};
+    for (int b = 0; b < 2; b++) {
+        SDL_Rect r = w95_dialog_button(b);
+        int pr = pressed == b;
+        if (focus == b)
+            fillr(dst, r.x - 1, r.y - 1, r.w + 2, r.h + 2, C_BLACK);
+        fillr(dst, r.x, r.y, r.w, r.h, C_FACE);
+        w95_bevel(dst, r, pr);
+        int tw = w95_text_w(lbl[b]);
+        int tx = r.x + (r.w - tw) / 2 + pr, ty = r.y + 6 + pr;
+        w95_text(dst, tx, ty, C_BLACK, lbl[b]);
+        /* underlined hot key: the letter in brackets */
+        int lw = w95_text_w("(Y)"), ux = tx + tw - lw + w95_text_w("(");
+        fillr(dst, ux, ty + 13, 6, 1, C_BLACK);
+        if (focus == b) { /* dotted focus rectangle */
+            for (int x = r.x + 4; x < r.x + r.w - 4; x += 2) {
+                fillr(dst, x, r.y + 4, 1, 1, C_BLACK);
+                fillr(dst, x, r.y + r.h - 5, 1, 1, C_BLACK);
+            }
+            for (int y = r.y + 4; y < r.y + r.h - 4; y += 2) {
+                fillr(dst, r.x + 4, y, 1, 1, C_BLACK);
+                fillr(dst, r.x + r.w - 5, y, 1, 1, C_BLACK);
+            }
+        }
+    }
+}

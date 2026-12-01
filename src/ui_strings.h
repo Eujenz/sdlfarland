@@ -94,5 +94,46 @@
 #define UI_OPT_SKIP_FRIEND "\xa4" "\xa3" "\xb0" "\xf5" "\xa6" "\xe6" "\xa7" "\xda" "\xa4" "\xe8" "\xbe" "\xd4" "\xb0" "\xab" "\xae" "\xc4" "\xaa" "G" /* 不執行我方戰鬥效果 */
 #define UI_OPT_SKIP_ENEMY "\xa4" "\xa3" "\xb0" "\xf5" "\xa6" "\xe6" "\xbc" "\xc4" "\xa4" "H" "\xbe" "\xd4" "\xb0" "\xab" "\xae" "\xc4" "\xaa" "G" /* 不執行敵人戰鬥效果 */
 #define UI_OPT_HINT "\xa4" "W" "\xa4" "U" "\xbf" "\xef" "\xbe" "\xdc" "\xa1" "@" "\xa5" "\xaa" "\xa5" "k" "\xbd" "\xd5" "\xbe" "\xe3" "\xa1" "@" "E" "s" "c" "\xa8" "\xfa" "\xae" "\xf8" /* 上下選擇　左右調整　Esc取消 */
+#define UI_H_MOVE "\xb2" "\xbe" "\xb0" "\xca" "\xa5" "\xd8" "\xaa" "\xba" "\xa6" "a" /* 移動目的地 */
+#define UI_H_OR "\xa9" "\xce" /* 或 */
+#define UI_H_ATTACK "\xb1" "\xfd" "\xa7" "\xf0" "\xc0" "\xbb" "\xaa" "\xba" "\xb9" "\xef" "\xb6" "H" /* 欲攻擊的對象 */
+#define UI_H_LEFT "\xbd" "\xd0" "\xab" "\xf6" "\xa5" "\xaa" "\xc1" "\xe4" /* 請按左鍵 */
+#define UI_H_SPELL "\xbd" "\xd0" "\xab" "\xfc" "\xa9" "w" "\xac" "I" "\xc5" "]" "\xaa" "k" "\xaa" "\xba" "\xa6" "a" "\xc2" "I" /* 請指定施魔法的地點 */
+#define UI_H_USE "\xbd" "\xd0" "\xab" "\xfc" "\xa9" "w" "\xa8" "\xcf" "\xa5" "\xce" "\xb9" "\xef" "\xb6" "H" /* 請指定使用對象 */
+#define UI_H_CAST_ASK "\xb1" "z" "\xbd" "T" "\xa9" "w" "\xad" "n" "\xa6" "b" "\xb3" "o" "\xb8" "\xcc" "\xac" "I" "\xc5" "]" "\xaa" "k" "\xb6" "\xdc" "\xa1" "H" /* 您確定要在這裡施魔法嗎？ */
+#define UI_STATE0 "\xa5" "\xbf" "\xb1" "`" /* 正常 */
+#define UI_STATE1 "\xb5" "\xb4" "\xae" "\xa7" /* 絕息 */
+#define UI_STATE2 "\xac" "r" "\xae" "\xf0" /* 毒氣 */
+#define UI_STATE3 "\xa9" "\xfc" "\xba" "\xce" /* 昏睡 */
+#define UI_STATE4 "\xa5" "\xdb" "\xa4" "\xc6" /* 石化 */
+#define UI_STATE5 "\xa7" "N" "\xad" "\xe1" /* 冷凍 */
+#define UI_STATE6 "\xa8" "I" "\xc0" "q" /* 沉默 */
+#define UI_STATE7 "\xa5" "X" "\xaf" "\xab" /* 出神 */
+#define UI_STATE8 "\xb7" "\xf2" "\xb7" "\xf4" /* 痲痺 */
+#define UI_P_ACT "\xaa" "\xba" "\xa6" "\xe6" "\xb0" "\xca" /* 的行動 */
+#define UI_P_MAGIC "\xaa" "\xba" "\xc5" "]" "\xaa" "k" "/" "\xaf" "S" "\xa7" "\xde" /* 的魔法/特技 */
+#define UI_P_ITEMS "\xa8" "\xcf" "\xa5" "\xce" "\xb9" "D" "\xa8" "\xe3" /* 使用道具 */
+#define UI_P_ROSTER "\xa8" "\xa4" "\xa6" "\xe2" "\xa4" "@" "\xc4" "\xfd" /* 角色一覽 */
+#define UI_P_MAP "\xbe" "\xe3" "\xc5" "\xe9" "\xa6" "a" "\xb9" "\xcf" /* 整體地圖 */
+#define UI_P_ENDTURN "\xa6" "^" "\xa6" "X" "\xb5" "\xb2" "\xa7" "\xf4" /* 回合結束 */
+#define UI_P_FULL "\xa5" "\xfe" "\xb5" "e" "\xad" "\xb1" "\xc5" "\xe3" "\xa5" "\xdc" /* 全畫面顯示 */
+#define UI_P_OBJ "\xb9" "L" "\xc3" "\xf6" "\xb1" "\xf8" "\xa5" "\xf3" /* 過關條件 */
+#define UI_P_SYSTEM "\xa8" "t" "\xb2" "\xce" /* 系統 */
+#define UI_P_LOAD "\xc5" "\xaa" "\xa8" "\xfa" /* 讀取 */
+#define UI_P_SAVE "\xc0" "x" "\xa6" "s" /* 儲存 */
+#define UI_P_OPT "\xc0" "\xf4" "\xb9" "\xd2" "\xb3" "]" "\xa9" "w" /* 環境設定 */
+#define UI_P_QUIT "\xb5" "\xb2" "\xa7" "\xf4" "\xb9" "C" "\xc0" "\xb8" /* 結束遊戲 */
+#define UI_P_CAST "\xac" "I" "\xc5" "]" "\xaa" "k" /* 施魔法 */
+#define UI_P_NOCAST "\xa4" "\xa3" "\xac" "I" "\xc5" "]" "\xaa" "k" /* 不施魔法 */
+#define UI_P_NOTARGET "\xa8" "S" "\xa6" "\xb3" "\xac" "I" "\xc5" "]" "\xaa" "k" "\xaa" "\xba" "\xb9" "\xef" "\xb6" "H" /* 沒有施魔法的對象 */
+#define UI_D_CONFIRM "\xbd" "T" "\xbb" "{" /* 確認 */
+#define UI_D_ENDTURN "\xb1" "z" "\xbd" "T" "\xa9" "w" "\xad" "n" "\xb5" "\xb2" "\xa7" "\xf4" "\xa6" "^" "\xa6" "X" "\xb6" "\xdc" "\xa1" "H" /* 您確定要結束回合嗎？ */
+#define UI_D_YES "\xac" "O" /* 是 */
+#define UI_D_NO "\xa7" "_" /* 否 */
+#define UI_D_EXP "\xc0" "\xf2" "\xb1" "o" "%" "3" "d" " " "\xc2" "I" "\xaa" "\xba" "\xb8" "g" "\xc5" "\xe7" "\xad" "\xc8" /* 獲得%3d 點的經驗值 */
+#define UI_D_LVUP "\xb5" "\xa5" "\xaf" "\xc5" "\xb4" "\xa3" "\xa4" "\xc9" "\xa8" "\xec" "%" "d" "\xa1" "I" /* 等級提升到%d！ */
+#define UI_D_NOUNIT "\xa8" "S" "\xa6" "\xb3" "\xa5" "i" "\xa6" "\xe6" "\xb0" "\xca" "\xaa" "\xba" "\xa8" "\xa4" "\xa6" "\xe2" /* 沒有可行動的角色 */
+#define UI_D_OBJ_FMT "%" "s" /* %s */
+#define UI_LBL_ELEM "\xc4" "\xdd" "\xa9" "\xca" /* 屬性 */
 
 #endif

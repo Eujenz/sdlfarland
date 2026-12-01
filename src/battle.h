@@ -6,6 +6,7 @@
 #include <SDL.h>
 
 #include "apd.h"
+#include "bui.h"
 #include "rules.h"
 
 struct Game;
@@ -45,11 +46,21 @@ typedef struct {
     Reach reach;
     int sel_ox, sel_oy; /* original tile of the selected unit (cancel) */
 
-    /* menu */
-    int menu_n, menu_sel, menu_kind; /* kind 0 action menu, 1 spells, 2 items */
-    char menu_text[MENU_MAX][64];
-    int menu_id[MENU_MAX];
-    int menu_ok[MENU_MAX];
+    /* right-click popup (FS.EXE 0x4186b0) and modal dialogs */
+    W95Popup *pop;
+    Unit *pop_unit;                  /* unit the popup's action / magic / item entries belong to */
+    int dlg;                         /* 0 none, 1 end-turn confirm, 2 objective message, 3 "no unit" message */
+    int dlg_focus, dlg_pressed;
+    int satellite;                   /* whole-map view (F3) */
+    int fdir;                        /* facing choice under the mouse: 0 south, 1 east, 2 west, 3 north, 4 none */
+    int vmoved, vx, vy;              /* the selected unit was moved virtually (the walk runs when the action is committed) */
+    int v_prev_moved;
+    char vdirs[64];
+    int vnd;
+    int sel_face;                    /* facing before the choice (restored on cancel) */
+    char hint[96];                   /* hint box text, "" none */
+    int f8_next;                     /* F8 cycles from this slot */
+    int mx, my;                      /* last mouse position */
     int pending_action;              /* action being targeted */
     int pending_face;                /* AI move-only step: facing to take after the move */
 
@@ -146,6 +157,13 @@ typedef struct {
         int ms;
         int from[3], to[3]; /* [0] white, [1] black, [2] red+green halved */
     } pal;
+    /* EXP dialog (0x403d9e): shown while the meter runs */
+    struct {
+        int on, gain, from, to, lvl;
+        Uint32 t0;
+        int ms;
+        Unit *u;
+    } exp;
     char msg[96];
     Uint32 msg_until;
     int result; /* 1 won, -1 lost */

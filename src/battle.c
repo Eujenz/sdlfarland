@@ -1,4 +1,7 @@
 #include "battle.h"
+#include "exe.h"
+#include "fs2.h"
+#include "video.h"
 
 #include <ctype.h>
 #include <math.h>
@@ -177,7 +180,6 @@ static void start_action(Game *g, Unit *u, const char *dirs, int ndirs, int acti
     g->field.cursor_on = 0;
 }
 
-static void open_menu(Game *g, Unit *u);
 static void begin_targeting(Game *g, int action);
 
 static void finish_action(Game *g, Uint32 now)
@@ -207,10 +209,6 @@ static void finish_action(Game *g, Uint32 now)
     }
     if (b->act.from_ai == 2) { /* enemy phase */
         b->state = BS_ENEMY;
-        return;
-    }
-    if (b->act.from_ai == 0 && !(u->moved && u->acted) && !unit_disabled(u)) {
-        open_menu(g, u);
         return;
     }
     b->state = BS_PLAYER;
@@ -1422,9 +1420,11 @@ static void act_update(Game *g, Uint32 now)
         break;
     case 2: { /* start the action */
         if (b->act.action < 0) {
-            if (b->act.from_ai && b->pending_face >= 0) {
+            if (b->pending_face >= 0) {
                 u->facing = (int16_t)b->pending_face;
                 b->pending_face = -1;
+                if (!b->act.from_ai)
+                    u->acted = 1; /* the facing choice ends the unit's turn */
             }
             b->act.stage = 6;
             break;
@@ -1800,13 +1800,20 @@ static void act_update(Game *g, Uint32 now)
         if (u->mode == 0) {
             int e = exp_for_results(u, b->act.res, b->act.nres);
             if (e > 0) {
-                char txt[24];
-                snprintf(txt, sizeof(txt), "EXP+%d", e);
-                add_pop(b, u, txt, 0x80FFFF, now);
-                if (unit_gain_exp(u, e) > 0) {
+                int exp_old = u->exp % 100;
+                int gained_lv = unit_gain_exp(u, e);
+                /* EXP dialog (0x403d9e): shown while the meter runs, with the new level on a second line */
+                b->exp.on = 1;
+                b->exp.u = u;
+                b->exp.gain = e;
+                b->exp.from = exp_old;
+                b->exp.to = gained_lv > 0 ? 100 : u->exp % 100;
+                b->exp.lvl = gained_lv > 0 ? u->level : 0;
+                b->exp.t0 = now;
+                b->exp.ms = exp_meter_ms(e);
+                if (gained_lv > 0) {
                     if (SDL_getenv("FARLAND_DEBUG"))
                         fprintf(stderr, "level up: unit %d now level %d (act #%d)\n", u->id, u->level, g_act_seq);
-                    add_pop(b, u, UI_LEVEL_UP, 0xFFFF60, now + 300);
                     audio_play_sfx("WAVE/levelup.WAV");
                     /* variant C: LEVEL_UP, front view only (FS.EXE 0x402f51 state 7) */
                     unit_set_variant(f, u, 'C', now);
@@ -1837,6 +1844,13 @@ static void act_update(Game *g, Uint32 now)
                     b->act.stage = 5;
                     break;
                 }
+                /* no level: the meter still runs for its time */
+                b->act.levelup = 1;
+                b->act.lvl_ms = exp_meter_ms(e);
+                b->act.lvl_over = 1;
+                b->act.t = now;
+                b->act.stage = 5;
+                break;
             }
         }
         b->act.stage = 6;
@@ -1870,6 +1884,7 @@ static void act_update(Game *g, Uint32 now)
         b->act.stage = 6;
         break;
     case 6: { /* pickups next to the acting party unit */
+        b->exp.on = 0;
         if (u->mode == 0) {
             for (int k = PARTY_SLOTS; k < BATTLE_SLOTS; k++) {
                 Unit *o = &f->stage.units[k];
@@ -2587,10 +2602,19 @@ static void begin_player_phase(Game *g, Uint32 now)
             begin_targeting(g, v - 100);
         }
     }
+    if (SDL_getenv("FARLAND_UNITS")) /* test aid: unit tiles and screen positions (for --input scripts) */
+        for (int k = 0; k < BATTLE_SLOTS; k++) {
+            Unit *u = &f->stage.units[k];
+            int sx, sy;
+            if (!u->used)
+                continue;
+            field_unit_screen(f, u, &sx, &sy);
+            fprintf(stderr, "unit %d id %d race %d mode %d tile %d,%d screen %d,%d hp %d/%d\n", k, u->id, u->race, u->mode, u->x, u->y,
+                    sx, sy, u->hp, u->maxhp);
+        }
     game_save(g, 31); /* per-turn autosave */
-    char m[48];
-    snprintf(m, sizeof(m), UI_TURN_FMT, b->turn);
-    set_msg(b, m, now, 1200);
+    /* no banner in the original (FS.EXE has no turn text); the pause the autobattle harness waits for stays */
+    set_msg(b, "", now, 1200);
     audio_play_sfx("WAVE/myturn.WAV");
 }
 
@@ -2605,7 +2629,7 @@ static void end_player_phase(Game *g, Uint32 now)
     f->cursor_on = 0;
     b->state = BS_ENEMY;
     b->enemy_slot = 0;
-    set_msg(b, UI_ENEMY_PHASE, now, 1200);
+    set_msg(b, "", now, 1200);
 }
 
 static void enemy_update(Game *g, Uint32 now)
@@ -2655,80 +2679,224 @@ static void enemy_update(Game *g, Uint32 now)
 /* menus                                                                    */
 /* ---------------------------------------------------------------------- */
 
-static void menu_add(Battle *b, const char *txt, int id, int ok)
+enum { CMD_ACT = 0x66, CMD_ENDTURN = 40009, CMD_ROSTER = 40010, CMD_FULL = 40003, CMD_QUIT = 40004, CMD_OPT = 40012,
+       CMD_LOAD = 40028, CMD_SAVE = 40029, CMD_MAP = 40030, CMD_OBJ = 40032, CMD_MAGIC = 5000, CMD_ITEM = 6000 };
+enum { DLG_NONE, DLG_ENDTURN, DLG_OBJ, DLG_NOUNIT };
+
+static int bad_state(const Unit *u)
 {
-    if (b->menu_n >= MENU_MAX)
-        return;
-    snprintf(b->menu_text[b->menu_n], sizeof(b->menu_text[0]), "%s", txt);
-    b->menu_id[b->menu_n] = id;
-    b->menu_ok[b->menu_n] = ok;
-    b->menu_n++;
+    return u->state == ST_DEAD || u->state == ST_STONE || u->state == ST_FROZEN || u->state == ST_SLEEP ||
+           u->state == ST_PARALYSIS;
 }
 
-static void open_menu(Game *g, Unit *u)
+static int count_hl(const Field *f, uint32_t kind)
 {
-    Battle *b = &g->battle;
-    Unit *t[MAX_TARGETS];
-    b->sel = u;
-    b->menu_n = 0;
-    b->menu_sel = 0;
-    b->menu_kind = 0;
-    int can_attack = !u->acted && weapon_targets_now(g, u, u->x, u->y, t) > 0;
-    int has_magic = 0;
-    for (int k = 0; k < 10; k++)
-        has_magic |= u->magic[k] > 0;
-    menu_add(b, UI_MOVE, 1, !u->moved);
-    menu_add(b, UI_ATTACK, 2, can_attack);
-    menu_add(b, UI_MAGIC, 3, !u->acted && has_magic && u->state != ST_SILENCE);
-    int has_items = 0;
-    for (int k = 0; k < 80; k++)
-        has_items |= g->inv[k].count > 0 && item_w(g->inv[k].item, 0x2E) >= 3;
-    menu_add(b, UI_ITEM, 6, !u->acted && has_items);
-    menu_add(b, UI_WAIT, 4, 1);
-    menu_add(b, UI_CANCEL, 5, 1);
-    while (b->menu_sel < b->menu_n - 1 && !b->menu_ok[b->menu_sel])
-        b->menu_sel++;
-    clear_range(g);
-    b->state = BS_MENU;
+    int n = 0;
+    if (f->hl)
+        for (int i = 0; i < f->map->n * f->map->n; i++)
+            n += f->hl[i] == kind;
+    return n;
 }
 
-static void open_spell_list(Game *g)
+/* The hint box text of the move / attack mode (0x418005..0x418062): "move" part only before the unit has moved, the
+ * attack part when a target is reachable, always "press the left button". */
+static void range_hint(Game *g)
 {
     Battle *b = &g->battle;
     Unit *u = b->sel;
-    b->menu_n = 0;
-    b->menu_sel = 0;
-    b->menu_kind = 1;
-    for (int k = 0; k < 10; k++) {
-        int m = u->magic[k];
-        if (m <= 0)
-            continue;
-        int cost = magic_w(m, 0x16);
-        int c = cost < 0 ? -cost : cost;
-        char line[64];
-        snprintf(line, sizeof(line), "%s  MP%d", magic_name(m), c);
-        menu_add(b, line, m, u->mp >= c);
+    int atk = !u->acted && count_hl(&g->field, HL_TARGET) > 0;
+    b->hint[0] = 0;
+    if (!u->moved)
+        snprintf(b->hint, sizeof b->hint, "%s", UI_H_MOVE);
+    if (atk) {
+        if (b->hint[0])
+            strncat(b->hint, UI_H_OR, sizeof b->hint - strlen(b->hint) - 1);
+        strncat(b->hint, UI_H_ATTACK, sizeof b->hint - strlen(b->hint) - 1);
     }
-    menu_add(b, UI_CANCEL, -1, 1);
-    b->state = BS_SUBLIST;
+    strncat(b->hint, UI_H_LEFT, sizeof b->hint - strlen(b->hint) - 1);
 }
 
-static void open_item_list(Game *g)
+/* Command 0x66 (FS.EXE 0x417f1f): the unit's move / attack mode. */
+static void enter_move(Game *g, Unit *u)
 {
     Battle *b = &g->battle;
-    b->menu_n = 0;
-    b->menu_sel = 0;
-    b->menu_kind = 2;
-    for (int k = 0; k < 80 && b->menu_n < MENU_MAX - 1; k++) {
-        int it = g->inv[k].item;
-        if (g->inv[k].count <= 0 || item_w(it, 0x2E) < 3)
-            continue;
-        char line[64];
-        snprintf(line, sizeof(line), "%s x%d", item_name(it), g->inv[k].count);
-        menu_add(b, line, it, 1);
+    Field *f = &g->field;
+    if (u->moved && u->acted)
+        return;
+    b->sel = u;
+    b->sel_ox = u->x;
+    b->sel_oy = u->y;
+    b->sel_face = u->facing;
+    b->vmoved = 0;
+    show_range(g, u);
+    b->state = BS_RANGE;
+    range_hint(g);
+    if (u->moved && count_hl(f, HL_TARGET) == 0) { /* moved already and nothing to attack: nothing to do */
+        clear_range(g);
+        b->state = BS_PLAYER;
+        b->hint[0] = 0;
+        return;
     }
-    menu_add(b, UI_CANCEL, -1, 1);
-    b->state = BS_SUBLIST;
+    f->cursor_on = 1;
+}
+
+/* Put a virtually moved unit back on its tile (the walk only runs when the action is committed, 0x4168ac). */
+static void undo_virtual(Game *g)
+{
+    Battle *b = &g->battle;
+    Unit *u = b->sel;
+    if (!b->vmoved || !u)
+        return;
+    u->x = b->sel_ox;
+    u->y = b->sel_oy;
+    u->moved = b->v_prev_moved;
+    b->vmoved = 0;
+}
+
+static void start_facing(Game *g)
+{
+    Battle *b = &g->battle;
+    clear_range(g);
+    g->field.cursor_on = 0;
+    b->fdir = 4;
+    b->state = BS_FACING;
+    b->hint[0] = 0;
+}
+
+static void begin_targeting(Game *g, int action);
+
+static void popup_command(Game *g, int id, Uint32 now);
+
+/* Right click / F8 popup (0x4186b0): [unit entries when a player unit is under the mouse] + the menu bar's "地圖" menu. */
+static void popup_open(Game *g, int x, int y, Unit *u)
+{
+    Battle *b = &g->battle;
+    if (b->pop)
+        w95_popup_free(b->pop);
+    W95Popup *p = b->pop = w95_popup_new();
+    b->pop_unit = u;
+    char t[96], a[48];
+    if (u) {
+        const char *nm = bui_unit_name(u);
+        int bad = bad_state(u);
+        snprintf(t, sizeof t, "%s%s", nm, UI_P_ACT);
+        snprintf(a, sizeof a, "(HP:%d/%d)", u->hp, u->maxhp);
+        w95_popup_add(p, 0, t, a, CMD_ACT, (u->moved || bad) ? W95_GREY : 0, 0);
+        int nm_ = 0;
+        for (int k = 0; k < 10; k++)
+            if (u->magic[k] > 0) {
+                int m = u->magic[k], cost = magic_w(m, 0x16);
+                cost = cost < 0 ? -cost : cost;
+                snprintf(a, sizeof a, "MP:%d", cost);
+                w95_popup_add(p, 1, magic_name(m), a, CMD_MAGIC + m, u->mp < cost ? W95_GREY : 0, 0);
+                nm_++;
+            }
+        if (nm_) {
+            snprintf(t, sizeof t, "%s%s", nm, UI_P_MAGIC);
+            snprintf(a, sizeof a, "(MP:%d/%d)", u->mp, u->maxmp);
+            w95_popup_add(p, 0, t, a, 0, (u->acted || bad || u->state == ST_SILENCE) ? W95_GREY : 0, 1);
+        }
+        int ni = 0;
+        for (int k = 0; k < 80; k++) {
+            int it = g->inv[k].item, cnt = g->inv[k].count;
+            if (cnt <= 0 || item_w(it, 0x2E) < 3)
+                continue;
+            snprintf(a, sizeof a, "%3d  ", cnt);
+            w95_popup_add(p, 2, item_name(it), a, CMD_ITEM + it, 0, 0);
+            ni++;
+        }
+        if (ni)
+            w95_popup_add(p, 0, UI_P_ITEMS "(&U)", NULL, 0, (u->acted || bad) ? W95_GREY : 0, 2);
+        w95_popup_add(p, 0, "", NULL, 0, W95_SEP, 0);
+    }
+    w95_popup_add(p, 0, UI_P_ROSTER "(&L)", "F2", CMD_ROSTER, 0, 0);
+    w95_popup_add(p, 0, UI_P_MAP "(V)", "F3", CMD_MAP, 0, 0);
+    w95_popup_add(p, 0, UI_P_ENDTURN "(&T)", "F10", CMD_ENDTURN, 0, 0);
+    w95_popup_add(p, 0, UI_P_FULL "(&F)", "F4", CMD_FULL, video_is_fullscreen() ? W95_CHECK : 0, 0);
+    w95_popup_add(p, 0, UI_P_OBJ "(&C)", NULL, CMD_OBJ, 0, 0);
+    w95_popup_add(p, 0, "", NULL, 0, W95_SEP, 0);
+    w95_popup_add(p, 0, UI_P_SYSTEM "(&S)", NULL, 0, 0, 3);
+    w95_popup_add(p, 3, UI_P_LOAD "(&L)", "F1", CMD_LOAD, 0, 0);
+    w95_popup_add(p, 3, UI_P_SAVE "(&S)", "F5", CMD_SAVE, 0, 0);
+    w95_popup_add(p, 3, "", NULL, 0, W95_SEP, 0);
+    w95_popup_add(p, 3, UI_P_OPT "(&E)", "F11", CMD_OPT, 0, 0);
+    w95_popup_add(p, 3, UI_P_QUIT "(&Q)", "ALT+F4", CMD_QUIT, 0, 0);
+    w95_popup_open(p, x, y);
+    clear_range(g);
+}
+
+static void push_key(SDL_Keycode k)
+{
+    SDL_Event e;
+    memset(&e, 0, sizeof e);
+    e.type = SDL_KEYDOWN;
+    e.key.keysym.sym = k;
+    e.key.keysym.scancode = SDL_GetScancodeFromKey(k);
+    e.key.state = SDL_PRESSED;
+    SDL_PushEvent(&e);
+}
+
+static void popup_close(Battle *b)
+{
+    if (b->pop)
+        w95_popup_free(b->pop);
+    b->pop = NULL;
+}
+
+static void popup_command(Game *g, int id, Uint32 now)
+{
+    Battle *b = &g->battle;
+    Unit *u = b->pop_unit;
+    (void)now;
+    popup_close(b);
+    if (id >= CMD_ITEM || (id >= CMD_MAGIC && id < CMD_ITEM)) {
+        if (!u)
+            return;
+        b->sel = u;
+        b->sel_ox = u->x;
+        b->sel_oy = u->y;
+        b->vmoved = 0;
+        begin_targeting(g, id >= CMD_ITEM ? 1000 + (id - CMD_ITEM) : id - CMD_MAGIC);
+        return;
+    }
+    switch (id) {
+    case CMD_ACT:
+        if (u)
+            enter_move(g, u);
+        break;
+    case CMD_ROSTER:
+        game_open_ui(g, UIK_ROSTER, NULL, 0);
+        break;
+    case CMD_MAP:
+        b->satellite = 1;
+        break;
+    case CMD_ENDTURN:
+        b->dlg = DLG_ENDTURN;
+        b->dlg_focus = 0;
+        break;
+    case CMD_FULL:
+        push_key(SDLK_F4);
+        break;
+    case CMD_OBJ:
+        b->dlg = DLG_OBJ;
+        break;
+    case CMD_LOAD:
+        game_open_ui(g, UIK_LOAD, NULL, 0);
+        break;
+    case CMD_SAVE:
+        game_open_ui(g, UIK_SAVE, NULL, 0);
+        break;
+    case CMD_OPT:
+        push_key(SDLK_F11);
+        break;
+    case CMD_QUIT: {
+        SDL_Event e;
+        memset(&e, 0, sizeof e);
+        e.type = SDL_QUIT;
+        SDL_PushEvent(&e);
+        break;
+    }
+    }
 }
 
 static void begin_targeting(Game *g, int action)
@@ -2760,50 +2928,8 @@ static void begin_targeting(Game *g, int action)
     f->cursor_on = 1;
     f->cursor_x = u->x;
     f->cursor_y = u->y;
+    snprintf(b->hint, sizeof b->hint, "%s", action >= 1000 ? UI_H_USE : UI_H_SPELL);
     b->state = BS_TARGET;
-}
-
-static void menu_choose(Game *g, Uint32 now)
-{
-    Battle *b = &g->battle;
-    Unit *u = b->sel;
-    if (!b->menu_ok[b->menu_sel])
-        return;
-    int id = b->menu_id[b->menu_sel];
-    if (b->menu_kind == 1 || b->menu_kind == 2) {
-        if (id < 0)
-            open_menu(g, u);
-        else
-            begin_targeting(g, b->menu_kind == 2 ? 1000 + id : id);
-        return;
-    }
-    switch (id) {
-    case 1:
-        b->sel_ox = u->x;
-        b->sel_oy = u->y;
-        show_range(g, u);
-        g->field.cursor_on = 1;
-        b->state = BS_RANGE;
-        break;
-    case 2:
-        begin_targeting(g, 0);
-        break;
-    case 3:
-        open_spell_list(g);
-        break;
-    case 4:
-        g->field.cursor_on = 0;
-        b->state = BS_FACING;
-        break;
-    case 6:
-        open_item_list(g);
-        break;
-    default:
-        b->state = BS_PLAYER;
-        g->field.cursor_on = 1;
-        break;
-    }
-    (void)now;
 }
 
 /* ---------------------------------------------------------------------- */
@@ -2925,6 +3051,60 @@ void battle_start(Game *g, Uint32 now)
     begin_player_phase(g, now);
 }
 
+static int count_targets_from(Game *g, Unit *u)
+{
+    Unit *t[MAX_TARGETS];
+    return weapon_targets_now(g, u, u->x, u->y, t);
+}
+
+/* Commit the move / attack of the selected unit from its (virtual) position. */
+static void start_attack(Game *g, Unit *u, int tx, int ty, Uint32 now)
+{
+    Battle *b = &g->battle;
+    Field *f = &g->field;
+    Unit *at = unit_at(&f->stage, tx, ty);
+    Unit *t[MAX_TARGETS];
+    char dirs[64];
+    int nd = 0;
+    if (b->vmoved) { /* the walk to the virtual position, then the blow */
+        memcpy(dirs, b->vdirs, sizeof dirs);
+        nd = b->vnd;
+        undo_virtual(g);
+        start_action(g, u, dirs, nd, 0, tx, ty, 0, now);
+        return;
+    }
+    /* attack: from here if possible, else from the nearest reachable tile */
+    int best = -1, bx = u->x, by = u->y;
+    int nt = weapon_targets_now(g, u, u->x, u->y, t);
+    for (int k = 0; k < nt; k++)
+        if (t[k] == at)
+            best = 0;
+    if (best < 0 && !u->moved) {
+        int n = f->map->n;
+        for (int yy = 0; yy < n; yy++)
+            for (int xx = 0; xx < n; xx++) {
+                if (!reach_ok(&b->reach, xx, yy))
+                    continue;
+                int nt2 = weapon_targets_now(g, u, xx, yy, t);
+                for (int k = 0; k < nt2; k++)
+                    if (t[k] == at) {
+                        int d = abs(xx - u->x) + abs(yy - u->y);
+                        if (best < 0 || d < best) {
+                            best = d;
+                            bx = xx;
+                            by = yy;
+                        }
+                    }
+            }
+    }
+    if (best < 0)
+        return;
+    if (bx != u->x || by != u->y)
+        nd = reach_path(&b->reach, f->map, u, bx, by, dirs, 63);
+    start_action(g, u, dirs, nd > 0 ? nd : 0, 0, tx, ty, 0, now);
+}
+
+/* Left click / Enter on tile (x,y) (FS.EXE 0x41698a). */
 static int confirm_tile(Game *g, int x, int y, Uint32 now)
 {
     Battle *b = &g->battle;
@@ -2932,60 +3112,53 @@ static int confirm_tile(Game *g, int x, int y, Uint32 now)
     Unit *at = unit_at(&f->stage, x, y);
     switch (b->state) {
     case BS_PLAYER:
-        if (at && party_ready(at)) {
+        if (at && at->mode == 0 && at->used && at->state != ST_HIDDEN) {
             b->sel = at;
-            b->sel_ox = at->x;
-            b->sel_oy = at->y;
-            show_range(g, at);
-            b->state = BS_RANGE;
+            if (!at->moved && !bad_state(at))
+                enter_move(g, at);
+            else if (!bad_state(at) && !at->acted && count_targets_from(g, at))
+                enter_move(g, at);
+            else
+                popup_open(g, b->mx, b->my, at);
         }
         return 1;
     case BS_RANGE: {
         Unit *u = b->sel;
-        if (x == u->x && y == u->y) {
-            open_menu(g, u);
+        if (x == u->x && y == u->y) { /* the unit's own tile: stay and choose the facing */
+            start_facing(g);
             return 1;
         }
-        Unit *t[MAX_TARGETS];
         if (at && at != u && f->hl && f->hl[y * f->map->n + x] == HL_TARGET && !u->acted) {
-            /* attack: from here if possible, else from the nearest reachable tile */
-            int best = -1, bx = u->x, by = u->y;
-            char dirs[64];
-            int nt = weapon_targets_now(g, u, u->x, u->y, t);
-            for (int k = 0; k < nt; k++)
-                if (t[k] == at)
-                    best = 0;
-            if (best < 0 && !u->moved) {
-                int n = f->map->n;
-                for (int yy = 0; yy < n; yy++)
-                    for (int xx = 0; xx < n; xx++) {
-                        if (!reach_ok(&b->reach, xx, yy))
-                            continue;
-                        int nt2 = weapon_targets_now(g, u, xx, yy, t);
-                        for (int k = 0; k < nt2; k++)
-                            if (t[k] == at) {
-                                int d = abs(xx - u->x) + abs(yy - u->y);
-                                if (best < 0 || d < best) {
-                                    best = d;
-                                    bx = xx;
-                                    by = yy;
-                                }
-                            }
-                    }
-            }
-            if (best < 0)
-                return 1;
-            int nd = 0;
-            if (bx != u->x || by != u->y)
-                nd = reach_path(&b->reach, f->map, u, bx, by, dirs, 63);
-            start_action(g, u, dirs, nd > 0 ? nd : 0, 0, x, y, 0, now);
+            start_attack(g, u, x, y, now);
             return 1;
         }
-        if (!u->moved && reach_ok(&b->reach, x, y)) {
+        if (!b->vmoved && !u->moved && reach_ok(&b->reach, x, y) && !at) {
             char dirs[64];
             int nd = reach_path(&b->reach, f->map, u, x, y, dirs, 63);
-            if (nd > 0)
-                start_action(g, u, dirs, nd, -1, x, y, 0, now);
+            if (nd <= 0)
+                return 1;
+            memcpy(b->vdirs, dirs, sizeof b->vdirs);
+            b->vnd = nd;
+            b->vmoved = 1;
+            b->v_prev_moved = u->moved; /* (the moved flag is not touched until the walk runs, 0x416d49) */
+            u->x = x;
+            u->y = y;
+            unit_set_facing(u, dirs[nd - 1], now);
+            /* 0x401440: only the own tile and the targets of the weapon from here stay marked */
+            clear_range(g);
+            if (!u->acted) {
+                Unit *tt[MAX_TARGETS];
+                int ntt = weapon_targets_now(g, u, u->x, u->y, tt);
+                for (int k = 0; k < ntt; k++)
+                    field_hl_set(f, tt[k]->x, tt[k]->y, HL_TARGET);
+            }
+            field_hl_set(f, u->x, u->y, HL_MOVE);
+            if (count_hl(f, HL_TARGET) == 0 || u->acted)
+                start_facing(g);
+            else
+                range_hint(g);
+            f->cursor_x = x;
+            f->cursor_y = y;
         }
         return 1;
     }
@@ -3001,23 +3174,121 @@ static int confirm_tile(Game *g, int x, int y, Uint32 now)
     }
 }
 
-static void cancel(Game *g)
+/* Right click / Esc in the modes (0x4167e6 .. 0x41693c). */
+static void cancel(Game *g, Uint32 now)
 {
     Battle *b = &g->battle;
+    Unit *u = b->sel;
     switch (b->state) {
     case BS_RANGE:
-    case BS_MENU:
-        clear_range(g);
-        b->state = BS_PLAYER;
-        g->field.cursor_on = 1;
+        if (b->vmoved) {
+            undo_virtual(g);
+            unit_set_facing(u, b->sel_face, now);
+            enter_move(g, u);
+        } else {
+            clear_range(g);
+            b->state = BS_PLAYER;
+            b->hint[0] = 0;
+            g->field.cursor_on = 1;
+        }
+        break;
+    case BS_FACING:
+        unit_set_facing(u, b->sel_face, now);
+        undo_virtual(g);
+        enter_move(g, u);
+        if (b->state != BS_RANGE) {
+            b->state = BS_PLAYER;
+            g->field.cursor_on = 1;
+        }
         break;
     case BS_TARGET:
-    case BS_SUBLIST:
-    case BS_FACING:
-        open_menu(g, b->sel);
+        clear_range(g);
+        b->state = BS_PLAYER;
+        b->hint[0] = 0;
+        g->field.cursor_on = 1;
         break;
     default:
         break;
+    }
+}
+
+/* Click / Enter in the facing choice (0x417118): the move runs now, then the unit's turn is over. */
+static void confirm_facing(Game *g, Uint32 now)
+{
+    Battle *b = &g->battle;
+    Field *f = &g->field;
+    Unit *u = b->sel;
+    if (b->fdir > 3)
+        return;
+    if (b->vmoved) {
+        char dirs[64];
+        memcpy(dirs, b->vdirs, sizeof dirs);
+        int nd = b->vnd;
+        undo_virtual(g);
+        b->pending_face = b->fdir;
+        start_action(g, u, dirs, nd, -1, u->x, u->y, 0, now);
+        return;
+    }
+    unit_set_facing(u, b->fdir, now);
+    u->moved = u->acted = 1;
+    unit_refresh(u, now);
+    b->state = BS_PLAYER;
+    f->cursor_on = 1;
+}
+
+static void set_fdir(Game *g, int d, Uint32 now)
+{
+    Battle *b = &g->battle;
+    if (d == b->fdir)
+        return;
+    b->fdir = d;
+    unit_set_facing(b->sel, d, now);
+}
+
+static int facing_from_mouse(Game *g, int x, int y)
+{
+    Unit *u = g->battle.sel;
+    int sx, sy;
+    field_unit_screen(&g->field, u, &sx, &sy);
+    int dx = x - sx, dy = y - (sy - 0x30);
+    return dy >= 0 ? (dx >= 0 ? 1 : 0) : (dx >= 0 ? 3 : 2);
+}
+
+/* F8: the next player unit that can still act, with its popup (0x417954). */
+static void next_unit(Game *g, Uint32 now)
+{
+    Battle *b = &g->battle;
+    Field *f = &g->field;
+    for (int i = 1; i <= PARTY_SLOTS; i++) {
+        int k = (b->f8_next + i) % PARTY_SLOTS;
+        Unit *u = &f->stage.units[k];
+        if (u->used && u->mode == 0 && !bad_state(u) && !(u->moved && u->acted)) {
+            b->f8_next = k;
+            field_center_on(f, u->x, u->y);
+            f->cursor_x = u->x;
+            f->cursor_y = u->y;
+            int sx, sy;
+            field_unit_screen(f, u, &sx, &sy);
+            b->sel = u;
+            popup_open(g, sx, sy, u);
+            return;
+        }
+    }
+    snprintf(b->msg, sizeof b->msg, "%s", UI_D_NOUNIT);
+    b->dlg = DLG_NOUNIT;
+    audio_play_sfx("WAVE/meter.WAV");
+    (void)now;
+}
+
+static void dlg_answer(Game *g, int yes, Uint32 now)
+{
+    Battle *b = &g->battle;
+    int d = b->dlg;
+    b->dlg = DLG_NONE;
+    b->dlg_pressed = -1;
+    if (d == DLG_ENDTURN && yes) {
+        clear_range(g);
+        end_player_phase(g, now);
     }
 }
 
@@ -3027,38 +3298,60 @@ void battle_key(Game *g, SDL_Keycode key, Uint32 now)
     Field *f = &g->field;
     if (b->auto_party || b->state == BS_ACTING || b->state == BS_ENEMY || b->state == BS_DONE)
         return;
-    if (b->state == BS_MENU || b->state == BS_SUBLIST) {
-        if (key == SDLK_UP && b->menu_sel > 0)
-            b->menu_sel--;
-        else if (key == SDLK_DOWN && b->menu_sel < b->menu_n - 1)
-            b->menu_sel++;
-        else if (key == SDLK_RETURN || key == SDLK_SPACE || key == SDLK_z)
-            menu_choose(g, now);
-        else if (key == SDLK_ESCAPE || key == SDLK_x)
-            cancel(g);
+    if (b->dlg) {
+        if (b->dlg == DLG_OBJ || b->dlg == DLG_NOUNIT) {
+            if (key == SDLK_RETURN || key == SDLK_ESCAPE || key == SDLK_SPACE) {
+                int was = b->dlg;
+                b->dlg = DLG_NONE;
+                if (was == DLG_NOUNIT) { /* posts command 40009: the end-turn question */
+                    b->dlg = DLG_ENDTURN;
+                    b->dlg_focus = 0;
+                }
+            }
+            return;
+        }
+        if (key == SDLK_y || (key == SDLK_RETURN && b->dlg_focus == 0) || (key == SDLK_SPACE && b->dlg_focus == 0))
+            dlg_answer(g, 1, now);
+        else if (key == SDLK_n || key == SDLK_ESCAPE || ((key == SDLK_RETURN || key == SDLK_SPACE) && b->dlg_focus == 1))
+            dlg_answer(g, 0, now);
+        else if (key == SDLK_LEFT || key == SDLK_RIGHT || key == SDLK_TAB)
+            b->dlg_focus ^= 1;
+        return;
+    }
+    if (b->pop) {
+        int id = 0, r = w95_popup_key(b->pop, key, &id);
+        if (r == 2)
+            popup_command(g, id, now);
+        else if (r == 3)
+            popup_close(b);
+        return;
+    }
+    if (b->satellite) {
+        if (key == SDLK_F3 || key == SDLK_ESCAPE || key == SDLK_RETURN)
+            b->satellite = 0;
+        return;
+    }
+    if (key == SDLK_F3 && b->state == BS_PLAYER) {
+        b->satellite = 1;
         return;
     }
     if (b->state == BS_FACING) {
-        Unit *u = b->sel;
-        int fc = -1;
+        int d = -1;
         /* screen arrows -> facing: up = -y (n), right = +x (e), down = +y (s), left = -x (w) */
         if (key == SDLK_UP)
-            fc = 3;
+            d = 3;
         else if (key == SDLK_RIGHT)
-            fc = 1;
+            d = 1;
         else if (key == SDLK_DOWN)
-            fc = 0;
+            d = 0;
         else if (key == SDLK_LEFT)
-            fc = 2;
-        if (fc >= 0)
-            unit_set_facing(u, fc, now);
-        if (key == SDLK_RETURN || key == SDLK_SPACE || key == SDLK_z) {
-            u->moved = u->acted = 1;
-            unit_refresh(u, now);
-            b->state = BS_PLAYER;
-            f->cursor_on = 1;
-        } else if (key == SDLK_ESCAPE || key == SDLK_x)
-            cancel(g);
+            d = 2;
+        if (d >= 0)
+            set_fdir(g, d, now);
+        else if (key == SDLK_RETURN || key == SDLK_SPACE || key == SDLK_z)
+            confirm_facing(g, now);
+        else if (key == SDLK_ESCAPE || key == SDLK_x)
+            cancel(g, now);
         return;
     }
     /* cursor states */
@@ -3071,35 +3364,62 @@ void battle_key(Game *g, SDL_Keycode key, Uint32 now)
         f->cursor_x = SDL_max(0, f->cursor_x - 1);
     else if (key == SDLK_RIGHT)
         f->cursor_x = SDL_min(n - 1, f->cursor_x + 1);
-    else if (key == SDLK_RETURN || key == SDLK_SPACE || key == SDLK_z)
+    else if (key == SDLK_RETURN || key == SDLK_SPACE || key == SDLK_z) {
+        int sx, sy;
+        int wx, wy;
+        map_tile_world(f->map, f->cursor_x, f->cursor_y, &wx, &wy);
+        sx = wx - f->scroll_x;
+        sy = wy - f->scroll_y;
+        b->mx = sx;
+        b->my = sy;
         confirm_tile(g, f->cursor_x, f->cursor_y, now);
-    else if (key == SDLK_ESCAPE || key == SDLK_x)
-        cancel(g);
-    else if ((key == SDLK_e || key == SDLK_F10) && b->state == BS_PLAYER)
-        end_player_phase(g, now);
-    else if ((key == SDLK_TAB || key == SDLK_F8) && b->state == BS_PLAYER) {
-        /* next ready unit */
-        for (int k = 0; k < PARTY_SLOTS; k++) {
-            Unit *u = &f->stage.units[k];
-            if (party_ready(u)) {
-                f->cursor_x = u->x;
-                f->cursor_y = u->y;
-                field_center_on(f, u->x, u->y);
-                break;
-            }
-        }
-    }
+    } else if (key == SDLK_ESCAPE || key == SDLK_x) {
+        if (b->state == BS_PLAYER) { /* Esc = right button: the popup at the cursor */
+            int wx, wy;
+            map_tile_world(f->map, f->cursor_x, f->cursor_y, &wx, &wy);
+            Unit *u = unit_at(&f->stage, f->cursor_x, f->cursor_y);
+            popup_open(g, wx - f->scroll_x, wy - f->scroll_y, u && u->mode == 0 && u->state != ST_CHARM ? u : NULL);
+        } else
+            cancel(g, now);
+    } else if (key == SDLK_F10 && b->state == BS_PLAYER) {
+        b->dlg = DLG_ENDTURN;
+        b->dlg_focus = 0;
+    } else if ((key == SDLK_TAB || key == SDLK_F8) && b->state == BS_PLAYER)
+        next_unit(g, now);
 }
 
 void battle_motion(Game *g, int x, int y)
 {
     Battle *b = &g->battle;
     int tx, ty;
-    if (b->state == BS_PLAYER || b->state == BS_RANGE || b->state == BS_TARGET)
+    b->mx = x;
+    b->my = y;
+    if (b->dlg || b->satellite)
+        return;
+    if (b->pop) {
+        int id;
+        w95_popup_mouse(b->pop, x, y, 0, &id);
+        return;
+    }
+    if (b->state == BS_FACING) {
+        set_fdir(g, facing_from_mouse(g, x, y), SDL_GetTicks());
+        return;
+    }
+    if (b->state == BS_PLAYER || b->state == BS_RANGE || b->state == BS_TARGET) {
+        static SDL_Cursor *hand, *arrow;
+        if (!hand) {
+            hand = SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_HAND);
+            arrow = SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_ARROW);
+        }
+        int over = 0;
         if (field_pick_tile(&g->field, x, y, &tx, &ty)) {
             g->field.cursor_x = tx;
             g->field.cursor_y = ty;
+            over = g->field.hl && g->field.hl[ty * g->field.map->n + tx] == HL_TARGET && b->state != BS_PLAYER;
         }
+        if (hand && arrow)
+            SDL_SetCursor(over ? hand : arrow);
+    }
 }
 
 void battle_mouse(Game *g, int x, int y, int button, Uint32 now)
@@ -3107,29 +3427,62 @@ void battle_mouse(Game *g, int x, int y, int button, Uint32 now)
     Battle *b = &g->battle;
     if (b->auto_party)
         return;
-    if (button == 3) {
-        if (b->state == BS_PLAYER) {
-            int tx, ty;
-            if (field_pick_tile(&g->field, x, y, &tx, &ty)) {
-                Unit *u = unit_at(&g->field.stage, tx, ty);
-                if (u && party_ready(u))
-                    open_menu(g, u);
+    b->mx = x;
+    b->my = y;
+    if (b->dlg) {
+        if (button != 1)
+            return;
+        if (b->dlg == DLG_OBJ || b->dlg == DLG_NOUNIT) {
+            battle_key(g, SDLK_RETURN, now);
+            return;
+        }
+        for (int k = 0; k < 2; k++) {
+            SDL_Rect r = w95_dialog_button(k);
+            if (x >= r.x && y >= r.y && x < r.x + r.w && y < r.y + r.h) {
+                dlg_answer(g, k == 0, now);
+                return;
             }
-        } else
-            cancel(g);
-        return;
-    }
-    if (b->state == BS_MENU || b->state == BS_SUBLIST) {
-        /* menu rows are drawn at fixed positions (see battle_draw) */
-        int row = (y - 160) / 24;
-        if (x >= 240 && x < 400 && row >= 0 && row < b->menu_n) {
-            b->menu_sel = row;
-            menu_choose(g, now);
         }
         return;
     }
+    if (b->pop) {
+        int id = 0, r = w95_popup_mouse(b->pop, x, y, button == 3 ? 3 : 1, &id);
+        if (r == 2)
+            popup_command(g, id, now);
+        else if (r == 3)
+            popup_close(b);
+        return;
+    }
+    if (b->satellite) {
+        if (button == 1 && b->satellite) { /* a click centres the view there */
+            Field *f = &g->field;
+            int vy = y - (480 - 640 * f->map->world_h / f->map->world_w) / 2;
+            f->scroll_x = x * f->map->world_w / 640 - 320;
+            f->scroll_y = vy * f->map->world_w / 640 - 240;
+            map_clamp_scroll(f->map, &f->scroll_x, &f->scroll_y);
+        }
+        b->satellite = 0;
+        return;
+    }
+    if (b->state == BS_ACTING || b->state == BS_ENEMY || b->state == BS_DONE)
+        return;
+    if (button == 3) {
+        if (b->state == BS_PLAYER) {
+            int tx, ty;
+            Unit *u = NULL;
+            if (field_pick_tile(&g->field, x, y, &tx, &ty)) {
+                u = unit_at(&g->field.stage, tx, ty);
+                if (u && !(u->mode == 0 && u->state != ST_CHARM))
+                    u = NULL;
+            }
+            popup_open(g, x, y, u);
+        } else
+            cancel(g, now);
+        return;
+    }
     if (b->state == BS_FACING) {
-        battle_key(g, SDLK_RETURN, now);
+        set_fdir(g, facing_from_mouse(g, x, y), now);
+        confirm_facing(g, now);
         return;
     }
     int tx, ty;
@@ -3197,15 +3550,6 @@ void battle_update(Game *g, Uint32 now)
     }
 }
 
-static void draw_box(SDL_Surface *dst, int x, int y, int w, int h)
-{
-    SDL_Rect r = {x, y, w, h};
-    SDL_FillRect(dst, &r, 0xFF101040u);
-    SDL_Rect e[4] = {{x, y, w, 2}, {x, y + h - 2, w, 2}, {x, y, 2, h}, {x + w - 2, y, 2, h}};
-    for (int k = 0; k < 4; k++)
-        SDL_FillRect(dst, &e[k], 0xFFC09040u);
-}
-
 static void draw_text(SDL_Surface *dst, int x, int y, const char *s, uint32_t col)
 {
     TextStyle st = text_style_default();
@@ -3250,6 +3594,67 @@ static void shake_draw(SDL_Surface *dst, int dx, int dy)
     SDL_FillRect(dst, NULL, 0xFF000000u);
     SDL_Rect d = {dx, dy, 0, 0};
     SDL_BlitSurface(tmp, NULL, dst, &d);
+}
+
+/* Whole-map view (F3, 0x41418a): the map scaled to the screen width, letterboxed, with a dot per unit. */
+static SDL_Surface *g_sat;
+
+static void free_satellite(void)
+{
+    if (g_sat) {
+        SDL_FreeSurface(g_sat);
+        g_sat = NULL;
+    }
+}
+
+static void sat_nop(void *ud, int diagonal, SDL_Surface *dst, int sx, int sy)
+{
+    (void)ud;
+    (void)diagonal;
+    (void)dst;
+    (void)sx;
+    (void)sy;
+}
+
+static void draw_satellite(Game *g, SDL_Surface *dst)
+{
+    Field *f = &g->field;
+    Map *m = f->map;
+    int sh = 640 * m->world_h / m->world_w;
+    int y0 = (480 - sh) / 2;
+    if (!g_sat) {
+        SDL_Surface *big = SDL_CreateRGBSurfaceWithFormat(0, m->world_w, m->world_h, 32, SDL_PIXELFORMAT_ARGB8888);
+        g_sat = SDL_CreateRGBSurfaceWithFormat(0, 640, sh, 32, SDL_PIXELFORMAT_ARGB8888);
+        if (big && g_sat) {
+            SDL_FillRect(big, NULL, 0xFF000000u);
+            map_draw(m, big, 0, 0, sat_nop, NULL);
+            SDL_BlitScaled(big, NULL, g_sat, NULL);
+        }
+        if (big)
+            SDL_FreeSurface(big);
+    }
+    SDL_FillRect(dst, NULL, 0xFF000000u);
+    if (g_sat) {
+        SDL_Rect dr = {0, y0, 0, 0};
+        SDL_BlitSurface(g_sat, NULL, dst, &dr);
+    }
+    for (int k = 0; k < BATTLE_SLOTS; k++) {
+        const Unit *u = &f->stage.units[k];
+        if (!u->used || u->hidden || u->mode == 7 || u->hp <= 0)
+            continue;
+        int wx, wy;
+        map_tile_world(m, u->x, u->y, &wx, &wy);
+        SDL_Rect r = {wx * 640 / m->world_w - 2, y0 + wy * 640 / m->world_w - 2, 5, 5};
+        SDL_FillRect(dst, &r, 0xFF000000u);
+        r.x++;
+        r.y++;
+        r.w = r.h = 3;
+        SDL_FillRect(dst, &r, u->mode == 0 ? 0xFF0000C0u : 0xFFE00020u);
+    }
+    int cx = (f->scroll_x + 320) * 640 / m->world_w, cy = y0 + (f->scroll_y + 240) * 640 / m->world_w;
+    SDL_Rect h1 = {cx - 6, cy, 13, 1}, v1 = {cx, cy - 6, 1, 13};
+    SDL_FillRect(dst, &h1, 0xFF60A0FFu);
+    SDL_FillRect(dst, &v1, 0xFF60A0FFu);
 }
 
 void battle_draw(Game *g, SDL_Surface *dst, Uint32 now)
@@ -3335,40 +3740,38 @@ void battle_draw(Game *g, SDL_Surface *dst, Uint32 now)
         int rise = (int)(now - b->pops[k].t0) / 30;
         draw_text(dst, sx - 12, sy - 64 - rise - 18 * (k % 2), b->pops[k].txt, b->pops[k].col);
     }
-    /* unit info under the cursor */
-    if (f->cursor_on) {
-        Unit *u = unit_at(&f->stage, f->cursor_x, f->cursor_y);
-        if (u && u->mode != 7) {
-            char line[96];
-            const char *nm = u->name[0] ? u->name : race_name(u->race);
-            draw_box(dst, 8, 400, 220, 72);
-            draw_text(dst, 18, 406, nm, u->mode == 0 ? 0x80C0FF : 0xFF8080);
-            snprintf(line, sizeof(line), "Lv%d  HP %d/%d", u->level, u->hp, u->maxhp);
-            draw_text(dst, 18, 426, line, 0xFFFFFF);
-            snprintf(line, sizeof(line), "MP %d/%d  EXP %d", u->mp, u->maxmp, u->exp % 100);
-            draw_text(dst, 18, 446, line, 0xFFFFFF);
+    /* HUD: unit panel, hint box, facing arrows, EXP dialog, message frame (all drawn over the map as in the original) */
+    if (b->satellite) {
+        draw_satellite(g, dst);
+        return;
+    }
+    free_satellite();
+    {
+        int show_panel = (f->cursor_on && (b->state == BS_PLAYER || b->state == BS_RANGE || b->state == BS_TARGET)) ||
+                         (b->pop && b->state == BS_PLAYER);
+        Unit *pu = NULL;
+        if (show_panel) {
+            pu = unit_at(&f->stage, f->cursor_x, f->cursor_y);
+            if (pu && pu->mode == 7)
+                pu = NULL;
+        }
+        if (pu)
+            bui_unit_panel(dst, pu, now);
+        if ((b->state == BS_RANGE || b->state == BS_TARGET) && b->hint[0] && !b->pop)
+            bui_hint(dst, b->hint, 0);
+        if (b->state == BS_FACING && b->sel) {
+            bui_hint(dst, UI_CHOOSE_DIR, 11);
+            int sx, sy;
+            field_unit_screen(f, b->sel, &sx, &sy);
+            bui_turn_arrows(dst, f, sx, sy - 0x30, b->fdir);
+        }
+        if (b->exp.on) {
+            float t = b->exp.ms > 0 ? (float)(now - b->exp.t0) / (float)b->exp.ms : 1.f;
+            bui_exp_dialog(dst, b->exp.gain, b->exp.from, b->exp.to, t, b->exp.lvl);
         }
     }
-    if (b->state == BS_MENU || b->state == BS_SUBLIST) {
-        int h = 24 * b->menu_n + 16;
-        draw_box(dst, 232, 152, 176, h);
-        for (int k = 0; k < b->menu_n; k++) {
-            uint32_t col = b->menu_ok[k] ? 0xFFFFFF : 0x707070;
-            if (k == b->menu_sel) {
-                SDL_Rect r = {238, 160 + 24 * k, 164, 22};
-                SDL_FillRect(dst, &r, 0xFF4050A0u);
-            }
-            draw_text(dst, 248, 162 + 24 * k, b->menu_text[k], col);
-        }
-    }
-    if (b->state == BS_FACING) {
-        draw_box(dst, 220, 40, 200, 32);
-        draw_text(dst, 236, 46, UI_CHOOSE_DIR, 0xFFFFFF);
-    }
-    if (b->msg[0] && (Sint32)(b->msg_until - now) > 0) {
-        draw_box(dst, 200, 200, 240, 40);
-        draw_text(dst, 220, 210, b->msg, 0xFFFF80);
-    }
+    if (b->msg[0] && (Sint32)(b->msg_until - now) > 0 && !b->dlg)
+        bui_message(dst, b->msg);
     /* debug aid: FARLAND_ATKSHOTS=<dir> saves a frame every 100 ms while an attack / cast plays */
     {
         const char *dir = SDL_getenv("FARLAND_ATKSHOTS");
@@ -3397,8 +3800,13 @@ void battle_draw(Game *g, SDL_Surface *dst, Uint32 now)
         }
         acting_prev = act;
     }
-    /* gold / turn corner */
-    char top[48];
-    snprintf(top, sizeof(top), "%dG  T%d", g->gold, b->turn);
-    draw_text(dst, 540, 6, top, 0xFFFFFF);
+    if (b->pop)
+        w95_popup_draw(b->pop, dst);
+    if (b->dlg == DLG_ENDTURN)
+        w95_dialog_draw(dst, UI_D_CONFIRM, UI_D_ENDTURN, b->dlg_focus, b->dlg_pressed);
+    else if (b->dlg == DLG_OBJ) {
+        const char *o = g->game == 2 ? fs2_objective() : exe_string_table(0x44e56c, g->event_no);
+        bui_message(dst, o ? o : "");
+    } else if (b->dlg == DLG_NOUNIT)
+        bui_message(dst, UI_D_NOUNIT);
 }

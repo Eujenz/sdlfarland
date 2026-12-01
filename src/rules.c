@@ -546,6 +546,8 @@ static int elem_total(const Unit *u, int k)
     return race_w(u->race, 0x32 + 2 * k) + u->elem_bonus[k] + equip_sum(u, 0x24 + 2 * k, 15);
 }
 
+int unit_elem(const Unit *u, int k) { return elem_total(u, k); }
+
 static int element_step(const Unit *att, const Unit *def, int base)
 {
     int k_last = -1;
