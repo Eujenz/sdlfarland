@@ -272,7 +272,26 @@ static uint8_t *load_slot(int slot, size_t *n, uint32_t *hdr)
 {
     char rel[64];
     snprintf(rel, sizeof rel, "SAVE/SAVE%02d.DAT", slot);
-    uint8_t *b = res_load(rel, n);
+    uint8_t *b = NULL;
+    if (getenv("FARLAND_SAVE_DIR") && getenv("FARLAND_SAVE_DIR")[0]) { /* test aid: read from the same directory slot_path writes to */
+        char sp[1300];
+        slot_path(slot, sp, sizeof sp);
+        FILE *tf = fopen(sp, "rb");
+        if (tf) {
+            fseek(tf, 0, SEEK_END);
+            long sz = ftell(tf);
+            fseek(tf, 0, SEEK_SET);
+            b = malloc(sz > 0 ? (size_t)sz : 1);
+            if (b && fread(b, 1, (size_t)sz, tf) == (size_t)sz)
+                *n = (size_t)sz;
+            else {
+                free(b);
+                b = NULL;
+            }
+            fclose(tf);
+        }
+    } else
+        b = res_load(rel, n);
     if (!b)
         return NULL;
     if (*n < 8 || (*hdr = (uint32_t)get32(b)) < 0x50 || *hdr > 0x10000 ||
