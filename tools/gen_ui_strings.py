@@ -84,6 +84,7 @@ ITEMS = [
     ("UI_QTY", "個數"),
     ("UI_NONE", "（無）"),
     ("UI_ROSTER", "角色一覽"),
+    ("UI_ROSTER_FS2", "人物一覽"),
     ("UI_SHOP_TITLE", "物品目錄"),
     # --- src/options.c (F11 settings) ---
     ("UI_OPT_TITLE", "環境設定"),
