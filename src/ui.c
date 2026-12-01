@@ -330,7 +330,7 @@ static const char *uname(const Unit *u)
 {
     if (u->name[0])
         return u->name;
-    return race_name(u->race);
+    return bui_unit_name(u); /* the unit's own name (the roster shows it too), the race name for generic units */
 }
 
 static int party_list(Game *g, Unit **out)
@@ -507,8 +507,11 @@ static void who_draw(UiScreen *s, SDL_Surface *d)
     /* group box "現在的持有品" */
     SDL_Rect gb = mkr(cx + 152, cy + 7, 176, 150);
     frame95(d, gb, 0x808080u, 0xFFFFFFu, 0xFFFFFFu, 0x808080u);
-    fillr_rgb(d, mkr(gb.x + 8, gb.y - 6, tw(UI_CURRENT_HOLD) + 4, 14), 0xC0C0C0u);
-    T(d, gb.x + 10, gb.y - 8, RC_TEXT, UI_CURRENT_HOLD);
+    {
+        const char *hold = s->fs2 ? UI_CURRENT_HOLD_FS2 : UI_CURRENT_HOLD;
+        fillr_rgb(d, mkr(gb.x + 8, gb.y - 6, tw(hold) + 4, 14), 0xC0C0C0u);
+        T(d, gb.x + 10, gb.y - 8, RC_TEXT, hold);
+    }
     const Unit *u = m->n > 0 ? m->it[m->cur].unit : NULL;
     if (u) {
         int ly = cy + 23;
@@ -524,8 +527,8 @@ static void who_draw(UiScreen *s, SDL_Surface *d)
             }
     }
     g_push_size = 15;
-    push95(d, mkr(cx + 154, cy + 156, 82, 26), UI_BOUGHT, m->n > 0 && m->it[m->cur].enabled, 1);
-    push95(d, mkr(cx + 244, cy + 156, 82, 26), "\xa4\xa3\xc1\xca", 1, 0);
+    push95(d, mkr(cx + 154, cy + 156, 82, 26), s->fs2 ? UI_BOUGHT_FS2 : UI_BOUGHT, m->n > 0 && m->it[m->cur].enabled, 1); /* FS2 dialog 152: 買了 */
+    push95(d, mkr(cx + 244, cy + 156, 82, 26), UI_NOT_BUY, 1, 0);
     g_push_size = 12;
     g_plain = 0;
 }
@@ -621,7 +624,7 @@ static void qty_draw(UiScreen *s, Game *g, SDL_Surface *d)
     Qty *q = &s->qty;
     SDL_Rect win = mkr(175, 157, 290, 138);
     g_plain = 1;
-    w95_window_cap(d, win, q->mode ? UI_SELL_HOW_MANY : UI_HOW_MANY, 12, 0);
+    w95_window_cap(d, win, q->mode ? UI_SELL_HOW_MANY : g->game == 2 ? UI_HOW_MANY_FS2 : UI_HOW_MANY, 12, 0); /* FS2 dialog 151 title 請問要購買幾個？ */
     char b[96];
     snprintf(b, sizeof b, "%s" "\xab\xf9\xa6\xb3" "%d" "\xad\xd3", item_name(q->item), inv_owned(g, q->item));
     T(d, QTY_X + 8, QTY_Y + 5, RC_TEXT, b); /* "<item>持有N個" */
@@ -640,7 +643,7 @@ static void qty_draw(UiScreen *s, Game *g, SDL_Surface *d)
         fillr_rgb(d, mkr(ax - (i ? 1 : 0), ay + (i ? 0 : 1), i ? 3 : 1, 1), 0x000000u);
         fillr_rgb(d, mkr(ax - (i ? 0 : 1), ay + (i ? 1 : 0), i ? 1 : 3, 1), 0x000000u);
     }
-    T(d, QTY_X + 20, QTY_Y + 66, RC_TEXT, UI_HELD_GOLD);
+    T(d, QTY_X + 20, QTY_Y + 66, RC_TEXT, g->game == 2 ? UI_HELD_GOLD_FS2 : UI_HELD_GOLD); /* FS2: 所持金額 */
     snprintf(b, sizeof b, "%d", g->gold);
     Tr(d, QTY_X + 132, QTY_Y + 66, RC_TEXT, b);
     T(d, QTY_X + 20, QTY_Y + 88, RC_TEXT, UI_AMOUNT);
@@ -648,7 +651,7 @@ static void qty_draw(UiScreen *s, Game *g, SDL_Surface *d)
     Tr(d, QTY_X + 132, QTY_Y + 88, RC_TEXT, b);
     g_push_size = 15;
     push95(d, qty_rect(2), q->mode ? UI_SELL : UI_BOUGHT, q->max >= 1, 1);
-    push95(d, qty_rect(3), "\xa4\xa3\xc1\xca", 1, 0); /* 不買 */
+    push95(d, qty_rect(3), UI_NOT_BUY, 1, 0);
     g_push_size = 12;
     g_plain = 0;
 }
@@ -812,7 +815,7 @@ static void shop_buy(UiScreen *s, Game *g)
     if (item_w(item, 0x2E) < 3) { /* equipment: who buys */
         Unit *pl[PARTY_SLOTS];
         int np = party_list(g, pl);
-        menu_begin(s, MT_WHO, UI_WHO_BUYS, item);
+        menu_begin(s, MT_WHO, g->game == 2 ? UI_WHO_BUYS_FS2 : UI_WHO_BUYS, item); /* FS2 dialog 152 title */
         s->menu.side = 1;
         for (int i = 0; i < np; i++)
             menu_add(s, uname(pl[i]), free_pack(pl[i]) >= 0, i, pl[i]);
