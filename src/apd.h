@@ -9,7 +9,7 @@
 
 #include "palfx.h"
 
-#define APD_MAX_SHEETS 8
+#define APD_MAX_SHEETS 16
 
 typedef struct {
     uint8_t sheet, key;

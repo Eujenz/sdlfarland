@@ -454,13 +454,24 @@ static int in_shape(const Map *m, const Unit *u, int magic, int tx, int ty, int 
         int f = u->facing & 3;
         if (u->facing == 4)
             f = 0; /* M: facing "none" treated as +y */
-        for (int r = mn; r <= mx; r++) {
+        /* exe 0x401902..0x401b7f (FS1; FS2 0x401a58..): r = 1.. , each step 0x4371ff ends the line at a missing cell or one with attr0 != 0
+         * (the stopping tile is not hit); id 60 also stops on attr1 != 0 or any height change to the previous tile, id 62 on a tile higher
+         * than the caster's, id 77 on attr1 != 0 or a rise to the previous tile. The tile counts once r >= min. */
+        int ph = cell_h(m, u->x, u->y), ch0 = ph;
+        for (int r = 1; r <= mx; r++) {
             int px = u->x + DX[f] * r, py = u->y + DY[f] * r;
-            if ((magic == 60 || magic == 62) && r > 0 && cell_h(m, px, py) != cell_h(m, u->x + DX[f] * (r - 1), u->y + DY[f] * (r - 1))) {
-                /* M: ids 60 and 62 stop at height changes (the changed tile is not hit) */
+            const MapCell *c = map_cell(m, px, py);
+            if (!c || c->attr0)
                 return 0;
-            }
-            if (px == x && py == y)
+            int dh = c->height - ph;
+            if (magic == 60 && (c->attr1 || dh != 0))
+                return 0;
+            if (magic == 62 && c->height - ch0 > 0)
+                return 0;
+            if (magic == 77 && (c->attr1 || dh > 0))
+                return 0;
+            ph = c->height;
+            if (r >= mn && px == x && py == y)
                 return 1;
         }
         return 0;
@@ -515,6 +526,27 @@ int spell_hit_list(const Map *m, Stage *st, const Unit *u, int magic, int tx, in
         if (side == 1 && !same)
             continue;
         out[n++] = t;
+    }
+    if (magic == 62 && n > 1) {
+        /* exe 0x401b54..0x401b7f: the line of 62 ends at the first valid target; a target on a tile more than 4 lower than the
+         * previous one (height drop < -4) is skipped and the line goes on */
+        int f = u->facing == 4 ? 0 : (u->facing & 3), best = -1, bd = 1 << 30;
+        for (int k = 0; k < n; k++) {
+            int r = iabs(out[k]->x - u->x) + iabs(out[k]->y - u->y);
+            int drop = cell_h(m, out[k]->x, out[k]->y) - cell_h(m, out[k]->x - DX[f], out[k]->y - DY[f]);
+            if (drop < -4)
+                continue;
+            if (r < bd) {
+                bd = r;
+                best = k;
+            }
+        }
+        if (best < 0)
+            n = 0;
+        else {
+            out[0] = out[best];
+            n = 1;
+        }
     }
     if ((magic == 55 || magic == 81) && n < cap) {
         int have = 0;
