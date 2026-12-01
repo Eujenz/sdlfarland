@@ -123,6 +123,13 @@ static void face_op(Game *g, int top, int face, const char *letter, Uint32 now)
 
 static void say_op(Game *g, const char *text)
 {
+    if (g->say_fresh) { /* first line of a new page: the text of earlier pages is gone */
+        g->last_say[0] = 0;
+        g->say_fresh = 0;
+    }
+    if (g->last_say[0])
+        strncat(g->last_say, "\n", sizeof g->last_say - strlen(g->last_say) - 1);
+    strncat(g->last_say, text, sizeof g->last_say - strlen(g->last_say) - 1);
     int x0 = g->cur_top ? (38 - g->text_x_mode) * 16 : 48;
     int base = g->cur_top ? 40 : 344;
     TextStyle st = text_style_default();
@@ -1128,8 +1135,10 @@ static void run(Game *g, Uint32 now)
 
 void game_click(Game *g)
 {
-    if (g->wait == WAIT_CLICK)
+    if (g->wait == WAIT_CLICK) {
         g->wait = WAIT_NONE;
+        g->say_fresh = 1;
+    }
 }
 
 int game_save(Game *g, int slot)

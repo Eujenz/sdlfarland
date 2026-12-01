@@ -242,6 +242,7 @@ int field_load_map(Field *f, int map_no)
         return -1;
     map_free(f->map);
     f->map = m;
+    f->map_no = map_no;
     free(f->hl);
     f->hl = NULL;
     weather_set_map(map_no);

@@ -8,6 +8,7 @@
 
 typedef struct {
     Map *map;
+    int map_no; /* number of the loaded map (state trace) */
     Stage stage;
     int scroll_x, scroll_y;
     int script_mode; /* use 'v' sprite variants for named units */

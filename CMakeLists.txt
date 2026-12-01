@@ -52,6 +52,7 @@ add_executable(farland
     src/text.c
     src/clock.c
     src/weather.c
+    src/trace.c
 )
 target_include_directories(farland PRIVATE src)
 # virtual clock for the test-only --turbo mode: every source sees SDL_GetTicks() as farland_ticks()
