@@ -126,8 +126,15 @@ class Orig:
                 self.exp0 = {}
             if k in self.exp0:
                 self.uw(k, 0x2c, self.exp0[k])
+                self.m.write(self.a['units'] + 0x7c * k + 0x04, self.base0[k][:2])      # level
+                self.m.write(self.a['units'] + 0x7c * k + 0x24, self.base0[k][2:4])     # max HP
+                self.m.write(self.a['units'] + 0x7c * k + 0x28, self.base0[k][4:6])     # max MP
+                self.m.write(self.a['units'] + 0x7c * k + 0x2e, self.base0[k][6:16])    # STR DEF WIS MGR AGR
             else:
                 self.exp0[k] = exp
+                if not hasattr(self, 'base0'):
+                    self.base0 = {}
+                self.base0[k] = b[4:6] + b[0x24:0x24 + 2] + b[0x28:0x28 + 2] + b[0x2e:0x2e + 10]
             self.uw(k, 0x26, mhp)
             self.uw(k, 0x2a, mmp)
             if st not in (9, 10):

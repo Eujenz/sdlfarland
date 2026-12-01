@@ -678,6 +678,10 @@ static void sq_react(Battle *b, Unit *att, Unit *only, Uint32 now)
             continue;
         if (r->value != RES_MISS && (r->value >= RES_STATUS || r->value <= 0))
             continue;
+        /* 0x4216c8: state 4 / 5 -> the state pose, else always F./B.MIDDLE_DAMAGE (traced in the original: the target holds it until the
+         * sequence ends; the weapon tag table 0x44dffc is not used by spells) */
+        if (result_is_hit(r) && r->target->is_char && r->target->apd && bat_play(r->target, "MIDDLE_DAMAGE", APD_RUN, -1, now))
+            continue;
         bat_react(r->target, att, 1, result_is_hit(r), now);
     }
 }
@@ -1750,7 +1754,7 @@ static void act_update(Game *g, Uint32 now)
                 continue;
             } else {
                 if (r->target->is_char && b->act.action != 0)
-                    unit_play(r->target, r->target->hp > 0 ? "S/DAMAGE" : "DOWN_DAMAGE", APD_RUN, now);
+                    unit_play(r->target, r->target->hp > 0 ? "MIDDLE_DAMAGE" : "DOWN_DAMAGE", APD_RUN, now);
                 audio_play_sfx("WAVE/BATTLE01.WAV");
                 add_num_pop(b, r->target, r->value, 0, now);
                 continue;
@@ -1772,7 +1776,9 @@ static void act_update(Game *g, Uint32 now)
         if (!b->act.hook_idx && b->act.action != 0) /* weapon hits: the damage pose stays until 0x402f86 (traced) */
             for (int k = 0; k < b->act.nres; k++) {
                 Unit *t = b->act.res[k].target;
-                if (t->hp > 0 && t->is_char && t->variant == 'A' && !t->moving)
+                /* spells too: a target that took damage holds F.MIDDLE_DAMAGE until the sequence ends (traced, V3) */
+                int dmg = b->act.res[k].value > 0 && b->act.res[k].value < RES_STATUS;
+                if (!dmg && t->hp > 0 && t->is_char && t->variant == 'A' && !t->moving)
                     unit_refresh(t, now);
             }
         while (b->act.hook_idx < b->act.nres) {
@@ -3812,14 +3818,25 @@ static int seq_update(Game *g, Uint32 now)
     SeqStep *s = &g_seq[g_seq_i];
     static int16_t exp0[BATTLE_SLOTS];
     static int exp0_set;
+    static Unit base0[BATTLE_SLOTS]; /* level / stats as loaded: a level-up of an earlier step must not leak into the next one */
     for (int k = 0; k < BATTLE_SLOTS; k++) { /* restore */
         Unit *u = &st->units[k];
         if (!u->used || !u->id || u->maxhp <= 0)
             continue;
-        if (!exp0_set)
+        if (!exp0_set) {
             exp0[k] = u->exp;
-        else
+            base0[k] = *u;
+        } else {
             u->exp = exp0[k];
+            u->level = base0[k].level;
+            u->maxhp = base0[k].maxhp;
+            u->maxmp = base0[k].maxmp;
+            u->str = base0[k].str;
+            u->def = base0[k].def;
+            u->wis = base0[k].wis;
+            u->mgr = base0[k].mgr;
+            u->agr = base0[k].agr;
+        }
         u->hp = u->maxhp;
         u->mp = u->maxmp;
         if (u->state != ST_HIDDEN && u->state != ST_9)

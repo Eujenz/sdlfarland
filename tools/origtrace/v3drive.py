@@ -149,7 +149,7 @@ def main():
                 o.keys('C')
                 time.sleep(1.0)
         time.sleep(2.0)
-        done = o.wait_idle(90, 1.5)
+        done = o.wait_idle(90, 6.5)
         post = o.snap()
         for ln in seq_lines(n, pre, post, o.rng_get()):
             L(ln)
