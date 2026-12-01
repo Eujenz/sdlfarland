@@ -304,7 +304,7 @@ then element step (7.5). **No facing/height/crit multiplier and no dodge** for s
 Same as 7.1's `atk`/`def`, `base = max(1, atk + v - def)`, element step, no multiplier. They are physical but never crit/dodge. Silence (state 6) blocks anything whose |cost| > 0, i.e. also skills (AI check).
 
 ### 7.4 Spell effects that are not plain damage (case table 0x40747f -> 0x40740f) - M
-Everything not listed is plain damage (7.2/7.3).
+Everything not listed is plain damage (7.2/7.3). **Every status spell (rows 5/51/74.. paralysis, 23, 24, 53, 11/12/72/78/84, 34/73/85, 50/75/87, 52/88) also deals the plain damage `max(1, wis + v - mgr)` (7.2, element step included)**: each status case computes its MagicHit and then - hit or miss - jumps to the common tail 0x4062a1 (jumps at 0x40494b, 0x404ba4, 0x405804, 0x40586c, 0x4059e1, 0x405b9f, 0x405d51, 0x405f03, 0x4060d1), which is the damage code of 7.2. Verified live: MARE (53) hit 7 targets for 1-70 HP plus sleep, poison breath 73 24 / 17 HP, FS1 events 32..47 (docs/verify/v1-fs1-26-50.md D2).
 | ids | effect |
 |---|---|
 | 1, 9 | thaw a frozen target (state 5 -> 0) then damage |
@@ -331,7 +331,7 @@ Everything not listed is plain damage (7.2/7.3).
 
 Status application (all of the above): only if `tgt.mode == 0 or tgt.id == 10` (**named enemies are immune**), tgt not in D (and not dead), then `MagicHit(att, tgt, p)` with
 `p = base + (E_att - E_def)` where `E_k = RACE.elem[k] + unit.elemBonus[k] + sum ITEM.elem[k]` for the attacker/defender:
-paralysis 5/51: 30 + E0 diff; paralysis 74/79/82/86/89: 30 + E1 diff; silence 23: 40 + E1; sleep 24: 30 + E1; sleep 53: 30 + E2; freeze 11/12/72/78/84: 30 + E0; poison 34/73/85: 40 + E1; petrify 50/75/87: 20 + E2; charm 52/88: 50 + E2 (cases 0x4049f4..0x4060d6; the mapping of element index to case was read from the +0x32/+0x34/+0x36 offsets, M). 號令 (31) is `60 - (E1att - E1def)`, i.e. reversed sign. On success: `state = code`, `+0x68 = 100`, message 0x15f90.
+with `d = E_att - E_def` (MagicHit pushed as (att, def, p), 0x40780b): `p = base + d` for paralysis 5/51 (30, E0, 0x404b85), silence 23 (40, E1, 0x404e2c), sleep 24 (30, E1, 0x404ff0) and paralysis 74/79/82/86/89 (30, E1, 0x4060b2); **`p = base - d` (reversed, like 號令) for charm 52/88 (50, E2, 0x4057e5), freeze 11/12/72/78/84 (30, E0, 0x405b80), poison 34/73/85 (40, E1, 0x405d32), sleep 53 (30, E2, 0x405ee4) and petrify 50/75/87 (20, E2, 0x406282)** - the `mov ecx, base; sub ecx, (att - def)` tail. (Earlier versions of this file used `+ d` everywhere, which made an ice freeze almost never land.) The element index of each case comes from the +0x32/+0x34/+0x36 race offsets read in the case (M). 號令 (31) is `60 - (E1att - E1def)`, i.e. reversed sign. On success: `state = code`, `+0x68 = 100`, message 0x15f90.
 
 ### 7.5 Element step - M (read twice, but the loop looks like a compiler/author quirk)
 For k = 0..2: `A_k` = attacker `RACE.elem[k] + unit.elemBonus[k] + sum ITEM.elem[k]` (4 slots), `D_k` likewise for the defender.

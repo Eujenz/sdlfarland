@@ -111,15 +111,20 @@ class GuestMem:
         cands = {p for p, v in votes.items() if v == best} if best >= max(2, len(known) - 1) else set()
         if not cands:
             return False
-        self.pt = sorted(cands)[0]
-        self.pd = None
+        self.cands = sorted(cands)
+        self.ram_pd = {}
         for p in range(0, npages * 4096, 4096):
             e = struct.unpack_from('<I', ram, p + 0x20 + 4)[0]       # PDE[1] covers 0x400000..0x7fffff
-            if (e & 1) and (e & ~0xfff) == self.pt and p != self.pt:
-                self.pd = p
-                break
+            if (e & 1) and (e & ~0xfff) in cands and p != (e & ~0xfff):
+                self.ram_pd.setdefault(e & ~0xfff, p)
         self.imgbase = imgbase
+        self.use(0)
         return True
+
+    def use(self, i):
+        """V3: several page tables can match (stale copies of the exe image); pick the i-th candidate"""
+        self.pt = self.cands[i % len(self.cands)]
+        self.pd = self.ram_pd.get(self.pt)
 
     # --- virtual access ------------------------------------------------------------------------------------------
     def v2p(self, va):
@@ -141,6 +146,11 @@ class GuestMem:
         while n > 0:
             chunk = min(n, 0x1000 - (va & 0xfff))
             p = self.v2p(va)
+            for _try in range(6):          # V3: a page can be unmapped for a moment (guest working-set trimming)
+                if p is not None:
+                    break
+                time.sleep(0.02)
+                p = self.v2p(va)
             d = self.phys_read(p, chunk) if p is not None else None
             if strict and not (d and len(d) == chunk):
                 raise IOError('unmapped guest page at %#x' % va)

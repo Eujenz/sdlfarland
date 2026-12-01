@@ -33,6 +33,20 @@ void rng_seed_default(void)
     rs_z = 0x141e;
 }
 
+void rng_set(int x, int y, int z)
+{
+    rs_x = x;
+    rs_y = y;
+    rs_z = z;
+}
+
+void rng_get(int *x, int *y, int *z)
+{
+    *x = rs_x;
+    *y = rs_y;
+    *z = rs_z;
+}
+
 int rng(int n)
 {
     rs_x = 171 * (rs_x % 177) - 2 * (rs_x / 177);
@@ -751,18 +765,17 @@ static void resolve_magic_one(Unit *att, Unit *t, Result *r, int id, int *draine
         return;
     }
     if (scode != 0) {
-        int ok = 0;
+        /* FS1 0x4044xx..0x406282: every status case computes its MagicHit (0x40780b) and then jumps to the common tail
+         * 0x4062a1 - hit or miss - which deals the damage wis + |v| - mgr (docs/battle.md 7.4). The hit chance is
+         * base + (E_att - E_def) for paralysis 5/51 / 74.. and silence / sleep 24, but base - (E_att - E_def) for
+         * freeze, poison, sleep 53, petrify and charm (0x405b80, 0x405d32, 0x405ee4, 0x406282, 0x4057e5). */
         if ((t->mode == 0 || t->id == generic_id()) && !unit_disabled(t)) {
-            int p = sbase + (elem_total(att, selem) - elem_total(t, selem));
-            ok = hit_roll(att, t, p, 1);
+            int d = elem_total(att, selem) - elem_total(t, selem);
+            int neg = scode == 5 || scode == 2 || scode == 4 || scode == 7 || id == 53;
+            int p = neg ? sbase - d : sbase + d;
+            if (hit_roll(att, t, p, 1))
+                set_status(t, r, scode);
         }
-        if (ok)
-            set_status(t, r, scode);
-        else
-            r->value = RES_MISS;
-        if (scode != 5 || !(id == 11 || id == 12 || id == 72 || id == 78 || id == 84))
-            return; /* status-only spells */
-        /* frozen + damage: status first, damage after */
     }
     if (id == 1 || id == 9) {
         if (t->state == 5)
