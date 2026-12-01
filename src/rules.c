@@ -857,7 +857,7 @@ static void resolve_magic_one(Unit *att, Unit *t, Result *r, int id, int *draine
 /* Expected damage of `action` (0 = weapon, else a spell/skill id) from att on t, without rolling
  * (no RNG, nothing modified). Weapon: average of the facing multiplier. 0 for non-damage spells.
  * Used by the --autobattle harness only. */
-int estimate_damage(const Unit *att, const Unit *t, int action)
+static int estimate_damage_impl(const Unit *att, const Unit *t, int action, int with_status)
 {
     if (action <= 0 || action >= 1000) {
         int base = element_step(att, t, physical_base(att, t));
@@ -870,7 +870,8 @@ int estimate_damage(const Unit *att, const Unit *t, int action)
     }
     int sb, se;
     int code = status_of_spell(action, &sb, &se);
-    if (code != 0 && !(code == 5 && (action == 11 || action == 12 || action == 72 || action == 78 || action == 84)))
+    if (code != 0 && !(code == 5 && (action == 11 || action == 12 || action == 72 || action == 78 || action == 84)) &&
+        !(with_status && action != 23 && action != 24))
         return 0;
     int v = 0;
     for (int k = 0; k < 3; k++)
@@ -885,6 +886,17 @@ int estimate_damage(const Unit *att, const Unit *t, int action)
     else
         base = imax(1, unit_wis(att) + v - unit_mgr(t));
     return element_step(att, t, base);
+}
+
+int estimate_damage(const Unit *att, const Unit *t, int action)
+{
+    return estimate_damage_impl(att, t, action, 0);
+}
+
+/* harness threat model: the damage of status spells counts too (an AoE like FS2 spell 82 hurts although it also sets a state) */
+int estimate_damage_threat(const Unit *att, const Unit *t, int action)
+{
+    return estimate_damage_impl(att, t, action, 1);
 }
 
 int resolve_action(const Map *m, Unit *att, int action, Unit **targets, int ntargets, Result *res)
