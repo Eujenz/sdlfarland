@@ -885,16 +885,14 @@ static void run(Game *g, Uint32 now)
                  * a race (table order) loads the row with its script-mode letter ('v' for ids < 30 except the generic
                  * one, 'a' otherwise), the rest of the race shares it (V1 P3: party / story actors are `..V` again
                  * after a battle or a CLEAR_SCENE). FS2 (0x43e311) uses the same rule with its own plain races. */
-                char row_letter[256] = {0};
+                field_rows_clear(0);
                 for (int k = 0; k < BATTLE_SLOTS && k < f->stage.nunits; k++) {
                     Unit *u = &f->stage.units[k];
-                    if (!u->used || u->race == 68 || u->race < 0 || u->race >= race_count() || u->race >= 256)
+                    if (!u->used || u->race == 68 || u->race < 0 || u->race >= race_count())
                         continue;
-                    if (!row_letter[u->race])
-                        row_letter[u->race] =
-                            (u->id != generic_id() && u->id < 30 && !script_plain_race(u->race)) ? 'V' : 'A';
-                    if (u->is_char && u->variant != row_letter[u->race])
-                        unit_set_variant(f, u, row_letter[u->race], now);
+                    char rl = unit_row_letter(f, u);
+                    if (u->is_char && u->variant != rl)
+                        unit_set_variant(f, u, rl, now);
                 }
                 for (int k = 0; k < f->stage.nunits; k++) {
                     Unit *u = &f->stage.units[k];
@@ -941,6 +939,7 @@ static void run(Game *g, Uint32 now)
             Unit *u = unit_of(g, a[0]);
             if (!u || !u->apd)
                 break;
+            unit_unstale(u); /* a stale unit starts its anim in the race's current row */
             const char *nm = in->strs[0];
             int flags = APD_RUN | (a[1] ? APD_HFLIP : 0);
             if (nm[0] == '*') {
@@ -992,6 +991,8 @@ static void run(Game *g, Uint32 now)
             if (u && in->nstrs) {
                 if (u->is_char) {
                     unit_set_variant(f, u, in->strs[0][0], now);
+                    field_row_set(u->race, in->strs[0][0]); /* 0x40cf31 frees the race's row and loads the new letter */
+                    snprintf(g->last_sprite, sizeof(g->last_sprite), "%s", u->sprite); /* 0x40cee0: 0x4542f8 := the unit's row */
                     /* 0x40cf31: the handler frees the sprite and creates a new instance with no animation
                      * (vis 0, pattern 0xffff) until an ANIM / PATH / SET_SIDE starts one (V1 item 4) */
                     if (u->apd) {
@@ -1009,6 +1010,24 @@ static void run(Game *g, Uint32 now)
                     }
                 } else if (u->race < 0) {
                     /* script sprite: CHAR_<race>? not known; ignore */
+                }
+            }
+            break;
+        }
+        case OP_RELOAD_SPRITE: { /* 0x21 U (0x40cf22): the unit takes the last loaded row (0x4542f8, set by SET_VARIANT / op 13)
+                                  * and gets a fresh instance without an animation, like SET_VARIANT (EVENT10 `21 91; 21 99`) */
+            Unit *u = unit_of(g, a[0]);
+            if (u && u->is_char && g->last_sprite[0]) {
+                Apd *ap = apd_get(g->last_sprite);
+                if (ap) {
+                    u->apd = ap;
+                    snprintf(u->sprite, sizeof(u->sprite), "%s", g->last_sprite);
+                    size_t n = strlen(u->sprite);
+                    if (n > 0)
+                        u->variant = (char)toupper((unsigned char)u->sprite[n - 1]);
+                    u->stale_row = 0;
+                    u->unanimated = 1;
+                    u->hidden = 1;
                 }
             }
             break;
@@ -1116,7 +1135,7 @@ static void run(Game *g, Uint32 now)
         case OP_PICTURE_END:
             /* FS2 0x4129fd: 0x43ff90(1) shows the body and shadow sprite of every unit again (a unit hidden by
              * SYS 15 reappears; V1 item 5, EVENT01 `gohome` unit 14 after the vis00a picture) */
-            if (g->game == 2 && g->have_field)
+            if (g->have_field) /* FS1 0x40e484 does the same through 0x438251(1) (EVENT14 STAFF_ROLL 2 .. PICTURE_END) */
                 for (int k = 0; k < f->stage.nunits; k++) {
                     Unit *u = &f->stage.units[k];
                     if (u->used && u->apd && u->state != ST_HIDDEN && u->state != ST_9)
@@ -1137,6 +1156,11 @@ static void run(Game *g, Uint32 now)
             return;
         }
         case OP_STAFF_ROLL: /* 34 n: hard-coded picture sequences (docs/scenes.md) */
+            /* 0x40e4cf / FS2 0x43ff90(0): body and shadow sprites of every unit are hidden (V1 T4) */
+            if (g->have_field)
+                for (int k = 0; k < f->stage.nunits; k++)
+                    if (f->stage.units[k].used && f->stage.units[k].apd)
+                        f->stage.units[k].hidden = 1;
             g->scene = scene_open(a[0]);
             if (g->scene) {
                 g->scene_t0 = now;
@@ -1193,6 +1217,7 @@ static void run(Game *g, Uint32 now)
             return;
         case OP_END:
         case OP_END24:
+            field_rows_clear(0); /* 0x40e603 frees every cached race row before the reload-all */
             if (g->game_over) {
                 /* V2 (original traced, docs/verify/v2-scripted-defeats.md): after `gameover:` (SYS 20 episode := 0, then END)
                  * the original shows the title's load dialog, it does not go on to the town hub / the next event */

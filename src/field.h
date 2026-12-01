@@ -54,8 +54,11 @@ void field_remove(Field *f, int id);
 
 /* Play anim `base` ("STAND", "WALK1", "talk", "open"...) with the unit's
  * facing prefix (F./B.) and flip; falls back to the bare name. */
-void unit_play(Unit *u, const char *base, int flags, Uint32 now);
+int unit_play(Unit *u, const char *base, int flags, Uint32 now); /* 0 when the anim does not exist */
 void unit_unstale(Unit *u);
+void field_rows_clear(int from_race);
+void field_row_set(int race, char letter);
+char unit_row_letter(const Field *f, const Unit *u);
 extern int g_unit_script_mode; /* 1 while the script (game mode 4) runs: units with the turn-done flags rest on SET */
 void unit_set_facing(Unit *u, int facing, Uint32 now); /* 4 = keep; always refreshes */
 /* Reload the idle pose (SET in script mode, else state anim). */

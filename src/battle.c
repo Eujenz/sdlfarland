@@ -3076,8 +3076,11 @@ void battle_start(Game *g, Uint32 now)
         }
         if (u->mode != 0 && u->id >= 10 && !u->magic[0] && !u->magic[1] && !u->magic[2] && !u->magic[3])
             unit_enemy_spells(u); /* loaded saves lose the list (save.c writes a name there) */
-        if (u->is_char)
+        if (u->is_char) {
             unit_set_variant(f, u, 'A', now);
+            if (!(u->state == ST_HIDDEN && u->mode != 7))
+                u->hidden = 0; /* END's reload-all (0x40e5c6) shows every sprite again (STAFF_ROLL / SYS 5 hides) */
+        }
     }
     if (b->auto_party)
         harness_normalise_party(g);
