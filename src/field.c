@@ -688,7 +688,8 @@ void field_draw(Field *f, SDL_Surface *dst, Uint32 now)
     if (!f->map)
         return;
     DrawCtx c = {f, now};
-    map_regrade(f->map);
+    if (!farland_nodraw)
+        map_regrade(f->map); /* recolours the cached map surfaces for the current palette: pure rendering */
     if (f->system && (f->hl || f->cursor_on) && (Sint32)(now - f->hl_last) >= 60) {
         /* 0x41b873: one rotation step of the highlight colours when >= 60 ms passed since the last one */
         f->hl_last = now;
@@ -696,6 +697,8 @@ void field_draw(Field *f, SDL_Surface *dst, Uint32 now)
         apd_hl_cycle(f->system, f->hl_phase);
     }
     weather_update(now, !f->script_mode);
+    if (farland_nodraw) /* soak mode: the state side effects above (highlight phase, weather palette flashes) only */
+        return;
     weather_draw_back(dst);
     /* 0x41c86b: option on and mode word 0x47020c == 1 (field / battle UI), or Shift held (GetAsyncKeyState(VK_SHIFT)) */
     map_set_see_through(g_see_fs2 && ((g_see_opt && !f->script_mode) || (SDL_GetModState() & KMOD_SHIFT)));

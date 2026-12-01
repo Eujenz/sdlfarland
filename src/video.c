@@ -14,6 +14,10 @@ int video_init(const char *title, int scale)
 {
     if (scale < 1)
         scale = 1;
+    if (farland_nodraw) { /* soak mode: only the software back buffer the game draws into (kept: some code reads it) */
+        g_screen = SDL_CreateRGBSurfaceWithFormat(0, SCREEN_W, SCREEN_H, 32, SDL_PIXELFORMAT_ARGB8888);
+        return g_screen ? 0 : -1;
+    }
     g_window = SDL_CreateWindow(title, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
                                 SCREEN_W * scale, SCREEN_H * scale, SDL_WINDOW_RESIZABLE);
     if (!g_window)
@@ -151,6 +155,8 @@ void video_bake_argb(SDL_Surface *dst, SDL_Surface *src, int key)
 
 void video_present(int brightness)
 {
+    if (farland_nodraw)
+        return;
     if (farland_turbo) {
         /* render one frame in K: GPU work is the slow part and nobody watches the screen */
         static unsigned n;

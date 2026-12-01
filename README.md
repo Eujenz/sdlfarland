@@ -72,6 +72,10 @@ farland.exe <原版安裝資料夾，例如 TGL/FS> [--cd FS_Music.CUE] [--fs2]
 --decode-all 1|2            解碼全部劇情檔（驗證）
 --trace FILE                狀態追蹤（JSONL，與 tools/origtrace 讀原版記憶體的格式相同，見 docs/state-trace.md）
 --turbo (或 FARLAND_TURBO=1) 加速測試：固定步進虛擬時鐘
+--nodraw (別名 --headless-fast)  soak 專用：不建視窗/渲染器、不繪圖、不 present（遊戲狀態與 trace 完全相同）
+--ro-data                   資料目錄唯讀：SAVE 內容複製到每次執行專屬的暫存目錄（FARLAND_SAVE_DIR），所有存/讀檔都在那裡
+--max-battles N             打完 N 場戰鬥後結束（smoke 用）
+--prof                      結束時印出主迴圈各階段的實際耗時（update / draw / present / audio）
 ```
 
 #### 自動購物規則（僅 `--autoplay` / `--autobattle`，`src/autoplay_shop.c`）
@@ -96,6 +100,20 @@ farland.exe <原版安裝資料夾，例如 TGL/FS> [--cd FS_Music.CUE] [--fs2]
 - 音訊：turbo 不開裝置（`audio_init_offline`），`audio_update()` 依虛擬時間推進語音/音效/CD 混音位置，因此「語音是否仍在播放」的等待與真實時間等長；MIDI 以靜音模擬，解析 SMF 取得實際曲長，依虛擬時鐘結束或循環（`audio_bgm_playing`）。
 - 亂數：RNG 以固定種子起算（與一般模式相同），戰鬥/劇情序列可重現。
 - 已知差異：真實時間下每幀 dt 隨機器負載與 vsync（約 16.7 ms）浮動，turbo 固定 16 ms，因此 `--max-ms` 截止點的 pc 可能與即時跑略有不同；事件、戰鬥勝敗順序一致。
+
+#### 一鍵回歸：`tools/regress.py`
+
+```
+python tools/regress.py --smoke     # 每個起始事件（FS1 1–50、FS2 0–17）打到第一場戰鬥：約 15–20 秒
+python tools/regress.py --full      # 完整 soak（FS1 每話 30 分鐘、FS2 60 分鐘虛擬時間）：約 15–35 秒
+python tools/regress.py --verify-nodraw [--vfull] --events fs1:1,fs2:0   # 同一事件「繪圖」與「--nodraw」各跑一次，逐幀比對 --trace 與勝敗序列
+```
+
+每個起始事件一個 `farland.exe` 行程：`--turbo --nodraw --ro-data --autoplay --autobattle`，直接讀 `extracted/TGL/FS|FS2`（唯讀，不再每次複製 195/292 MB），用滿所有 CPU 核心（`--jobs N` 可改）。
+輸出勝／敗／僵局／當機表（每場戰鬥的 W/L＋回合數）、並與 `out/regress/last.json` 上一次的同一層級結果比對（上一份留在 `prev.json`）；跑前跑後會對資料目錄做 size+mtime 指紋比對，有任何變動即失敗。
+`--legacy-copy --exe <舊建置>` 重現舊流程（每次完整複製資料、有繪圖）用來量基準。建議用 Release 建置（`-DCMAKE_BUILD_TYPE=Release`）；O0 與 O2 輸出逐位元相同，nodraw 下 O0 只慢約 25%。
+
+`--nodraw` 的等價性：繪圖階段只留下會改變狀態的部分——`palfx_tick`、`field_draw` 裡的天氣/高亮相位更新（雷閃會設調色盤）、劇情動畫由 `game_update` 推進；其餘（`map_draw`、sprite、UI、`present`）全部略過。`--verify-nodraw` 比對的是每一幀的 trace（單位、座標、調色盤序號/雜湊、血量、對話…），不是只比勝敗。
 
 ## 結構
 

@@ -8,6 +8,7 @@
 #include <SDL.h>
 
 extern int farland_turbo; /* 1 = fixed-step virtual time */
+extern int farland_nodraw; /* 1 = --nodraw / --headless-fast (soak mode): no window, no rendering, no present; game state identical */
 #define FARLAND_TURBO_STEP_MS 16
 #define FARLAND_TURBO_PRESENT_EVERY 16 /* present one frame in K */
 
