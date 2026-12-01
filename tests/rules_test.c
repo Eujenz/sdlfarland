@@ -3,7 +3,7 @@
  * Build (from the port directory, MSYS2 ucrt64 shell):
  *   export PATH=/c/msys64/ucrt64/bin:$PATH
  *   gcc -std=c99 -O1 -Wall -o tests/rules_test tests/rules_test.c src/rules.c src/tables.c \
- *       src/res.c src/map.c src/stage.c src/video.c $(pkg-config --cflags --libs sdl2)
+ *       src/res.c src/map.c src/stage.c src/video.c src/clock.c $(pkg-config --cflags --libs sdl2)
  * Run:
  *   tests/rules_test ["C:/Users/USER/Documents/Farland Saga/extracted/TGL/FS"]
  * No window is opened (video.c is only linked for its BMP helpers). */

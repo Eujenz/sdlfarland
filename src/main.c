@@ -35,6 +35,118 @@
 
 static int g_quit;
 static const char *g_shot;
+/* test aid: --input FILE, a timed script of injected events (docs/system-ui.md "Reference driver workflow"):
+ *   <ms> move X Y | down L|R X Y | up L|R X Y | click L|R X Y | key NAME | shot NAME | quit
+ * ms counts from the start of the run loop; `shot NAME` writes <shots dir or .>/NAME.bmp */
+typedef struct {
+    Uint32 ms;
+    char cmd[8], arg[32];
+    int x, y;
+    int done;
+} InputEv;
+static InputEv g_inp[512];
+static int g_ninp;
+static const char *g_input_file, *g_shot_dir = ".";
+
+static void input_load(const char *path)
+{
+    FILE *f = fopen(path, "r");
+    char line[160];
+    if (!f) {
+        fprintf(stderr, "cannot open input script %s\n", path);
+        return;
+    }
+    while (fgets(line, sizeof line, f) && g_ninp < 512) {
+        InputEv *e = &g_inp[g_ninp];
+        unsigned ms;
+        char a[32] = "", b[32] = "";
+        memset(e, 0, sizeof *e);
+        if (line[0] == '#' || sscanf(line, "%u %7s", &ms, e->cmd) < 2)
+            continue;
+        e->ms = ms;
+        const char *rest = strstr(line, e->cmd) + strlen(e->cmd);
+        if (!strcmp(e->cmd, "move"))
+            sscanf(rest, "%d %d", &e->x, &e->y);
+        else if (!strcmp(e->cmd, "down") || !strcmp(e->cmd, "up") || !strcmp(e->cmd, "click")) {
+            sscanf(rest, "%31s %d %d", a, &e->x, &e->y);
+            snprintf(e->arg, sizeof e->arg, "%s", a);
+        } else {
+            sscanf(rest, "%31s %31s", a, b);
+            snprintf(e->arg, sizeof e->arg, "%s", a);
+        }
+        g_ninp++;
+    }
+    fclose(f);
+}
+
+/* push the events that are due; returns the index of a due `shot` (or -1) through *shot */
+static void input_pump(Uint32 t, int *quit)
+{
+    for (int i = 0; i < g_ninp; i++) {
+        InputEv *e = &g_inp[i];
+        if (e->done || (Sint32)(t - e->ms) < 0)
+            continue;
+        SDL_Event ev;
+        memset(&ev, 0, sizeof ev);
+        int btn = e->arg[0] == 'R' ? SDL_BUTTON_RIGHT : SDL_BUTTON_LEFT;
+        if (!strcmp(e->cmd, "shot"))
+            continue; /* handled after drawing */
+        e->done = 1;
+        if (!strcmp(e->cmd, "move")) {
+            ev.type = SDL_MOUSEMOTION;
+            ev.motion.x = e->x;
+            ev.motion.y = e->y;
+            SDL_PushEvent(&ev);
+        } else if (!strcmp(e->cmd, "down") || !strcmp(e->cmd, "click")) {
+            ev.type = SDL_MOUSEMOTION;
+            ev.motion.x = e->x;
+            ev.motion.y = e->y;
+            SDL_PushEvent(&ev);
+            ev.type = SDL_MOUSEBUTTONDOWN;
+            ev.button.button = (Uint8)btn;
+            ev.button.state = SDL_PRESSED;
+            ev.button.x = e->x;
+            ev.button.y = e->y;
+            SDL_PushEvent(&ev);
+            if (!strcmp(e->cmd, "click")) {
+                ev.type = SDL_MOUSEBUTTONUP;
+                ev.button.state = SDL_RELEASED;
+                SDL_PushEvent(&ev);
+            }
+        } else if (!strcmp(e->cmd, "up")) {
+            ev.type = SDL_MOUSEBUTTONUP;
+            ev.button.button = (Uint8)btn;
+            ev.button.x = e->x;
+            ev.button.y = e->y;
+            SDL_PushEvent(&ev);
+        } else if (!strcmp(e->cmd, "key")) {
+            SDL_Keycode k = SDL_GetKeyFromName(e->arg);
+            ev.type = SDL_KEYDOWN;
+            ev.key.keysym.sym = k;
+            ev.key.keysym.scancode = SDL_GetScancodeFromKey(k);
+            ev.key.state = SDL_PRESSED;
+            SDL_PushEvent(&ev);
+            ev.type = SDL_KEYUP;
+            ev.key.state = SDL_RELEASED;
+            SDL_PushEvent(&ev);
+        } else if (!strcmp(e->cmd, "quit"))
+            *quit = 1;
+    }
+}
+
+static void input_shots(Uint32 t, SDL_Surface *scr)
+{
+    for (int i = 0; i < g_ninp; i++) {
+        InputEv *e = &g_inp[i];
+        if (e->done || strcmp(e->cmd, "shot") || (Sint32)(t - e->ms) < 0)
+            continue;
+        char path[512];
+        snprintf(path, sizeof path, "%s/%s.bmp", g_shot_dir, e->arg);
+        SDL_SaveBMP(scr, path);
+        e->done = 1;
+    }
+}
+
 static int g_play, g_autobattle, g_load = -1;
 static int g_ffwd; /* test aid: --ffwd N fast-forwards (like Ctrl) while the script pc < N */
 static Config g_cfg;
@@ -116,6 +228,12 @@ static void run_event(int game_no, int event_no, const char *label, int autoplay
     int test_ep_done = 0; /* test aid FS2_TEST_EP=N: after 1.5 s in the episode chooser press Down N-1 times, then Enter */
     while (!g_quit) {
         SDL_Event e;
+        if (g_ninp) {
+            int q = 0;
+            input_pump(SDL_GetTicks() - t0, &q);
+            if (q)
+                g_quit = 1;
+        }
         if (!test_ep_done && g.ui_screen && g.ui_kind == UIK_EPISODE && SDL_getenv("FS2_TEST_EP") &&
             SDL_GetTicks() - t0 > 1500) {
             test_ep_done = 1;
@@ -209,6 +327,8 @@ static void run_event(int game_no, int event_no, const char *label, int autoplay
         game_draw(&g, scr, now);
         if (g_opt)
             options_draw(g_opt, scr, now);
+        if (g_ninp)
+            input_shots(now - t0, scr);
         video_present(g.scene ? 256 : g.brightness); /* scenes fade themselves */
         audio_update();
         farland_clock_advance(FARLAND_TURBO_STEP_MS); /* turbo: one fixed frame per iteration */
@@ -406,8 +526,13 @@ int main(int argc, char **argv)
             max_ms = atoi(argv[++a]);
             continue;
         }
+        if (strcmp(argv[a], "--input") == 0 && a + 1 < argc) {
+            g_input_file = argv[++a];
+            continue;
+        }
         if (strcmp(argv[a], "--shots") == 0 && a + 2 < argc) {
             shots_dir = argv[++a];
+            g_shot_dir = shots_dir;
             shots_ms = atoi(argv[++a]);
             continue;
         }
@@ -462,6 +587,8 @@ int main(int argc, char **argv)
         printf("files=%d garbage=%d\n", tot, garbage_total);
         return 0;
     }
+    if (g_input_file)
+        input_load(g_input_file);
     farland_turbo_init(turbo);
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_TIMER) != 0) {
         fprintf(stderr, "SDL_Init: %s\n", SDL_GetError());
