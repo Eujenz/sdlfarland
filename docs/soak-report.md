@@ -1,6 +1,6 @@
 # Event soak report
 
-Binary: `build_soak/farland.exe`, game dir `out/soak_fs`, command per event: `farland.exe out/soak_fs --event N --autoplay --max-ms 360000` with `FARLAND_TRACE=1`, process timeout 400 s, 4 in parallel.
+Binary: `build_soak/farland.exe` (historical build dir, no longer in the tree), game dir `out/soak_fs`, command per event: `farland.exe out/soak_fs --event N --autoplay --max-ms 360000` with `FARLAND_TRACE=1`, process timeout 400 s, 4 in parallel.
 
 Counts: ok-battle=48, ok-end=3 (total 51)
 

@@ -1,6 +1,6 @@
 # Campaign report (FS1 events 1-50, `--campaign`)
 
-Binary `build_soak/farland.exe`; per event: `farland.exe out/camp_fs_N --event N --autoplay --autobattle --max-ms 1400000` with `FARLAND_DEBUG=1`; runner timeout 1500 s; 4 in parallel. PASS = `event N complete -> event N+1 begin` seen (engine killed there).
+Binary `build_soak/farland.exe` (historical build dir, no longer in the tree); per event: `farland.exe out/camp_fs_N --event N --autoplay --autobattle --max-ms 1400000` with `FARLAND_DEBUG=1`; runner timeout 1500 s; 4 in parallel. PASS = `event N complete -> event N+1 begin` seen (engine killed there).
 
 Counts: END=3, PASS=47 (total 50)
 

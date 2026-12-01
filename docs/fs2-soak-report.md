@@ -1,8 +1,8 @@
 # FS2 soak report (events 0-17)
 
-Command per event: `FARLAND_DEBUG=1 FARLAND_TRACE=1 timeout 700 ./build_fs2soak/farland.exe out/fs2soak_N --fs2 --event N --autoplay --autobattle --max-ms 600000 --shots out/fs2soak/shotN 60000`
+Command per event (historical; the `build_fs2soak/` dir was removed from the tree): `FARLAND_DEBUG=1 FARLAND_TRACE=1 timeout 700 ./build_fs2soak/farland.exe out/fs2soak_N --fs2 --event N --autoplay --autobattle --max-ms 600000 --shots out/fs2soak/shotN 60000`
 Logs: `out/fs2soak/evNN.log`. Screenshots: `out/fs2soak/shotN/ev_NNNN.bmp` (3-10 per event).
-Binary: `build_fs2soak/farland.exe` built from the current tree.
+Binary: `build_fs2soak/farland.exe` (historical build dir) built from the tree at the time of the run.
 
 Notes on the data:
 - Each event was run once in the final pass. Earlier passes were discarded because two runners overlapped on the same game-dir names and corrupted the results, and screenshots were deleted by a cleanup mistake; these are not used.
