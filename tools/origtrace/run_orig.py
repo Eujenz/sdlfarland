@@ -41,7 +41,8 @@ def event_labels(game):
 
 
 class Driver:
-    def __init__(self, desk, adv_ms, after_keys, until, mem=None, skip_waits=False, game=1, reader=None):
+    def __init__(self, desk, adv_ms, after_keys, until, mem=None, skip_waits=False, game=1, reader=None, shots=False):
+        self.shots, self.shot_log, self.shot_pc = shots, [], None
         self.mem, self.skip = mem, skip_waits
         self.game, self.reader = game, reader
         self.A = A2 if game == 2 else A1
@@ -54,6 +55,9 @@ class Driver:
         self.picks = []
         self.d, self.adv, self.after, self.until = desk, adv_ms / 1000.0, after_keys, until
         self.say_pc = None
+        self.stall0 = 0
+        self.pc_seen, self.pc_t, self.shop_t = None, 0, 0
+        self.last_s, self.t_ok = None, 0
         self.say_since = 0
         self.pressed = 0
         self.keys_sent = False
@@ -71,7 +75,17 @@ class Driver:
         self.busy = True
         threading.Thread(target=run, daemon=True).start()
 
+    def fail(self, t):
+        ls = self.last_s
+        if self.busy or not ls or ls['mode_raw'] != 4 or 'say' in ls or ls.get('hg') or t - self.t_ok < 3:
+            return
+        if t - self.pc_t > 8 and t - self.shop_t > 6:
+            self.shop_t = t
+            print('stall (unreadable): leave shop at t=%.1f pc=%s' % (t, ls['pc']), file=sys.stderr)
+            self._press('ESC WAIT300 A+R WAIT600 A+Y')
+
     def __call__(self, s, t):
+        self.last_s, self.t_ok = s, t
         if self.ev0 is None and s['ev']:
             self.ev0 = s['ev']
             self.turn0 = s['turn']
@@ -82,13 +96,25 @@ class Driver:
             if want != self.holding:
                 (self.d.hold if want else self.d.release)('CTRL')
                 self.holding = want
+        if s['mode_raw'] == 4 and s.get('pc') is not None and s['pc'] != self.pc_seen:
+            self.pc_seen, self.pc_t = s['pc'], t       # last time the script pointer moved (not reset by torn reads)
         if self.busy:
             return True
         if self.game == 2:
             self.fs2_hooks(s, t)
-        if s['mode_raw'] == 4 and ('say' in s or s.get('op') in (4, 5) or (self.game == 2 and s.get('op') == 8)):
+        if self.game == 1 and s['mode_raw'] == 4 and 'say' not in s and not s.get('hg') and t - self.pc_t > 8 and t - self.shop_t > 6:
+            self.shop_t = t                          # stuck behind a modal shop (op 0x31): 走出商店(R), 是(Y)
+            print('stall: leave shop at t=%.1f pc=%s' % (t, s['pc']), file=sys.stderr)
+            self._press('ESC WAIT300 A+R WAIT600 A+Y')
+            return True
+        if self.shots and s['mode_raw'] == 4 and 'say' in s and s['pc'] == self.say_pc and s['pc'] != self.shot_pc and t - self.say_since >= 0.45:
+            self.shot_pc = s['pc']                  # Ctrl+F5 screen capture of every dialogue page (saved by --shots-dir)
+            self.shot_log.append((s['ev'], s['pc'], round(t, 2)))
+            self._press('C+F5')
+            return True
+        if s['mode_raw'] == 4 and ('say' in s or s.get('hg') or s.get('op') in (4, 5) or (self.game == 2 and s.get('op') == 8)):
             if s['pc'] != self.say_pc:
-                self.say_pc, self.say_since = s['pc'], t
+                self.say_pc, self.say_since, self.stall0 = s['pc'], t, t
             elif t - self.say_since >= (self.adv if 'say' in s else 3.0):
                 self.say_since = t + 0.5          # next press no sooner than adv + 0.5 s
                 self._press('ENTER')
@@ -233,6 +259,8 @@ def main():
     ap.add_argument('--adv', type=int, default=800)
     ap.add_argument('--after-keys', default='')
     ap.add_argument('--attach', nargs=2, metavar=('DESKTOP', 'PID'))
+    ap.add_argument('--inject-dir', help='mkinject.py output dir: save + patched EVENT file copied into the guest')
+    ap.add_argument('--shots-dir', help='save a screen capture of every dialogue page here (pageNN_evE_pcP.png)')
     ap.add_argument('--keep', action='store_true')
     ap.add_argument('--fast-text', action='store_true', help='hold Ctrl during script mode (click-through of dialogue; changes evt timing)')
     ap.add_argument('--settle', type=float, default=8, help='seconds between starting the game and the first sample (FS2 opening: use 2)')
@@ -247,7 +275,7 @@ def main():
         desk.attach(int(a.attach[1]))
         pid = int(a.attach[1])
     else:
-        I = instmod.Instance(a.inst, game=a.game, save=a.save, keep=a.keep)
+        I = instmod.Instance(a.inst, game=a.game, save=a.save, keep=a.keep, inject_dir=a.inject_dir)
         I.prepare()
         try:
             t0 = time.time()
@@ -275,7 +303,7 @@ def main():
             raise SystemExit('could not locate the game in guest memory')
         r = Reader(m, a.game)
         s = Sampler(r, a.out, relocate=lambda: m.locate(instmod.EXE[a.game]))
-        drv = Driver(desk, a.adv, a.after_keys, a.until, m, a.skip_waits, a.game, r)
+        drv = Driver(desk, a.adv, a.after_keys, a.until, m, a.skip_waits, a.game, r, bool(a.shots_dir))
         drv.fast = a.fast_text
         s.run(limit, drv)
         s.close()
@@ -284,6 +312,12 @@ def main():
               file=sys.stderr)
     finally:
         if I:
+            if a.shots_dir and 'drv' in dir():
+                import shutil
+                os.makedirs(a.shots_dir, exist_ok=True)
+                caps = sorted(os.listdir(I.capture))
+                for (ev, pc, t), c in zip(drv.shot_log, caps):
+                    shutil.copyfile(os.path.join(I.capture, c), os.path.join(a.shots_dir, 'ev%d_pc%d.png' % (ev, pc)))
             I.stop()
 
 

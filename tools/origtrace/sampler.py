@@ -66,6 +66,8 @@ class Sampler:
         nxt = time.time()
         while time.time() < end:
             s, ch = self.step()
+            if s is None and on_sample and hasattr(on_sample, 'fail'):
+                on_sample.fail(time.time() - self.t0)      # unreadable (modal dialog / torn state): let the driver act anyway
             if s is not None and on_sample:
                 if on_sample(s, time.time() - self.t0) is False:
                     break

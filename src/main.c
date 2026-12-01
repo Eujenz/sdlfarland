@@ -167,7 +167,7 @@ static void input_shots(Uint32 t, SDL_Surface *scr)
     }
 }
 
-static int g_play, g_autobattle, g_load = -1;
+static int g_play, g_autobattle, g_load = -1, g_save_at_start = -1, g_endturn;
 static int g_ffwd; /* test aid: --ffwd N fast-forwards (like Ctrl) while the script pc < N */
 static Config g_cfg;
 static OptionsScreen *g_opt; /* F11 options screen */
@@ -261,6 +261,11 @@ static void run_event(int game_no, int event_no, const char *label, int autoplay
         }
         if (game_run_event(&g, event_no, label) != 0)
             return;
+        if (g_save_at_start >= 0) { /* test aid (tools/origtrace): original-format save of this event's start, then quit */
+            int r = game_save(&g, g_save_at_start);
+            fprintf(stderr, "save-at-start slot %d event %d: %s\n", g_save_at_start, event_no, r == 0 ? "ok" : "failed");
+            return;
+        }
     }
     SDL_Surface *scr = video_screen();
     Uint32 t0 = SDL_GetTicks(), next_shot = t0;
@@ -403,6 +408,35 @@ static void run_event(int game_no, int event_no, const char *label, int autoplay
         if (g.quit_request) {
             g_quit = 1;
             break;
+        }
+        if (g_endturn) { /* test aid --end-turn: F10 + Enter in the first stable player phase, quit in the next one */
+            static Uint32 pp_since, key_at;
+            static int pressed, turn0;
+            if (g.mode == 1 && g.battle.state == BS_PLAYER && !g.ui_screen) {
+                if (!pp_since) {
+                    pp_since = now ? now : 1;
+                    if (!pressed)
+                        turn0 = g.battle.turn;
+                }
+                if (!pressed && now - pp_since > 1500) {
+                    pressed = 1;
+                    key_at = now;
+                    SDL_Event k = {0};
+                    k.type = SDL_KEYDOWN;
+                    k.key.keysym.sym = SDLK_F10;
+                    SDL_PushEvent(&k);
+                } else if (pressed == 1 && now - key_at > 300) {
+                    pressed = 2;
+                    SDL_Event k = {0};
+                    k.type = SDL_KEYDOWN;
+                    k.key.keysym.sym = SDLK_RETURN;
+                    SDL_PushEvent(&k);
+                } else if (pressed == 2 && g.battle.turn > turn0 && now - pp_since > 1500) {
+                    fprintf(stderr, "end-turn test: turn %d reached\n", g.battle.turn);
+                    break;
+                }
+            } else
+                pp_since = 0;
         }
         if (g.finished && !g.ui_screen) {
             fprintf(stderr, "event %d finished: %s (%u ms)\n", event_no, g.status, now - t0);
@@ -554,6 +588,14 @@ int main(int argc, char **argv)
             g_play = 1;
             if (event < 0)
                 event = 0;
+            continue;
+        }
+        if (strcmp(argv[a], "--end-turn") == 0) {
+            g_endturn = 1;
+            continue;
+        }
+        if (strcmp(argv[a], "--save-at-start") == 0 && a + 1 < argc) {
+            g_save_at_start = atoi(argv[++a]);
             continue;
         }
         if (strcmp(argv[a], "--play") == 0) {

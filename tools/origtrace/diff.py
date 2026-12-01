@@ -110,7 +110,7 @@ def battle_snaps(tr):
 def umap(r):
     cnt = collections.Counter()
     m = {}
-    for u in sorted(r['units'], key=lambda u: (u['id'], u['slot'])):
+    for u in sorted(r.get('units', []), key=lambda u: (u['id'], u['slot'])):
         cnt[u['id']] += 1
         m[(u['id'], cnt[u['id']])] = u
     return m
@@ -203,8 +203,16 @@ def cmp_snap(o, p, opts, cat):
         return d
     for f in ('mode', 'label', 'face', 'bgm', 'gold', 'map', 'phase'):
         if f in o or f in p:
-            if o.get(f) != p.get(f):
-                d.append('%s %r!=%r' % (f, o.get(f), p.get(f)))
+            ov, pv = o.get(f), p.get(f)
+            if f == 'label':                       # V1 injection re-points `restart` to `begin` (mkinject.py): same code
+                if 'restart' in (ov, pv):
+                    continue
+            if f == 'bgm':
+                ov, pv = max(ov or 0, 0), max(pv or 0, 0)  # injected save has BGM 0: the original reports -1 (none)
+            if f == 'phase' and {ov, pv} == {'enemy', 'act'}:
+                continue                           # end of an enemy phase: both mean "enemy side acting"
+            if ov != pv:
+                d.append('%s %r!=%r' % (f, ov, pv))
                 cat[f] += 1
     if o.get('vars') != p.get('vars') and o.get('vars') and p.get('vars'):
         # FS2: the original's Flag[25] is not a script flag (it reads the local year, 2026); only Flag[0..24] are compared
@@ -251,9 +259,11 @@ def enemy_actions(tr):
                 px, py, php = last.get(k, (x, y, hp))
                 nm = '%d#%d' % k if k[1] > 1 else str(k[0])
                 if (x, y) != (px, py):
-                    if cur and cur[-1].startswith('move %s ' % nm):
-                        cur[-1] = 'move %s %d,%d -> %d,%d' % (nm, int(cur[-1].split(' ')[2].split(',')[0]),
-                                                              int(cur[-1].split(' ')[2].split(',')[1]), x, y)
+                    # one move entry per unit and phase: first tile -> last tile (the port logs path segments separately)
+                    idx = next((i for i in range(len(cur) - 1, -1, -1) if cur[i].startswith('move %s ' % nm)), None)
+                    if idx is not None:
+                        a = cur[idx].split(' ')[2].split(',')
+                        cur[idx] = 'move %s %s,%s -> %d,%d' % (nm, a[0], a[1], x, y)
                     else:
                         cur.append('move %s %d,%d -> %d,%d' % (nm, px, py, x, y))
                 if hp != php:
@@ -440,6 +450,12 @@ def main():
         b = [x for x in b if x.startswith('move')] + sorted(x for x in b if x.startswith('hp'))
         if a == b:
             out.append('-- ev%d turn %d: identical (%d actions)' % (k[0], k[1], len(a)))
+            continue
+        # same moves and the same units hit (only the damage numbers differ) = damage RNG, not a behaviour difference
+        def shape(l):
+            return [(' '.join(x.split(' ')[:2]) if x.startswith('hp') else x) for x in l]
+        if sorted(shape(a)) == sorted(shape(b)):
+            out.append('-- ev%d turn %d: same moves, same units hit; hp values differ (%d actions) [damage RNG]' % (k[0], k[1], len(a)))
             continue
         cat['enemy-actions'] += 1
         out.append('-- ev%d turn %d: DIFFERENT (orig %d actions, port %d)' % (k[0], k[1], len(a), len(b)))

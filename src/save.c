@@ -149,6 +149,11 @@ static void slot_path(int slot, char *out, size_t cap)
 {
     char rel[32];
     snprintf(rel, sizeof rel, "SAVE/SAVE%02d.DAT", slot);
+    const char *sd = getenv("FARLAND_SAVE_DIR"); /* test aid: saves in this directory instead of <root>/SAVE */
+    if (sd && sd[0]) {
+        snprintf(out, cap, "%s/SAVE%02d.DAT", sd, slot);
+        return;
+    }
     if (res_resolve(rel, out, cap) != 0)
         snprintf(out, cap, "%s%s", g_root, rel);
 }
