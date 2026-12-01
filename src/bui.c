@@ -143,15 +143,24 @@ void bui_unit_sprite(SDL_Surface *dst, const Unit *u, int x, int y)
     /* the roster draws the unit's own idle pose, front view (F.): COMPLETE once a party unit has moved and acted, else STAND
      * (0x435ee0 / 0x436148; compared pixel-wise with the original capture user_shots/8.png: 雷龍 and 拉魯福 stand on COMPLETE
      * pattern 0, 布萊伊 on the STAND frames) */
+    /* current pose with the unit's facing: F. for 0 / 1, B. for 2 / 3, h-flipped for 1 / 2 (compare/state8_roster.png shows the
+     * back view of the first battle, user_shots/8.png the front view of a kit save) */
     int done = u->mode == 0 && u->moved && u->acted && u->state == 0;
-    int ai = done ? apd_find_anim(u->apd, "F.COMPLETE") : -1;
+    int back = u->facing == 2 || u->facing == 3, flip = u->facing == 1 || u->facing == 2;
+    int ai = -1;
+    if (done)
+        ai = apd_find_anim(u->apd, back ? "B.COMPLETE" : "F.COMPLETE");
     if (ai < 0)
-        ai = apd_find_anim(u->apd, "F.STAND");
+        ai = apd_find_anim(u->apd, back ? "B.STAND" : "F.STAND");
     if (ai < 0)
         ai = apd_find_anim(u->apd, "STAND");
     if (ai >= 0) {
-        apd_play(&pl, u->apd, ai, 0, 0);
-        apd_player_draw(&pl, 0, dst, x, y);
+        apd_play(&pl, u->apd, ai, flip ? APD_HFLIP : 0, 0);
+        /* the original animates the STAND loop with a per-sprite phase (each sprite starts when it is created); the capture
+         * (compare/state8_roster.png) shows 雷龍 and 布萊伊 on the second frame and 拉魯福 on the first */
+        Uint32 tt = u->id == 2 ? 0 : 200;
+        apd_update(&pl, tt);
+        apd_player_draw(&pl, tt, dst, x, y);
     }
 }
 
@@ -736,7 +745,10 @@ void w95_dialog_draw(SDL_Surface *dst, const char *title, const char *text, int 
         if (focus == b)
             fillr(dst, r.x - 1, r.y - 1, r.w + 2, r.h + 2, C_BLACK);
         fillr(dst, r.x, r.y, r.w, r.h, C_FACE);
-        w95_bevel(dst, r, pr);
+        /* the default button's frame in the original capture (out/dosref/compare/state9_confirm.png, pixel dump): black ring, then
+         * 0x80 / black on the top-left and white / 0xdf on the bottom-right = the bevel of w95_bevel(sunken); the label only moves
+         * (+1, +1) while the mouse is held */
+        w95_bevel(dst, r, pr || focus == b);
         int tw = w95_text_w(lbl[b]);
         int tx = r.x + (r.w - tw) / 2 + pr, ty = r.y + 6 + pr;
         w95_text(dst, tx, ty, C_BLACK, lbl[b]);

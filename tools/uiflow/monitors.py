@@ -180,7 +180,8 @@ class Walk:
         for u in d["units"]:
             if u.get("mv"):
                 live.add(u["id"])
-                self.tr.setdefault(u["id"], []).append((now, u["x"], u["y"], u["sx"], u["sy"], u.get("aname", ""), u.get("ams", 0)))
+                cam = d.get("cam") or (0, 0)  # world position: the enemy-phase camera follows the walking unit, which keeps its screen position still
+                self.tr.setdefault(u["id"], []).append((now, u["x"], u["y"], u["sx"] + cam[0], u["sy"] + cam[1], u.get("aname", ""), u.get("ams", 0)))
         for uid in list(self.tr):
             if uid not in live:
                 self.judge(s, uid, self.tr.pop(uid))
@@ -273,12 +274,10 @@ class Banner:
             return
         b = d["p"]["bs"]
         if b != self.prev:
-            if b == BS_ENEMY and self.prev in (BS_PLAYER, BS_RANGE, BS_MENU, BS_TARGET, BS_FACING, None):
-                self.pending.append((d["_i"] + 2, "enemy phase"))
-            elif b == BS_PLAYER and self.prev in (None, BS_ENEMY, BS_ACTING):
-                if self.prev != BS_ACTING or d["p"].get("msgleft", 0) > 0 or True:
-                    if self.prev in (None, BS_ENEMY):
-                        self.pending.append((d["_i"] + 2, "player phase" + (" (after a load)" if self.prev is None else "")))
+            # FS.EXE (docs/verify/v12-owner-slot2.md item 2): the "第 N 回合" modal wait 0x43e614 exists only at the start of a player
+            # phase that follows an enemy phase (0x41b5c4); an enemy phase start and a loaded battle show nothing
+            if b == BS_PLAYER and self.prev == BS_ENEMY:
+                self.pending.append((d["_i"] + 2, "player phase"))
             self.prev = b
         for item in list(self.pending):
             if d["_i"] >= item[0]:

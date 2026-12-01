@@ -271,7 +271,7 @@ static void emit_probe(Sb *o, Game *g, Uint32 now, const char *extra)
                b->turn, f->cursor_on, f->cursor_x, f->cursor_y, f->scroll_x, f->scroll_y);
         sb_add(o, ",\"msg\":");
         sb_str(o, b->msg);
-        sb_add(o, ",\"msgleft\":%d,\"hint\":", (int)(b->msg_until - now) > 0 ? (int)(b->msg_until - now) : 0);
+        sb_add(o, ",\"bn\":%d,\"msgleft\":%d,\"hint\":", b->banner, (int)(b->msg_until - now) > 0 ? (int)(b->msg_until - now) : 0);
         sb_str(o, b->hint);
         sb_add(o, ",\"pops\":[");
         for (int i = 0; i < b->npops; i++) {

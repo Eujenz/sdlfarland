@@ -10,6 +10,8 @@ from monitors import DESC
 def end_turn_f10(s):
     from flows import reset_idle
     reset_idle(s)
+    if P(s.cur).get("bn"):
+        s.key("Escape", settle=1)  # the turn banner is a modal wait (FS.EXE 0x43e614): its first key press is eaten by it
     s.key("F10")
     s.key("y", settle=1)
 
