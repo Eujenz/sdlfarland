@@ -187,10 +187,10 @@ python tools/origtrace/diff.py o.jsonl p.jsonl [--pal-detail] [--tol-ms 1500]
     page differs by 24 s (cafe scene, the page at `gohome` pc 6368) and the first page after each fade by ~1 s.  BGM change times
     inside an event file agree within 5 s except that long opening and one change 19 s apart (`ev1 bgm -> 1`, orig 245 s, port 226 s).
   * **Unit 2 (Karen) at the first pages of event 0**: in the original her sprite is hidden (`vis 0`, pattern 0xffff, no anim)
-    from SET_VARIANT 2 "c" until `ANIM 2 "f.event05"`; the port shows her with `B.SET` all the time.  Candidate port
-    difference (not fixed: needs a visual check against a screenshot).
-  * Unit 10 (cafe NPC) faces 0 in the original and 3 in the port for the pages `pc 3684..5259` of event 1; unit 14 is visible in the
-    original and hidden in the port at `pc 6368..6493`; unit 1 / 15 flagged hidden for one page at event 0 `pc 1857` (probably a
+    from SET_VARIANT 2 "c" until `ANIM 2 "f.event05"`; the port shows her with `B.SET` all the time.  Fixed in 3c0f164: the
+    exe's SET_VARIANT (0x40cf31) frees the sprite and creates a new instance without an animation (traced again: match).
+  * Unit 10 (cafe NPC) faces 0 in the original and 3 in the port for the pages `pc 3684..5259` of event 1 (cause: a PATH started right after a finished one-shot `ANIM ... 0` counted the finished anim as a completed first step, the unit jumped a tile without turning; fixed in 3c0f164); unit 14 is visible in the
+    original and hidden in the port at `pc 6368..6493` (cause: FS2 PICTURE_END shows every unit sprite again; fixed in 3c0f164); unit 1 / 15 flagged hidden for one page at event 0 `pc 1857` (probably a
     sample during a SYS 15 transition).  Unit 2's APD after a CLEAR_SCENE is the default `V` variant in the original and the
     old `C` in the port while she is not on the map (invisible on both sides, so the diff ignores it).
   * One page is split differently (`我不是叔叔．．．` vs the port's page that also contains the previous SAY line): the

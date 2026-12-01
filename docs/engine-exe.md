@@ -262,7 +262,7 @@ Example (EVENT01 `begin`): `ff2d ff03 08 ff09 ff23 ff0a 33 ff0b 33 ff0e 01 ff13 
 | 0x32 | 40e327 | S pic I | show full-screen `bmp\S.bmp` (centred), I = transition; sets picture mode 0x4542d0 |
 | 0x33 | 40e484 | - | leave picture mode, restore screen |
 | 0x34 | 40e4cf | I n | staff-roll / ending sequence (0x445fd7), game mode 8 |
-| 0x35 | 40db7a | - | **auto-save** to slot 30 (0x43c409(0x1e)) |
+| 0x35 | 40db7a | - | **auto-save**: the per-unit refill of 0x1D (HP max, MP max/2, state 0, flags 0), then SaveGame(30) (0x43c409(0x1e)); an END after it re-enters the field battle (V1 D6) |
 
 All 51 FS1 event files decode to end-of-file with exactly this grammar (`evdis.py`): 226 END markers, opcode usage
 counts e.g. say(6)=2685, anim(4/5)=2658, wave(0x10)=1710, wait(1)=960. Unknown/uncertain: precise effect of 0x02/0x03/0x16/0x17/0x25.

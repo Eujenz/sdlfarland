@@ -188,7 +188,9 @@ Step driver (0x4121a2) [H]:
 
 At PATH time the unit's facing word (+6) is set to each direction char in turn, so it ends as the **last direction**. The mover shows the unit's sprite if
 it was hidden (SYS 5). When the path ends the sprite **stays frozen on the last frame of the last step anim** (e.g. last frame of `F.WALK2`) at the final tile until
-something reloads it: `WAIT_UNIT` (idle refresh, 2.2), `1F`, `25`, `SYS 3`, `SET_VARIANT`... After that refresh the unit shows `F.SET`/`B.SET`
+something reloads it: `WAIT_UNIT` (idle refresh, 2.2), `1F`, `25`, `SYS 3`, `SET_VARIANT`...
+
+**Sprite rows are cached per race** (`0x462b70[race]`, 0x435ee0): all units of a race share one APD row, whatever their variant letter. `07 SET_VARIANT U letter` (0x40ce83 / 0x436722 / 0x40cf31) frees that race's row, loads the new letter for U, frees U's sprite instance and creates a new one **without an animation** (vis 0, pattern 0xffff) -- U stays invisible until an `ANIM`, `PATH` or `1F` (0x4366a8) starts one; every **other unit of the same race** keeps the freed row (invisible, placeholder row [1,7]) until a stance refresh (`1F`, `25`, `WAIT_UNIT`) or a reload-all (END 0x40e5c6, CLEAR_SCENE, battle start 0x436777) re-fetches the cache. Seen in FS1 EVENT01 (the four race-51 enemies vanish after `SET_VARIANT 1000 "d"` until the battle) and FS2 EVENT00 (Karen hidden from `SET_VARIANT 2 "c"` to `ANIM 2 "f.event05"`). Residual: the original shows two of the stale units for a few pages while `ANIM 1001/1002` plays (sprite instance handles of the freed row get reused by the script sprites), not emulated. Fixed in 3c0f164. [V] After that refresh the unit shows `F.SET`/`B.SET`
 (+hflip per facing, 3.1). EVENT01 relies on this (`PATH ... ; WAIT_UNIT`).
 
 ### 2.2 WAIT_UNIT (11): `U` (0x40d397) [H]
@@ -322,7 +324,7 @@ Dispatcher 0x40fb30 (n = 1..55, table 0x41157f). Sub-commands present in FS1 EVE
 | 8 | - | restore palette entries 0x10..0x1F to the master palette instantly (`0x4087e6(NULL,0x10,0x10,0,0)`) | EV03..05, EV10, EV13, EV19 (19x) | H |
 | 9 | I | scene tint: palette entries 0x20..0xCF recoloured **R x1.2 (capped 255), G,B x0.8** (the doc used to say B x1.2: `0x408455` swaps the PALETTEENTRY to B,G,R order, byte +2 is R), 0x10..0x1F and 0xD0..0xEF from the master, cross-faded with speed I (duration 128*I ms, async); `SYS 9 16` = 2.05 s; = FS2 SYS 25 | EV04, EV05, EV11 | H |
 | 11 | - | clear the back buffer to colour 0 and present (instant black screen) | EV02, EV03 | H |
-| 15 | U | "solo scene": all units are set to tile (15,24), facing 2 and **hidden except unit U**; screen redrawn | EV03 | M |
+| 15 | U | "solo scene" (0x410035): **every used unit** is set to tile (15,24), facing 2; unit U is (re)shown (0x4366a8), all others lose body / shadow / overlay sprites; screen redrawn; an unknown U leaves everything untouched. Verified against the original (EV27 / EV29: screen (320,296), camera (64,48)); fixed in 3c0f164 | EV03, EV27, EV29 | V |
 | 24 | U | every player-slot unit (ids 1..9, != U) **turns to face unit U** (same direction formula as op 25) and reloads | EV03 | H |
 | 26 | I pct, I speed | `0x43de63(0x90, 0x40, pct, speed)`: characters palette 0x90..0xCF to `pct`% (50), fade speed `speed` (16 -> 2048 ms), async | EV05 | H |
 | 33 | U | spawns the `F./B.SWEAT` anim from SYSTEM.APD (sweat drop) over the unit (also `sweat` shows `S50 P72 .. P73-80`) | other files | M |
@@ -354,7 +356,7 @@ Implemented in the port (`game.c` sys_op, FS1): **every sub-command the FS1 scri
 | 40 | I stored in 0x46d274; read only by the per-frame effect at 0x41a1c0 (fall-rate of the ambient particle pass), not drawn in the port (stored in `Game.sys40`; a hook in the field/battle drawing code would use it) | EV25 x15 |
 | 42 | stage title card on black: `Stage N` (48 px italic at (100,120); `Final Stage` for event 0x32) and the stage name from the table 0x44e48c (60 px, centred); UI palette 0x10..0x20 restored at speed I; the card stays until the next FADE_IN | EV25, EV50 |
 | 46 | gold += I, clamped to 0..999999 (0x4369cd) | EV19, EV27 |
-| 47 / 55 | palette reset, message "ゲームを終了します。お疲れ様でした" (Shift-JIS in the exe; the port shows the Big5 text 遊戲結束。辛苦了), after the click `PostMessage(WM_DESTROY)` = quit. 55 first writes registry `main\CompleteFlag` = 1; port: `SAVE/COMPLETE.FLG` (`save_complete_flag`). FS1 never reads CompleteFlag back (it is only unlocked content in FS2's episode menu), so the value is invisible in FS1 | EV26 (47), EV50 (55) |
+| 47 / 55 | (47: **SaveGame(-1) first** = the save dialog (0x41107c -> 0x43c409(-1); the player is meant to save after the ending, `遊戲密技.txt`; the original traced reaches the field UI with it, fixed in 3c0f164), then) palette reset, message "ゲームを終了します。お疲れ様でした" (Shift-JIS in the exe; the port shows the Big5 text 遊戲結束。辛苦了), after the click `PostMessage(WM_DESTROY)` = quit. 55 first writes registry `main\CompleteFlag` = 1; port: `SAVE/COMPLETE.FLG` (`save_complete_flag`). FS1 never reads CompleteFlag back (it is only unlocked content in FS2's episode menu), so the value is invisible in FS1 | EV26 (47), EV50 (55) |
 | 48 | 0x20..0xef to 60 % at speed I (`0x43de63(0x20,0xd0,60,I)`) | EV26 |
 | 50 | unit 7: race := 15 | EV26 |
 | 51 | message frame (DrawFrame at y 210, text 18 px inside, `0x43e614(0, str)`), waits for a click | EV19, EV27 |
@@ -375,6 +377,7 @@ Not drawn: the 0x41a1c0 ambient effect driven by SYS 40; unit 9's exact pixel po
   class >= 3 consumables go into the party inventory array (80 entries of {item,count}), count capped at 99. EVENT01 `16 1 6` = 6 x item 1 (藥草), `16 7 2` = 2 x item 7 (興奮劑). [H]
 * `1D PLAYER_PHASE` (0x40daca): centres the camera on unit slot 1, dims-flash helper, plays WAVE `myturn`, for **every** unit: HP := maxHP, MP := maxMP/2, state := 0 (unless 10),
   turn flags (+0x5c,+0x60,+0x64) := 0 (ready), autosaves to slot 30 (0x1E), then continues to the next op. [H]
+* `35 AUTOSAVE` (0x40db7a) does the **same per-unit refill** (HP := max, MP := max/2, state := 0 unless 10, flags := 0), then SaveGame(30) and sets the flags 0x453e64 / 0x4542e0 := 1, but does **not** scroll the camera. The END that follows (0x40e57d) restores the mode the script was started from ([0x454294] -> [0x45de6c]) = the field battle, so `... AUTOSAVE; END` without op 1D *is* a battle entry in FS1 as well (EVENT25 `begin`, EVENT50 `begin` = the final battle; FS2 EVENT05/11/15/17). First player phase: half MP, the script's camera kept. Verified against the original (EV50 final battle, V1 D6), fixed in 3c0f164. [V]
 * `1E RESET` (0x40dc4d): sets the "chapter finished" flag, clears variables a..z, frees all enemy-slot units, stage sub-state := 0. [H]
 * `30 FIELD_UI`, `restart` label: save-game resume (load -> `Restart` label of the saved event).
 

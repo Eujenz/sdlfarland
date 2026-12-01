@@ -51,7 +51,7 @@ byte except event98** with 0 boundary mismatches (`tools/re` style check; 1535 S
 | 23 | I | 413caa | `[0x46f1a4] := I` (flag) | 10 |
 | 24 | I | 413cc1 | screen filled with entry 0x10 (SetRect 640x480 + 0x408fd3, flip), then 0x408df0(NULL, 0x10, 0x10, speed I): only the UI palette comes back | 41 |
 | 25 | I | 413d1f | 0x20..0xd0 R x1.2 (clamped), G / B x0.8 from the master, 0x10..0x20 and 0xd0..0xf0 rewritten from the master (one 0x408df0 call over 0x10..0xf0, speed I) | 1 |
-| 26 | U S | 413e23 | play named animation S on unit (0x418f82/0x419377) | 1 |
+| 26 | U S | 413e23 | play named animation S on unit (0x418f82/0x419377); observed in the original: unit 2 `f.event04` in EVENT00 is h-flipped (flip 1, other screen position) although the SYS has no flip argument (the port plays it unflipped): **open** | 1 |
 | 27 | - | 413e8c | `timeGetTime` stamp 0x465e90 | 2 |
 | 28 | I | 413e9c | wait until stamp + I s (the instruction re-runs until then) | 10 |
 | 29 | I I | 413ee8 | **0x44602e(0xd0, 0x20, pct b, speed a)**: generic-unit palette 0xd0..0xf0 (`SYS 29 0 100` reset, `29 16 60` dim) | 4 |
@@ -103,6 +103,8 @@ Name table 0x45fb0c = FS2 speaker names (face id index), read at runtime by `fs2
 Flow in `event00`: `town:` = `SYS 1; SYS 52 1; VAR_CMP 1 2/3` choose `day:` / `night:` / `dark:`, each = `CLEAR_SCENE;
 PICTURE "Town00"/"Town10"/"Town20" 8; WAIT_FX; PICTURE_END; OP36`. The picture is only the transition; the town mode
 loads its own images.
+
+**PICTURE_END (op 0x33, 0x4129fd)** calls `0x43ff90(1)`: the body and shadow sprite of **every** unit (+0x70, +0x74) are shown again, so a unit hidden by `SYS 15 U 0` reappears at the next PICTURE_END (EVENT01 `gohome`: unit 14 hidden by `SYS 15 14 0` at pc 5491 is visible after the `vis00a` picture; the later `SYS 15 2 0` hides unit 2 again). `STAFF_ROLL` (0x34) is the `0x43ff90(0)` counterpart (hide all). PICTURE (0x32) does not touch the sprites. Fixed in 3c0f164 (V1 item 5).
 
 * Phase `p` = day 0, night 10 (`SYS 10 2`), dark 20 (`SYS 10 3`). Images `Town<p+0..3>` (+`Town14` when night and
   `SYS 34` set): `+0` 640x480 background; `+1` water, 5 frames (2 cols x 3 rows of 112x64) at (528,0); `+2` ship, 5
