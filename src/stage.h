@@ -9,7 +9,7 @@
 
 #include "apd.h"
 
-#define MAX_UNITS 72
+#define MAX_UNITS 100
 #define PARTY_SLOTS 10
 #define BATTLE_SLOTS 50
 

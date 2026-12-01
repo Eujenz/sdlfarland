@@ -63,10 +63,15 @@ static const char *state_anim(const Unit *u)
     return "STAND";
 }
 
+/* game mode 4 (script) as the unit reload 0x435ee0 sees it; set by the game loop (Game.mode == 0) */
+int g_unit_script_mode;
+
 static void unit_idle(Unit *u, Uint32 now)
 {
-    /* in script mode named sprites rest on SET when they have one */
-    if (u->is_char && u->variant == 'V') {
+    /* 0x435ee0: in script mode a unit with id < 30 (not the generic one) whose two turn-done flags (+0x5c, +0x60) are
+     * set rests on F./B.SET, whatever its sprite letter (SET_VARIANT 'd' units too, V1 P3); plain races excepted */
+    if (u->is_char && g_unit_script_mode && u->id != generic_id() && u->id < 30 && u->moved && u->acted &&
+        u->mode != 7 && !script_plain_race(u->race)) {
         if (u->apd) {
             char nm[16];
             snprintf(nm, sizeof(nm), "%sSET", facing_prefix(u->facing));
@@ -415,14 +420,14 @@ Unit *field_unit(Field *f, int id)
 
 Unit *field_spawn(Field *f, const char *sprite, int id, int x, int y)
 {
-    Unit *u = field_unit(f, id);
-    if (!u) {
-        for (int k = BATTLE_SLOTS; k < MAX_UNITS && !u; k++)
-            if (!f->stage.units[k].used)
-                u = &f->stage.units[k];
-        if (!u)
-            return NULL; /* all script slots in use: op skipped */
-    }
+    /* 0x437c0d only looks for an existing record when the mode word is 0 (party): script sprites (mode 1) always
+     * take a new slot, so EVENT03 holds two units with id 300 (V1 P2) */
+    Unit *u = NULL;
+    for (int k = BATTLE_SLOTS; k < MAX_UNITS && !u; k++)
+        if (!f->stage.units[k].used)
+            u = &f->stage.units[k];
+    if (!u)
+        return NULL; /* all script slots in use: op skipped */
     memset(u, 0, sizeof(*u));
     u->used = 1;
     u->id = (int16_t)id;

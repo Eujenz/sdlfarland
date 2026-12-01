@@ -56,6 +56,7 @@ void field_remove(Field *f, int id);
  * facing prefix (F./B.) and flip; falls back to the bare name. */
 void unit_play(Unit *u, const char *base, int flags, Uint32 now);
 void unit_unstale(Unit *u);
+extern int g_unit_script_mode; /* 1 while the script (game mode 4) runs: units with the turn-done flags rest on SET */
 void unit_set_facing(Unit *u, int facing, Uint32 now); /* 4 = keep; always refreshes */
 /* Reload the idle pose (SET in script mode, else state anim). */
 void unit_refresh(Unit *u, Uint32 now);

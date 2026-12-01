@@ -29,6 +29,7 @@ typedef struct Game {
     int bgm; /* current BGM number (saved) */
     /* BGM fade (op 0F, FS.EXE 0x42c74c): 32 equal steps, one per max(a/50,10) ms; bgm_fade_b = last target (0x453e6c) */
     int bgm_fade_on, bgm_fade_b;
+    char last_sprite[32]; /* 0x4542f8: sprite of the last op 13 (survives CLEAR_SCENE); op 14 clones it */
     int msg_box, msg_quit, titlecard, sys40; /* FS1 SYS 51 / 47 / 55 message frame, SYS 42 card, SYS 40 value */
     SDL_Rect msg_rect;
     Uint32 sys_stamp; /* FS1 SYS 44 timeGetTime stamp (0x453e78) */
