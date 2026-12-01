@@ -140,7 +140,13 @@ void bui_unit_sprite(SDL_Surface *dst, const Unit *u, int x, int y)
     if (!u->apd)
         return;
     static ApdPlayer pl;
-    int ai = apd_find_anim(u->apd, "F.STAND");
+    /* the roster draws the unit's own idle pose, front view (F.): COMPLETE once a party unit has moved and acted, else STAND
+     * (0x435ee0 / 0x436148; compared pixel-wise with the original capture user_shots/8.png: 雷龍 and 拉魯福 stand on COMPLETE
+     * pattern 0, 布萊伊 on the STAND frames) */
+    int done = u->mode == 0 && u->moved && u->acted && u->state == 0;
+    int ai = done ? apd_find_anim(u->apd, "F.COMPLETE") : -1;
+    if (ai < 0)
+        ai = apd_find_anim(u->apd, "F.STAND");
     if (ai < 0)
         ai = apd_find_anim(u->apd, "STAND");
     if (ai >= 0) {

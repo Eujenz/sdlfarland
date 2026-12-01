@@ -921,7 +921,9 @@ static void run(Game *g, Uint32 now)
                     if (!u->is_char && k >= BATTLE_SLOTS)
                         u->used = 0;
                     else if (u->is_char) {
-                        u->moved = u->acted = 1; /* 0x40de89: turn-done flags := 1 */
+                        if (in->op == OP_CLEAR_SCENE) /* only 0x40de89 sets the flags; FIELD_UI (0x40e2bf: 0x438177 + 0x436777 + 0x43828e) keeps them,
+                                                       * so a loaded battle save keeps its moved / acted flags (kit saves of events 3, 18, ...) */
+                            u->moved = u->acted = 1;
                         unit_unstale(u);
                         unit_refresh(u, now);
                     }

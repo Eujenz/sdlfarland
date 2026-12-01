@@ -689,6 +689,8 @@ static void draw_sprites(void *ud, int diagonal, SDL_Surface *dst, int sx, int s
                 int ox = 0, oy = 0;
                 if (u->moving)
                     apd_player_offset(&u->anim, c->now, &ox, &oy);
+                if (u->moving && SDL_getenv("FARLAND_WALKDBG"))
+                    fprintf(stderr, "walk t=%u off %d,%d step %d dxy %d,%d dur %d nst %d anim %s fl %x%c", (unsigned)c->now, ox, oy, u->anim.step, u->anim.apd->anims[u->anim.anim].steps[u->anim.step].dx, u->anim.apd->anims[u->anim.anim].steps[u->anim.step].dy, u->anim.apd->anims[u->anim.anim].steps[u->anim.step].duration, u->anim.apd->anims[u->anim.anim].nsteps, u->anim.apd->anims[u->anim.anim].name, u->anim.flags, 10);
                 if (unit_fx_level(u, c->now) >= 8)
                     continue; /* the dissolved sprite's shadow sprite (+0x74) goes with it */
                 shadow_draw(f, u, dst, wx - sx + ox, wy - sy + oy);
