@@ -278,6 +278,49 @@ static void draw_cell_layer(const Map *m, const MapCell *c, int layer, SDL_Surfa
     }
 }
 
+/* FS2 "see through obstacles" (option `EnablePermiation` / Shift held, FS.EXE 0x41c86b -> flag 4 of 0x41b51a): the
+ * front parts that are redrawn over a sprite lose every other pixel, a checkerboard anchored to the world pixel
+ * ((camera x + camera y + screen x + screen y) odd = hole, 0x41b705..0x41b776), so the unit shows through at 50 %. */
+static int g_see_through;
+void map_set_see_through(int on) { g_see_through = on; }
+
+static void draw_cell_front_dither(const Map *m, const MapCell *c, SDL_Surface *dst, int sx, int sy)
+{
+    int wx, wy;
+    map_tile_world(m, c->x, c->y, &wx, &wy);
+    for (int p = 0; p < c->nparts; p++) {
+        const MapPart *pt = &c->parts[p];
+        if (!pt->flag || pt->sheet >= m->nsheets || !m->sheets[pt->sheet])
+            continue;
+        SDL_Surface *sh = m->sheets[pt->sheet];
+        int dx = wx + pt->ox - sx, dy = wy + pt->oy - sy;
+        int w = pt->x1 - pt->x0, h = pt->y1 - pt->y0;
+        if (sh->format->BytesPerPixel != 4)
+            continue;
+        for (int j = 0; j < h; j++) {
+            int Y = dy + j, sY = pt->y0 + j;
+            if (Y < 0 || Y >= dst->h || sY >= sh->h)
+                continue;
+            const Uint32 *srow = (const Uint32 *)((const Uint8 *)sh->pixels + sY * sh->pitch);
+            Uint32 *drow = (Uint32 *)((Uint8 *)dst->pixels + Y * dst->pitch);
+            for (int i = 0; i < w; i++) {
+                int X = dx + i;
+                if (X < 0 || X >= dst->w || pt->x0 + i >= sh->w)
+                    continue;
+                if (((sx + sy + X + Y) & 1) != 0)
+                    continue; /* hole */
+                Uint32 px = srow[pt->x0 + i];
+                if ((px >> 24) == 0)
+                    continue;
+                drow[X] = px | 0xFF000000u;
+            }
+        }
+    }
+}
+
+static void (*g_after_bg)(SDL_Surface *);
+void map_set_after_bg(void (*fn)(SDL_Surface *dst)) { g_after_bg = fn; }
+
 void map_draw(const Map *m, SDL_Surface *dst, int sx, int sy, MapSpriteFn fn, void *ud)
 {
     if (m->bg) {
@@ -286,6 +329,26 @@ void map_draw(const Map *m, SDL_Surface *dst, int sx, int sy, MapSpriteFn fn, vo
         int dy = m->hdr[1] ? (sy + SCREEN_H / 2) / m->hdr[1] : 0;
         SDL_Rect d = {32 * m->hdr[2] + SCREEN_W / 2 - dx, 16 * m->hdr[3] + SCREEN_H / 2 - dy, 0, 0};
         SDL_BlitSurface(m->bg, NULL, dst, &d);
+        if (g_after_bg)
+            g_after_bg(dst);
+    }
+    if (g_see_through) {
+        /* the original draws the whole map first, then the sprites, then the dithered front parts over them */
+        for (int t = 0; t < 2 * m->n - 1; t++) {
+            MapCell **list = m->diag[t];
+            for (int k = 0; list[k]; k++)
+                draw_cell_layer(m, list[k], 0, dst, sx, sy);
+            for (int k = 0; list[k]; k++)
+                draw_cell_layer(m, list[k], 1, dst, sx, sy);
+        }
+        for (int t = 0; t < 2 * m->n - 1; t++) {
+            MapCell **list = m->diag[t];
+            if (fn)
+                fn(ud, t, dst, sx, sy);
+            for (int k = 0; list[k]; k++)
+                draw_cell_front_dither(m, list[k], dst, sx, sy);
+        }
+        return;
     }
     for (int t = 0; t < 2 * m->n - 1; t++) {
         MapCell **list = m->diag[t];

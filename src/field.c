@@ -668,6 +668,13 @@ static void draw_sprites(void *ud, int diagonal, SDL_Surface *dst, int sx, int s
         }
 }
 
+static int g_see_fs2, g_see_opt;
+void field_set_see(int fs2, int opt)
+{
+    g_see_fs2 = fs2;
+    g_see_opt = opt;
+}
+
 void field_draw(Field *f, SDL_Surface *dst, Uint32 now)
 {
     if (!f->map)
@@ -682,7 +689,12 @@ void field_draw(Field *f, SDL_Surface *dst, Uint32 now)
     }
     weather_update(now, !f->script_mode);
     weather_draw_back(dst);
+    /* 0x41c86b: option on and mode word 0x47020c == 1 (field / battle UI), or Shift held (GetAsyncKeyState(VK_SHIFT)) */
+    map_set_see_through(g_see_fs2 && ((g_see_opt && !f->script_mode) || (SDL_GetModState() & KMOD_SHIFT)));
+    map_set_after_bg(weather_draw_stars);
     map_draw(f->map, dst, f->scroll_x, f->scroll_y, draw_sprites, &c);
+    map_set_see_through(0);
+    map_set_after_bg(NULL);
     weather_draw_front(dst);
     if (f->cursor_on && f->system && f->cursor_x >= 0 && f->cursor_y >= 0 && f->cursor_x < f->map->n &&
         f->cursor_y < f->map->n) {

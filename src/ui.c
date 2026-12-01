@@ -758,7 +758,8 @@ static void shop_draw(UiScreen *s, Game *g, SDL_Surface *d)
         int afford = shop_price(s, k) <= g->gold;
         if (k == s->cur)
             row_cursor(d, r);
-        T(d, r.x + 8, r.y + 2, afford ? COL_TEXT : COL_DIM, item_name(s->items[k]));
+        w95_item_icon(d, s->items[k], g->game == 2, r.x + 6, r.y + 3);
+        T(d, r.x + 28, r.y + 2, afford ? COL_TEXT : COL_DIM, item_name(s->items[k]));
         char b[16];
         snprintf(b, sizeof b, "%6d", shop_price(s, k));
         Tr(d, r.x + r.w - 6, r.y + 2, afford ? COL_GOLD : COL_DIM, b);
@@ -1305,6 +1306,8 @@ static void roster_draw(UiScreen *s, Game *g, SDL_Surface *d)
                     if (sel)
                         fill_alpha(d, mkr(r.x + 2, r.y + 2, r.w - 4, r.h - 4), 0x000080u, 255);
                     int it = eq_item_at(u, i);
+                    if (it)
+                        w95_item_icon(d, it, g->game == 2, r.x + 5, r.y + 3);
                     T(d, r.x + 27, r.y + 1, sel ? 0xFFFFFFu : RC_TEXT, it ? item_name(it) : UI_NOTHING);
                 }
                 T(d, 337, 236, RC_TEXT, UI_CARRY);
@@ -1317,8 +1320,10 @@ static void roster_draw(UiScreen *s, Game *g, SDL_Surface *d)
                     if (sel)
                         fill_alpha(d, r, 0x000080u, 255);
                     int it = eq_item_at(u, i);
-                    if (it)
-                        T(d, r.x + 4, r.y, sel ? 0xFFFFFFu : RC_TEXT, item_name(it));
+                    if (it) {
+                        w95_item_icon(d, it, g->game == 2, r.x + 2, r.y + 1);
+                        T(d, r.x + 22, r.y, sel ? 0xFFFFFFu : RC_TEXT, item_name(it));
+                    }
                 }
                 int it = eq_item_at(u, s->row[TAB_EQUIP]);
                 if (it)
@@ -1356,6 +1361,7 @@ static void roster_draw(UiScreen *s, Game *g, SDL_Surface *d)
                         int sel = k == s->row[TAB_ITEM];
                         if (sel)
                             fill_alpha(d, r, 0x000080u, 255);
+                        w95_item_icon(d, g->inv[idx[k]].item, g->game == 2, r.x + 2, r.y + 1);
                         T(d, r.x + 22, r.y, sel ? 0xFFFFFFu : RC_TEXT, item_name(g->inv[idx[k]].item));
                         Tf(d, r.x + r.w - 38, r.y, sel ? 0xFFFFFFu : RC_TEXT, "%2d", g->inv[idx[k]].count);
                     }

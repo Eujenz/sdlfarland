@@ -171,6 +171,7 @@ static int g_play, g_autobattle, g_load = -1, g_save_at_start = -1, g_endturn;
 static int g_force_win, g_end_turn_once; /* test aids for tools/origtrace cross-verification (docs/verify) */
 static int g_ffwd; /* test aid: --ffwd N fast-forwards (like Ctrl) while the script pc < N */
 static Config g_cfg;
+static int g_see_flag;
 static OptionsScreen *g_opt; /* F11 options screen */
 static void update_cursor(Game *g, Uint32 now);
 
@@ -204,6 +205,7 @@ static void apply_cfg(const Config *c, void *ud)
     audio_set_voice_volume(c->voice_volume / 100.f);
     audio_set_sfx_volume(c->sfx ? c->sfx_volume / 100.f : 0.f);
     weather_set_disabled(c->disable_effect_anim);
+    field_set_see(c->game == 2, c->see_through);
     video_set_fullscreen(c->fullscreen);
     video_set_scale(c->window_scale);
     if (c->music != g_cur_bgm_device) {
@@ -648,6 +650,10 @@ int main(int argc, char **argv)
             turbo = 1;
             continue;
         }
+        if (strcmp(argv[a], "--see") == 0) { /* test aid: FS2 see-through option on */
+            g_see_flag = 1;
+            continue;
+        }
         if (strcmp(argv[a], "--autoplay") == 0) {
             autoplay = 1;
             continue;
@@ -716,6 +722,8 @@ int main(int argc, char **argv)
         snprintf(g_cfg.game_dir, sizeof(g_cfg.game_dir), "%s", game_dir);
     if (game_no == 2)
         g_cfg.game = 2;
+    if (g_see_flag)
+        g_cfg.see_through = 1;
     if (cue) {
         snprintf(g_cfg.cd_image, sizeof(g_cfg.cd_image), "%s", cue);
         g_cfg.music = MUSIC_CD;

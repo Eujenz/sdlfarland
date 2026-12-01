@@ -18,6 +18,7 @@ typedef struct Config {
     int  disable_zoom;    /* DisableZoom */
     int  skip_battle_anim_friend, skip_battle_anim_enemy;
     int  disable_palette_fx, disable_effect_anim;
+    int  see_through;     /* FS2 `EnablePermiation`: front map parts over units are drawn dithered (0x41b51a flag 4) */
     char font[512];       /* TTF path ("" = built-in search) */
     int  music_explicit;  /* internal: "music" key was present */
 } Config;
