@@ -26,6 +26,7 @@ def main():
     ap.add_argument('scenes')
     ap.add_argument('--lead', type=int, default=0)
     ap.add_argument('--bgm', type=int, default=-1)
+    ap.add_argument('--pre-wait', type=int, default=0, help='WAIT ms before the first scene (time to attach to the guest memory)')
     ap.add_argument('--tail', help='raw script bytes (hex) instead of the scene list, e.g. a shop: ff31 0a 0b 00 ffff')
     ap.add_argument('--port-exe', default=os.path.join(os.path.dirname(__file__), '..', '..', 'build', 'farland.exe'))
     a = ap.parse_args()
@@ -41,7 +42,7 @@ def main():
         e = d.index(0, p)
         labels[bytes(d[p:e]).decode('latin-1').lower()] = e + 1
         p = e + 5
-    tail = b''
+    tail = op(0x01, a.pre_wait) if a.pre_wait else b''
     for n in ([] if a.tail else [int(x) for x in a.scenes.split(',')]):
         if a.bgm >= 0:
             tail += op(0x0E, a.bgm) + op(0x01, a.lead)

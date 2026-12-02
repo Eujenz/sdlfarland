@@ -284,13 +284,13 @@ static void draw_cell_layer(const Map *m, const MapCell *c, int layer, SDL_Surfa
 static int g_see_through;
 void map_set_see_through(int on) { g_see_through = on; }
 
-static void draw_cell_front_dither(const Map *m, const MapCell *c, SDL_Surface *dst, int sx, int sy)
+static void draw_cell_dither(const Map *m, const MapCell *c, int layer, SDL_Surface *dst, int sx, int sy)
 {
     int wx, wy;
     map_tile_world(m, c->x, c->y, &wx, &wy);
     for (int p = 0; p < c->nparts; p++) {
         const MapPart *pt = &c->parts[p];
-        if (!pt->flag || pt->sheet >= m->nsheets || !m->sheets[pt->sheet])
+        if ((pt->flag != 0) != (layer != 0) || pt->sheet >= m->nsheets || !m->sheets[pt->sheet])
             continue;
         SDL_Surface *sh = m->sheets[pt->sheet];
         int dx = wx + pt->ox - sx, dy = wy + pt->oy - sy;
@@ -343,10 +343,15 @@ void map_draw(const Map *m, SDL_Surface *dst, int sx, int sy, MapSpriteFn fn, vo
         }
         for (int t = 0; t < 2 * m->n - 1; t++) {
             MapCell **list = m->diag[t];
+            /* both part layers of a cell redraw over the sprites of the diagonals in front of it (0x41c6f8 calls 0x41b51a with
+             * mode 1 = parts with the front flag and mode 2 = the others, +4 for the dither): the layer-0 parts of this diagonal
+             * (walls, pillars) go over the earlier sprites first, then this diagonal's sprites, then its front-flag parts */
+            for (int k = 0; list[k]; k++)
+                draw_cell_dither(m, list[k], 0, dst, sx, sy);
             if (fn)
                 fn(ud, t, dst, sx, sy);
             for (int k = 0; list[k]; k++)
-                draw_cell_front_dither(m, list[k], dst, sx, sy);
+                draw_cell_dither(m, list[k], 1, dst, sx, sy);
         }
         return;
     }

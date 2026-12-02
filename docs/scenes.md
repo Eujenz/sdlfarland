@@ -169,16 +169,17 @@ Implemented in `scenes.c` (`f2g_run`, `f2g_g13`) as closed-form functions of the
 | 27 | 7 | EV07 | V07B00..06 full screen, 150 ms, no fade; ends at 3 s | 3.0 s | 2.94 s |
 | 29 | 9 | EV02 | V09A + V09B00..02 (640x185 at (0,27)) cycling 1,2,3,2 every 200 ms, fade 8 in, ends at 8 s with fade 8 out | 9.0 s | 8.96 / 8.94 s |
 | 30 | 10 | EV15 | three layers sliding right over 4 s (flag 0x20: V10A -128 -> -96, V10B couple -192 -> -144 at y 72, V10C girl 80 -> 224); fade 8 in | 4.0 s | 4.30 s |
-| 31 | 11 | EV15 | V10A / V11B (y 72) / V11C00..02 (y 88, 150 ms from 3 s) / V11D00..10 (50 ... 100 ms from 2 s); 1 s after the last sprite fade 16 | 6.5 s | 7.27 s |
+| 31 | 11 | EV15 | V10A / V11B (y 72) / V11C00..02 (y 88, 150 ms from 3 s) / V11D00..10 (50 ... 100 ms from 2 s); 1 s after the last sprite fade 16 | 6.5 s | 6.51 s after the picture load (the 7.27 s of the first measurement = 0.65 s guest load + 6.51 s + sampling slop, v14) |
 | 33 | 13 | EV16 | six sub-scenes ending at 10 / 23 / 29 / 45 / 53 / 60 s (256 ms fade between): stars, V05 collage (parallax 15 s), V08 eye, V02 glow (palette cycling 2 x 4 s) + the boy (V02C / V02D frames from 40 s), V05 again, V08 again; MAGIC20 + fade 16 to white and to black | 64.1 s | 65.3 s (screenshots slow the guest) |
 
 Verification (original on a hidden desktop: `tools/origtrace/mkscene2.py` writes an injection dir whose EVENT13 `restart` label runs `FADE_OUT 16; WAIT_FX; STAFF_ROLL n` for the
 requested scenes; `run_orig.py --game 2 --inject-dir D --after-keys "F10 WAIT700 A+Y"`, `ORIG_SHOT_EVERY` for Ctrl+F5 frames; **screenshots every <= 3 s slow the guest**
 and stall it at 1 s, so timing runs use none): per-scene lengths above are the mode-8 intervals of the sampler (+-0.1 s; the original runs at ~7 frames per second here, each
-state change of a handler costs one frame, hence +0.2..0.4 s on the longer chains and +0.77 s for n 31 against the 60 Hz model). Frames: every captured frame of n 23 / 26 / 29 is
+state change of a handler costs one frame, hence +0.2..0.4 s on the longer chains; the +0.77 s of n 31 turned out to be the guest's picture-load pause (0.65 s, the scene timer 0x477134 starts after it), see `docs/verify/v14-staffroll-seethrough.md`). Frames: every captured frame of n 23 / 26 / 29 is
 pixel identical to the port frame at the matching time (mean |diff| <= 0.01 of 255, 160x120 downscale); n 24 differs by the 100 ms grid only (V04B positions
 (374,24) (272,44) (174,64) (82,82) (-10,100) at the shots, the model's line); n 30 / 31 after the layer fixes 0.14 / 0.17 (layer origins measured by correlation: `0x4485e7(3, 0, 0x48)` and
-`(1, 0, 0x58)` put V10B / V11B at y 72 and V11C at y 88); n 33: V05 / V08 / V02D frames within 0.0-5 (collage), the glow (palette-cycled V02B then V02A, unverified
-speed / direction) and the stars (the exe's `0x44efd1` field of 80 STAR.BMP sprites; the port's positions are its own hash) are approximate.
+`(1, 0, 0x58)` put V10B / V11B at y 72 and V11C at y 88); n 33: V05 / V08 / V02D frames within 0.0-5 (collage), the glow (palette-cycled V02B then V02A, count / 2 entries per 4 s cycle over a ring that includes the entries below `first`)
+and the stars (the exe's effect table `0x4613b8`: three field types of 80 STAR.BMP sprites, exact update / projection / kill rules; only the random positions are the port's own)
+were measured and rewritten in v14 (glow 0.0002 pixel mismatch, star layers per sub-scene, `docs/verify/v14-staffroll-seethrough.md`).
 `tools/origtrace/mkscene2.py`, `tests/scenes_demo.c -s<ms>` (build target `scenesdump`: `ninja -C build scenesdump`) are the tools; run with `/c/msys64/ucrt64/bin` **first** in `PATH`
 (an earlier `SDL2.dll` on the Windows PATH truncates every file name SDL opens to half its length: no fonts, wrong shot names).

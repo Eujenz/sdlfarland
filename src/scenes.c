@@ -64,6 +64,8 @@ typedef struct {
     ApdPlayer pl;
 } Part;
 
+typedef struct { int type, sub, tick; short x[80], y[80], z[80]; unsigned rng; } F2Stars;
+
 struct Scene {
     int n, g, sub0;            /* n and its group/first sub */
     int sub;                   /* current sub */
@@ -117,6 +119,7 @@ struct Scene {
     struct { char name[16]; SDL_Surface *s; } f2c[48];
     struct { char name[16]; SDL_Surface *s; } f2r[4];   /* 8-bit originals (palette cycling) */
     SDL_Surface *f2star;       /* STAR.BMP as ARGB (8 cells of 16 x 16) */
+    F2Stars f2sf;              /* the live star layer (rebuilt when the sub-scene changes or time runs backwards) */
 
     /* misc per-handler flags */
     int flag_a, flag_b;
@@ -1580,17 +1583,75 @@ static void f2g_cycle(Scene *s, SDL_Surface *dst, const char *name, int first, i
     SDL_SetPaletteColors(raw->format->palette, orig, 0, 256);
 }
 
-static unsigned f2g_hash(unsigned a, unsigned b)
+/* FS2 star layers (effect table 0x4613b8: init / update / draw per type, STAR.BMP = 8 cells of 16 x 16, key 252).  80 stars (x, y, z), z in 0..400:
+ *   type 0 (0x44efd1 / 0x44ed8b / 0x44ee70)  every 20 ms z += 50, z > 400: new x (-960..959) y (-720..719), z -= 300;  screen = (x*100/(z+50) + 300, y*100/(z+50) + 300)
+ *   type 1 (0x44f28f / 0x44f04b / 0x44f130)  z += 20 per tick, same respawn;                                           screen = (+10, +400)
+ *   type 2 (0x44f543 / 0x44f309 / 0x44f3eb)  z -= 50 per tick, z < 100: x as above, y (-1520..-81), z += 300;           screen = (+320, +800)
+ * init: x -640..639, y -480..479, z 0..299.  The draw loop kills a star whose screen position leaves 0..640 x 0..480 (type 2: no lower bound on y) by setting z = 400 (it
+ * respawns at the next tick) and blits the 16 x 16 cell 7 - min((z - 100) / 25, 7) with its TOP-LEFT corner at the screen position (cell >= 8 is outside the sheet: nothing).
+ * The tick runs when >= 20 ms have passed since the last one (original frames take 3 ms here), the random values come from the exe's own generator (unknown seed): own xorshift. */
+static const int f2s_cx[3] = {300, 10, 320}, f2s_cy[3] = {300, 400, 800};
+
+static unsigned f2s_rand(F2Stars *f, unsigned n)
 {
-    unsigned h = a * 2654435761u ^ (b + 0x9e3779b9u) * 2246822519u;
-    h ^= h >> 15; h *= 2246822519u; h ^= h >> 13;
-    return h;
+    unsigned r = f->rng;
+    r ^= r << 13; r ^= r >> 17; r ^= r << 5;
+    f->rng = r;
+    return (r >> 4) % n;
 }
 
-/* FS2 0x44efd1 / 0x44f04e / 0x44ed8b: 80 stars of STAR.BMP in perspective, z += 20 every 20 ms, respawned at z > 400 (z -= 300) */
-static void f2g_stars(Scene *s, SDL_Surface *dst, int el)
+static void f2s_kill(F2Stars *f)
 {
     int i;
+    for (i = 0; i < 80; i++) {
+        int d = f->z[i] + 50, px = f->x[i] * 100 / d + f2s_cx[f->type], py = f->y[i] * 100 / d + f2s_cy[f->type];
+        if (px < 0 || py < 0 || px > 640 || (f->type != 2 && py > 480)) f->z[i] = 400;
+    }
+}
+
+static void f2s_init(F2Stars *f, int type, int sub)
+{
+    int i;
+    memset(f, 0, sizeof *f);
+    f->type = type; f->sub = sub + 1;
+    f->rng = 0x9e3779b9u * (unsigned)(sub + 1) + 0x7f4a7c15u * (unsigned)(type + 1);
+    for (i = 0; i < 80; i++) {
+        f->x[i] = (short)((int)f2s_rand(f, 0x500) - 0x280);
+        f->y[i] = (short)((int)f2s_rand(f, 0x3c0) - 0x1e0);
+        f->z[i] = (short)f2s_rand(f, 0x12c);
+    }
+    f2s_kill(f);
+}
+
+static void f2s_tick(F2Stars *f)
+{
+    int i;
+    for (i = 0; i < 80; i++) {
+        if (f->type == 2) {
+            f->z[i] -= 50;
+            if (f->z[i] < 100) {
+                f->x[i] = (short)((int)f2s_rand(f, 0x780) - 0x3c0);
+                f->y[i] = (short)((int)f2s_rand(f, 0x5a0) - 0x5f0);
+                f->z[i] += 300;
+            }
+        } else {
+            f->z[i] += f->type ? 20 : 50;
+            if (f->z[i] > 400) {
+                f->x[i] = (short)((int)f2s_rand(f, 0x780) - 0x3c0);
+                f->y[i] = (short)((int)f2s_rand(f, 0x5a0) - 0x2d0);
+                f->z[i] -= 300;
+            }
+        }
+    }
+    f2s_kill(f);
+    f->tick++;
+}
+
+/* draws the star layer of `type` for a sub-scene that started at `t0` (ms); `sub` seeds the generator */
+static void f2g_stars(Scene *s, SDL_Surface *dst, int el, int t0, int type, int sub)
+{
+    int i, want = el < t0 ? 0 : 1 + (el - t0) / 20;
+    F2Stars *f = &s->f2sf;
     if (!s->f2star) {
         SDL_Surface *raw = video_load_bmp("BMP/STAR.BMP");
         if (raw) {
@@ -1599,27 +1660,16 @@ static void f2g_stars(Scene *s, SDL_Surface *dst, int el)
             if (s->f2star) SDL_SetSurfaceBlendMode(s->f2star, SDL_BLENDMODE_BLEND);
         }
     }
-    if (!s->f2star) return;
+    if (!s->f2star || want == 0) return;
+    if (f->sub != sub + 1 || f->type != type || f->tick > want - 1) f2s_init(f, type, sub);   /* new layer or a rewind: start over */
+    while (f->tick < want - 1) f2s_tick(f);
     for (i = 0; i < 80; i++) {
-        int z0 = (int)(f2g_hash((unsigned)i, 3) % 300u), z = z0 + 20 * (el / 20), cyc = 0, sx, sy, x, y, f;
-        unsigned hx, hy;
+        int d = f->z[i] + 50, fr = (f->z[i] - 100) / 25;
         SDL_Rect src, dr;
-        if (z > 400) {
-            cyc = 1 + (z - 401) / 300;
-            z = 100 + (z - 101) % 300 + 1;
-        }
-        hx = f2g_hash((unsigned)i, 10u + (unsigned)cyc);
-        hy = f2g_hash((unsigned)i, 5000u + (unsigned)cyc);
-        if (!cyc) { sx = (int)(hx % 0x500u) - 0x280; sy = (int)(hy % 0x3c0u) - 0x1e0; }
-        else { sx = (int)(hx % 0x780u) - 0x3c0; sy = (int)(hy % 0x5a0u) - 0x2d0; }
-        x = sx * 100 / (z + 100) + 320;
-        y = sy * 100 / (z + 100) + 240;
-        f = (z - 100) / 25;
-        if (f > 7) f = 7;
-        if (f < 0) f = 0;
-        if (x < 0 || y < 0 || x > 640 || y > 480) continue;
-        src.x = (7 - f) * 16; src.y = 0; src.w = 16; src.h = 16;
-        dr.x = x - 8; dr.y = y - 8; dr.w = 16; dr.h = 16;
+        if (fr > 7) fr = 7;
+        if (7 - fr > 7) continue;
+        src.x = (7 - fr) * 16; src.y = 0; src.w = 16; src.h = 16;
+        dr.x = f->x[i] * 100 / d + f2s_cx[type]; dr.y = f->y[i] * 100 / d + f2s_cy[type]; dr.w = 16; dr.h = 16;
         SDL_BlitSurface(s->f2star, &src, dst, &dr);
     }
 }
@@ -1641,9 +1691,11 @@ static void f2g_to_white(SDL_Surface *dst, int w) /* blend towards white, w 0..2
 
 /* n = 33 (group 13, state machine 0x455474): six sub-scenes on the engine timer E (ms since STAFF_ROLL), each ending at
  * 10 / 23 / 29 / 45 / 53 / 60 s with a 256 ms fade to black (0x447b13(2, 2)) and starting with a fade-in (S0: 8, others 2):
- *  S0 stars only; S1 / S4 the V05 collage (V05A hero, V05B girls + thief, V05E fairy, V05D wings) drifting upwards for 15 s;
- *  S2 / S5 V08A seen through the keyed V08B (eye with a tear); S3 white glow by palette cycling of V02B / V02A (4 s each), then the
- *  boy V02C / V02D (frames from E = 40 s, 50 ms); the end: wave MAGIC20 and 16-speed fades to white and to black. */
+ *  S0 stars (type 0) only; S1 / S4 the V05 collage (V05A hero, V05B girls + thief, V05E fairy, V05D wings) drifting upwards for 15 s over a
+ *  star layer (type 2, drawn between the black fill and the keyed collage layers); S2 / S5 V08A, a star layer (type 1) and the keyed V08B
+ *  (eye with a tear); S3 white glow by palette cycling of V02B / V02A (4 s each: the ring rotates by count / 2 entries per cycle, and
+ *  the ring includes the entries below the call's `first`, measured on original frames: docs/verify/v14-staffroll-seethrough.md), stars (type 0)
+ *  over it, then the boy V02C / V02D (frames from E = 40 s, 50 ms); the end: wave MAGIC20 and 16-speed fades to white and to black. */
 static int f2g_g13(Scene *s, SDL_Surface *dst, int el)
 {
     static const int T[6] = {10000, 23000, 29000, 45000, 53000, 60000};
@@ -1661,11 +1713,12 @@ static int f2g_g13(Scene *s, SDL_Surface *dst, int el)
     SDL_FillRect(dst, NULL, 0xFF000000u);
     switch (sub) {
     case 0:
-        f2g_stars(s, dst, el);
+        f2g_stars(s, dst, el, 0, 0, 0);
         break;
     case 1:
     case 4: {
         int t = u > 15000 ? 15000 : u;
+        f2g_stars(s, dst, el, st, 2, sub);                  /* layer 2 (type 2) lies between the black fill and the keyed collage layers */
         f2g_layer(dst, f2g_pic(s, "V05D"), 200, -20 - 40 * t / 15000, 224, 296, 0, 0);
         f2g_layer(dst, f2g_pic(s, "V05E"), 400, 0 - 60 * t / 15000, 250, 296, 0, 0);
         f2g_layer(dst, f2g_pic(s, "V05B"), 0, 40 - 80 * t / 15000, 640, 547, 0, 0);
@@ -1675,14 +1728,15 @@ static int f2g_g13(Scene *s, SDL_Surface *dst, int el)
     case 2:
     case 5:
         f2g_layer(dst, f2g_pic(s, "V08A"), 176, 104, 328, 232, 0, 0);
+        f2g_stars(s, dst, el, st, 1, sub);                  /* layer 3 (type 1) between V08A (layer 0) and the keyed V08B (layer 4) */
         f2g_layer(dst, f2g_pic(s, "V08B"), 0, 0, 640, 480, 0, 0);
         break;
     case 3: {
         const int c1 = 256, c2 = 256 + 8000;               /* glow cycles: 0.256 .. 4.256 s and .. 8.256 s of the sub-scene */
-        if (u < c1) f2g_cycle(s, dst, "V02B", 0x20, 0xb4, 0);
-        else if (u < c1 + 4000) f2g_cycle(s, dst, "V02B", 0x20, 0xb4, 0xb4 * (u - c1) / 4000);
-        else if (u < c2) f2g_cycle(s, dst, "V02A", 0x21, 0x96, 0x96 * (u - c1 - 4000) / 4000);
-        if (u < c2) f2g_stars(s, dst, el);
+        if (u < c1) f2g_cycle(s, dst, "V02B", 0, 0xb4, 0);
+        else if (u < c1 + 4000) f2g_cycle(s, dst, "V02B", 0, 0xb4, 0xb4 / 2 * (u - c1) / 4000);      /* 0x44d1ca: count / 2 steps per 4 s cycle */
+        else if (u < c2) f2g_cycle(s, dst, "V02A", 0, 0x96, 0x96 / 2 * (u - c1 - 4000) / 4000);
+        if (u < c2) f2g_stars(s, dst, el, st, 0, sub);
         else {
             char nm[16];
             int frame = el < 40000 ? 0 : (el - 40000) / 50 > 11 ? 11 : (el - 40000) / 50;
@@ -1690,7 +1744,7 @@ static int f2g_g13(Scene *s, SDL_Surface *dst, int el)
             SDL_Surface *boy;
             snprintf(nm, sizeof nm, "V02C%02d", frame);
             f2g_layer(dst, f2g_pic(s, nm), 128, 0, 384, 480, 0, 0);
-            f2g_stars(s, dst, el);
+            f2g_stars(s, dst, el, st, 0, sub);
             snprintf(nm, sizeof nm, "V02D%02d", frame);
             boy = f2g_pic(s, nm);
             if (boy) {
@@ -1802,7 +1856,9 @@ static int f2g_run(Scene *s, SDL_Surface *dst, int el)
         }
         break;
     }
-    case 11: { /* n = 31: V10A / V11B / V11C (128x120 at (104,0), 150 ms from 3 s) / V11D00..10 (416x480 at (224,0), 100 ms from 2 s); fade 16 at +1 s */
+    case 11: { /* n = 31: V10A / V11B / V11C (128x120 at (104,0), 150 ms from 3 s) / V11D00..10 (416x480 at (224,0), 100 ms from 2 s); fade 16 at +1 s.
+                * Original state machine 0x454aae: the timer 0x477134 restarts after the picture load, 2000 -> V11D, 3000 -> V11C, V11C done (3450) ->
+                * the timer is restarted and 1000 ms later the 2048 ms fade; every state change costs one guest frame (traced: 13 ms at 3 ms / frame). */
         int T5 = 3000 + 450 + 1000;
         end = T5 + 2048;
         lvl = f2g_out(el, T5, 16);

@@ -4,7 +4,7 @@
  *   GAME_DIR default ../extracted/TGL/FS (a first argument that is not a number); n default 0..11
  *   -d : dense mode, 24 frames per scene instead of 12.
  *   -s<ms> : write every frame at that spacing instead of the evenly spaced ones
- *   -t<ms> : (repeatable) also write a frame at exactly <ms>, e.g. -t139500
+ *   -t<ms> : (repeatable, up to 64) also write a frame at exactly <ms>, e.g. -t139500
  * For every scene n it first finds the finish time (stepping scene_draw), then writes
  * out/scene_<n>_<ms>.bmp at evenly spaced timestamps (plus two early frames) and prints the duration. */
 #include "audio.h"
@@ -61,13 +61,13 @@ int main(int argc, char **argv)
 {
     const char *game = "../extracted/TGL/FS";
     int list[12], nl = 0, dense = 0, i, k, nx = 0, step = 0;
-    Uint32 extra[16];
+    Uint32 extra[64];
     SDL_Surface *scr;
 
     for (i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "-d")) dense = 1;
         else if (!strncmp(argv[i], "-s", 2)) step = atoi(argv[i] + 2);
-        else if (!strncmp(argv[i], "-t", 2) && nx < 16) extra[nx++] = (Uint32)atoi(argv[i] + 2);
+        else if (!strncmp(argv[i], "-t", 2) && nx < 64) extra[nx++] = (Uint32)atoi(argv[i] + 2);
         else if (isdigit((unsigned char)argv[i][0]) && nl < 12) list[nl++] = atoi(argv[i]);
         else game = argv[i];
     }
@@ -114,7 +114,7 @@ int main(int argc, char **argv)
             else if (f == 1) at = 1800;
             else if (f < nframes + 2) at = (Uint32)((double)dur * (f - 2 + 0.5) / nframes);
             else at = extra[f - nframes - 2];
-            at -= at % 100;
+            if (f < nframes + 2) at -= at % 100;
             scene_draw(s, scr, at);
             mkpath(path, n, at);
             save_bmp(scr, path);
