@@ -48,6 +48,9 @@ void w95_popup_set_minw(W95Popup *p, int w);
 int w95_popup_mouse(W95Popup *p, int x, int y, int button /* 0 move, 1 left down, 3 right down */, int *id);
 int w95_popup_key(W95Popup *p, SDL_Keycode key, int *id);
 void w95_popup_draw(const W95Popup *p, SDL_Surface *dst);
+/* Locate the item with command `id` (non-zero): its list and screen rectangle; the row of a sub-menu's parent item. Test/script aids. */
+int w95_popup_find(const W95Popup *p, int id, int *list, SDL_Rect *r);
+int w95_popup_parent_rect(const W95Popup *p, int list, SDL_Rect *r);
 /* test hook (tools/uiflow): items + hit rectangles as JSON, returns the length */
 int w95_popup_dump(const W95Popup *p, char *buf, size_t cap);
 

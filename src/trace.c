@@ -13,6 +13,8 @@
 #include "game.h"
 #include "palfx.h"
 #include "apd.h"
+#include "cursors.h"
+#include "video.h"
 
 static FILE *g_tf;
 static char *g_prev;
@@ -215,7 +217,7 @@ static struct {
 } g_ul_t[UL_TEXTS];
 static int g_ul_nt;
 static struct {
-    int kind, x, y, w, h;
+    int kind, x, y, w, h, nt; /* nt: number of texts drawn before this rectangle (a text with a lower index lies under it) */
 } g_ul_r[UL_RECTS];
 static int g_ul_nr;
 
@@ -246,12 +248,18 @@ void uilog_rect(int kind, int x, int y, int w, int h)
     g_ul_r[g_ul_nr].y = y;
     g_ul_r[g_ul_nr].w = w;
     g_ul_r[g_ul_nr].h = h;
+    g_ul_r[g_ul_nr].nt = g_ul_nt;
     g_ul_nr++;
 }
 
 static void emit_probe(Sb *o, Game *g, Uint32 now, const char *extra)
 {
     sb_add(o, ",\"p\":{\"now\":%u,\"uis\":%d", (unsigned)now, g->ui_screen ? g->ui_kind : -1);
+    {
+        int px, py, nw;
+        video_pointer(&px, &py, &nw);
+        sb_add(o, ",\"cid\":%d,\"ptr\":[%d,%d,%d]", cursor_current(), px, py, nw);
+    }
     if (g->mode == 1) {
         Battle *b = &g->battle;
         Field *f = &g->field;
@@ -267,6 +275,8 @@ static void emit_probe(Sb *o, Game *g, Uint32 now, const char *extra)
                b->state, b->dlg, b->dlg_focus, b->dlg_pressed, b->cast_pop, b->satellite, b->fdir, b->pending_action, b->vmoved,
                hl1, hl2, b->mx, b->my, b->drag, b->shift, 0, b->exp.on, b->nfx, b->sq.kind, b->act.stage, b->sq.kind, b->result,
                b->turn, f->cursor_on, f->cursor_x, f->cursor_y, f->scroll_x, f->scroll_y);
+        if (f->map)
+            sb_add(o, ",\"world\":[%d,%d]", f->map->world_w, f->map->world_h);
         sb_add(o, ",\"msg\":");
         sb_str(o, b->msg);
         sb_add(o, ",\"bn\":%d,\"msgleft\":%d,\"hint\":", b->banner, (int)(b->msg_until - now) > 0 ? (int)(b->msg_until - now) : 0);
@@ -328,7 +338,7 @@ static void emit_probe(Sb *o, Game *g, Uint32 now, const char *extra)
         }
         sb_add(o, "],\"rects\":[");
         for (int i = 0; i < g_ul_nr; i++)
-            sb_add(o, "%s[%d,%d,%d,%d,%d]", i ? "," : "", g_ul_r[i].kind, g_ul_r[i].x, g_ul_r[i].y, g_ul_r[i].w, g_ul_r[i].h);
+            sb_add(o, "%s[%d,%d,%d,%d,%d,%d]", i ? "," : "", g_ul_r[i].kind, g_ul_r[i].x, g_ul_r[i].y, g_ul_r[i].w, g_ul_r[i].h, g_ul_r[i].nt);
         sb_add(o, "]");
     }
     sb_add(o, "}");
@@ -372,6 +382,12 @@ static char *state_json(Game *g, Uint32 now, int probe, const char *extra)
     if (town)
         sb_add(&o, ",\"town\":{\"m\":%d,\"en\":%d,\"all\":%d,\"night\":%d,\"dark\":%d,\"lamp\":%d,\"hov\":%d}", tt.mode,
                tt.enabled, tt.show_all, tt.phase == 2, tt.phase == 3, tt.lamp, tt.hover);
+    if (town) {
+        char *pb = malloc(32768);
+        if (fs2_trace_popup(pb, 32768))
+            sb_add(&o, ",\"tpop\":%s", pb);
+        free(pb);
+    }
     if (g_trace_step > 0)
         sb_add(&o, ",\"step\":%d", g_trace_step);
     if (g->mode == 1) {

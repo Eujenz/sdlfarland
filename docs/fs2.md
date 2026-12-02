@@ -169,7 +169,7 @@ loads its own images.
   enabled locations (id = location index, text = name 0x45fdc4), `顯示可去的場所` (0x9c63, all-names toggle), `人物一覽
   F2` (0x9c4a, roster), `全畫面顯示 F4` (0x9c43), `系統` > `讀取 F1` (0x9c5c: LoadGame(-1)), `儲存 F5` (0x9c5d: town block
   size := 0xb4, SaveGame(-1), then wave `find` + "已儲存"), `環境設定 F11` (0x9c4c, dialog 0x6d), `結束遊戲`
-  (0x9c44). Choosing a location posts WM_COMMAND n like a left click. (The debug-only `選擇BGM` item 0x6b is not ported.)
+  (0x9c44). Choosing a location posts WM_COMMAND n like a left click. Drawn by the shared Win95 popup of bui.c (same widget as the battle menu: 18 px rows, bevel, keyboard); uiflow `TOWN-menu-*` compares it with the exe resource.
 * **Test-only autoplay** (`--autoplay`): the town picks a location itself after 0.9 s: among enabled locations whose
   label is defined by the episode's event file (else by event 0), least clicked first, lowest index on ties (outfield
   is index 0 so the story battle runs first once enabled). SYS 8 answers yes, messages auto-close after 1.2 s, episode

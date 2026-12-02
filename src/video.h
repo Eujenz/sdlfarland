@@ -18,6 +18,8 @@ void video_set_scale(int scale);
  * (SetCursorPos in the original). */
 void video_mouse_pos(int *x, int *y);
 void video_warp_mouse(int x, int y);
+void video_virtual_mouse(int x, int y); /* test aid: the pointer position follows injected mouse events */
+void video_pointer(int *x, int *y, int *warps); /* test aid: pointer position + number of warps so far */
 
 /* 32-bit ARGB screen surface the game draws into. */
 SDL_Surface *video_screen(void);

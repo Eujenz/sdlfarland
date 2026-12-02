@@ -41,6 +41,7 @@ Needs `build/farland.exe` (`FARLAND_EXE=...` for another binary), Python 3.12 + 
     shot PATH         save the screen as BMP          textlog 0|1   record text / control rectangles (p.texts, p.rects)
     tile X Y          screen centre of a tile ("@ T sx sy")
     set SLOT FIELD V  test hook: hp mp st x y f moved acted (then the idle pose is refreshed)    quit
+    dclick L|R X Y    double click (the second press has clicks = 2)       cam X Y   put the view at scroll X Y (clamped like the exe)
 
 Time is the virtual clock (`--turbo`: one frame = 16 ms), so a flow is reproducible to the frame.  `--input FILE` (timed script) still works.
 
@@ -97,8 +98,8 @@ flows (the checks pass, so they are fixed, or only occur in situations the flows
 `INV-text-box` fired on a 1 px overflow before its containment rule was refined).
 
 ## 6. Limits / known quirks
-* Not automated: mouse cursor shapes, hover pointer warp, sound / music, animation looks (only timing and pixels at fixed points), FS2 town hub (slots 0, 1), the FS1 shop (slot 7),
-  the roster's right-click equipment / sell menus, dash-attack animations.  See docs/manual-remaining.md.
+* Not automated: sound / music and the *look* of animations (timing, fade, palette and pixels at fixed points are checked).  Cursor ids, pointer warps, the FS2 town hub, the FS1 shop,
+  the roster's menus and the dash attack are covered since 2026-12-02 (section 7).  See docs/manual-remaining.md.
 * The first click after a modal screen closed is sometimes not seen by the battle; `open_popup` retries once (not a flow failure).
 * Failure screenshots of monitor checks are taken when the current frame batch ends (a few frames later).
 * Original-side recording (tools/origtrace) was **not** run for this suite: the original is keyboard-only and a DOSBox run costs minutes.  Original reference values used instead:
@@ -106,3 +107,19 @@ flows (the checks pass, so they are fixed, or only occur in situations the flows
   `tools/origtrace` (docs/state-trace.md section 11: injected WM_COMMAND for popup commands, cursor-word pokes) and diff against `farland --trace` of the same `--ctl` flow.
 * Add a flow: write `def flow_x(s)` in `flows.py` using `helpers`, call `s.check(id, ok, msg, desc)`, list it in `FLOWS` with its (game, slot) pairs.  Add a monitor: a class with
   `feed(sess, frame)` / `finish(sess)` in `monitors.py`, register it in `default_monitors()`.
+
+## 7. Manual-checklist flows (2026-12-02): `tools/uiflow/manual_*.py`
+The owner's manual verification checklist (34 items + 8 re-checks) is mostly answered by these flows; the per-item disposition is docs/manual-remaining.md.
+| module | flows |
+|---|---|
+| `manual_flows.py` | `identity_button` (pointer warp, button press / release), `cursor_shapes` (cursor ids, drag follows the pointer) |
+| `manual_battle.py` | `popup_geometry`, `f8_order`, `click_moved_acted`, `turn_banner` |
+| `manual_map.py` | `f3_map` (dots, cross, click jump, key behaviour), `scroll_limits` (drag / Shift-drag / whole-map click vs the exe clamp), `roster_move` |
+| `manual_cast.py` | `cast_confirm` (no-target popup, undismissable popup, cast animation timing / fade / ripple / palette / EXP dialog), `item_use`, `dash_attack` |
+| `manual_shop.py` | `shop_fs1` (needs the kit's `manual_verify/port` data copy) |
+| `manual_roster.py` | `roster_equip`, `roster_items`, `roster_skills` (ITEM.DAT price / 2, resource-dialog button texts) |
+| `manual_town.py` | `town_hub` (hotspots read from the original exe), `town_shops` |
+| `manual_boss.py` | `boss_view` |
+New probe fields: `p.cid` (current cursor id), `p.ptr` ([x, y, number of warps]), `p.world` (map size), rectangle order in `p.rects`.  A flow can set `flow.kit_port = True`
+(run on the kit data copy) or `flow.env = {...}` (extra environment, e.g. `FARLAND_DEBUG=1`, whose `attack: ... dash N` log line `dash_attack` reads).
+Run: `python tools/uiflow/run_all.py` (427 check cells at the time of writing, ~75 s).

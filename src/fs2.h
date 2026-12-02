@@ -24,6 +24,8 @@ typedef struct {
     int mode, enabled, show_all, phase, lamp, hover;
 } Fs2TownTrace;
 int fs2_trace_town(const struct Game *g, Fs2TownTrace *t); /* 1 while the town block exists (any FS2 game) */
+/* state trace: the open right-click popup's items and rectangles as JSON (bui.c w95_popup_dump), 0 when none is open */
+int fs2_trace_popup(char *buf, size_t cap);
 void fs2_preset_chain_start(void); /* test harness: state a chained run has entering episode N>=2 */
 int fs2_town_event(struct Game *g, const SDL_Event *e);
 void fs2_town_update(struct Game *g, Uint32 now);

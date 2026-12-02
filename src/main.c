@@ -111,28 +111,34 @@ static int ev_push(const char *cmd, const char *arg, int x, int y, int *quit)
         ev.type = SDL_MOUSEMOTION;
         ev.motion.x = x;
         ev.motion.y = y;
+        video_virtual_mouse(x, y);
         SDL_PushEvent(&ev);
-    } else if (!strcmp(cmd, "down") || !strcmp(cmd, "click")) {
+    } else if (!strcmp(cmd, "down") || !strcmp(cmd, "click") || !strcmp(cmd, "dclick")) {
         ev.type = SDL_MOUSEMOTION;
         ev.motion.x = x;
         ev.motion.y = y;
+        video_virtual_mouse(x, y);
         SDL_PushEvent(&ev);
-        ev.type = SDL_MOUSEBUTTONDOWN;
-        ev.button.button = (Uint8)btn;
-        ev.button.state = SDL_PRESSED;
-        ev.button.x = x;
-        ev.button.y = y;
-        SDL_PushEvent(&ev);
-        if (!strcmp(cmd, "click")) {
-            ev.type = SDL_MOUSEBUTTONUP;
-            ev.button.state = SDL_RELEASED;
+        for (int k = 0; k < (!strcmp(cmd, "dclick") ? 2 : 1); k++) { /* dclick = a double click: the second press carries clicks = 2 */
+            ev.type = SDL_MOUSEBUTTONDOWN;
+            ev.button.button = (Uint8)btn;
+            ev.button.state = SDL_PRESSED;
+            ev.button.clicks = (Uint8)(k + 1);
+            ev.button.x = x;
+            ev.button.y = y;
             SDL_PushEvent(&ev);
+            if (strcmp(cmd, "down")) {
+                ev.type = SDL_MOUSEBUTTONUP;
+                ev.button.state = SDL_RELEASED;
+                SDL_PushEvent(&ev);
+            }
         }
     } else if (!strcmp(cmd, "up")) {
         ev.type = SDL_MOUSEBUTTONUP;
         ev.button.button = (Uint8)btn;
         ev.button.x = x;
         ev.button.y = y;
+        video_virtual_mouse(x, y);
         SDL_PushEvent(&ev);
     } else if (!strcmp(cmd, "key")) {
         SDL_Keycode k = key_from_arg(arg);
@@ -247,7 +253,7 @@ static void ctl_frame(Game *g, SDL_Surface *scr, Uint32 now, int *quit)
             g_uilog_on = n;
             printf("@ ok\n");
             fflush(stdout);
-        } else if (!strcmp(cmd, "click") || !strcmp(cmd, "down") || !strcmp(cmd, "up")) {
+        } else if (!strcmp(cmd, "click") || !strcmp(cmd, "dclick") || !strcmp(cmd, "down") || !strcmp(cmd, "up")) {
             sscanf(rest, "%255s %d %d", a1, &x, &y);
             ev_push(cmd, a1, x, y, quit);
             printf("@ ok\n");
@@ -280,6 +286,16 @@ static void ctl_frame(Game *g, SDL_Surface *scr, Uint32 now, int *quit)
                 printf("@ ok\n");
             } else
                 printf("@ err no such unit\n");
+            fflush(stdout);
+        } else if (!strcmp(cmd, "cam")) { /* cam X Y: put the view at scroll X Y (clamped like the exe's 0x415395) */
+            sscanf(rest, "%d %d", &x, &y);
+            if (g->have_field && g->field.map) {
+                map_clamp_scroll(g->field.map, &x, &y);
+                g->field.scroll_x = x;
+                g->field.scroll_y = y;
+                printf("@ ok\n");
+            } else
+                printf("@ err no map\n");
             fflush(stdout);
         } else if (!strcmp(cmd, "tile")) { /* screen centre of tile X Y: "@ T sx sy" (sy = -9999 when there is no map) */
             sscanf(rest, "%d %d", &x, &y);

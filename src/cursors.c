@@ -55,6 +55,8 @@ static SDL_Cursor *build(int group)
     return SDL_CreateCursor(data, mask, 32, 32, hx, hy);
 }
 
+int cursor_current(void) { return g_now; }
+
 void cursor_set(int id)
 {
     if (id == g_now)

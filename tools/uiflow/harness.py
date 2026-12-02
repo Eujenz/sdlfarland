@@ -25,10 +25,16 @@ def find_up(rel, start=ROOT):
     return None
 
 
-def gamedata(game):
+def gamedata(game, base=None):
     env = os.environ.get("FARLAND_GAMEDATA")
-    base = Path(env) if env else find_up("gamedata/FS/FS.EXE").parents[1]
+    base = Path(base) if base else Path(env) if env else find_up("gamedata/FS/FS.EXE").parents[1]
     return base / ("FS2" if game == 2 else "FS")
+
+
+def kit_port():
+    """the kit's own `port` data copy (manual_verify/port: FS + FS2, EVENT03 re-pointed to its beginning so the FS1 shop is reachable); None without a kit"""
+    k = find_up("manual_verify")
+    return k / "port" if k and (k / "port" / "FS" / "FS.EXE").exists() else None
 
 
 def kit_saves(game):
@@ -50,7 +56,7 @@ class Fail(Exception):
 
 
 class Session:
-    def __init__(self, game, slot, name, outroot, monitors=None, exe=None, timeout=240, extra_args=()):
+    def __init__(self, game, slot, name, outroot, monitors=None, exe=None, timeout=240, extra_args=(), data_base=None, env_extra=None):
         self.game, self.slot, self.name = game, slot, name
         self.out = Path(outroot) / name
         shutil.rmtree(self.out, ignore_errors=True)
@@ -61,9 +67,10 @@ class Session:
         exe = exe or os.environ.get("FARLAND_EXE") or (ROOT / "build" / ("farland.exe" if os.name == "nt" else "farland"))
         env = dict(os.environ, SDL_VIDEODRIVER="offscreen", SDL_AUDIODRIVER="dummy", FARLAND_SAVE_DIR=str((self.out / "saves").resolve()))
         env.pop("FARLAND_UNITS", None)
+        env.update(env_extra or {})
         if os.name == "nt":
             env["PATH"] = r"C:\msys64\ucrt64\bin;" + env.get("PATH", "")
-        args = [str(exe), str(gamedata(game))]
+        args = [str(exe), str(gamedata(game, data_base))]
         if game == 2:
             args.append("--fs2")
         args += ["--load", str(slot), "--turbo", "--ctl"] + list(extra_args)
@@ -204,6 +211,13 @@ class Session:
         self._send("set %d %s %d" % (slot, field, value))
         r = self._reply()
         assert r == "ok", r
+
+    def setcam(self, x, y):
+        """test hook: put the view at scroll x, y (clamped by the engine)"""
+        self._send("cam %d %d" % (x, y))
+        r = self._reply()
+        assert r == "ok", r
+        self.run(2)
 
     def shot(self, name):
         p = self.out / (name + ".bmp")

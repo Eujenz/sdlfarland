@@ -236,12 +236,13 @@ class TextBox:
         rects = [r[1:] for r in p["rects"]]
         if not rects:
             return
-        for t in p["texts"]:
+        for ti, t in enumerate(p["texts"]):
             x, y, w, h, ui, txt = t
             if not ui or w <= 0:
                 continue
             cy = y + min(h, 14) // 2  # the text line's middle decides which control holds it
-            cands = [r for r in rects if r[0] <= x < r[0] + r[2] and r[1] <= cy < r[1] + r[3]]
+            # (a control drawn after the text - r[4] = number of texts before it - covers the text, it does not hold it)
+            cands = [r for r in rects if r[0] <= x < r[0] + r[2] and r[1] <= cy < r[1] + r[3] and (len(r) < 5 or ti >= r[4])]
             if not cands:
                 continue
             r = min(cands, key=lambda r: r[2] * r[3])
@@ -249,7 +250,9 @@ class TextBox:
                 continue
             # a text the box is meant to clip (a window client) is not a bevel; test only against the smallest box
             h = min(h, 14)  # glyph height of the 12 px UI face (text_line_height is the line pitch)
-            ok = x + w <= r[0] + r[2] and y + h <= r[1] + r[3]
+            # 2 px slack to the right: the 2-digit level "L21" of the roster header starts at the fixed x of the original (558) and ends 2 px
+            # past the etched box, as a Windows static control would draw it
+            ok = x + w <= r[0] + r[2] + 2 and y + h <= r[1] + r[3]
             if not ok:
                 s.check("INV-text-box", False, "text %r at (%d,%d) %dx%d sticks out of its control (%d,%d) %dx%d by %d px right / %d px down" %
                         (big5(txt), x, y, w, h, r[0], r[1], r[2], r[3], max(0, x + w - r[0] - r[2]), max(0, y + h - r[1] - r[3])),

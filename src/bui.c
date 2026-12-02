@@ -750,6 +750,30 @@ void w95_dialog_draw(SDL_Surface *dst, const char *title, const char *text, int 
     }
 }
 
+int w95_popup_find(const W95Popup *p, int id, int *list, SDL_Rect *r)
+{
+    for (int s = 0; s < 4; s++)
+        for (int i = 0; i < p->l[s].n; i++)
+            if (p->l[s].it[i].id == id && id != 0 && !(p->l[s].it[i].flags & W95_SEP)) {
+                const PList *l = &p->l[s];
+                *list = s;
+                *r = (SDL_Rect){l->box.x + 3, l->ry[i], l->box.w - 6, l->rh[i]};
+                return 1;
+            }
+    return 0;
+}
+
+int w95_popup_parent_rect(const W95Popup *p, int list, SDL_Rect *r)
+{
+    const PList *l = &p->l[0];
+    for (int i = 0; i < l->n; i++)
+        if (l->it[i].sub == list) {
+            *r = (SDL_Rect){l->box.x + 3, l->ry[i], l->box.w - 6, l->rh[i]};
+            return 1;
+        }
+    return 0;
+}
+
 /* ---- test hook (tools/uiflow): the popup's items and hit rectangles as JSON ------------------------------------- */
 static int pd_str(char *o, size_t cap, const char *t)
 {
