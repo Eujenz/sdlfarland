@@ -12,14 +12,21 @@ static uint8_t *g_race, *g_item, *g_magic;
 static size_t g_race_sz, g_item_sz, g_magic_sz;
 static int g_magic_size = 0x36; /* FS2: 0x40 */
 static int g_game = 1;
+static int g_loaded; /* game of the loaded tables */
 int tables_game(void) { return g_game; }
 int generic_id(void) { return g_game == 2 ? 8 : 10; }
 
 int tables_load(int game)
 {
     g_game = game == 2 ? 2 : 1;
-    if (g_race)
+    if (g_race && g_loaded == g_game)
         return 0;
+    /* (V13) a second call for the other game reloads the tables (rules_test checks FS1 and FS2 rules in one process) */
+    free(g_race);
+    free(g_item);
+    free(g_magic);
+    g_race = g_item = g_magic = NULL;
+    g_loaded = g_game;
     g_magic_size = game == 2 ? 0x40 : 0x36;
     g_race = res_load("DATA/RACE.DAT", &g_race_sz);
     g_item = res_load("DATA/ITEM.DAT", &g_item_sz);
