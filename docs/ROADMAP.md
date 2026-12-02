@@ -2,7 +2,7 @@
 
 目標：仿 sdlpal，用 C99 + SDL2 重寫《神奇傳說》1、2 代引擎；玩家自備原版資料（原版 SZDD 壓縮檔可直接讀）。
 
-## 目前狀態（2026-12-02）
+## 目前狀態（2026-12-03）
 
 | 部分 | 狀態 |
 |---|---|
@@ -15,8 +15,8 @@
 | 打包 | `win32/package.ps1` → `dist/farland/` 與 `dist/farland-win64-<日期>.zip`（Windows，只含引擎與必要 DLL，不含遊戲資料）；解壓後在不含 MSYS2 的 PATH 下實測可啟動 FS1／FS2 |
 | 自動回歸 | `tools/regress.py --full`：1 代 50 話＋2 代 18 話共 68 個起始事件 68/68 通過，約 30 秒（原 66 分鐘）；系統畫面流程測試（`tools/uiflow`）177 通過／0 失敗 |
 | 原版交叉驗證 | V1–V12 已執行（結果見下表與 `docs/verify/`）；擁有者回報的 2 代存檔欄位 2 錯誤已修（`docs/verify/v12-owner-slot2.md`）；剩餘差異列於下方「剩餘工作」 |
-| 測試工具 | 規則測試（3555 項）、`--autoplay --autobattle`、`--turbo` 加速（固定 16 ms 步進，結果與即時一致） |
-| 程式碼規模 | 追蹤的文字檔 42,964 行（原 60,767）：src 25,315、tools 10,734、tests 791、docs 5,925 |
+| 測試工具 | 規則測試（3602 項）、`--autoplay --autobattle`、`--turbo` 加速（固定 16 ms 步進，結果與即時一致） |
+| 程式碼規模 | 追蹤的文字檔 53,351 行（2026-12-03 統計）：src 27,388、tools 17,446、tests 1,068、docs 7,449 |
 
 ## 里程碑
 
@@ -33,7 +33,7 @@
 1. **擁有者人工驗證**：`manual_verify/驗證清單_最終.md`（7 項，只剩外觀與手感），原版與重構版並排比對；回報的差異再修正。
 2. **Linux/macOS 與 CI（依擁有者指示留到最後）**：CI 設定暫放 `tools/ci/build.yml.disabled`；程式碼已可攜但沒有實機建置驗證，SDL2_mixer 是否真的出聲未實聽。
 3. **公開前**：改寫整個 git 歷史（作者 email、已移出的原版截圖與存檔、舊本機路徑），之後才把 repo 設為公開。
-4. 未比對：浮空狀態對移動的影響；地圖捲動到一半時影子棋盤格的對齊（奇數視角）；WAVE 循環音效尚未實機聽過。
+4. 未完成：奇數視角下地圖捲動到一半時影子棋盤格的對齊（見 `docs/verify/v16-levitate-shadow.md` 第 2 節，未取得實機場景比對）；WAVE 循環音效尚未實機聽過。
 5. 已完成：法術與道具效果長度對原版（`docs/verify/v19-effect-windows.md`）。86 個原版量測值高於 0.7 s 下限的步驟中，74 個在 0.2 s 內、80 個在 0.4 s 內。FS2 19 的順序、範圍法術逐目標、FS1 35 與 FS2 道具過短皆已修。剩餘小差距（v19 第 4 節，均已記錄）：
    - FS1 c61 +4.0 s（可能依 DOSBox 環境而異）
    - FS1 c89 −1.8 s、FS2 c83 −3.5 s（僅怪物用的法術）
@@ -53,7 +53,7 @@
 | V2 | 劇情殺推測：2 代第 3 話單人戰、第 16 話劇情戰（輸了是否照常接劇情） | 原版載入該戰、讓它輸、記錄後續 | 完成（`docs/verify/v2-scripted-defeats.md`）：輸了一律是 Game Over 後回標題，沒有接續劇情；2 代第 2 話 `beat01/02 -> gameover` 是 Game Over 前的過場，已補上 FS2 的 beat/after/assist 鉤子；第 3 話單人戰原版可贏（買 1800 金幣的劍），自動戰鬥打不贏是測試工具弱點 |
 | V3 | 戰鬥動作與招式：攻擊/魔法動畫序列（含 1 代帶跳躍的招式）、法術 29/35 變色波紋、受擊、死亡 | 軌跡（動畫名、圖樣、調色盤） | 大致完成（`docs/verify/v3-v5-battle.md` 7）：原版法術/道具改用注入 WM_COMMAND 驅動（`docs/state-trace.md` 11）；1 代 11 個法術（含 29、35）、道具、2 代法術 4/道具/升級的傷害、目標、經驗、升級逐項吻合，修了 23/24 不傷害、直線法術 60/62、受擊姿勢 MIDDLE_DAMAGE；V18（`docs/verify/v18-fs1-anim-equip.md`）：1 代高低差步（JUMP1/JUMP2|DOWN2/DOWN1，0.58 s）、29/35 調色盤（原版 guest 調色盤緩衝逐 tick）已對照並修正（跳躍步、29 落地前全黑、旋轉 10 ms 且持續 4 s、35 尾段 3.2 ms），1 代裝備當道具 34 步全吻合（補施法姿勢）；2 代多數法術的目標選擇在原版驅動不了；V18b（`docs/verify/v18-fs1-anim-equip.md` 5）：施法後的等待改成貼合原版（全是狀態結果的法術少 0.74 s 的數字顯示，1 / 2 代各 5.77 / 5.75 s 對 6.0-6.5 s）、29 的天使降落 1.47 s、法術音效閘門已接上（12 / 58 實測）；V19（`docs/verify/v19-effect-windows.md`）：全部可施放法術與道具的效果長度已對照修正，86 步中 74 步差距在 0.2 s 內 |
 | V4 | 敵方 AI：相同局面下的移動與目標 | 軌跡 | 部分完成（`docs/verify/v3-v5-battle.md` 8）：1 代 4 場、2 代 4 場的敵方移動逐回合比對，起始數回合每格位置與朝向完全一致，之後因亂數分歧；修了「移動後的敵人轉向最近敵人」 |
-| V5 | 傷害、命中、經驗值、升級數值 | 軌跡（HP/EXP 變化） | 待工具 |
+| V5 | 傷害、命中、經驗值、升級數值 | 軌跡（HP/EXP 變化） | 大致完成。1 代 9 名角色的武器傷害與經驗值吻合，「最低 1 點」一致（`docs/verify/v3-v5-battle.md` 第 3 節）；2 代有目標法術 85 次施放（36 種）全部吻合（`docs/verify/v13-fs2-targeted-spells.md`）；1、2 代自身／範圍法術與道具 251 步中 250 步吻合，另 1 步為三方隨機結果、依各部件判定（`docs/verify/v15-self-spells-items.md`）；升級與 EXP 在這些比對中一致。修正：狀態法術不再不造成傷害（v3-v5 第 4 節 D2）。未確認：命中、未命中、暴擊機率只以樣本對照（v3-v5 第 3 節）；`estimate_damage()`（僅自動戰鬥工具）仍把狀態法術算為 0 傷害（第 4 節注 b） |
 | V6 | 劇本特效：SYS 16/17 精確像素位置、SYS 40 每格特效、SPR_OFFSET、調色盤漸變、天氣與閃電顏色 | 軌跡 + 調色盤 + 自動像素比對 | 已修 SPR_OFFSET、SYS 16/17、SYS 40 星空（含繪製順序，原版實測）；EVENT02 小鳥、SYS 16/17 座標原版實測一致；調色盤分類漸變原版 FS2 軌跡逐類比對一致（tools/palcmp.py）；天氣僅比對程式碼（docs/verify/v6-v11.md）；FS2 片尾 n31 / n33（時間、星空、光暈調色盤）與 FS2「隔物可見」已在原版實測並修正（docs/verify/v14-staffroll-seethrough.md） |
 | V7 | 戰鬥 UI：法術確認選單、敵方詳細視窗、已行動單位選單標題變灰、F8 選單位置（原版在滑鼠處） | 鍵盤驅動 + 自動像素比對 | F8 選單已改在指標處；F10 確認框一致；已行動標題變灰需滑鼠，未驗；HUD 側邊（依游標格螢幕 x）與 FS2「隔物可見」選項（含 Shift）已做；道具圖示已加 |
 | V8 | 角色一覽的裝備／特技／道具頁、商店、存讀檔清單、選項、標題、BGM 清單、Shift 選關 | 鍵盤驅動 + 自動像素比對 | 已對照並修文字／排版（存讀檔、角色一覽三頁）；選項與清單為移植版自有外觀；商店、BGM 清單、Shift 選關無法由鍵盤到達 |
@@ -63,11 +63,14 @@
 
 ## 分工方式
 
-- Opus：指揮、架構、整合、審查、驗證。
-- Sonnet：從 FS.EXE 逐段還原邏輯並實作；每個任務在獨立 worktree，完成後由 Opus 合併。
-- Haiku：資料彙整、簡單驗證。
+- Opus：協調與審查。
+- Sonnet：在獨立 worktree 進行工程（含從 FS.EXE 逐段還原邏輯並實作）。
+- Haiku：合併、迴歸測試、kit 更新與文件維護。
 - 安全規則：分析一律讀 `gamedata/` 的原版檔；`extracted/`、`gamedata/` 不可寫；測試只在複本上跑且都有時限。
 
-## 2026-12-02 pass
+## 2026-12-02 補充
 
-FS2 enemy-phase camera (end target, battle start, follow), FIELD_UI reload, FS2 ending scene (STAFF_ROLL 32, 200 s), FS1 scene fade-out, save list and shop as Win95 dialogs: `docs/verify/v1-fs2.md` section 8, `v6-v11.md` "Fourth pass". Fifth pass (`v6-v11.md`): FS2 STAFF_ROLL 23 24 26 27 29 30 31 33 (`scenes.md` section 7), STAFF.LST Shift-JIS blanks, FS2 save list / shop captured and fixed (third shop button 人物一覽). Open: the a11 unit-8 state-9 records (not isolated, `v1-fs2.md` section 8), n33 glow / stars measured and rewritten (`v14-staffroll-seethrough.md`), FS2 see-through fixed (layer-0 parts dither too), FS2 spells with a target (`v3-v5-battle.md` 9).
+- 敵方回合的鏡頭（結束目標、戰鬥開始、跟隨）、FIELD_UI 重新載入、FS2 片尾場景（STAFF_ROLL 32，200 s）、FS1 場景淡出、存讀檔清單與商店改為 Win95 對話框：`docs/verify/v1-fs2.md` 第 8 節、`v6-v11.md`「第四輪」。
+- 第五輪（`v6-v11.md`）：FS2 STAFF_ROLL 23 24 26 27 29 30 31 33（`scenes.md` 第 7 節）；STAFF.LST 的 Shift-JIS 空白；FS2 存讀檔清單與商店已擷取並修正（商店第三個按鈕「人物一覽」）。
+- 未解：a11 單位 8 的 state-9 紀錄尚未單獨隔離（`v1-fs2.md` 第 8 節）。
+- n33 光暈與星空已量測並重寫（`v14-staffroll-seethrough.md`）；FS2 隔物可見已修正（第 0 層部件也會抖動）。有目標的 FS2 法術已由 `v13-fs2-targeted-spells.md` 比對（`v3-v5-battle.md` 第 9 節為當時狀態）。
