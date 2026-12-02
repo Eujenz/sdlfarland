@@ -572,13 +572,21 @@ static const PalSpec *unit_spec(const Unit *u)
     return &PALSPEC_CHAR;
 }
 
+/* grade the unit's sprite for its palette class; objects first take the map's shared palette */
+static void unit_regrade(Unit *u)
+{
+    if (!u->is_char && u->id >= 1000 && u->id < 4000)
+        apd_use_map_palette(u->apd);
+    apd_regrade(u->apd, unit_spec(u));
+}
+
 /* Colour of the ground shadows: index 10 of the palette group of the unit that is drawn (see shadow_draw). */
-static Uint32 shadow_colour(const Unit *u)
+static Uint32 shadow_colour(Unit *u)
 {
     Uint32 col = 0xFF111111u;
     if (u && u->apd && u->apd->nsheets > 0 && u->apd->sheets[0] && u->apd->sheets[0]->format->palette &&
         u->apd->sheets[0]->format->palette->ncolors > 10) {
-        apd_regrade(u->apd, unit_spec(u));
+        unit_regrade(u);
         const SDL_Color *c = &u->apd->sheets[0]->format->palette->colors[10];
         col = 0xFF000000u | ((Uint32)c->r << 16) | ((Uint32)c->g << 8) | c->b;
     }
@@ -740,7 +748,7 @@ static void draw_sprites(void *ud, int diagonal, SDL_Surface *dst, int sx, int s
                 int lvl = unit_fx_level(u, c->now);
                 if (lvl >= 8)
                     continue;
-                apd_regrade(u->apd, unit_spec(u));
+                unit_regrade(u);
                 apd_player_draw_lvl(&u->anim, c->now, dst, wx - sx, wy - sy - u->dy, lvl);
                 status_overlay_draw(f, u, dst, wx - sx, wy - sy - 0x38, c->now);
                 if (u->fx_sweat && f->system) {

@@ -6,6 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "map.h"
 #include "res.h"
 #include "video.h"
 
@@ -20,6 +21,8 @@ static void apd_free(Apd *a)
         return;
     for (int k = 0; k < APD_MAX_SHEETS; k++)
         SDL_FreeSurface(a->sheets[k]);
+    for (int k = 0; k < APD_MAX_SHEETS; k++)
+        free(a->own[k]);
     free(a->frames);
     free(a->patterns);
     free(a->pattern_pool);
@@ -345,6 +348,50 @@ int apd_find_anim(const Apd *a, const char *anim_name)
         if (SDL_strcasecmp(a->anims[k].name, anim_name) == 0)
             return k;
     return -1;
+}
+
+void apd_use_map_palette(Apd *a)
+{
+    if (!a)
+        return;
+    unsigned gen = map_shared_palette_gen();
+    if (a->map_gen == gen)
+        return;
+    a->map_gen = gen;
+    for (int k = 0; k < a->nsheets; k++) {
+        if (!a->sheets[k] || a->ps[k].n == 0)
+            continue;
+        PalSurf *ps = &a->ps[k];
+        if (!a->own[k]) {
+            a->own[k] = malloc(sizeof(SDL_Color) * 256);
+            if (!a->own[k])
+                continue;
+            memcpy(a->own[k], ps->orig, sizeof(SDL_Color) * (size_t)ps->n);
+        }
+        memcpy(ps->orig, a->own[k], sizeof(SDL_Color) * (size_t)ps->n);
+        if (gen)
+            map_shared_palette_apply(ps->orig, ps->n);
+        if (gen && SDL_getenv("FARLAND_OBJPAL_TRACE")) { /* how much the shared palette changes this object's sheet */
+            int de = 0;
+            long px = 0, tot = 0;
+            unsigned char chg[256] = {0};
+            for (int i = 0x0a; i < 0x90 && i < ps->n; i++)
+                if (a->own[k][i].r != ps->orig[i].r || a->own[k][i].g != ps->orig[i].g || a->own[k][i].b != ps->orig[i].b)
+                    chg[i] = 1, de++;
+            const SDL_Surface *sf = a->sheets[k];
+            for (int y = 0; y < sf->h; y++)
+                for (int x = 0; x < sf->w; x++) {
+                    unsigned char v = ((const unsigned char *)sf->pixels)[(size_t)y * sf->pitch + x];
+                    tot++;
+                    px += chg[v];
+                }
+            fprintf(stderr, "OBJPAL map %d %s sheet %d entries_changed=%d pixels_changed=%ld of %ld\n", map_shared_palette_mapno(), a->name, k, de, px, tot);
+        }
+        ps->hash ^= 0x9e3779b9u; /* force the next grade to store its palette */
+        ps->serial = ~palfx_serial();
+        if (!palfx_on)
+            SDL_SetPaletteColors(a->sheets[k]->format->palette, ps->orig, 0, ps->n);
+    }
 }
 
 void apd_regrade(Apd *a, const PalSpec *sp)

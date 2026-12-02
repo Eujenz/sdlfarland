@@ -37,13 +37,18 @@ static void strip_name(char *name)
 static SDL_Color g_shared[256];
 static int g_shared_n;
 
-void map_shared_palette_fix(SDL_Surface *raw)
+static unsigned g_shared_gen = 1;
+static int g_shared_map = -1;
+
+int map_shared_palette_mapno(void) { return g_shared_map; }
+
+unsigned map_shared_palette_gen(void) { return g_shared_n ? g_shared_gen : 0; }
+
+/* rewrite entries 0x0a..0x8f of the palette `c` (n entries) with the shared colours; returns 1 if a shared palette exists */
+int map_shared_palette_apply(SDL_Color *c, int n)
 {
-    if (!g_shared_n || !raw || raw->format->BitsPerPixel != 8 || !raw->format->palette)
-        return;
-    SDL_Color c[256];
-    int n = raw->format->palette->ncolors > 256 ? 256 : raw->format->palette->ncolors;
-    memcpy(c, raw->format->palette->colors, sizeof(SDL_Color) * (size_t)n);
+    if (!g_shared_n)
+        return 0;
     for (int i = 0x0a; i < 0x90 && i < n; i++) {
         /* a pixel with index i shows hardware entry i; indices >= 0x7a are not relocated, so they read the entry that
          * the relocation wrote there (the image's own colour i - 0x16) */
@@ -51,6 +56,17 @@ void map_shared_palette_fix(SDL_Surface *raw)
         if (src < g_shared_n)
             c[i] = g_shared[src];
     }
+    return 1;
+}
+
+void map_shared_palette_fix(SDL_Surface *raw)
+{
+    if (!g_shared_n || !raw || raw->format->BitsPerPixel != 8 || !raw->format->palette)
+        return;
+    SDL_Color c[256];
+    int n = raw->format->palette->ncolors > 256 ? 256 : raw->format->palette->ncolors;
+    memcpy(c, raw->format->palette->colors, sizeof(SDL_Color) * (size_t)n);
+    map_shared_palette_apply(c, n);
     SDL_SetPaletteColors(raw->format->palette, c, 0, n);
 }
 
@@ -197,6 +213,8 @@ Map *map_load(int map_no)
         }
     }
     g_shared_n = 0;
+    g_shared_gen++;
+    g_shared_map = map_no;
     {
         const SDL_Surface *pal_src = NULL;
         for (int k = m->nsheets - 1; k >= 0 && !pal_src; k--)

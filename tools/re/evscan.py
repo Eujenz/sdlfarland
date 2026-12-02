@@ -1,6 +1,8 @@
 import os
 import glob,collections,sys
-D=os.path.join(os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..")), 'gamedata', 'FS', 'DATA', 'EVENT*.DAT')
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+import fsroot
+D=os.path.join(fsroot.gamedata(), 'FS', 'DATA', 'EVENT*.DAT')
 ops=collections.defaultdict(list)
 for f in sorted(glob.glob(D)):
     b=open(f,'rb').read()

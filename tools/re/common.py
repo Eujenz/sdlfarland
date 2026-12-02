@@ -2,7 +2,9 @@ import pefile, re, sys, struct
 from capstone import *
 import os
 # Set FS_EXE to analyse the FS2 executable instead of FS1.
-EXE = os.environ.get("FS_EXE", os.path.join(os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..")), 'gamedata', 'FS', 'FS.EXE'))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+import fsroot
+EXE = os.environ.get("FS_EXE", os.path.join(fsroot.gamedata(), 'FS', 'FS.EXE'))
 def load(path=EXE):
     pe = pefile.PE(path)
     return pe

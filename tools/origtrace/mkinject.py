@@ -10,7 +10,9 @@ import struct
 import subprocess
 import sys
 
-BASE = os.environ.get('FS_BASE', os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..")))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+import fsroot  # noqa: E402  (data root: FS_BASE, walk up, or the main checkout of a worktree)
+BASE = fsroot.base()
 
 
 def patch_event(src, dst, label='begin'):
@@ -32,7 +34,7 @@ def main():
     ap.add_argument('event', type=int)
     ap.add_argument('outdir')
     ap.add_argument('--label', default='begin', help='start the event at this label instead of `begin` (restart is re-pointed to it)')
-    ap.add_argument('--port-exe', default=os.path.join(os.path.dirname(__file__), '..', '..', 'build', 'farland.exe'))
+    ap.add_argument('--port-exe', default=os.path.join(os.path.dirname(__file__), '..', '..', 'build3', 'farland.exe'))
     a = ap.parse_args()
     os.makedirs(a.outdir, exist_ok=True)
     gd = os.path.join(BASE, 'gamedata', 'FS')

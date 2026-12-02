@@ -7,7 +7,9 @@ import os
 import struct
 import sys
 
-BASE = os.environ.get('FS_BASE', os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..")))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+import fsroot  # noqa: E402  (data root: FS_BASE, walk up, or the main checkout of a worktree)
+BASE = fsroot.base()
 
 
 def ddir(game):

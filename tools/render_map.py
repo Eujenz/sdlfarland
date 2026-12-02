@@ -17,7 +17,10 @@ import traceback
 from PIL import Image, ImageDraw
 
 PORT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DEFAULT_ROOT = os.path.join(os.path.dirname(PORT), "gamedata")
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import fsroot  # noqa: E402
+
+DEFAULT_ROOT = fsroot.gamedata()
 DEFAULT_OUT = os.path.join(PORT, "out", "maps")
 
 STEP_X, STEP_Y = 16, 8  # lattice step: screen = (16*(i-j), 8*(i+j))

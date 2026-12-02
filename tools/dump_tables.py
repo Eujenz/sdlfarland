@@ -25,7 +25,10 @@ import struct
 import sys
 from pathlib import Path
 
-DEFAULT_ROOT = Path(__file__).resolve().parents[2] / "gamedata"
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import fsroot  # noqa: E402
+
+DEFAULT_ROOT = Path(fsroot.gamedata())
 GAMES = ("FS", "FS2")
 
 # Field: (offset, kind, name, confidence, note)

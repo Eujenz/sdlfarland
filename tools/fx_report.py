@@ -20,7 +20,8 @@ from dump_tables import decode_str  # noqa: E402  (Big5 first, Shift-JIS marked 
 
 sys.stdout.reconfigure(encoding="utf-8")
 
-DEFAULT_FS = os.path.join(os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")), 'gamedata', 'FS')
+import fsroot  # noqa: E402
+DEFAULT_FS = os.path.join(fsroot.gamedata(), 'FS')
 FS = sys.argv[1] if len(sys.argv) > 1 else DEFAULT_FS
 SPRITE = os.path.join(FS, "SPRITE")
 MAGIC = os.path.join(FS, "DATA", "MAGIC.DAT")
