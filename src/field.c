@@ -879,7 +879,8 @@ void field_draw(Field *f, SDL_Surface *dst, Uint32 now)
     }
     weather_set_scroll(f->scroll_x, f->scroll_y);
     weather_update(now, !f->script_mode);
-    weather_update_map(f->map, now);
+    if (!f->script_mode) /* 0x4197b7 / 0x4198f1: the palette animations of 0x419766 do not run in the script mode (mode word 0x45de6c == 4) */
+        weather_update_map(f->map, now);
     if (farland_nodraw) /* soak mode: the state side effects above (highlight phase, weather palette flashes) only */
         return;
     {
