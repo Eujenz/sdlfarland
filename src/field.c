@@ -446,6 +446,15 @@ int field_load_units(Field *f, int stage_no)
     return 0;
 }
 
+/* One enemy-team unit added to the running stage (AddUnit + the sprite row, FS2 0x4251d1): NULL when no slot is free. */
+Unit *field_add_unit(Field *f, const Unit *rec, Uint32 now)
+{
+    Unit *u = stage_add_unit(&f->stage, rec);
+    if (u)
+        unit_setup(f, u, now);
+    return u;
+}
+
 int field_load(Field *f, int map_no, int stage_no)
 {
     int sm = f->script_mode;

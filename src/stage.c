@@ -99,3 +99,32 @@ int stage_load_units(Stage *st, int stage_no)
     free(buf);
     return added;
 }
+
+/* AddUnit (FS2 0x43f94c, called by the spell 82 summon 0x4251d1) for an enemy-team record: first free slot in 10..49, stats rebuilt from
+ * RACE + level-ups with noise, moved / acted flags 1.  `t` carries id, race, level, facing, x, y, state, mode, equip, loot. */
+Unit *stage_add_unit(Stage *st, const Unit *t)
+{
+    if (t->mode == 0)
+        return NULL;
+    Unit *u = free_slot(st, PARTY_SLOTS, BATTLE_SLOTS);
+    if (!u)
+        return NULL;
+    memset(u, 0, sizeof(*u));
+    u->id = t->id;
+    u->race = t->race;
+    u->level = t->level;
+    u->facing = t->facing;
+    u->x = t->x;
+    u->y = t->y;
+    u->state = t->state;
+    u->mode = t->mode;
+    u->equip[0] = t->equip[0];
+    u->equip[1] = t->equip[1];
+    u->loot_item = t->loot_item;
+    u->loot_gold = t->loot_gold;
+    u->used = 1;
+    if (u->race >= 0 && u->race < race_count() && u->mode != 7)
+        unit_init_stats(u);
+    u->moved = u->acted = 1;
+    return u;
+}

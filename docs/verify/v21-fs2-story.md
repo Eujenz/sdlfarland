@@ -95,12 +95,8 @@ re-run with the new sequence and `ORIG_STALL=500`, all four ran through (shops l
 
 ## 4. Open items (not fixed) and why
 
-* **O1 EVENT16 boss summon (b29, ev16 `begin` battle, boss unit 25 race 72 "高等天使").** In the original's first enemy phase (t = 36.6 s) three
-  new id-8 race-66 records (hp 174-177, state 0) appear at (18,27), (19,26), (28,19) (slots 20-22) and take part in the phase; the three state-9
-  records of the stage (slots 16-18) stay at (0,0). The port creates nothing (11 actions vs 10, the three units missing in the snapshots).
-  The spell list has `82 天使的召喚` (V15: spell 82 itself has no effect on the targets), so the creation is a separate path of the enemy
-  action of mode-3 bosses; finding it needs an FS2 FS.EXE reverse of the enemy action code. Gameplay effect: the port's boss fight has 3 fewer
-  enemies from turn 1.
+* **O1 EVENT16 boss summon (b29, ev16 `begin` battle, boss unit 25 race 72 "高等天使")**: closed in section 7 (V24): spell 82's effect setup
+  creates the units, copied from the stage's hidden state-9 stubs.
 * **O2 FIELD_UI / battle-save reload shows state-9 object records** (`F.HIDE`, visible flag 1) where the port keeps them hidden. The HIDE
   frames of race 8 (treasure icons) are blank (patterns 10-13), so nothing differs on screen; recorded only.
 * **O3 `F.HIDE` / `B.HIDE` letter** of such records (`visible 1 != 0 anim F.HIDE != B.HIDE`, ev11 / 13 / 15 / 17 pages): the port starts the
@@ -136,3 +132,54 @@ python tools/origtrace/v21seg.py a07 hub:V1_21:7 --inst 160 --work <work>     # 
 python tools/origtrace/v21seg.py b31 batt:VB_31 --inst 161 --work <work>      # battle segment (+ post-battle story)
 ORIG_STALL=500 python tools/origtrace/v21seg.py a03 hub:V1_05:3 --inst 162 --work <work> --no-port --origdir outre --outdir outre   # long shop stalls
 ```
+
+## 7. V24: the spell 82 summon (closes O1)
+
+Date 2026-12-03, base master 52bb600 (merge of V21). Tool: `tools/origtrace/v21seg.py` / `run_orig.py` (instances 220-224), `diff.py`.
+
+### Mechanism (FS2 FS.EXE, reversed)
+The creation is not in the enemy AI: it is a side effect of the **effect setup of spell 82 (天使的召喚)**, function 0x422c10 (arguments caster,
+cast tile, spell id; the same function sets up every spell animation). Its first switch (byte table 0x425110 -> jump table 0x4250c0, indexed by
+the spell id) sends id 82 to **0x424861**, which does this once, before the cast pose is shown:
+* loop over unit slots 0..49: a record with `state == 9` (word +0x10), `id != 0`, `mode != 0` and `mode != 7` (word +0x12) is a summon stub
+  (the stage's hidden "state-9" enemy records: STAGE037 slots 16-18 race 66 mode 4 / 6 / 6, STAGE069 5 stubs race 66 / 67, STAGE137 4 stubs
+  race 66 / 67; the treasure-object stubs are race 8 / mode 7 and are excluded);
+* **where**: x = caster.x + rand(17) - 8, y = caster.y + rand(17) - 8 (the exe draws 20 pairs and keeps the last one, 0x4248ce loop, then
+  redraws one pair at a time until the tile is valid): map cell exists (0x41aef6), cell attr0 == 0 and attr1 == 0, and no record stands on
+  the tile (0x43f208 mode 5: any slot with an id, state-9 records of ids other than 8 do not count);
+* **what**: a copy of the 0x7c record with `state := 0`, `facing := the caster's facing` (+6), the new x / y, handed to **AddUnit 0x43f94c**
+  through the helper 0x4251d1: first free slot of 10..49, stats rebuilt from RACE + level (level-ups with noise, so hp / mp differ a little from
+  the stub), mode / equipment / loot copied from the stub, `moved = acted = 1`. The stub stays state 9, so **every cast of 82 summons the whole
+  set again**; the number of units = the number of stubs (3 in b29);
+* the new unit's sprites are hidden (0x43ff37(unit, 0)); the per-frame handler of spell 82 (0x425a58, reached through byte table 0x428d03 with
+  index id - 3 = 79) shows them when the effect clock starts (after the A pose) and dissolves each in: dither level 8 -> 0, 50 ms per level
+  (0x43bc13 / 0x43bc6b, the SYS 13 / 14 dissolve). No sound of its own beyond the spell's wave (id 13).
+Because the units are created with `moved = acted = 1` and the boss (slot 19) acts after every other enemy, they do not act in the phase they
+appear in; they act from the next one (original trace: slots 20-22 keep their tiles through the phase, flags 1 / 1).
+
+Who uses it: spell 82 is in the spell list of **race 72** (boss 25: EVENT16 stage 37 L32, EVENT17 stage 137 L38) and **race 73** (boss 26: EVENT17
+stage 69 L40) only. Spell 83 (also race 73) is a generic area animation (0x4249be) and creates nothing. FS1: the only AddUnit callers are the stage
+loader and the script sprite op (0x437c0d from 0x40d6b5 / 0x4380db), so no FS1 boss summons; FS1's spell 82 is an ordinary effect.
+
+### Fix
+`src/battle.c` `summon_spell82()` (called from the cast setup, FS2 spell 82) and `summon_reveal()` (effect clock start: dissolve in),
+`src/stage.c` `stage_add_unit()` (AddUnit for one enemy-team record), `src/field.c` `field_add_unit()` (+ sprite row). The port's AI already
+chooses spell 82 (b29: the boss casts it in the first enemy phase, as in the original); only the creation was missing. RNG: the summon uses the game RNG.
+
+### Verification (original, hidden DOSBox; port from the same save)
+b29 (`VB_29`, EVENT16 boss): original first enemy phase t = 36.2 s: the boss starts F.CAST1A and three records appear at once (state 0,
+`vis 0`), visible 1.6 s later when the boss switches to F.CAST1B (the effect clock), at tiles (23,27) (27,16) (25,25), i.e. within +-8 of the
+boss at (20,20), facing 0 = the boss's, modes 4 / 6 / 6 = the stubs' order, hp 176 / 180 / 181 (stubs 174 / 172 / 176: rebuilt with noise),
+`moved = acted = 1`, slots 20 / 21 / 22, level 30. The three stubs stay state 9 at (0,0).
+Port before: `unit 8#10 / 8#11 / 8#12 missing in port` in both snapshots. Port after (`diff.py --turn-norm`): the units exist with the same id / race /
+level / facing / state / mode / slots and differ only in x / y / hp / mp, i.e. the RNG (port (21,23) (28,19) (19,26) vs original above); the enemy
+phase is `identical (11 actions)`; remaining differences are the known classes (px 8, palette grade, cam, town flag).
+b32 (`VB_32` = EVENT17 stage 137, boss race 72) and b33 (`VB_33` = EVENT17 stage 69, boss race 73) from the fixed build's saves: the original boss does not cast
+82 in its first enemy phase, neither does the port's AI; enemy phases `identical (6 / 7 actions)`, no unit created on either side. So b29 is the
+only battle where the summon shows in the first phase; the later turns use the same code (4 / 5 units per cast in stage 137 / 69).
+
+### Gates
+`bash tools/check_all.sh` PASS; `python tools/regress.py --full --exe build3/farland.exe`: 68 runs, 0 not-ok, lost 0 (fs2_16: boss battle won, 55 turns;
+the soak is not hampered by the extra enemies); `py -3.13 tools/uiflow/run_all.py`: 476 check cells passed, 0 failed, 0 flow errors.
+Repro: `python tools/origtrace/v21seg.py b29 batt:VB_29 --inst 220 --work <work>` (the driver needs a longer boot wait on a loaded machine: scale the
+sleeps of `inst.py`).
