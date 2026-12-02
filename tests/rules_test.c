@@ -489,7 +489,6 @@ int main(int argc, char **argv)
             rs[0].value = 20;
             CHECK(exp_for_results(&a, rs, 1) >= 1 && exp_for_results(&a, rs, 1) != 7 + 0x7fff, "numeric enemy result: damage EXP (%d)",
                   exp_for_results(&a, rs, 1));
-<<<<<<< HEAD
             /* ---- V15: self-centred spells (FS2) ---- */
             {
                 Unit u = a, v = a;
@@ -572,7 +571,7 @@ int main(int argc, char **argv)
                 memset(&q, 0, sizeof q);
                 resolve_action(m2, &a, 1002, ul, 1, &q);
                 CHECK(q.value == RES_MISS, "item 2 on a healthy unit misses");
-=======
+            }
             /* ---- V16 (docs/verify/v16-levitate-shadow.md): levitation in the reach flood.  The original was compared cell by cell in 15 cases
              * (tools/origtrace/v16reach.py / v16port.py); here the same rules on a synthetic 11 x 11 map ---- */
             {

@@ -4201,7 +4201,6 @@ static int seq_update(Game *g, Uint32 now)
         else if (!strcmp(s->fld[i], "st")) u->state = (int16_t)v;
         else if (!strcmp(s->fld[i], "x")) u->x = v;
         else if (!strcmp(s->fld[i], "y")) u->y = v;
-<<<<<<< HEAD
         else if (!strcmp(s->fld[i], "mhp")) u->maxhp = (int16_t)v;
         else if (!strcmp(s->fld[i], "mmp")) u->maxmp = (int16_t)v;
         else if (!strcmp(s->fld[i], "bst")) u->buff[0] = (int16_t)v;
@@ -4210,7 +4209,6 @@ static int seq_update(Game *g, Uint32 now)
         else if (!strcmp(s->fld[i], "bmg")) u->buff[3] = (int16_t)v;
         else if (!strcmp(s->fld[i], "bag")) u->buff[4] = (int16_t)v;
         else if (!strcmp(s->fld[i], "per")) u->persist = v;
-=======
         else if (!strcmp(s->fld[i], "wp")) u->equip[0] = (int16_t)v; /* V16: equipment words (reach dumps) */
         else if (!strcmp(s->fld[i], "ar")) u->equip[1] = (int16_t)v;
         else if (!strcmp(s->fld[i], "a1")) u->equip[2] = (int16_t)v;
