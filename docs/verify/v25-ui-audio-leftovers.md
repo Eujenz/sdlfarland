@@ -58,8 +58,8 @@ popup, which brought the diff from 7.5 % to 4.0 %.  The rest is glyph hinting an
   F.STAND frame, so "animation phase" was a wrong guess.
 * **Bold shop numerals**: not changed (glyph rendering / hinting: the original's digits are heavier than one draw and lighter than the two-draw emulation).
 
-Found, not fixed: the original keeps the cursor tile when F8 opens the popup (cursor tile (27,18) stayed, the unit stood at (31,18)) and shows that unit's panel on the side given by
-the *cursor tile* (right, x <= 320) and keeps it after Esc; the port moves the cursor to the unit (panel on the left, gone after Esc).  Needs a model of the exe's HUD-unit word.
+Fixed afterwards (`next_unit`, `battle_draw`, `Battle.hud_unit`; uiflow cell `POP-f8-cursor-stays`): the original keeps the cursor tile when F8 opens the popup (cursor tile (27,18) stayed, the unit stood at (31,18)) and shows that unit's panel on the side given by
+the *cursor tile* (right, x <= 320) and keeps it after Esc; the port used to move the cursor to the unit (panel on the left, gone after Esc).  Now F8 leaves the cursor tile alone, the panel shows the F8 unit on the cursor tile's side and stays until the cursor tile changes or the state leaves the player phase (the exe's exact clearing rule was not traced).
 
 ## 4. One-shot WAVE release (`src/audio.c audio_script_wave`, `src/game.c`)
 
@@ -77,10 +77,9 @@ a one line message.  `harness.py ucrt_path()` puts the MSYS2 UCRT64 `bin` direct
 ## 6. Still open
 
 * Bold shop numerals (hinting), FS2 shop header strip / quantity dialog (not measured), left panel frame (only the right panel and the shared text offsets were measured).
-* F8 keeps the cursor tile in the original (section 3).
 * Save / BGM list dialogs were checked statically, not live.
 
 ## Gates
 
 `bash tools/check_all.sh`: PASS (build, rules_test, ai_test, wave_test 19 / 19, regress smoke); `python tools/regress.py --full --exe build3/farland.exe`: 68 runs, 0 not-ok; `python tools/uiflow/run_all.py`
-(started with the MSYS2 python first in PATH: it re-ran itself under the Pillow python): 476 check cells passed, 0 failed.  Instances 200 / 201 and their scratch copies were removed.
+(started with the MSYS2 python first in PATH: it re-ran itself under the Pillow python): 478 check cells passed (after the F8 fix), 0 failed.  Instances 200 / 201 and their scratch copies were removed.

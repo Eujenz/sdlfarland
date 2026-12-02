@@ -62,6 +62,8 @@ typedef struct {
     int vnd;
     int sel_face;                    /* facing before the choice (restored on cancel) */
     char hint[96];                   /* hint box text, "" none */
+    Unit *hud_unit;                  /* V25: F8 shows this unit's panel while the cursor tile stays where it was (hud_cx / hud_cy) */
+    int hud_cx, hud_cy;
     int f8_next;                     /* F8 cycles from this slot */
     int mx, my;                      /* last mouse position */
     int pending_action;              /* action being targeted */

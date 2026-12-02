@@ -4181,8 +4181,10 @@ static void next_unit(Game *g, Uint32 now)
         if (u->used && u->mode == 0 && !bad_state(u) && !(u->moved && u->acted)) {
             b->f8_next = k;
             field_center_on(f, u->x, u->y);
-            f->cursor_x = u->x;
-            f->cursor_y = u->y;
+            /* V25 (live): the exe leaves the cursor tile where it is; the panel shows the F8 unit on the side of the cursor tile and stays after Esc */
+            b->hud_unit = u;
+            b->hud_cx = f->cursor_x;
+            b->hud_cy = f->cursor_y;
             b->sel = u;
             /* 0x417954 opens the popup at the pointer (GetCursorPos, seen live: the popup's corner is at the arrow),
              * not at the unit; before the first mouse move the pointer is taken as the screen centre */
@@ -5182,7 +5184,11 @@ void battle_draw(Game *g, SDL_Surface *dst, Uint32 now)
         int show_panel = !b->banner && ((f->cursor_on && (b->state == BS_PLAYER || b->state == BS_RANGE || b->state == BS_TARGET)) ||
                          (b->pop && b->state == BS_PLAYER));
         Unit *pu = NULL;
-        if (show_panel) {
+        if (b->hud_unit && (b->hud_cx != f->cursor_x || b->hud_cy != f->cursor_y || !b->hud_unit->used || b->state != BS_PLAYER))
+            b->hud_unit = NULL;
+        if (b->hud_unit && !b->banner && b->hud_unit->mode != 7) {
+            pu = b->hud_unit;
+        } else if (show_panel) {
             pu = unit_at(&f->stage, f->cursor_x, f->cursor_y);
             if (pu && pu->mode == 7)
                 pu = NULL;

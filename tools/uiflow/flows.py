@@ -144,6 +144,7 @@ def flow_popup_f8_keys(s):
     start_idle(s)
     ready_all(s)
     s.move(300, 200)
+    c0 = P(s.cur).get("curtile")
     s.key("F8")
     p = P(s.cur)
     s.check("POP-f8", p.get("pop") is not None, "F8 opened no popup", "F8 opens the popup of the next unit at the pointer")
@@ -156,6 +157,10 @@ def flow_popup_f8_keys(s):
         s.check("POP-keys", hot >= 0, "arrow key did not highlight an item", "arrow keys move the popup highlight")
         s.key("Escape")
         s.check("POP-keys", not P(s.cur).get("pop"), "Esc did not close the popup")
+        q = P(s.cur)
+        s.check("POP-f8-cursor-stays", q.get("curtile") == c0 and q.get("hudunit", 0) > 0,
+                "after F8 + Esc the cursor tile is %s (was %s), HUD unit %s" % (q.get("curtile"), c0, q.get("hudunit")),
+                "F8 leaves the cursor tile alone and the unit panel of the F8 unit stays after Esc (live on the original)")
     reset_idle(s)
 
 
