@@ -59,10 +59,31 @@ void video_set_scale(int scale)
     SDL_SetWindowPosition(g_window, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
 }
 
+/* test aid (--ctl / --input): injected mouse events do not move the real pointer, so the pointer position the UI code
+ * reads (video_mouse_pos) follows the injected position, and video_warp_mouse moves it and is counted (probe "ptr") */
+static int g_vm_on, g_vmx, g_vmy, g_warp_n;
+void video_virtual_mouse(int x, int y)
+{
+    g_vm_on = 1;
+    g_vmx = x;
+    g_vmy = y;
+}
+
+void video_pointer(int *x, int *y, int *warps)
+{
+    video_mouse_pos(x, y);
+    *warps = g_warp_n;
+}
+
 void video_mouse_pos(int *x, int *y)
 {
     int wx, wy;
     float lx = 0, ly = 0;
+    if (g_vm_on) {
+        *x = g_vmx;
+        *y = g_vmy;
+        return;
+    }
     SDL_GetMouseState(&wx, &wy);
     if (g_renderer)
         SDL_RenderWindowToLogical(g_renderer, wx, wy, &lx, &ly);
@@ -74,6 +95,11 @@ void video_warp_mouse(int x, int y)
 {
     float wx = (float)x, wy = (float)y;
     int ix, iy;
+    g_warp_n++;
+    if (g_vm_on) {
+        g_vmx = x;
+        g_vmy = y;
+    }
     if (!g_window)
         return;
     if (g_renderer)

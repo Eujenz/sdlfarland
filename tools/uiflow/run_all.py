@@ -17,10 +17,18 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
-from harness import ROOT, Session, Fail  # noqa: E402
+from harness import ROOT, Session, Fail, kit_port  # noqa: E402
 from monitors import default_monitors, DESC  # noqa: E402
 import flows  # noqa: E402
 import extra_flows  # noqa: E402
+import manual_flows  # noqa: E402
+import manual_battle  # noqa: E402
+import manual_map  # noqa: E402
+import manual_cast  # noqa: E402
+import manual_shop  # noqa: E402
+import manual_roster  # noqa: E402
+import manual_town  # noqa: E402
+import manual_boss  # noqa: E402
 
 
 def build():
@@ -32,6 +40,10 @@ def build():
 
 
 def main():
+    try:
+        sys.stdout.reconfigure(errors="replace")  # check messages may carry raw Big5 bytes
+    except Exception:
+        pass
     ap = argparse.ArgumentParser()
     ap.add_argument("--flow", action="append", help="only this flow (repeatable)")
     ap.add_argument("--game", type=int, help="only FS1 (1) or FS2 (2)")
@@ -40,7 +52,7 @@ def main():
     ap.add_argument("--out", default=str(ROOT / "out" / "uiflow"))
     ap.add_argument("--list", action="store_true")
     a = ap.parse_args()
-    all_flows = flows.FLOWS + extra_flows.FLOWS
+    all_flows = flows.FLOWS + extra_flows.FLOWS + manual_flows.FLOWS + manual_battle.FLOWS + manual_map.FLOWS + manual_cast.FLOWS + manual_shop.FLOWS + manual_roster.FLOWS + manual_town.FLOWS + manual_boss.FLOWS
     if a.list:
         for n, runs, f in all_flows:
             print(n, runs, "-", (f.__doc__ or "").strip().split("\n")[0])
@@ -64,8 +76,14 @@ def main():
             sys.stdout.write("  running %-34s " % sid)
             sys.stdout.flush()
             t1 = time.time()
+            db = None
+            if getattr(fn, "kit_port", False):  # needs the kit's own data copy (FS1 shop: EVENT03 re-pointed to its beginning)
+                db = kit_port()
+                if db is None:
+                    print("skipped %s (no manual_verify/port data copy)" % sid)
+                    continue
             try:
-                s = Session(game, slot, sid, out, monitors=default_monitors())
+                s = Session(game, slot, sid, out, monitors=default_monitors(), data_base=db, env_extra=getattr(fn, "env", None))
             except Exception as e:
                 print("START FAILED: %s" % e)
                 errors.append((sid, "start: %s" % e))

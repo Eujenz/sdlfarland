@@ -21,4 +21,7 @@ enum {
 /* Make `id` the current cursor (cached: a repeated call with the same id does nothing). */
 void cursor_set(int id);
 
+/* The id last passed to cursor_set (-1 before the first call): the probe of tools/uiflow reads it. */
+int cursor_current(void);
+
 #endif

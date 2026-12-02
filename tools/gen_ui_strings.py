@@ -67,6 +67,10 @@ ITEMS = [
     ("UI_HELD_GOLD_FS2", "所持金額"),
     ("UI_SHOP_HINT_FS2", "請在欲購買商品的選項上連續按兩下滑鼠鈕"),
     ("UI_BOUGHT", "買了！"),
+    ("UI_SOLD", "賣了！"),  # FS1 dialog 153
+    ("UI_NOT_SELL", "不賣"),
+    ("UI_SOLD_FS2", "賣了"),  # FS2 dialog 153
+    ("UI_NOT_SELL_FS2", "不賣！"),
     ("UI_WHO_BUYS", "請問是誰要買呢？"),
     ("UI_HOW_MANY", "請問要買幾個呢？"),
     ("UI_SELL_HOW_MANY", "請問要賣幾個呢？"),

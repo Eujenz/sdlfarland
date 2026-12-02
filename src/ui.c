@@ -31,6 +31,26 @@ static int g_push_size = 12; /* button font: 12 px in the 9 pt dialog 143, 13 px
 /* forward declarations of the Win95 helpers shared with the save dialog (defined below) */
 static void frame95(SDL_Surface *d, SDL_Rect r, uint32_t tl0, uint32_t tl1, uint32_t br0, uint32_t br1);
 static void push95(SDL_Surface *d, SDL_Rect r, const char *label, int enabled, int def);
+
+/* Push buttons act like Windows': the press (left button down inside an enabled button) only draws the button sunken, the
+ * command runs when the button is released inside the same button.  The buttons drawn by the last frame are registered by
+ * push95 / win_button; ui_event takes the press and replays it as a click on the release. */
+#define MAX_BTN 32
+static SDL_Rect g_btn[MAX_BTN];
+static int g_nbtn, g_draw_depth, g_modal_from; /* g_modal_from: first button of the modal box drawn over the screen (0 = none) */
+static SDL_Rect g_press_r;
+static int g_press_on, g_press_replay, g_pmx, g_pmy;
+static int btn_inside(const SDL_Rect *r, int x, int y)
+{
+    return x >= r->x && y >= r->y && x < r->x + r->w && y < r->y + r->h;
+}
+static int btn_note(SDL_Rect r, int enabled)
+{
+    if (enabled && g_nbtn < MAX_BTN)
+        g_btn[g_nbtn++] = r;
+    return g_press_on && g_press_r.x == r.x && g_press_r.y == r.y && g_press_r.w == r.w && g_press_r.h == r.h &&
+           btn_inside(&r, g_pmx, g_pmy);
+}
 static void sbar95(SDL_Surface *d, int x, int y, int h, int total, int vis, int top);
 
 
@@ -456,6 +476,11 @@ static void holdings_box(UiScreen *s, SDL_Surface *d, const Unit *u, int x, int 
     (void)s;
 }
 
+/* dialog 152 (請問是誰要買呢？): window (151,121,338,209), client origin (154,143); the list rows are 20 px, 買了！ / 不買 below */
+static SDL_Rect who_row(int i) { return mkr(154 + 2, 143 + 2 + i * 20, 144 - 4, 20); }
+static SDL_Rect who_ok(void) { return mkr(154 + 154, 143 + 156, 82, 26); }
+static SDL_Rect who_cancel(void) { return mkr(154 + 244, 143 + 156, 82, 26); }
+
 static void who_draw(UiScreen *s, SDL_Surface *d)
 {
     Menu *m = &s->menu;
@@ -511,7 +536,8 @@ static void menu_draw(UiScreen *s, SDL_Surface *d)
         return;
     }
     if (m->tag == MT_LEAVE) { /* dialog 126: the 確認 box of the F10 confirm, 是(Y) / 否(N) */
-        w95_dialog_draw(d, UI_D_CONFIRM, m->title, m->cur == 0 ? 0 : 1, 0);
+        int p0 = btn_note(w95_dialog_button(0), 1), p1 = btn_note(w95_dialog_button(1), 1);
+        w95_dialog_draw(d, UI_D_CONFIRM, m->title, m->cur == 0 ? 0 : 1, p0 ? 0 : p1 ? 1 : -1);
         return;
     }
     SDL_Rect b = menu_box(m);
@@ -527,10 +553,92 @@ static void menu_draw(UiScreen *s, SDL_Surface *d)
         holdings_box(s, d, m->it[m->cur].unit, b.x + b.w + 8, b.y);
 }
 
+/* dialog 152: a click selects a row (a double click = 買了！), 買了！ buys for the selected row if it is enabled, 不買 / Esc / right click cancel */
+static int who_event(UiScreen *s, const SDL_Event *e, int *id)
+{
+    Menu *m = &s->menu;
+    if (e->type == SDL_MOUSEBUTTONDOWN) {
+        if (e->button.button == SDL_BUTTON_RIGHT)
+            return 2;
+        if (e->button.button != SDL_BUTTON_LEFT)
+            return 0;
+        int x = e->button.x, y = e->button.y;
+        SDL_Rect ok = who_ok(), ca = who_cancel();
+        if (inr(&ok, x, y)) {
+            if (m->n > 0 && m->it[m->cur].enabled) {
+                *id = m->it[m->cur].id;
+                return 1;
+            }
+            return 0;
+        }
+        if (inr(&ca, x, y))
+            return 2;
+        for (int i = 0; i < m->n; i++) {
+            SDL_Rect r = who_row(i);
+            if (inr(&r, x, y)) {
+                m->cur = i;
+                if (e->button.clicks >= 2 && m->it[i].enabled) {
+                    *id = m->it[i].id;
+                    return 1;
+                }
+            }
+        }
+        return 0;
+    }
+    if (e->type == SDL_MOUSEMOTION)
+        return 0; /* a Windows list box does not follow the pointer */
+    (void)s;
+    return -1; /* keys: the generic handling below */
+}
+
+/* the leave confirmation (dialog 126: 是(Y) / 否(N)): Y / N, Enter on the focused button, a click (the release) on a button; a modal box, nothing else closes it
+ * except Esc (= No) */
+static int leave_event(UiScreen *s, const SDL_Event *e, int *id)
+{
+    Menu *m = &s->menu;
+    (void)s;
+    if (e->type == SDL_KEYDOWN) {
+        SDL_Keycode k = e->key.keysym.sym;
+        if (k == SDLK_y) {
+            *id = 1;
+            return 1;
+        }
+        if (k == SDLK_n || k == SDLK_ESCAPE)
+            return 2;
+        if (k == SDLK_RETURN || k == SDLK_KP_ENTER || k == SDLK_SPACE) {
+            if (m->cur == 0) {
+                *id = 1;
+                return 1;
+            }
+            return 2;
+        }
+        if (k == SDLK_LEFT || k == SDLK_RIGHT || k == SDLK_TAB || k == SDLK_UP || k == SDLK_DOWN)
+            m->cur = !m->cur;
+        return 0;
+    }
+    if (e->type == SDL_MOUSEBUTTONDOWN && e->button.button == SDL_BUTTON_LEFT) {
+        SDL_Rect yes = w95_dialog_button(0), no = w95_dialog_button(1);
+        if (inr(&yes, e->button.x, e->button.y)) {
+            *id = 1;
+            return 1;
+        }
+        if (inr(&no, e->button.x, e->button.y))
+            return 2;
+    }
+    return 0;
+}
+
 /* 0 = nothing, 1 = chosen (id in *id), 2 = cancelled */
 static int menu_event(UiScreen *s, const SDL_Event *e, int *id)
 {
     Menu *m = &s->menu;
+    if (m->tag == MT_LEAVE)
+        return leave_event(s, e, id);
+    if (m->tag == MT_WHO) {
+        int r = who_event(s, e, id);
+        if (r >= 0)
+            return r;
+    }
     if (e->type == SDL_KEYDOWN) {
         SDL_Keycode k = e->key.keysym.sym;
         if (k == SDLK_UP && m->n)
@@ -620,8 +728,9 @@ static void qty_draw(UiScreen *s, Game *g, SDL_Surface *d)
     snprintf(b, sizeof b, "%d", q->n * q->price);
     Tr(d, QTY_X + 132, QTY_Y + 88, RC_TEXT, b);
     g_push_size = 15;
-    push95(d, qty_rect(2), q->mode ? UI_SELL : UI_BOUGHT, q->max >= 1, 1);
-    push95(d, qty_rect(3), UI_NOT_BUY, 1, 0);
+    /* dialog 153 (sell) has its own button texts: FS1 賣了！ / 不賣, FS2 賣了 / 不賣！; dialog 151 (buy) 買了！ / 不買 in both */
+    push95(d, qty_rect(2), q->mode ? (g->game == 2 ? UI_SOLD_FS2 : UI_SOLD) : UI_BOUGHT, q->max >= 1, 1);
+    push95(d, qty_rect(3), q->mode ? (g->game == 2 ? UI_NOT_SELL_FS2 : UI_NOT_SELL) : UI_NOT_BUY, 1, 0);
     g_push_size = 12;
     g_plain = 0;
 }
@@ -1434,6 +1543,7 @@ static void stats_draw(UiScreen *s, Game *g, SDL_Surface *d, const Unit *u)
 
 static void win_button(SDL_Surface *d, SDL_Rect r, const char *label, int enabled, int focus, int pressed)
 {
+    pressed |= btn_note(r, enabled);
     fillr_rgb(d, r, 0xC0C0C0u);
     w95_bevel(d, r, pressed);
     int x = r.x + (r.w - tw(label)) / 2 + pressed, y = r.y + (r.h - 16) / 2 + pressed;
@@ -1839,12 +1949,16 @@ static void frame95(SDL_Surface *d, SDL_Rect r, uint32_t tl0, uint32_t tl1, uint
 static void push95(SDL_Surface *d, SDL_Rect r, const char *label, int enabled, int def)
 {
     SDL_Rect in = r;
+    int down = btn_note(r, enabled);
     if (def) {
         fillr_rgb(d, r, 0x000000u);
         in = mkr(r.x + 1, r.y + 1, r.w - 2, r.h - 2);
     }
     fillr_rgb(d, in, D95_LIGHT);
-    frame95(d, in, 0xFFFFFFu, D95_LIGHT, 0x000000u, 0x808080u);
+    if (down)
+        frame95(d, in, 0x808080u, 0x000000u, 0xFFFFFFu, 0xC0C0C0u);
+    else
+        frame95(d, in, 0xFFFFFFu, D95_LIGHT, 0x000000u, 0x808080u);
     SDL_Rect clip0;
     SDL_GetClipRect(d, &clip0);
     SDL_Rect cr = mkr(in.x + 2, in.y + 2, in.w - 4, in.h - 4); /* FS1's 重新開始(I) is wider than its button: clipped */
@@ -1852,7 +1966,7 @@ static void push95(SDL_Surface *d, SDL_Rect r, const char *label, int enabled, i
     TextStyle st = tstyle(enabled ? RC_TEXT : RC_DIM);
     st.size = g_push_size;
     int lw = text_measure((const uint8_t *)label, (int)strlen(label), &st, NULL);
-    int tx = in.x + (in.w - lw) / 2, ty = in.y + (in.h - 12) / 2 - 1;
+    int tx = in.x + (in.w - lw) / 2 + down, ty = in.y + (in.h - 12) / 2 - 1 + down;
     int nb = (int)strlen(label);
     if (lw > in.w - 2) { /* too wide for the button (FS1 重新開始(I)): the glyphs that do not fit are cut off */
         tx = in.x + 2;
@@ -2315,14 +2429,43 @@ int ui_event(UiScreen *s, Game *g, const SDL_Event *e)
     if (e->type == SDL_MOUSEMOTION) {
         s->mx = e->motion.x;
         s->my = e->motion.y;
-    } else if (e->type == SDL_MOUSEBUTTONDOWN) {
+    } else if (e->type == SDL_MOUSEBUTTONDOWN || e->type == SDL_MOUSEBUTTONUP) {
         s->mx = e->button.x;
         s->my = e->button.y;
+    }
+    if (e->type == SDL_MOUSEMOTION) {
+        g_pmx = e->motion.x;
+        g_pmy = e->motion.y;
+    } else if (e->type == SDL_MOUSEBUTTONDOWN || e->type == SDL_MOUSEBUTTONUP) {
+        g_pmx = e->button.x;
+        g_pmy = e->button.y;
+    }
+    if (e->type == SDL_MOUSEBUTTONUP && e->button.button == SDL_BUTTON_LEFT && g_press_on) { /* the release completes the click */
+        SDL_Rect r = g_press_r;
+        g_press_on = 0;
+        if (!s->done && btn_inside(&r, e->button.x, e->button.y)) {
+            SDL_Event dn = *e;
+            dn.type = SDL_MOUSEBUTTONDOWN;
+            dn.button.state = SDL_PRESSED;
+            g_press_replay = 1;
+            ui_event(s, g, &dn);
+            g_press_replay = 0;
+        }
+        return 1;
     }
     if (s->done || (e->type != SDL_KEYDOWN && e->type != SDL_MOUSEMOTION && e->type != SDL_MOUSEBUTTONDOWN &&
                     e->type != SDL_MOUSEWHEEL))
         return relevant;
     refresh(s, g);
+    if (e->type == SDL_MOUSEBUTTONDOWN && e->button.button == SDL_BUTTON_LEFT && !g_press_replay) {
+        int modal = s->qty.active || s->menu.tag != MT_NONE;
+        for (int i = g_nbtn - 1; i >= (modal ? g_modal_from : 0); i--) /* the topmost button drawn last frame; a modal box blocks the screen below */
+            if (btn_inside(&g_btn[i], e->button.x, e->button.y)) {
+                g_press_r = g_btn[i];
+                g_press_on = 1;
+                return 1;
+            }
+    }
     if (s->qty.active) {
         int r = qty_event(s, e);
         if (r == 1) {
@@ -2389,6 +2532,9 @@ void ui_draw(UiScreen *s, Game *g, SDL_Surface *dst, Uint32 now)
 {
     if (!s || !dst)
         return;
+    if (g_draw_depth == 0)
+        g_nbtn = 0;
+    g_draw_depth++;
     s->now = now;
     refresh(s, g);
     if (s->kind != K_ROSTER && s->kind != K_UNIT && s->kind != K_SLOTS) /* these are windows of their own, the battle stays visible */
@@ -2400,6 +2546,7 @@ void ui_draw(UiScreen *s, Game *g, SDL_Surface *dst, Uint32 now)
     case K_UNIT: unit_draw(s, g, dst); break;
     default: slots_draw(s, dst); break;
     }
+    g_modal_from = g_nbtn;
     if (s->qty.active)
         qty_draw(s, g, dst);
     else if (s->menu.tag != MT_NONE)
@@ -2411,6 +2558,7 @@ void ui_draw(UiScreen *s, Game *g, SDL_Surface *dst, Uint32 now)
     }
     if (s->child)
         ui_draw(s->child, g, dst, now);
+    g_draw_depth--;
 }
 
 int ui_done(const UiScreen *s, int *result)
@@ -2426,6 +2574,7 @@ void ui_close(UiScreen *s)
 {
     if (!s)
         return;
+    g_press_on = 0; /* a press that was still waiting for its release belongs to this screen */
     if (s->child)
         ui_close(s->child);
     if (s->face)

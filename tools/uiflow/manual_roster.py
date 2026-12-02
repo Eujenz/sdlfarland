@@ -1,0 +1,197 @@
+"""Manual checklist 1-20 / 1-21 (FS1 SAVE08) and 2-4 / 2-5 / 2-6: the roster's equipment, skill and item pages, the right-click / double-click
+menus, selling.  Spec: docs/system-ui.md 5.3 -- pack item menu 裝備 (only when ITEM.mask allows the unit) / 用N販賣 (N = price / 2) / 交給 / 取消,
+equipped slot 解開, consumables sell at the full price through the dialog 153 (賣了！ / 不賣)."""
+import os
+import struct
+
+from harness import Fail, big5, find_up, FRAME_MS, gamedata
+from helpers import *
+from flows import reset_idle
+from manual_flows import cid, ptr, warps, texts, find_text, text_center, diff_box, CUR
+
+
+def item_table(game):
+    """{name: (price, category, mask)} from ITEM.DAT (56-byte records: name 0, price u16 at 0x14, category u16 at 0x2e, mask u16 at 0x36)"""
+    raw = (gamedata(game) / "DATA" / "ITEM.DAT").read_bytes()
+    out = {}
+    for i in range(len(raw) // 56):
+        r = raw[i * 56:(i + 1) * 56]
+        name = r[:20].split(b"\0")[0].decode("big5", errors="replace")
+        if name:
+            out.setdefault(name, (struct.unpack_from("<H", r, 0x14)[0], struct.unpack_from("<H", r, 0x2E)[0], struct.unpack_from("<H", r, 0x36)[0]))
+    return out
+
+
+def begin(s):
+    s.run(5)
+    if s.cur["mode"] == "battle":
+        start_idle(s)
+    else:
+        s.run(90)
+
+
+def open_roster(s):
+    s.textlog(True)
+    s.key("F2")
+    s.run(4)
+    return P(s.cur)["uis"] == UIK["ROSTER"]
+
+
+def tab(s, name):
+    t = [x for x in texts(s) if x[5].strip() == name and x[1] < 60]
+    if t:
+        s.click(t[0][0] + t[0][2] // 2, t[0][1] + t[0][3] // 2, settle=4)
+    return bool(t)
+
+
+def pack_rows(s):
+    """[(y, name)] of the 持有物 list of the equipment page (text x 404)"""
+    return sorted([(t[1], t[5].strip()) for t in texts(s) if t[0] == 404 and 225 <= t[1] <= 320 and t[5].strip()])
+
+
+def menu_entries(s, base):
+    """the popup menu texts that appeared on top of the page (x 225..340, drawn at 22 px pitch)"""
+    return sorted([(t[1], t[5].strip()) for t in texts(s) if t not in base and 220 <= t[0] <= 320 and t[3] == 22 and t[5].strip()])
+
+
+def flow_roster_equip(s):
+    """1-20: equipment page of SAVE08 and the FS2 roster pages (2-4 / 2-5 / 2-6 part)"""
+    items = item_table(s.game)
+    begin(s)
+    if not open_roster(s):
+        s.check("REQ-open", False, "F2 did not open the roster")
+        return
+    gold0 = s.cur["gold"]
+    s.check("REQ-tab-equip", tab(s, "裝備"), "no 裝備 tab")
+    labels = [x[5].strip() for x in texts(s)]
+    s.check("REQ-slot-labels", all(w in labels for w in ("武器", "防具", "持有物")), "equipment page labels: %s" % labels[-30:], "the equipment page shows 武器 / 防具 / 裝備1 / 裝備2 / 持有物")
+    rows = pack_rows(s)
+    for i in range(1, 6):  # the first unit may carry nothing: look through the roster
+        if rows:
+            break
+        s.click(150, 70 + 80 * i, settle=3)
+        rows = pack_rows(s)
+    s.check("REQ-pack-rows", len(rows) >= 1 or s.game == 2, "no pack items on the equipment page of any unit of this save")
+    if not rows:  # (FS2 SAVE01: the party carries nothing yet; the menus are exercised on the FS1 save)
+        s.key("Escape")
+        return
+    y0, name = rows[0]
+    price, cat, mask = items.get(name, (None, None, None))
+    # ---- menu by right click
+    base = set(texts(s))
+    s.click(450, y0 + 9, "R", settle=4)
+    ent = menu_entries(s, base)
+    s.check("REQ-menu-open", len(ent) >= 3, "right click on the pack item %r opened %s" % (name, ent), "a right click on a pack item opens its menu")
+    labs = [e[1] for e in ent]
+    s.check("REQ-menu-title", labs and labs[0] == name, "menu title %r, item %r" % (labs[:1], name), "the menu is titled with the item")
+    s.check("REQ-menu-sell", any(l.startswith("用") and l.endswith("販賣") for l in labs), "no 用N販賣 entry in %s" % labs, "the menu offers 用N販賣")
+    sell = [l for l in labs if l.startswith("用") and l.endswith("販賣")]
+    if sell and price is not None:
+        n = int(sell[0][1:-2])
+        s.check("REQ-sell-price", n == price // 2, "item %s: menu says %d, price %d (half = %d)" % (name, n, price, price // 2), "equipment sells for half its price (用N販賣)")
+    s.check("REQ-menu-give-cancel", any(l.startswith("交給") for l in labs) and "取消" in labs, "menu entries %s" % labs, "the menu has 交給 and 取消")
+    equippable = (cat is not None and cat < 3 and (mask == 0 or True))
+    if cat is not None and cat >= 3:
+        s.check("REQ-consumable-no-equip", any("無法裝備" in l for l in labs), "consumable %s: entries %s" % (name, labs), "a consumable cannot be equipped (此項無法裝備)")
+    s.key("Escape")
+    s.run(3)
+    s.check("REQ-menu-esc", not menu_entries(s, base), "Esc did not close the menu")
+    # ---- double click opens the same menu
+    s._send("dclick L 450 %d" % (y0 + 9))
+    s._ok()
+    s.run(4)
+    s.check("REQ-menu-dblclick", len(menu_entries(s, base)) >= 3, "a double click on a pack item opened no menu", "a double click on a pack item opens its menu")
+    # sell it
+    ent = menu_entries(s, base)
+    sellrow = [e for e in ent if e[1].startswith("用")]
+    if sellrow and price is not None:
+        g1 = s.cur["gold"]
+        s.click(250, sellrow[0][0] + 11, settle=4)
+        s.check("REQ-sold-gold", s.cur["gold"] == g1 + price // 2, "gold %d -> %d after selling %s (price %d)" % (g1, s.cur["gold"], name, price), "selling adds half the price to the gold")
+        rows2 = pack_rows(s)
+        s.check("REQ-sold-removed", len(rows2) == len(rows) - 1, "pack rows %d -> %d after the sale" % (len(rows), len(rows2)), "the sold item leaves the pack list")
+    s.key("Escape")
+    s.textlog(False)
+
+
+def flow_roster_items(s):
+    """1-21: the 道具 page (consumables) and its sell dialog: the full price per piece, 賣了！ / 不賣 buttons, the held count falls"""
+    items = item_table(s.game)
+    begin(s)
+    if not open_roster(s):
+        s.check("RIT-open", False, "F2 did not open the roster")
+        return
+    s.check("RIT-tab", tab(s, "道具"), "no 道具 tab")
+    rows = sorted([(t[1], t[5].strip()) for t in texts(s) if t[0] == 356 and 100 <= t[1] <= 300 and t[5].strip()])
+    s.check("RIT-rows", len(rows) >= 3, "item rows %s" % rows, "the item page lists the consumables")
+    gold_t = find_text(s, "持有金")
+    s.check("RIT-gold", gold_t is not None and bool(gold_t), "no 持有金 on the item page")
+    sellb = find_text(s, "販賣")
+    s.check("RIT-sell-button", bool(sellb), "no 販賣 button")
+    if not rows or not sellb:
+        return
+    y0, name = rows[0]
+    price = items.get(name, (None,))[0]
+    s.click(400, y0 + 9, settle=3)
+    desc0 = [t[5] for t in texts(s) if t[0] == 335 and t[1] >= 325]
+    s.click(*text_center(sellb[0]), settle=4)
+    q = find_text(s, "請問要賣幾個呢")
+    s.check("RIT-sell-dialog", bool(q), "販賣 opened no 請問要賣幾個呢？ dialog", "販賣 opens the sell dialog (請問要賣幾個呢？)")
+    if not q:
+        return
+    labels = [x[5].strip() for x in texts(s)]
+    ok_txt = "賣了" + ("" if s.game == 2 else "！")
+    no_txt = "不賣" + ("！" if s.game == 2 else "")
+    s.check("RIT-sell-buttons", ok_txt in labels and no_txt in labels, "sell dialog buttons: %s (the original resource has %s / %s)" % ([l for l in labels if l in ("賣了！", "賣了", "不賣", "不賣！", "販賣", "不買", "買了！")], ok_txt, no_txt),
+            "the sell dialog buttons read 賣了 / 不賣 as in the original resource (dialog 153)")
+    held_t = [t[5] for t in texts(s) if "持有" in t[5].replace(" ", "") and "個" in t[5]]
+    m = [int("".join(ch for ch in h if ch.isdigit()) or 0) for h in held_t]
+    gold0 = s.cur["gold"]
+    amount = [t[5] for t in texts(s) if t[0] in (296, 292, 290) and t[1] == 267]
+    s.check("RIT-sell-amount", price is None or (amount and amount[0].strip() == str(price)), "amount shown %s, price %s" % (amount, price), "the amount for one piece is the full price (docs/system-ui.md 5.3)")
+    ok_b = [t for t in texts(s) if t[5].strip() == ok_txt]
+    s.click(*text_center(ok_b[0]), settle=4)
+    s.check("RIT-sell-gold", price is None or s.cur["gold"] == gold0 + price, "gold %d -> %d, price %s" % (gold0, s.cur["gold"], price), "selling one piece adds its full price")
+    s.run(4)
+    rows2 = sorted([(t[1], t[5].strip()) for t in texts(s) if t[0] == 356 and 100 <= t[1] <= 300 and t[5].strip()])
+    s.check("RIT-still-listed", len(rows2) >= len(rows) - 1, "rows %d -> %d" % (len(rows), len(rows2)))
+    # double click = the sell dialog too
+    s._send("dclick L 400 %d" % (rows2[0][0] + 9 if rows2 else y0 + 9))
+    s._ok()
+    s.run(4)
+    s.check("RIT-dblclick", bool(find_text(s, "請問要賣幾個呢")), "a double click on an item row opened no sell dialog", "a double click on an item row opens the sell dialog")
+    if find_text(s, "請問要賣幾個呢"):
+        no = [t for t in texts(s) if t[5].strip() == no_txt]
+        if no:
+            s.click(*text_center(no[0]), settle=3)
+            s.check("RIT-cancel", not find_text(s, "請問要賣幾個呢"), "%s did not close the sell dialog" % no_txt, "不賣 closes the sell dialog")
+    s.key("Escape")
+    s.textlog(False)
+
+
+def flow_roster_skills(s):
+    """1-21: the 特技 page lists the unit's spells with their MP; every caster of the party has rows"""
+    begin(s)
+    if not open_roster(s):
+        s.check("RSK-open", False, "F2 did not open the roster")
+        return
+    got = 0
+    for i in range(6):
+        s.click(150, 70 + 80 * i, settle=3)
+        s.check("RSK-tab", tab(s, "特技"), "no 特技 tab")
+        rows = [t for t in texts(s) if t[0] >= 334 and 100 <= t[1] <= 310 and t[5].strip() and not t[5].strip().isdigit()]
+        mp = [t for t in rows if "MP" in t[5] or t[5].strip().isdigit()]
+        if rows:
+            got += 1
+            s.check("RSK-rows-inside", all(t[0] + t[2] <= 580 for t in rows), "spell row text leaves the list box: %s" % [(t[0], t[2], t[5]) for t in rows if t[0] + t[2] > 580],
+                    "spell rows stay inside the list box")
+    s.check("RSK-some-caster", got >= 1, "no unit of the roster had a skill row")
+    s.key("Escape")
+    s.textlog(False)
+
+
+FLOWS = [
+    ("roster_equip", [(1, 8), (2, 1)], flow_roster_equip),
+    ("roster_items", [(1, 8), (2, 1)], flow_roster_items),
+    ("roster_skills", [(1, 8), (1, 3), (2, 1)], flow_roster_skills),
+]

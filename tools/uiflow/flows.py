@@ -14,6 +14,9 @@ def reset_idle(s, tries=10):
     for _ in range(tries):
         d = s.cur
         p = P(d)
+        if d["mode"] == "ui" and p.get("uis", -1) >= 0:  # a screen / dialog over the battle (mode "ui") is closed with Esc
+            s.key("Escape", settle=15)  # (a save screen that just saved closes itself after a short delay)
+            continue
         if d["mode"] != "battle":
             s.run(5)
             continue

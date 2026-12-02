@@ -63,6 +63,10 @@
 #define UI_HELD_GOLD_FS2 "\xa9" "\xd2" "\xab" "\xf9" "\xaa" "\xf7" "\xc3" "B" /* 所持金額 */
 #define UI_SHOP_HINT_FS2 "\xbd" "\xd0" "\xa6" "b" "\xb1" "\xfd" "\xc1" "\xca" "\xb6" "R" "\xb0" "\xd3" "\xab" "~" "\xaa" "\xba" "\xbf" "\xef" "\xb6" "\xb5" "\xa4" "W" "\xb3" "s" "\xc4" "\xf2" "\xab" "\xf6" "\xa8" "\xe2" "\xa4" "U" "\xb7" "\xc6" "\xb9" "\xab" "\xb6" "s" /* 請在欲購買商品的選項上連續按兩下滑鼠鈕 */
 #define UI_BOUGHT "\xb6" "R" "\xa4" "F" "\xa1" "I" /* 買了！ */
+#define UI_SOLD "\xbd" "\xe6" "\xa4" "F" "\xa1" "I" /* 賣了！ */
+#define UI_NOT_SELL "\xa4" "\xa3" "\xbd" "\xe6" /* 不賣 */
+#define UI_SOLD_FS2 "\xbd" "\xe6" "\xa4" "F" /* 賣了 */
+#define UI_NOT_SELL_FS2 "\xa4" "\xa3" "\xbd" "\xe6" "\xa1" "I" /* 不賣！ */
 #define UI_WHO_BUYS "\xbd" "\xd0" "\xb0" "\xdd" "\xac" "O" "\xbd" "\xd6" "\xad" "n" "\xb6" "R" "\xa9" "O" "\xa1" "H" /* 請問是誰要買呢？ */
 #define UI_HOW_MANY "\xbd" "\xd0" "\xb0" "\xdd" "\xad" "n" "\xb6" "R" "\xb4" "X" "\xad" "\xd3" "\xa9" "O" "\xa1" "H" /* 請問要買幾個呢？ */
 #define UI_SELL_HOW_MANY "\xbd" "\xd0" "\xb0" "\xdd" "\xad" "n" "\xbd" "\xe6" "\xb4" "X" "\xad" "\xd3" "\xa9" "O" "\xa1" "H" /* 請問要賣幾個呢？ */

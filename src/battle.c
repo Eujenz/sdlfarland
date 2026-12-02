@@ -52,6 +52,7 @@ static void add_pop(Battle *b, Unit *u, const char *txt, uint32_t col, Uint32 no
 {
     if (b->npops >= 24)
         return;
+    memset(&b->pops[b->npops], 0, sizeof(b->pops[0])); /* a slot reused after a number pop must not keep its digits (ndig) */
     b->pops[b->npops].u = u;
     snprintf(b->pops[b->npops].txt, sizeof(b->pops[0].txt), "%s", txt);
     b->pops[b->npops].t0 = now;
