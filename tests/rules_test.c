@@ -218,6 +218,42 @@ int main(int argc, char **argv)
         attack_until_hit(m, &h, &e, 1, &r, &att, &tgt);
         printf("dash attack: value %d crit %d (expect 27)\n", r.value, r.crit);
         CHECK(r.crit == 1 && r.value == 27, "dash crit damage %d", r.value);
+        /* V23 / V5: the odds of the weapon rolls, measured over many attacks (FS.EXE 0x4066b6 crit = HitRoll(att, tgt, 3), 0x40673a dodge =
+         * HitRoll(tgt, att, 3), no dodge against states 1 4 5 3 8): P(crit and hit) = pc (1 - pd), P(miss) = pd (target not disabled). */
+        {
+            static const struct { const char *name; int face_e, state_e, agr_h, agr_e; } cfg[] = {
+                {"behind, A/D = 4", 1, 0, 80, 20}, {"front, A/D = 8", 2, 0, 160, 20}, {"side, A/D = 3", 0, 0, 60, 20},
+                {"frozen target, A/D = 3", 2, 5, 60, 20}, {"front, D/A = 3: dodge 9", 2, 0, 20, 60}};
+            for (size_t c = 0; c < sizeof cfg / sizeof cfg[0]; c++) {
+                Unit ha = h, eb = e;
+                ha.agr = (int16_t)cfg[c].agr_h;
+                eb.agr = (int16_t)cfg[c].agr_e;
+                for (int k = 0; k < 5; k++) { ha.buff[k] = 0; eb.buff[k] = 0; }
+                for (int k = 0; k < 4; k++) { ha.equip[k] = 0; eb.equip[k] = 0; }
+                eb.facing = (int16_t)cfg[c].face_e;
+                eb.state = (int16_t)cfg[c].state_e;
+                eb.hp = eb.maxhp = 3000;
+                int pc = hit_chance(&ha, &eb, 3, 0), pd = unit_disabled(&eb) ? 0 : hit_chance(&eb, &ha, 3, 0);
+                if (pc > 100) pc = 100;
+                if (pd > 100) pd = 100;
+                rng_set(1234, 5678, 9012);
+                int N = 40000, ncrit = 0, nmiss = 0;
+                for (int k = 0; k < N; k++) {
+                    Unit a2 = ha, t2 = eb;
+                    Unit *tl3[1] = {&t2};
+                    Result r3;
+                    memset(&r3, 0, sizeof r3);
+                    r3.hit = 1;
+                    resolve_action_dash(m, &a2, 0, tl3, 1, &r3, 0);
+                    ncrit += r3.crit;
+                    nmiss += !r3.hit;
+                }
+                double ec = pc / 100.0 * (1 - pd / 100.0), em = pd / 100.0, fc = (double)ncrit / N, fm = (double)nmiss / N;
+                printf("weapon odds %-26s: crit %d%% -> %.3f (expect %.3f), dodge %d%% -> %.3f (expect %.3f)\n", cfg[c].name, pc, fc, ec, pd, fm, em);
+                CHECK(fc > ec - 0.012 && fc < ec + 0.012 && fm > em - 0.012 && fm < em + 0.012, "weapon odds %s: crit %.3f (expect %.3f) miss %.3f (expect %.3f)",
+                      cfg[c].name, fc, ec, fm, em);
+            }
+        }
         /* three hits in a row and EXP */
         Unit imp3 = e;
         Unit *tl[1] = {&imp3};
@@ -676,6 +712,46 @@ int main(int argc, char **argv)
             }
         } else
             printf("FS2 data not available at %s: V13 checks skipped\n", d2);
+    }
+
+    /* ---- V23 / V5: HitRoll (FS1 0x4074f4, FS2 0x407c47) and MagicHit (0x40780b) probability, read off the disassembly ----
+     *   p = max(base, 1); target in {1 3 4 5 8} (FS2 also 9): p *= 3; else attacker facing == target facing (from behind): p *= 2;
+     *   else facing != target facing ^ 3 (from the side): p += p / 2 (front: unchanged); chance = max(1, p * A / D), success = rand(100) < chance,
+     *   A / D = AGR (weapon) or WIS + AGR / MGR + AGR (MagicHit), each with the buff word and the four equipment slots. */
+    {
+        Unit a, d;
+        memset(&a, 0, sizeof a);
+        memset(&d, 0, sizeof d);
+        a.agr = 40; d.agr = 20; a.wis = 30; d.mgr = 10;
+        a.facing = 1;
+        struct { int face_d, state_d, base, magic, expect; const char *what; } t[] = {
+            {2, 0, 3, 0, 6, "front 3"},      {1, 0, 3, 0, 12, "behind 3"},    {0, 0, 3, 0, 8, "side 3"},      {2, 4, 3, 0, 18, "stone 3 (x3)"},
+            {1, 5, 3, 0, 18, "frozen from behind: x3 only"},                  {2, 1, 3, 0, 18, "dead x3"},    {2, 3, 3, 0, 18, "sleep x3"},
+            {2, 8, 3, 0, 18, "paralysis x3"}, {2, 2, 3, 0, 6, "poison: no change"}, {2, 6, 3, 0, 6, "silence: no change"},
+            {2, 9, 3, 0, tables_game() == 2 ? 18 : 6, "state 9: x3 in FS2 only (FS2 0x407cb8), plain in FS1"},
+            {2, 0, 20, 0, 40, "front 20"},   {1, 0, 20, 0, 80, "behind 20"}, {2, 5, 20, 0, 120, "disabled 20 (no clamp at 100)"},
+            {2, 0, 0, 0, 2, "base 0 -> 1"},  {2, 0, -5, 0, 2, "base < 1 -> 1"},
+            {2, 0, 30, 1, 70, "magic: (wis + agr) / (mgr + agr) = 70 / 30"}, {1, 0, 30, 1, 140, "magic behind"}, {2, 5, 30, 1, 210, "magic disabled"}};
+        for (size_t i = 0; i < sizeof t / sizeof t[0]; i++) {
+            d.facing = (int16_t)t[i].face_d;
+            d.state = (int16_t)t[i].state_d;
+            int got = hit_chance(&a, &d, t[i].base, t[i].magic);
+            CHECK(got == t[i].expect, "hit_chance %s: %d (expect %d)", t[i].what, got, t[i].expect);
+        }
+        /* truncation of p * A / D and the floor of 1 */
+        d.facing = 2; d.state = 0;
+        a.agr = 7; d.agr = 20;
+        CHECK(hit_chance(&a, &d, 3, 0) == 1, "21 / 20 truncates to 1");
+        d.facing = 1;
+        CHECK(hit_chance(&a, &d, 3, 0) == 2, "behind 6 * 7 / 20 = 2");
+        d.facing = 0;
+        CHECK(hit_chance(&a, &d, 3, 0) == 1, "side 4 * 7 / 20 = 1");
+        a.agr = -50; d.facing = 2;
+        CHECK(hit_chance(&a, &d, 3, 0) == 1, "a non-positive attacker agility floors at 1");
+        a.agr = 20; a.buff[4] = 20; d.agr = 20; d.buff[4] = 0;
+        CHECK(hit_chance(&a, &d, 3, 0) == 6, "buff word +0x54 counts in A (40 / 20)");
+        a.buff[4] = 0; a.agr = 40; d.buff[4] = 20; d.agr = 0;
+        CHECK(hit_chance(&a, &d, 3, 0) == 6, "buff word +0x54 counts in D (40 / 20)");
     }
 
     printf("\n%d checks passed, %d failed\n", g_pass, g_fail);
