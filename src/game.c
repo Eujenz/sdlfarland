@@ -696,6 +696,13 @@ static void refill_units(Game *g)
             continue;
         u->hp = u->maxhp;
         u->mp = (int16_t)(u->maxmp / 2);
+        /* FS2 (0x4120bb..0x4120e2, V21 a11 / a06b traces): a second pass revives every record whose hp is still 0 after the refill (the
+         * hp-less placeholders: object records with max hp 0, the state-9 reinforcement stubs of EVENT11 / EVENT5) or whose state is 1:
+         * hp := 1, state := 0 - state 9 included, so such a record is no longer "not revealed" afterwards */
+        if (g->game == 2 && (u->hp == 0 || u->state == 1)) {
+            u->hp = 1;
+            u->state = 0;
+        }
         /* FS2 (0x412194): a state-9 unit (not revealed yet, see SYS 15) keeps its state */
         if (u->state != ST_HIDDEN && !(g->game == 2 && u->state == ST_9))
             u->state = 0;
@@ -900,7 +907,7 @@ static void run(Game *g, Uint32 now)
                     f->script_mode = 0;
                 for (int k = 0; k < BATTLE_SLOTS && k < f->stage.nunits; k++) {
                     Unit *u = &f->stage.units[k];
-                    if (!u->used || u->race == 68 || u->race < 0 || u->race >= race_count())
+                    if (!u->used || UNIT_IS_PLACEHOLDER(u) || u->race < 0 || u->race >= race_count())
                         continue;
                     char rl = unit_row_letter(f, u);
                     if (u->is_char && u->variant != rl)
@@ -1051,7 +1058,7 @@ static void run(Game *g, Uint32 now)
              * makes the F.SMOKE / F.SWORD effect unit with Karen's CHAR_01C row); FS1 skips the op */
             if (!u && g->game == 2 && g->have_field && g->last_sprite[0])
                 u = field_spawn(f, g->last_sprite, a[0], 0, 0);
-            if (u && (u->is_char || u->race == 68) && g->last_sprite[0]) {
+            if (u && (u->is_char || UNIT_IS_PLACEHOLDER(u)) && g->last_sprite[0]) {
                 Apd *ap = apd_get(g->last_sprite);
                 if (ap) {
                     u->apd = ap;
@@ -1397,7 +1404,7 @@ int game_load(Game *g, int slot)
         u->anim.apd = NULL;
         u->anim.anim = -1;
         u->moving = 0;
-        u->is_char = u->used && u->race >= 0 && u->race != 68;
+        u->is_char = u->used && u->race >= 0 && !UNIT_IS_PLACEHOLDER(u);
     }
     if (hub) {
         if (game_run_event(g, 0, "Restart") != 0)

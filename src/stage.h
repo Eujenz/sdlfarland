@@ -81,6 +81,10 @@ typedef struct {
     int px_set, px_x, px_y, px_tx, px_ty; /* op 0x26 SPR_OFFSET (0x433a96): sprite feet at screen pixel (px_x, px_y) while the unit stays on tile (px_tx, px_ty) */
 } Unit;
 
+/* A script sprite record (field_spawn: race 68, mode 1) has no race row of its own.  FS2 also has a genuine race 68 (CHAR_68A, the
+ * EVENT17 boss, stage records with mode 4): only the mode 1 record is the placeholder (V21 b31 trace: the original shows the boss). */
+#define UNIT_IS_PLACEHOLDER(u) ((u)->race == 68 && (u)->mode == 1)
+
 typedef struct {
     int nunits; /* highest used index + 1 */
     Unit units[MAX_UNITS];
