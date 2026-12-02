@@ -1,7 +1,7 @@
 /* Headless AI test: prints every enemy plan of the first enemy phase of stage 1.
  * Build (from port/, MSYS2 UCRT64 shell, PATH=/c/msys64/ucrt64/bin:$PATH):
  *   gcc -std=c99 -Wall -Wextra -Isrc tests/ai_test.c src/ai.c src/rules.c src/stage.c src/tables.c src/map.c src/res.c src/video.c src/apd.c src/clock.c -o out/ai_test.exe $(pkg-config --cflags --libs sdl2)
- * Run: out/ai_test.exe [GAME_DIR]   (default: C:/Users/USER/Documents/Farland Saga/extracted/TGL/FS)
+ * Run: out/ai_test.exe [GAME_DIR]   (default: ../extracted/TGL/FS)
  * Units are moved to their planned tile (and flagged moved/acted) so later enemies see them; no damage is resolved. */
 #include <stdio.h>
 #include <stdlib.h>
@@ -56,7 +56,7 @@ static int nearest_party(const Stage *st, const Unit *u, int x, int y)
 
 int main(int argc, char **argv)
 {
-    const char *dir = argc > 1 ? argv[1] : "C:/Users/USER/Documents/Farland Saga/extracted/TGL/FS";
+    const char *dir = argc > 1 ? argv[1] : "../extracted/TGL/FS";
     if (res_init(dir) != 0) {
         printf("res_init failed: %s\n", dir);
         return 2;

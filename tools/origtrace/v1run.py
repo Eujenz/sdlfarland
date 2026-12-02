@@ -9,7 +9,7 @@ tag = str(n) if label == 'begin' else '%d_%s' % (n, label)
 out = os.path.join(repo, 'out', 'v1')
 os.makedirs(out, exist_ok=True)
 env = dict(os.environ, SDL_VIDEODRIVER='offscreen', PATH='C:/msys64/ucrt64/bin;' + os.environ['PATH'], PYTHONIOENCODING='utf-8')
-gd = r'C:\Users\USER\Documents\Farland Saga\gamedata\FS'
+gd = os.path.join(os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..")), 'gamedata', 'FS')
 p = os.path.join(out, 'p%s.jsonl' % tag)
 subprocess.run([os.path.join(repo, 'build', 'farland.exe'), gd, '--event', str(n), '--label', label, '--play', '--autoplay', '--turbo', '--nodraw', '--end-turn',
                 '--max-ms', '900000', '--trace', p], env=env, timeout=600)

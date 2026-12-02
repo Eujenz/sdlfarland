@@ -20,7 +20,7 @@ static void mkdirp(const char *p)
 
 int main(int argc, char **argv)
 {
-    const char *orig = argc > 1 ? argv[1] : "C:/Users/USER/Documents/Farland Saga/gamedata/FS";
+    const char *orig = argc > 1 ? argv[1] : "../gamedata/FS";
     const char *tmp = "out/savetest";
     mkdirp(tmp);
 

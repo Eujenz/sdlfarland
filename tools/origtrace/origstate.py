@@ -91,7 +91,7 @@ PAL_CLASSES = ((0x10, 0x20), (0x20, 0x90), (0x90, 0xd0), (0xd0, 0xf0))
 
 MODE_NAME = {1: 'battle', 2: 'battle', 3: 'battle', 4: 'script', 8: 'scene'}
 
-BASE = os.environ.get('FS_BASE', r'C:\Users\USER\Documents\Farland Saga')
+BASE = os.environ.get('FS_BASE', os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..")))
 
 
 def event_fingerprints(game):

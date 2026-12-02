@@ -28,7 +28,7 @@ sys.path.insert(0, HERE)
 import parse_event  # noqa: E402
 import szdd  # noqa: E402
 
-BASE = os.environ.get('FS_BASE', r'C:\Users\USER\Documents\Farland Saga')
+BASE = os.environ.get('FS_BASE', os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")))
 REC = 0x7c
 DIRS = ((0, 1), (1, 0), (-1, 0), (0, -1))   # facing 0 south(+y) 1 east(+x) 2 west(-x) 3 north(-y)
 

@@ -7,7 +7,7 @@ Prints Markdown sections used by docs/battle-fx.md:
   4. Top-level WAVE\\*.WAV listing and MAGIC record small-int candidates
 
 Usage: python tools/fx_report.py [GAMEDATA_FS_DIR]
-Default GAMEDATA_FS_DIR: C:\\Users\\USER\\Documents\\Farland Saga\\gamedata\\FS
+Default GAMEDATA_FS_DIR: <repo parent>\\gamedata\\FS
 """
 import glob
 import os
@@ -20,7 +20,7 @@ from dump_tables import decode_str  # noqa: E402  (Big5 first, Shift-JIS marked 
 
 sys.stdout.reconfigure(encoding="utf-8")
 
-DEFAULT_FS = r"C:\Users\USER\Documents\Farland Saga\gamedata\FS"
+DEFAULT_FS = os.path.join(os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")), 'gamedata', 'FS')
 FS = sys.argv[1] if len(sys.argv) > 1 else DEFAULT_FS
 SPRITE = os.path.join(FS, "SPRITE")
 MAGIC = os.path.join(FS, "DATA", "MAGIC.DAT")

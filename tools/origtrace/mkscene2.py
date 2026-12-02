@@ -9,7 +9,7 @@ import os
 import struct
 import subprocess
 
-BASE = os.environ.get('FS_BASE', r'C:\Users\USER\Documents\Farland Saga')
+BASE = os.environ.get('FS_BASE', os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..")))
 
 
 def num(v):

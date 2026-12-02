@@ -5,7 +5,7 @@
  *   gcc -std=c99 -O1 -Wall -o tests/rules_test tests/rules_test.c src/rules.c src/tables.c \
  *       src/res.c src/map.c src/stage.c src/video.c src/clock.c $(pkg-config --cflags --libs sdl2)
  * Run:
- *   tests/rules_test ["C:/Users/USER/Documents/Farland Saga/extracted/TGL/FS"]
+ *   tests/rules_test ["../extracted/TGL/FS"]
  * No window is opened (video.c is only linked for its BMP helpers). */
 #include <stdio.h>
 #include <stdlib.h>
@@ -53,7 +53,7 @@ static int attack_until_hit(const Map *m, const Unit *a0, const Unit *t0, int da
 
 int main(int argc, char **argv)
 {
-    const char *dir = argc > 1 ? argv[1] : "C:/Users/USER/Documents/Farland Saga/extracted/TGL/FS";
+    const char *dir = argc > 1 ? argv[1] : "../extracted/TGL/FS";
     if (res_init(dir) != 0 || tables_load(1) != 0) {
         printf("cannot load data from %s\n", dir);
         return 2;

@@ -1,5 +1,6 @@
+import os
 import glob,collections,sys
-D=r"C:\Users\USER\Documents\Farland Saga\gamedata\FS\DATA\EVENT*.DAT"
+D=os.path.join(os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..")), 'gamedata', 'FS', 'DATA', 'EVENT*.DAT')
 ops=collections.defaultdict(list)
 for f in sorted(glob.glob(D)):
     b=open(f,'rb').read()

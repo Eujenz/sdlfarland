@@ -9,7 +9,7 @@ import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-BASE = sys.argv[1] if len(sys.argv) > 1 else r'C:\Users\USER\Documents\Farland Saga\gamedata'
+BASE = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")), 'gamedata')
 
 
 def dump(path):
