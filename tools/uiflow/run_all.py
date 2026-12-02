@@ -17,6 +17,52 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
+
+def _have_pil(exe):
+    try:
+        return subprocess.call([exe, "-I", "-c", "import PIL"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=60) == 0
+    except Exception:
+        return False
+
+
+def ensure_pil():
+    """The flows need Pillow.  With the MSYS2 python first in PATH (no PIL) every flow fails with a cryptic import error:
+    look for another interpreter that has it and re-exec under that one, else stop with a clear message."""
+    try:
+        import PIL  # noqa: F401
+        return
+    except ImportError:
+        pass
+    if os.environ.get("UIFLOW_REEXEC"):
+        sys.exit("uiflow: Pillow (PIL) is missing in %s; install it with `%s -m pip install pillow`" % (sys.executable, sys.executable))
+    cands = []
+    for d in os.environ.get("PATH", "").split(os.pathsep):
+        for n in ("python.exe", "python3.exe", "python", "python3"):
+            f = os.path.join(d, n)
+            if d and os.path.isfile(f):
+                cands.append(f)
+    if shutil.which("py"):
+        try:
+            o = subprocess.check_output(["py", "-0p"], text=True, timeout=30)
+            cands += [l.split()[-1] for l in o.splitlines() if l.strip() and os.path.isfile(l.split()[-1])]
+        except Exception:
+            pass
+    seen = {os.path.normcase(os.path.realpath(sys.executable))}
+    for c in cands:
+        k = os.path.normcase(os.path.realpath(c))
+        if k in seen:
+            continue
+        seen.add(k)
+        if _have_pil(c):
+            print("uiflow: no Pillow in %s, re-running under %s" % (sys.executable, c), flush=True)
+            env = dict(os.environ, UIFLOW_REEXEC="1")
+            sys.exit(subprocess.call([c] + sys.argv, env=env))
+    sys.exit("uiflow: Pillow (PIL) not found in %s or any other python on PATH.\n"
+             "  Put a Python with Pillow first in PATH or run `python -m pip install pillow`." % sys.executable)
+
+
+ensure_pil()
+
 from harness import ROOT, Session, Fail, kit_port  # noqa: E402
 from monitors import default_monitors, DESC  # noqa: E402
 import flows  # noqa: E402

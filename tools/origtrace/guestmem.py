@@ -128,7 +128,14 @@ class GuestMem:
 
     # --- virtual access ------------------------------------------------------------------------------------------
     def v2p(self, va):
-        if self.pd is None:
+        if self.pd is None or (self.pt is not None and 0x400000 <= va < 0x800000 and getattr(self, 'pt_first', False)):
+            # V25: during a modal dialog the page directory is not found by content (zeros everywhere); the page table of the exe image
+            # (0x400000..0x7fffff) is still enough for every static / .data / .bss address
+            if self.pt is not None and 0x400000 <= va < 0x800000:
+                pte = self.phys_u32(self.pt + ((va >> 12) & 0x3ff) * 4)
+                if pte is None or not (pte & 1):
+                    return None
+                return (pte & ~0xfff) | (va & 0xfff)
             return None
         pde = self.phys_u32(self.pd + ((va >> 22) & 0x3ff) * 4)
         if pde is None or not (pde & 1):

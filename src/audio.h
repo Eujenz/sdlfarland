@@ -38,6 +38,9 @@ void audio_stop_spell(void);
 int  audio_play_wave(const char *relpath, int loop, int voice);
 int  audio_wave_alive(int handle);
 void audio_wave_stop(int handle);
+int  audio_wave_len_ms(int handle);
+/* the script WAVE op with the exe's 16-slot table and its 1 s release ticks (audio.c); returns the slot used or -1 */
+int  audio_script_wave(const char *name, uint32_t now_ms);
 
 /* SFX: a few overlapping channels (oldest is stolen when full). */
 int  audio_play_sfx(const char *relpath);

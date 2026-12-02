@@ -661,8 +661,8 @@ static int menu_event(UiScreen *s, const SDL_Event *e, int *id)
 static SDL_Rect qty_rect(int i)
 {
     switch (i) {
-    case 0: return mkr(QTY_X + 118, QTY_Y + 47, 13, 11); /* spin down */
-    case 1: return mkr(QTY_X + 118, QTY_Y + 36, 13, 11); /* spin up */
+    case 0: return mkr(QTY_X + 113, QTY_Y + 48, 17, 9); /* spin down (V25: measured on the original, 17 x 9 inside the edit frame) */
+    case 1: return mkr(QTY_X + 113, QTY_Y + 38, 17, 9); /* spin up */
     case 2: return mkr(QTY_X + 164, QTY_Y + 36, 100, 26); /* ok */
     default: return mkr(QTY_X + 164, QTY_Y + 73, 100, 26); /* cancel */
     }
@@ -688,18 +688,26 @@ static void qty_draw(UiScreen *s, Game *g, SDL_Surface *d)
     T(d, QTY_X + 8, QTY_Y + 5, RC_TEXT, b); /* "<item>持有N個" */
     T(d, QTY_X + 20, QTY_Y + 38, RC_TEXT, UI_QTY);
     SDL_Rect ed = mkr(QTY_X + 60, QTY_Y + 36, 72, 23);
-    fillr_rgb(d, ed, 0xFFFFFFu);
+    /* V25: the original's edit box and its up / down control form ONE sunken frame: white edit area 51 px wide, then a 17 px column of two
+     * raised 17 x 9 buttons (up arrow = 1 px over 3 px, down arrow = 3 px over 1 px) */
+    fillr_rgb(d, mkr(ed.x + 2, ed.y + 2, 51, 19), 0xFFFFFFu);
+    fillr_rgb(d, mkr(ed.x + 53, ed.y + 2, 17, 19), 0xC0C0C0u);
     frame95(d, ed, 0x808080u, 0x000000u, 0xFFFFFFu, 0xC0C0C0u);
     snprintf(b, sizeof b, "%d", q->n);
     T(d, ed.x + 4, ed.y + 3, RC_TEXT, b);
     SDL_Rect up = qty_rect(1), dn = qty_rect(0);
     SDL_Rect *sp[2] = {&up, &dn};
-    for (int i = 0; i < 2; i++) { /* the spin buttons: small raised buttons with a 3 / 1 px arrow */
+    for (int i = 0; i < 2; i++) {
         fillr_rgb(d, *sp[i], 0xC0C0C0u);
         frame95(d, *sp[i], 0xC0C0C0u, 0xFFFFFFu, 0x000000u, 0x808080u);
-        int ax = sp[i]->x + 6, ay = sp[i]->y + 4;
-        fillr_rgb(d, mkr(ax - (i ? 1 : 0), ay + (i ? 0 : 1), i ? 3 : 1, 1), 0x000000u);
-        fillr_rgb(d, mkr(ax - (i ? 0 : 1), ay + (i ? 1 : 0), i ? 1 : 3, 1), 0x000000u);
+        int cx = sp[i]->x + 8;
+        if (i == 0) { /* up */
+            fillr_rgb(d, mkr(cx, sp[i]->y + 4, 1, 1), 0x000000u);
+            fillr_rgb(d, mkr(cx - 1, sp[i]->y + 5, 3, 1), 0x000000u);
+        } else { /* down */
+            fillr_rgb(d, mkr(cx - 1, sp[i]->y + 3, 3, 1), 0x000000u);
+            fillr_rgb(d, mkr(cx, sp[i]->y + 4, 1, 1), 0x000000u);
+        }
     }
     T(d, QTY_X + 20, QTY_Y + 66, RC_TEXT, g->game == 2 ? UI_HELD_GOLD_FS2 : UI_HELD_GOLD); /* FS2: 所持金額 */
     snprintf(b, sizeof b, "%d", g->gold);
@@ -938,18 +946,10 @@ static void shop_event(UiScreen *s, Game *g, const SDL_Event *e)
         int c = s->cur - (e->wheel.y > 0 ? 1 : -1);
         s->cur = c < 0 ? 0 : c >= s->nitems ? (s->nitems ? s->nitems - 1 : 0) : c;
         shop_scroll_fix(s);
-    } else if (e->type == SDL_MOUSEMOTION) {
-        for (int i = 0; i < shop_rows(s) && s->top + i < s->nitems; i++) {
-            SDL_Rect r = shop_row_s(s, i);
-            if (inr(&r, e->motion.x, e->motion.y))
-                s->cur = s->top + i;
-        }
     } else if (e->type == SDL_MOUSEBUTTONDOWN) {
+        /* V25: the exe's shop dialog (FS1 0x40e862) is a plain Win95 list box: no hover selection, no right-click action (its window
+         * procedure only handles WM_COMMAND: LBN_DBLCLK = the buy button, id 2); the wheel is not handled either (Win95 has none) but stays as a convenience */
         int x = e->button.x, y = e->button.y;
-        if (e->button.button == SDL_BUTTON_RIGHT) {
-            shop_leave_ask(s);
-            return;
-        }
         if (e->button.button != SDL_BUTTON_LEFT)
             return;
         SDL_Rect bb = shop_buy_btn_s(s), lb = shop_leave_btn_s(s);
@@ -992,13 +992,21 @@ static void shop_draw(UiScreen *s, Game *g, SDL_Surface *d)
         text_draw(d, win.x + 5, win.y + 6, (const uint8_t *)UI_SHOP_TITLE, (int)strlen(UI_SHOP_TITLE), &st);
     }
     /* header box: sunken, textured, the column titles */
-    SDL_Rect hb = s->fs2 ? mkr(cx, cy + 7, 364, 24) : mkr(cx, cy + 8, 414, 30);
+    SDL_Rect hb = s->fs2 ? mkr(cx, cy + 7, 364, 24) : mkr(cx, cy + 8, 416, 30);
+    SDL_Rect hclip0, hclip = mkr(win.x, win.y, hb.x + 414 - win.x, win.h);
+    SDL_GetClipRect(d, &hclip0);
+    if (!s->fs2) /* V25: the FS1 header (static 208 DU = 416 px) is 2 px wider than the 414 px client: its right frame edge is cut off */
+        SDL_SetClipRect(d, &hclip);
     frame95(d, hb, 0x808080u, 0x000000u, 0xFFFFFFu, 0xC0C0C0u);
     w95_wall(d, mkr(hb.x + 2, hb.y + 2, hb.w - 4, hb.h - 4));
+    if (!s->fs2) { /* V25: the original's FS1 header is an owner-drawn box whose last 6 rows are plain white (measured y 60..65 of the 40..65 interior) */
+        fillr_rgb(d, mkr(hb.x + 2, hb.y + hb.h - 8, hb.w - 4, 6), 0xFFFFFFu);
+        SDL_SetClipRect(d, &hclip0);
+    }
     {
         TextStyle st = tstyle(RC_TEXT);
         st.size = 16;
-        int hy = s->fs2 ? hb.y + 2 : hb.y + 5;
+        int hy =s->fs2 ? hb.y + 2 : hb.y + 5;
         text_draw(d, cx + 44, hy, (const uint8_t *)UI_HDR_NAME, (int)strlen(UI_HDR_NAME), &st);
         text_draw(d, cx + (s->fs2 ? 283 : 268), hy, (const uint8_t *)UI_HDR_PRICE, (int)strlen(UI_HDR_PRICE), &st);
     }
@@ -2142,11 +2150,7 @@ static void slots_event(UiScreen *s, Game *g, const SDL_Event *e)
         slots_fix(s);
     } else if (e->type == SDL_MOUSEBUTTONDOWN) {
         int x = e->button.x, y = e->button.y;
-        if (e->button.button == SDL_BUTTON_RIGHT) {
-            s->done = 1;
-            s->result = -1;
-            return;
-        }
+        /* V25: no right-click action: the exe's list dialogs (FS1 0x43bbd9, FS2 BGM / chooser) only handle WM_COMMAND (LBN_DBLCLK = OK) */
         if (e->button.button != SDL_BUTTON_LEFT)
             return;
         for (int i = 0; i < SL_VIS && s->top + i < s->nslots; i++) {
@@ -2355,11 +2359,7 @@ static void list_event(UiScreen *s, Game *g, const SDL_Event *e)
             s->top = 0;
     } else if (e->type == SDL_MOUSEBUTTONDOWN) {
         int x = e->button.x, y = e->button.y;
-        if (e->button.button == SDL_BUTTON_RIGHT) {
-            list_finish(s, g, 0);
-            return;
-        }
-        if (e->button.button != SDL_BUTTON_LEFT)
+        if (e->button.button != SDL_BUTTON_LEFT) /* V25: right click does nothing in the Win95 list dialogs */
             return;
         for (int i = 0; i < ls_vis(s) && s->top + i < s->nslots; i++) {
             SDL_Rect r = ls_row(s, i);

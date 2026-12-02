@@ -775,43 +775,12 @@ static void run(Game *g, Uint32 now)
             g->click_since = now;
             break;
         case OP_WAVE: {
-            const char *w = in->strs[0];
-            /* FS2 0x40e010 (script handler 0x4117f6): 16 buffer slots; a call takes the first free slot, `WAVE ""` (null name) stops the
-             * buffer in slot 0 and frees it. A `*name` buffer is played looping and a slot is only freed once its buffer has stopped, so
-             * the loop runs until a `WAVE ""` reaches slot 0 (or all 16 slots fill and slot 0 is stolen). A call with the loop flag always
-             * uses slot 0 (0x40e037: `flags & 1` selects index 0 without a search): what sits there, a running one-shot or an earlier
-             * loop, is stopped and released first (V23, live: `*blow` then `*rumbling` leaves ONE buffer in slot 0; `run` in slot 0 is
-             * replaced by `*church` 300 ms after it started). FS1 has one current buffer and no loop ever appears in its scripts. */
-            static int slot[16];
-            if (!w[0]) {
-                if (slot[0]) {
-                    audio_wave_stop(slot[0]);
-                    slot[0] = 0;
-                }
-                break;
-            }
-            int loop = w[0] == '*';
-            char path[128];
-            snprintf(path, sizeof(path), "WAVE/%s.WAV", loop ? w + 1 : w);
-            for (char *p = path; *p; p++)
-                if (*p == '\\')
-                    *p = '/';
-            for (int k = 0; k < 16; k++)
-                if (slot[k] && !audio_wave_alive(slot[k]))
-                    slot[k] = 0;
-            int sl = 0;
-            while (!loop && sl < 16 && slot[sl])
-                sl++;
-            if (loop || sl == 16) { /* the loop flag, or a full table: slot 0 is stopped and reused */
-                if (slot[0])
-                    audio_wave_stop(slot[0]);
-                slot[0] = 0;
-                sl = 0;
-            }
-            int h = audio_play_wave(path, loop, strchr(w, '\\') != NULL);
-            slot[sl] = h > 0 ? h : 0;
+            /* FS2 0x40e010 (script handler 0x4117f6): 16 buffer slots, the slot logic and its 1 s release ticks live in audio_script_wave (V23 / V25:
+             * a loop always uses slot 0 and replaces what sits there, `WAVE ""` stops slot 0, a finished one-shot frees its slot at the next tick).
+             * FS1 has one current buffer and no loop ever appears in its scripts. */
+            int sl = audio_script_wave(in->strs[0], now);
             if (g_trace)
-                fprintf(stderr, "[%6u] WAVE slot %d %s%s\n", now, sl, loop ? "(loop) " : "", path);
+                fprintf(stderr, "[%6u] WAVE slot %d \"%s\"\n", now, sl, in->strs[0]);
             break;
         }
         case OP_BGM:

@@ -76,6 +76,17 @@ if [[ "${summary[*]}" != *"ai_test_build=FAIL"* ]]; then
     step ai_test 120 ./out/ai_test.exe "$BASE/extracted/TGL/FS"
 fi
 
+# 2b. WAVE loop / slot release test (needs the FS2 WAVE folder of the data root; skipped without it)
+if [ -d "$BASE/gamedata/FS2/WAVE" ]; then
+    step wave_test_build 300 "$GCC" -std=c99 -O1 -Wall -Isrc -include clock.h -o out/wave_loop_test.exe tests/wave_loop_test.c \
+        src/audio.c src/res.c src/clock.c $("$PKGCONFIG" --cflags --libs sdl2) -lwinmm
+    if [[ "${summary[*]}" != *"wave_test_build=FAIL"* ]]; then
+        SDL_AUDIODRIVER=dummy step wave_test 120 ./out/wave_loop_test.exe "$BASE/gamedata/FS2"
+    fi
+else
+    summary+=("wave_test=SKIP(no FS2 WAVE data)")
+fi
+
 # 3. smoke regression: first battle of every start event (needs a fresh build3/farland.exe)
 if [ $built -eq 1 ]; then
     step regress_smoke 1500 "$PYTHON" tools/regress.py --smoke --exe build3/farland.exe

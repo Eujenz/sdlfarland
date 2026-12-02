@@ -492,6 +492,67 @@ void audio_wave_stop(int h)
     SDL_UnlockMutex(g_lock);
 }
 
+int audio_wave_len_ms(int h)
+{
+    int r = 0;
+    SDL_LockMutex(g_lock);
+    Chan *c = wave_find(h);
+    if (c && c->smp && c->smp->rate)
+        r = (int)((uint64_t)c->smp->frames * 1000 / c->smp->rate);
+    SDL_UnlockMutex(g_lock);
+    return r;
+}
+
+/* Script WAVE slot table (FS2 0x40e010, V23 / V25).  `name` is the script operand: "" = stop slot 0, "*x" = loop (always slot 0, replaces what sits
+ * there), else the first free slot of 16 (all full -> slot 0 is replaced).  A buffer that has stopped is only released by the slot's 1 s timer
+ * (0x40e158, SetTimer at the Play call): a one-shot of L ms keeps its slot until start + ceil(L / 1000) s although the sound is over.  `now_ms` is the
+ * script clock.  Returns the slot used (0..15), -1 for a stop or a failed load. */
+typedef struct {
+    int      h;       /* audio_play_wave handle, 0 = free */
+    int      loop;
+    uint32_t release; /* one-shot: first timer tick at or after the end of the sample */
+} WSlot;
+static WSlot g_ws[16];
+
+static void wslot_free(int k)
+{
+    if (g_ws[k].h)
+        audio_wave_stop(g_ws[k].h);
+    g_ws[k].h = 0;
+}
+
+int audio_script_wave(const char *name, uint32_t now_ms)
+{
+    if (!name || !name[0]) {
+        wslot_free(0);
+        return -1;
+    }
+    int loop = name[0] == '*';
+    char path[128];
+    snprintf(path, sizeof(path), "WAVE/%s.WAV", loop ? name + 1 : name);
+    for (char *p = path; *p; p++)
+        if (*p == '\\')
+            *p = '/';
+    for (int k = 0; k < 16; k++) /* the 1 s timers that fired since the last call */
+        if (g_ws[k].h && !g_ws[k].loop && (int32_t)(now_ms - g_ws[k].release) >= 0 && !audio_wave_alive(g_ws[k].h))
+            g_ws[k].h = 0;
+    int sl = 0;
+    while (!loop && sl < 16 && g_ws[sl].h)
+        sl++;
+    if (loop || sl == 16) {
+        wslot_free(0);
+        sl = 0;
+    }
+    int h = audio_play_wave(path, loop, strchr(name, '\\') != NULL);
+    if (h <= 0)
+        return -1;
+    int len = audio_wave_len_ms(h);
+    g_ws[sl].h = h;
+    g_ws[sl].loop = loop;
+    g_ws[sl].release = now_ms + (uint32_t)((len + 999) / 1000 * 1000);
+    return sl;
+}
+
 int audio_play_sfx_rate(const char *relpath, int rate_delta)
 {
     if (!g_inited)
