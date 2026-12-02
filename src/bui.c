@@ -38,6 +38,19 @@ static int game_text(SDL_Surface *d, int x, int y, const char *s)
     return text_draw(d, x, y, (const uint8_t *)s, (int)strlen(s), &st);
 }
 
+/* the "HP" / "MP" labels of the unit panel: a bold 13 px sans face (V22: measured on live captures), synthetic bold = drawn twice 1 px apart */
+static void game_text_bold(SDL_Surface *d, int x, int y, const char *s)
+{
+    TextStyle st = text_style_default();
+    st.size = 13;
+    st.color = 0xFCFCFC;
+    st.effect = TEXT_SHADOW;
+    st.effect_color = 0x101010u;
+    text_draw(d, x, y, (const uint8_t *)s, (int)strlen(s), &st);
+    st.effect = TEXT_PLAIN;
+    text_draw(d, x + 1, y, (const uint8_t *)s, (int)strlen(s), &st);
+}
+
 int w95_text(SDL_Surface *d, int x, int y, uint32_t rgb, const char *s)
 {
     TextStyle st = text_style_default();
@@ -182,19 +195,21 @@ void bui_unit_panel(SDL_Surface *dst, const Unit *u, Uint32 now, int tile_screen
     }
     (void)now;
     const char *nm = bui_unit_name(u);
-    game_text(dst, px + 85, py + 21, nm);
-    game_text(dst, px + 230, py + 21, state_name(u->state));
-    game_text(dst, px + 83, py + 41, "HP");
-    game_text(dst, px + 83, py + 61, "MP");
+    /* V22: positions / bar sizes measured on live captures of the original (FS1 battle, three units): name ink at x 90, y 402 (panel y 380), state at
+     * x 234, labels bold, HP bar from x 110 (y 424), MP bar from x 112 (y 444) and 1 px per MP point (10 / 8 / 12 px for MP 10 / 8 / 12) */
+    game_text(dst, px + 88, py + 17, nm);
+    game_text(dst, px + 233, py + 17, state_name(u->state));
+    game_text_bold(dst, px + 94, py + 40, "HP");
+    game_text_bold(dst, px + 94, py + 60, "MP");
     int maxhp = u->maxhp > 0 ? u->maxhp : 1, hp = u->hp < 0 ? 0 : u->hp > maxhp ? maxhp : u->hp;
     int scale = maxhp > 130; /* the bar is 1 px per point in the original; keep long bars inside the panel */
     int hw = scale ? hp * 130 / maxhp : hp, tw = scale ? 130 : maxhp;
-    bar(dst, px + 107, py + 46, hw, HP_GREEN);
-    bar(dst, px + 107 + hw, py + 46, tw - hw, HP_RED);
-    int mw = (u->mp > 0 ? u->mp : 0) * 2 + 2; /* the MP bar is 2 px per point + 2 */
+    bar(dst, px + 110, py + 44, hw, HP_GREEN);
+    bar(dst, px + 110 + hw, py + 44, tw - hw, HP_RED);
+    int mw = u->mp > 0 ? u->mp : 0;
     if (mw > 130)
         mw = 130;
-    bar(dst, px + 107, py + 66, mw, BAR_TRACK);
+    bar(dst, px + 112, py + 64, mw, BAR_TRACK);
 }
 
 void bui_exp_dialog(SDL_Surface *dst, int gain, int pct_from, int pct_to, float t, int lvl)
@@ -445,7 +460,9 @@ static void layout(W95Popup *p, int which, int x, int y)
         l->rh[i] = (l->it[i].flags & W95_SEP) ? 9 : 18;
         h += l->rh[i];
     }
-    int w = 24 + tw + (aw ? 8 + aw : 0) + 23; /* measured on the original: text at +24, 180 px for the F8 popup */
+    /* measured on the original (V22, town + battle popups, 3 menus): text at +24; with an accelerator column the box is 24 + text + 8 + accel + 22,
+     * without one 24 + text + 24 (the room of the sub-menu arrow) */
+    int w = aw ? 24 + tw + 8 + aw + 22 : 24 + tw + 24;
     (void)has_sub;
     if (which == 0 && w < p->minw)
         w = p->minw;
@@ -472,10 +489,10 @@ static void relayout(W95Popup *p)
             if (p->l[0].it[i].sub == s)
                 row = i;
         int y = row >= 0 ? p->l[0].ry[row] - 3 : p->y;
-        int x = p->l[0].box.x + p->l[0].box.w - 5;
+        int x = p->l[0].box.x + p->l[0].box.w - 6; /* V22: the sub-menu overlaps its parent by 6 px (measured) */
         layout(p, s, x, y);
         if (x + p->l[s].box.w > 640) { /* no room on the right: open to the left of the parent */
-            x = p->l[0].box.x - p->l[s].box.w + 5;
+            x = p->l[0].box.x - p->l[s].box.w + 6;
             layout(p, s, x, y);
         }
         if (y + p->l[s].box.h > 480)
@@ -632,6 +649,9 @@ static void draw_list(const W95Popup *p, int which, SDL_Surface *d)
     const PList *l = &p->l[which];
     fillr(d, l->box.x, l->box.y, l->box.w, l->box.h, C_FACE);
     w95_bevel(d, l->box, 0);
+    /* V22: the 256-colour screen has no 3D light grey (DFDFDF): the popup's outer top / left edge shows the face grey (measured) */
+    fillr(d, l->box.x, l->box.y, l->box.w - 1, 1, C_FACE);
+    fillr(d, l->box.x, l->box.y, 1, l->box.h - 1, C_FACE);
     for (int i = 0; i < l->n; i++) {
         const PItem *it = &l->it[i];
         int ry = l->ry[i], rh = l->rh[i];
@@ -647,7 +667,7 @@ static void draw_list(const W95Popup *p, int which, SDL_Surface *d)
             fillr(d, x0, ry, w, rh, C_NAVY);
             col = C_WHITE;
         }
-        int tx = l->box.x + 24, ty = ry + 2;
+        int tx = l->box.x + 24, ty = ry + 3; /* V22: the original's ink starts 3 px below the row top */
         if (it->flags & W95_GREY) {
             if (!hot) {
                 w95_text(d, tx + 1, ty + 1, C_WHITE, it->text);
@@ -663,7 +683,7 @@ static void draw_list(const W95Popup *p, int which, SDL_Surface *d)
             int cl = ((unsigned char)it->text[it->ul] >= 0x80) ? 2 : 1;
             memcpy(ch, it->text + it->ul, (size_t)cl);
             int ux = tx + w95_text_w(pre);
-            fillr(d, ux, ty + 13, w95_text_w(ch), 1, (it->flags & W95_GREY) ? C_SHADOW : col);
+            fillr(d, ux, ty + 11, w95_text_w(ch), 1, (it->flags & W95_GREY) ? C_SHADOW : col); /* V22: measured on the town popup */
         }
         if (it->accel[0]) {
             if (it->flags & W95_GREY && !hot)
@@ -671,13 +691,15 @@ static void draw_list(const W95Popup *p, int which, SDL_Surface *d)
             w95_text(d, l->accel_x, ty, (it->flags & W95_GREY) ? C_SHADOW : col, it->accel);
         }
         if (it->flags & W95_CHECK) {
+            /* V22: the check bitmap of the original (pixel dump of the greyed town popup item, row offset from the row top, x from the box) */
+            static const unsigned char CHK[7][5] = {{15, 0, 0, 0, 0}, {14, 15, 0, 0, 0}, {9, 13, 14, 15, 0}, {9, 10, 12, 13, 14},
+                                                    {9, 10, 11, 12, 13}, {10, 11, 12, 0, 0}, {11, 0, 0, 0, 0}};
+            static const int CN[7] = {1, 2, 4, 5, 5, 3, 1};
             uint32_t cc = (it->flags & W95_GREY) ? C_SHADOW : col;
-            int cx = l->box.x + 8, cy = ry + 8;
-            for (int k = 0; k < 3; k++) {
-                fillr(d, cx + k, cy + k, 1, 2, cc);
-            }
-            for (int k = 0; k < 5; k++)
-                fillr(d, cx + 3 + k, cy + 2 - k, 1, 2, cc);
+            for (int pass = (it->flags & W95_GREY) ? 1 : 0; pass >= 0; pass--)
+                for (int r = 0; r < 7; r++)
+                    for (int k = 0; k < CN[r]; k++)
+                        fillr(d, l->box.x + CHK[r][k] + pass, ry + 5 + r + pass, 1, 1, pass ? C_WHITE : cc);
         }
         if (it->sub > 0) { /* right arrow */
             int ax = l->box.x + l->box.w - 12, ay = ry + 5;

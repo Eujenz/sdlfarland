@@ -262,18 +262,20 @@ static const Glyph *get_glyph(int ui, int size, int outline, uint32_t cp)
 static void blit_mask(SDL_Surface *dst, int x, int y, const Glyph *g, uint32_t rgb)
 {
     int r = (rgb >> 16) & 255, gr = (rgb >> 8) & 255, b = rgb & 255;
+    SDL_Rect cr;
     if (!g->alpha) return;
+    SDL_GetClipRect(dst, &cr); /* V22: honour the surface clip rect (the shop list clips its 13th, half visible row) */
     for (int j = 0; j < g->h; j++) {
         int dy = y + g->oy + j;
         uint32_t *row;
-        if (dy < 0 || dy >= dst->h) continue;
+        if (dy < cr.y || dy >= cr.y + cr.h) continue;
         row = (uint32_t *)((uint8_t *)dst->pixels + dy * dst->pitch);
         for (int i = 0; i < g->w; i++) {
             int a = g->alpha[j * g->w + i];
             int dx = x + g->ox + i;
             uint32_t d;
             int dr, dg, db, da;
-            if (!a || dx < 0 || dx >= dst->w) continue;
+            if (!a || dx < cr.x || dx >= cr.x + cr.w) continue;
             d = row[dx];
             dr = (d >> 16) & 255; dg = (d >> 8) & 255; db = d & 255; da = d >> 24;
             dr += ((r - dr) * a + 127) / 255;

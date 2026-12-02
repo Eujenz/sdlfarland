@@ -162,6 +162,8 @@ static void slot_path(int slot, char *out, size_t cap)
 int save_complete_flag(int set)
 {
     char path[1100];
+    if (!set && getenv("FARLAND_TEST_COMPLETE")) /* test aid (V22): the flag without a COMPLETE.FLG in the data dir */
+        return 1;
     if (!g_root[0])
         return 0;
     snprintf(path, sizeof path, "%sSAVE/COMPLETE.FLG", g_root);
