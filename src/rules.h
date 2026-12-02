@@ -46,6 +46,8 @@ void unit_init_stats(Unit *u);
 void unit_level_up(Unit *u, int randflag);
 void unit_enemy_spells(Unit *u); /* RACE+0x4e spell list -> unit magic[0..3] (ids >= 10) */
 int unit_elem(const Unit *u, int k); /* element affinity k (0 fire/ice, 1 wind/earth, 2 light/dark): race + bonus + equipment */
+int unit_item_effect(const Unit *u, int code); /* FS2 0x43e8bd: an equipped item has ITEM word +0x34 == code */
+int unit_levitating(const Unit *u); /* FS2: ground race, state 11 or an effect-11 item: unlimited climb / drop, no ZOC, no dash attack */
 int unit_disabled(const Unit *u); /* state in D = {1,3,4,5,8} */
 int units_hostile(const Unit *a, const Unit *b); /* 0x4373f6 */
 /* Totals including buffs and the 4 equipment slots. */

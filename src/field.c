@@ -572,48 +572,28 @@ static const PalSpec *unit_spec(const Unit *u)
     return &PALSPEC_CHAR;
 }
 
-static void fx_shadow_draw(Field *f, SDL_Surface *dst, int x, int y)
+/* Colour of the ground shadows: index 10 of the palette group of the unit that is drawn (see shadow_draw). */
+static Uint32 shadow_colour(const Unit *u)
 {
-    int ai = f->system ? apd_find_anim(f->system, "LARGE.M") : -1;
-    if (ai < 0 || f->system->anims[ai].nentries == 0 || f->system->nsheets == 0)
-        return;
-    SDL_Surface *sheet = f->system->sheets[0];
-    SDL_SetSurfaceBlendMode(sheet, SDL_BLENDMODE_BLEND);
-    SDL_SetSurfaceAlphaMod(sheet, 112);
-    apd_draw_pattern(f->system, f->system->anims[ai].entries[0].pattern, dst, x, y, 0);
-    SDL_SetSurfaceAlphaMod(sheet, 255);
-    SDL_SetSurfaceBlendMode(sheet, SDL_BLENDMODE_NONE);
-}
-
-/* Ground shadow of a character (SMALL / MIDDLE / LARGE / HUGE of SYSTEM.APD, one pattern, solid index 10): the original draws it as a
- * 50 % checkerboard (every other pixel, anchored to the world: (camera x + camera y + screen x + screen y) even = drawn, the same
- * parity as the see-through dither of map.c).  Colour: index 10 of the unit's own palette group.  The system sheet and the character
- * sheets share the 8-bit hardware slots 0x90.., the character that loaded last decides, so FS1 shows (17,17,17) and FS2 (5,5,5),
- * the colour of the unit's own outline.  (The old code alpha-blended the sheet: SDL ignores the alpha of a colour-keyed 8-bit sheet,
- * so almost nothing came out.) */
-static void shadow_draw(Field *f, const Unit *u, SDL_Surface *dst, int x, int y, int sx, int sy)
-{
-    static const char *names[] = {NULL, "SMALL", "MIDDLE", "LARGE", "HUGE"};
-    if (!f->system || u->state == 10 || !u->is_char || u->no_shadow)
-        return;
-    int s = race_w(u->race, 0x38);
-    if (s <= 0)
-        return;
-    if (s > 4)
-        s = 4;
-    int ai = apd_find_anim(f->system, names[s]);
-    if (ai < 0 || f->system->anims[ai].nentries == 0 || f->system->nsheets == 0 || dst->format->BitsPerPixel != 32)
-        return;
-    SDL_Surface *sheet = f->system->sheets[0];
-    const ApdAnim *an = &f->system->anims[ai];
-    const ApdPattern *pt = &f->system->patterns[an->entries[0].pattern];
     Uint32 col = 0xFF111111u;
-    if (u->apd && u->apd->nsheets > 0 && u->apd->sheets[0] && u->apd->sheets[0]->format->palette &&
+    if (u && u->apd && u->apd->nsheets > 0 && u->apd->sheets[0] && u->apd->sheets[0]->format->palette &&
         u->apd->sheets[0]->format->palette->ncolors > 10) {
         apd_regrade(u->apd, unit_spec(u));
         const SDL_Color *c = &u->apd->sheets[0]->format->palette->colors[10];
         col = 0xFF000000u | ((Uint32)c->r << 16) | ((Uint32)c->g << 8) | c->b;
     }
+    return col;
+}
+
+/* One "<SIZE>.M" pattern of SYSTEM.APD at (x, y): plot every non-key pixel of its frames in `col`.  The ".M" frames of the sheet hold the
+ * ground shadow already as a 50 % checkerboard (every other pixel of the ellipse, i + j even in the frame, V16): the exe (0x43e1b8..0x43e24e)
+ * names the shadow sprite "<SMALL|MIDDLE|LARGE|HUGE>" + ".M" (string 0x4602ac) and blits it with the plain colour-keyed Blt like any sprite
+ * (0x40aebb, level 0), so the pattern is anchored to the sprite, whatever the camera or the pixel offsets of a walking unit. */
+static void shadow_pattern_draw(Field *f, int ai, SDL_Surface *dst, int x, int y, Uint32 col)
+{
+    SDL_Surface *sheet = f->system->sheets[0];
+    const ApdAnim *an = &f->system->anims[ai];
+    const ApdPattern *pt = &f->system->patterns[an->entries[0].pattern];
     if (SDL_MUSTLOCK(sheet))
         SDL_LockSurface(sheet);
     for (int k = 0; k < pt->count; k++) {
@@ -628,7 +608,7 @@ static void shadow_draw(Field *f, const Unit *u, SDL_Surface *dst, int x, int y,
             Uint32 *out = (Uint32 *)((Uint8 *)dst->pixels + (size_t)Y * dst->pitch);
             for (int c = 0; c < fr->w; c++) {
                 int X = x + fr->ox + c;
-                if (X < 0 || X >= dst->w || row[c] == fr->key || ((sx + sy + X + Y) & 1) != 0)
+                if (X < 0 || X >= dst->w || row[c] == fr->key)
                     continue;
                 out[X] = col;
             }
@@ -636,6 +616,39 @@ static void shadow_draw(Field *f, const Unit *u, SDL_Surface *dst, int x, int y,
     }
     if (SDL_MUSTLOCK(sheet))
         SDL_UnlockSurface(sheet);
+}
+
+/* SYS 2 (FS2 0x4132d7): the LARGE.M ground shadow of a script-spawned sprite */
+static void fx_shadow_draw(Field *f, SDL_Surface *dst, int x, int y)
+{
+    int ai = f->system ? apd_find_anim(f->system, "LARGE.M") : -1;
+    if (ai < 0 || f->system->anims[ai].nentries == 0 || f->system->nsheets == 0 || dst->format->BitsPerPixel != 32)
+        return;
+    shadow_pattern_draw(f, ai, dst, x, y, 0xFF111111u);
+}
+
+/* Ground shadow of a character: the "<SIZE>.M" pattern of SYSTEM.APD (race word +0x38 -> SMALL / MIDDLE / LARGE / HUGE), a 50 % checkerboard
+ * baked into the sheet (see shadow_pattern_draw).  Colour: index 10 of the unit's own palette group.  The system sheet and the character
+ * sheets share the 8-bit hardware slots 0x90.., the character that loaded last decides, so FS1 shows (17,17,17) and FS2 (5,5,5), the colour
+ * of the unit's own outline (V14).  History: the first port blended the solid "<SIZE>" ellipse with an SDL surface alpha (ignored for a
+ * colour-keyed 8-bit sheet: almost nothing showed), the second drew the solid ellipse with a world-anchored parity; both were stand-ins for
+ * the ".M" frames. */
+static void shadow_draw(Field *f, const Unit *u, SDL_Surface *dst, int x, int y, int sx, int sy)
+{
+    static const char *names[] = {NULL, "SMALL.M", "MIDDLE.M", "LARGE.M", "HUGE.M"};
+    (void)sx;
+    (void)sy;
+    if (!f->system || u->state == 10 || !u->is_char || u->no_shadow)
+        return;
+    int s = race_w(u->race, 0x38);
+    if (s <= 0)
+        return;
+    if (s > 4)
+        s = 4;
+    int ai = apd_find_anim(f->system, names[s]);
+    if (ai < 0 || f->system->anims[ai].nentries == 0 || f->system->nsheets == 0 || dst->format->BitsPerPixel != 32)
+        return;
+    shadow_pattern_draw(f, ai, dst, x, y, shadow_colour(u));
 }
 
 /* The status sprite the unit reload 0x435ee0 puts above a unit (instance +0x78, SYSTEM.APD, looping, placed 0x38 px above the

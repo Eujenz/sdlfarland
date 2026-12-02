@@ -1488,7 +1488,7 @@ static void act_update(Game *g, Uint32 now)
          * that starts in its facing direction (height steps <= 2; bows only when the target is
          * adjacent to the end tile) crits every target. */
         b->act.dash = 0;
-        if (b->act.action == 0 && u->mode == 0 && !u->charged && b->act.ntargets > 0 && b->act.ndirs >= 3 &&
+        if (b->act.action == 0 && u->mode == 0 && !u->charged && b->act.ntargets > 0 && b->act.ndirs >= 3 && !unit_levitating(u) &&
             b->act.dirs[0] == u->facing) {
             int ok = 1;
             int cx = b->act.ox, cy = b->act.oy;
@@ -2331,6 +2331,8 @@ static int *auto_dist_field(Game *g, Unit *u)
     int qh = 0, qt = 0;
     static const int DX[4] = {0, 1, -1, 0}, DY[4] = {1, 0, 0, -1};
     int climb = race_w(u->race, 0x3a), drop = race_w(u->race, 0x3c);
+    if (unit_levitating(u))
+        climb = drop = 99;
     Unit *tt[MAX_TARGETS];
     /* Goal tiles come in tiers: weapon tiles, then spell tiles, then plain adjacency. A later tier
      * is only seeded while the unit's own tile is still cut off from every earlier goal (e.g. a boss
@@ -3990,7 +3992,7 @@ void battle_mouse(Game *g, int x, int y, int button, Uint32 now)
  * action: 0 weapon, n spell id, 1000+n item.  Before each step every unit is restored (HP/MP full, state 0, buffs 0, flags 0),
  * the optional sets are applied and the RNG words are written; the tool driving the original does exactly the same with
  * guest-memory pokes.  After the action the changed unit fields and the RNG words are printed to stderr ("SEQ ..."). */
-typedef struct { int rng[3], actor, action, tx, ty, nset; int sl[32], val[32]; char fld[32][4]; } SeqStep;
+typedef struct { int rng[3], actor, action, tx, ty, nset; int sl[128], val[128]; char fld[128][4]; } SeqStep;
 static SeqStep g_seq[128];
 static int g_seq_n = -1, g_seq_i, g_seq_run;
 static Uint32 g_seq_idle;
@@ -4014,7 +4016,7 @@ static void seq_load(void)
 {
     const char *path = SDL_getenv("FARLAND_TEST_SEQ");
     FILE *fp = path ? fopen(path, "r") : NULL;
-    char line[512];
+    char line[4096];
     g_seq_n = 0;
     while (fp && fgets(line, sizeof line, fp) && g_seq_n < 128) {
         SeqStep *s = &g_seq[g_seq_n];
@@ -4023,10 +4025,10 @@ static void seq_load(void)
                                       &s->action, &s->tx, &s->ty, &off) != 7)
             continue;
         s->nset = 0;
-        for (char *tok = strtok(line + off, " \t\r\n"); tok && s->nset < 32; tok = strtok(NULL, " \t\r\n")) {
+        for (char *tok = strtok(line + off, " \t\r\n"); tok && s->nset < 128; tok = strtok(NULL, " \t\r\n")) {
             int sl, v;
             char f[8];
-            if (sscanf(tok, "%d:%3[a-z]=%d", &sl, f, &v) == 3) {
+            if (sscanf(tok, "%d:%3[a-z0-9]=%d", &sl, f, &v) == 3) {
                 s->sl[s->nset] = sl;
                 s->val[s->nset] = v;
                 snprintf(s->fld[s->nset++], 4, "%s", f);
@@ -4133,6 +4135,28 @@ static int seq_update(Game *g, Uint32 now)
         else if (!strcmp(s->fld[i], "st")) u->state = (int16_t)v;
         else if (!strcmp(s->fld[i], "x")) u->x = v;
         else if (!strcmp(s->fld[i], "y")) u->y = v;
+        else if (!strcmp(s->fld[i], "wp")) u->equip[0] = (int16_t)v; /* V16: equipment words (reach dumps) */
+        else if (!strcmp(s->fld[i], "ar")) u->equip[1] = (int16_t)v;
+        else if (!strcmp(s->fld[i], "a1")) u->equip[2] = (int16_t)v;
+        else if (!strcmp(s->fld[i], "a2")) u->equip[3] = (int16_t)v;
+    }
+    if (s->action == -1) { /* V16 (docs/verify/v16-levitate-shadow.md): move reach of the actor, 21 x 21 window of the remaining budget */
+        Unit *au = &st->units[s->actor % BATTLE_SLOTS];
+        Reach rr;
+        reach_build(&rr, f->map, st, au);
+        fprintf(stderr, "REACH %d slot %d at %d,%d lev %d\n", g_seq_i + 1, s->actor, au->x, au->y, unit_levitating(au));
+        for (int dy = -10; dy <= 10; dy++) {
+            fprintf(stderr, "REACHROW %d %d", g_seq_i + 1, dy);
+            for (int dx = -10; dx <= 10; dx++) {
+                int x = au->x + dx, y = au->y + dy;
+                int v = (x >= 0 && y >= 0 && x < rr.n && y < rr.n) ? rr.remain[y * rr.n + x] : -1;
+                fprintf(stderr, " %d", v > 0 ? v : 0);
+            }
+            fprintf(stderr, "\n");
+        }
+        reach_free(&rr);
+        g_seq_i++;
+        return 1;
     }
     for (int k = 0; k < MAX_UNITS; k++)
         if (st->units[k].used && st->units[k].is_char)

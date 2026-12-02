@@ -78,6 +78,26 @@ static int equip_sum(const Unit *u, int off, int slots)
     return s;
 }
 
+/* FS2 0x43e8bd(unit, code): one of the four equipment slots holds an item whose ITEM word +0x34 is `code`. FS1 has no such test. */
+int unit_item_effect(const Unit *u, int code)
+{
+    if (tables_game() != 2)
+        return 0;
+    for (int k = 0; k < 4; k++)
+        if (item_f(u->equip[k], 0x34) == code)
+            return 1;
+    return 0;
+}
+
+/* FS2 battle (0x401195, 0x402a15, 0x404422 ...): an ordinary ground race (RACE+0x3e == 99) that is levitating (state 11) or carries an
+ * effect-11 item has unlimited climb / drop, no zone of control and no dash attack. */
+int unit_levitating(const Unit *u)
+{
+    if (tables_game() != 2 || race_w(u->race, 0x3e) != 99)
+        return 0;
+    return u->state == ST_LEVITATE || unit_item_effect(u, 11);
+}
+
 int unit_atk(const Unit *u) { return u->str + u->buff[0] + equip_sum(u, 0x1a, 1 | 4 | 8); }
 int unit_dfn(const Unit *u) { return u->def + u->buff[1] + equip_sum(u, 0x1c, 2 | 4 | 8); }
 int unit_wis(const Unit *u) { return u->wis + u->buff[2] + equip_sum(u, 0x1e, 15); }
@@ -222,7 +242,13 @@ static int step_cost(const Map *m, const Stage *st, const Unit *u, const MapCell
     int t = c->terrain & 7;
     if (c->attr1 != 0 || unit_at(st, x, y, u))
         t = 0;
-    return race_w(u->race, 0x3e + 2 * t);
+    int cost = race_w(u->race, 0x3e + 2 * t);
+    /* FS2 0x43efa9: an effect-11 item makes terrain 0 (water, occupied tiles) cost what terrain 1 costs; an effect-10 item takes 1 off every step */
+    if (t == 0 && unit_item_effect(u, 11))
+        cost = race_w(u->race, 0x40);
+    if (unit_item_effect(u, 10))
+        cost -= 1;
+    return cost;
 }
 
 static int zoc_cell(const Map *m, const Stage *st, const Unit *u, int x, int y)
@@ -262,6 +288,8 @@ void reach_build(Reach *r, const Map *m, const Stage *st, const Unit *u)
 
     int climb = race_w(u->race, 0x3a), drop = race_w(u->race, 0x3c);
     int ground = race_w(u->race, 0x3e) == 99; /* ZOC applies to ordinary ground units only */
+    if (unit_levitating(u)) /* FS2 0x401195 / 0x402a15: no height limits, no zone of control */
+        climb = drop = 99, ground = 0;
     int *queue = malloc(sizeof(int) * (size_t)n * n * 8);
     int qh = 0, qt = 0;
     queue[qt++] = u->y * n + u->x;
@@ -312,6 +340,8 @@ int reach_path(const Reach *r, const Map *m, const Unit *u, int x, int y, char *
     if (!r->remain || x < 0 || y < 0 || x >= n || y >= n || r->remain[y * n + x] < 1)
         return -1;
     int climb = race_w(u->race, 0x3a), drop = race_w(u->race, 0x3c);
+    if (unit_levitating(u))
+        climb = drop = 99;
     char rev[512];
     int len = 0, last = -1;
     int cx = x, cy = y;
@@ -729,7 +759,7 @@ static void resolve_magic_one(Unit *att, Unit *t, Result *r, int id, int *draine
         /* FS2 0x405836..0x4058c3 (V13, original: state 0 -> 11, HP unchanged): a target in any state but 0 -> miss; in battle the race
          * word +0x3e must be 99 and 0x43e8bd(unit, 0xb) (the sprite switch) must succeed; then +0x68 := caster level * 5 + 20,
          * state := 11, message 0x15f9a. No damage. */
-        if (t->state != 0 || race_w(t->race, 0x3e) != 99) {
+        if (t->state != 0 || race_w(t->race, 0x3e) != 99 || unit_item_effect(t, 11)) {
             r->value = RES_MISS;
             return;
         }
