@@ -40,6 +40,7 @@ typedef struct {
     uint64_t  pos;     /* 32.32 fixed-point source frame position */
     int       active;
     int       loop;    /* wraps to the start at the end (ambient loop) */
+    int       serial;  /* script WAVE handle (audio_play_wave), 0 = none */
 } Chan;
 
 static SDL_mutex *g_lock;
@@ -167,6 +168,7 @@ static void chan_set(Chan *c, Sample *s)
     c->pos = 0;
     c->active = s != NULL;
     c->loop = 0;
+    c->serial = 0;
 }
 
 /* Mix one channel into acc (int32 stereo). Linear-interpolating resampler. */
@@ -353,20 +355,7 @@ int audio_play_voice(const char *relpath)
     if (!s)
         return -1;
     SDL_LockMutex(g_lock);
-    if (g_voice.active && g_voice.smp) { /* 0x409df0 never stops the old buffer: an unfinished voice plays on under the new one */
-        int k = -1;
-        for (int i = 0; i < MAX_SFX; i++)
-            if (!g_sfx[i].active) {
-                k = i;
-                break;
-            }
-        if (k >= 0) {
-            sample_free(g_sfx[k].smp);
-            g_sfx[k] = g_voice;
-            g_voice.smp = NULL;
-            g_voice.active = 0;
-        }
-    }
+    /* Deliberate deviation (owner decision): a new voice interrupts the playing one. The original (0x409df0) never stops the old buffer and the two overlap. */
     chan_set(&g_voice, s);
     SDL_UnlockMutex(g_lock);
     return 0;
@@ -436,6 +425,71 @@ int audio_play_sfx(const char *relpath)
     chan_set(&g_sfx[k], s);
     SDL_UnlockMutex(g_lock);
     return 0;
+}
+
+/* Script WAVE (FS.EXE 0x40e010 / FS2 slot table): returns a handle (> 0) usable with audio_wave_alive / audio_wave_stop, or -1.
+ * loop = the `*name` flag (DirectSound Play with DSBPLAY_LOOPING: the buffer never ends until it is stopped). A voice uses the voice channel. */
+static int g_wave_serial;
+int audio_play_wave(const char *relpath, int loop, int voice)
+{
+    if (!g_inited)
+        return -1;
+    Sample *s = sample_load(relpath);
+    if (!s)
+        return -1;
+    SDL_LockMutex(g_lock);
+    Chan *c;
+    if (voice) {
+        c = &g_voice;
+    } else {
+        int k = -1;
+        for (int i = 0; i < MAX_SFX && k < 0; i++)
+            if (!g_sfx[i].active)
+                k = i;
+        for (int i = 0; i < MAX_SFX && k < 0; i++)
+            if (!g_sfx[i].loop)
+                k = i; /* never steal a running loop while a one-shot can go */
+        if (k < 0)
+            k = (int)(g_sfx_next++ % MAX_SFX);
+        c = &g_sfx[k];
+    }
+    chan_set(c, s);
+    c->loop = loop;
+    c->serial = ++g_wave_serial;
+    int h = c->serial;
+    SDL_UnlockMutex(g_lock);
+    return h;
+}
+
+static Chan *wave_find(int h)
+{
+    if (h <= 0)
+        return NULL;
+    if (g_voice.serial == h)
+        return &g_voice;
+    for (int k = 0; k < MAX_SFX; k++)
+        if (g_sfx[k].serial == h)
+            return &g_sfx[k];
+    return NULL;
+}
+
+int audio_wave_alive(int h)
+{
+    int r;
+    SDL_LockMutex(g_lock);
+    Chan *c = wave_find(h);
+    r = c && c->active;
+    SDL_UnlockMutex(g_lock);
+    return r;
+}
+
+void audio_wave_stop(int h)
+{
+    SDL_LockMutex(g_lock);
+    Chan *c = wave_find(h);
+    if (c)
+        chan_set(c, NULL);
+    SDL_UnlockMutex(g_lock);
 }
 
 int audio_play_sfx_rate(const char *relpath, int rate_delta)

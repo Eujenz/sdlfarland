@@ -57,8 +57,11 @@ typedef struct {
     int used, finite, run;   /* flags 1, 2, 4 */
     int layer, x, y, nframes, idx, loops;
     Uint32 start;
+    int drift10;             /* per-flip drift, 1/10 ms */
+    Uint32 due10;            /* V18: next flip due time in 1/10 ms (the exe adds one frame period to every step) */
     Frame f[MAXFRAMES];
 } Spr;
+#define SPR_STEP_DRIFT10 25  /* 2.5 ms per flip. Original FS1 STAFF_ROLL n8: 60 + 8 flips of 100 ms run 157 ms long: the sprite engine (0x4423de) handles a step one engine frame after it is due and restarts the delay from that moment, and n8 (a scroll motion + two 440x290 flip-books per frame) has the slowest frames. Every other scene measured within 35 ms without it, so only n8 sets it. */
 
 typedef struct {
     int x, y, type, delay, active;
@@ -432,6 +435,19 @@ static int spr_tick(Scene *s, int i, Uint32 now)  /* returns 1 when the frame mu
 {
     Spr *p = &s->spr[i];
     if (!p->used || !p->run) return 0;
+    if (p->drift10) {   /* V18: the delay is restarted from the due time, plus the engine's frame lateness (SPR_STEP_DRIFT10) */
+        Uint32 base;
+        if (p->start == 0) { p->start = now ? now : 1; p->due10 = now * 10 + (Uint32)p->f[p->idx].delay * 10 + (Uint32)p->drift10; return 1; }
+        if (now * 10 < p->due10) return 0;
+        base = now * 10 - p->due10 > 150 ? now * 10 : p->due10;
+        p->idx++;
+        if (p->idx >= p->nframes) {
+            if (p->loops > 0 && --p->loops == 0) { memset(p, 0, sizeof *p); return 0; }
+            p->idx = 0;
+        }
+        p->due10 = base + (Uint32)p->f[p->idx].delay * 10 + (Uint32)p->drift10;
+        return 1;
+    }
     if (p->start == 0) { p->start = now ? now : 1; return 1; }
     if (now < p->start + (Uint32)p->f[p->idx].delay) return 0;
     p->idx++;
@@ -943,6 +959,7 @@ static int h_g4(Scene *s, Uint32 now)
         layer_blit(s, 0, 100, 95, 1, 0, 0, 440, 290);   /* (sic) drawn on layer 0, overdrawn by the first scroll step */
         spr_create(s, 0, 1, 100, 95, 440, 290, 100, 5, L_040_A);
         spr_create(s, 1, 1, 100, 95, 440, 290, 100, 1, L_040_B);
+        s->spr[0].drift10 = s->spr[1].drift10 = SPR_STEP_DRIFT10; /* the only scene measured with a frame period that adds up (V18) */
         spr_run(s, 0, 1);
         FADE_ALL(10, SRC_P);
         s->state = 1;

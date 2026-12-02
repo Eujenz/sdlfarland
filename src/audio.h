@@ -34,6 +34,11 @@ int  audio_play_spell(const char *relpath);
 int  audio_spell_playing(void);
 void audio_stop_spell(void);
 
+/* Script WAVE with a handle (> 0, -1 on error): loop = `*name` flag, voice = name with a path (voice channel, interrupts the old voice). */
+int  audio_play_wave(const char *relpath, int loop, int voice);
+int  audio_wave_alive(int handle);
+void audio_wave_stop(int handle);
+
 /* SFX: a few overlapping channels (oldest is stolen when full). */
 int  audio_play_sfx(const char *relpath);
 int  audio_play_sfx_rate(const char *relpath, int rate_delta); /* the sample plays rate_delta Hz slower (DirectSound SetFrequency) */

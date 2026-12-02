@@ -44,7 +44,8 @@ clock exists + 200.0 s), which is where the earlier 200.6 s came from.
 | 11 (EVENT50 list, v6-v11 third pass) | 122.1 s | 122.01 | |
 
 n8 is the only difference (+157 ms): its first flip-book runs 5 x 12 frames of 100 ms and the original's handler state 1 -> 2 comes at 6148 instead of 6000; the sprite engine
-adds the frame period to every 100 ms step (about 2.5 ms per step at the guest's 3 ms frames), a frame-rate dependent drift that the port does not model. Not changed.
+adds the frame period to every 100 ms step (about 2.5 ms per step at the guest's 3 ms frames), a frame-rate dependent drift. **Modelled in V18b** (`scenes.c`, `SPR_STEP_DRIFT10`, n8 only: scenesdump 6990 against the original's 6987; every other scene is unchanged, 0 - 12 ms as in the table): applying the 2.5 ms
+to every flip-book made n2 +100, n3 +15, n4 +20, n7 +32 ms (those scenes have no such drift in the original: n2 4242 vs 4230 without), so the drift is a property of n8's heavy frames (a scroll motion + two 440x290 flip-books redrawn per pass), not a constant of the engine.
 EVENT26 itself (`begin`, original with the dialogue driver, 30 Hz sampler): scene intervals 4.79 / 3.69 / 1.48 s against 5.0 / 3.4 / 1.2 s from the poll above:
 the sampler's mode-change stamps are +-0.3 s, use the poll numbers. n9 started 191.3 s into the script and was still running at the end of the sampling
 (150.4 s observed; port 150.0 s). Nothing to fix in the FS1 scene timeline.
@@ -86,23 +87,33 @@ have changed any of these. It would matter for the longest waves, MAGIC12 / MAGI
 not in the v13 step list, so they were **not** measured. The port's whole cast (real time) is 7.6 - 10.3 s against 8.0 - 11.4 s for the original (mean -0.3 s on the short spells: A pose
 0.1 s shorter, `POST_ACTION_MS` 2030): outcome dependent (the port replays the RNG with k = 0, so kills / level-ups differ) and not attributable to the wave; no change made.
 
-Ready, not applied: the port keeps the spell wave on a dedicated channel (`audio_play_spell` / `audio_spell_playing` / `audio_stop_spell`, `audio.c`), but the three call sites are in
-`src/battle.c`, which another agent is editing, so the patch is left for the merge:
+**Applied (V18b)**: `magic_snd()` plays the spell wave on its own channel (`audio_play_spell`), the effect's end gate adds `&& !audio_spell_playing()` and
+`audio_stop_spell()` runs when the effect ends (battle.c; FS.EXE 0x420f97..0x420fbd). Measured on the longest waves (wave MAGIC12 4.96 s / MAGIC24 4.91 s), self-centred casts of the
+V15 layouts, original (`v18poll.py`: effect buffer pointer polled at 250 Hz) vs port (real time, `v18post.py`):
 
-```
-magic_snd():      audio_play_sfx(path)  ->  audio_play_spell(path)
-stage 3 `done` (b->act.fx_t0 && ... && !fx_busy(b) && !sq_busy(b))  ->  add  && !audio_spell_playing()
-right after `if (!done) break;`   add  audio_stop_spell();
-```
+| cast | wave | original effect window | port effect | d |
+|---|---|---|---|---|
+| FS2 12 BLIZZARD (two casts) | 4.96 | 5.85 / 5.83 | 5.78 / 5.77 | -0.06 |
+| FS1 12 BLIZZARD | 4.96 | 7.70 | 7.67 | -0.04 |
+| FS1 58 BLOSSM (MAGIC24) | 4.91 | 5.34 | 5.33 | -0.01 |
+| FS2 19 | 4.96 | 8.18 | 5.78 | **-2.40** (the effect, not the wave: see below) |
+
+In all of these the animation outlasts the wave, so the gate never binds (it is there for a wave longer than its animation; none of the 16 + 4 measured casts has one). The window
+of FS2 19 (the original's cast pose lasts 8.2 s, CAST1A 1.1 s + CAST1B 7.1 s) is 2.4 s longer than the port's: the port plays one effect sequence per MAGIC id and FS2's 19 is a different
+effect from FS1's 19 (MERMAID); it is not wave related (open, see v18 doc 5).
 
 ## Other differences found
 
-1. **Voice overlap (fixed)**: `audio_play_voice` replaced the playing voice; the exe never stops the old buffer (script-semantics 1.7). The old voice now moves to a free SFX channel and plays on.
+1. **Voice overlap (REVERTED by owner decision, deliberate deviation)**: a new voice interrupts the playing one again (the original lets both play; the owner judges that poor). Former text: **Voice overlap (fixed)**: `audio_play_voice` replaced the playing voice; the exe never stops the old buffer (script-semantics 1.7). The old voice now moves to a free SFX channel and plays on.
 2. **`scenesdump` did not link** (apd.c needs three `map_shared_palette_*` symbols): stubs in `tests/scenes_stub.c`; its length search now steps 10 ms (was 100).
-3. Script `WAVE "*name"` (loop flag, used by 13 FS2 event files (00 02 04 05 07 08 09 11 12 14 15 16 17; FS1 none): church, blow, rumbling, run, wave, evil, drumroll, chirp): the port parses the flag
-   (`game.c OP_WAVE`) and plays the sample once. What the original does with a looping buffer when the next WAVE comes is not known (the old pointer is overwritten, never stopped) - **open**.
+3. Script `WAVE "*name"` (loop flag; 13 FS2 event files (00 02 04 05 07 08 09 11 12 14 15 16 17), FS1 none). **Implemented (V18b)** from the disassembly of FS2 0x40e010 (the script handler is 0x4117f6:
+   `*` -> loop flag 1, an empty name -> a NULL name pointer): the exe keeps a table of **16 buffers** (0x4637a8); a call takes the first free slot (all 16 full: slot 0 is stopped, released and reused), plays the
+   buffer (Play flags = loop) and arms a 1 s timer (id 0x2328 + slot) that releases the buffer once it is no longer playing. A looping buffer is never "no longer playing", so it runs until it is stopped, and the
+   only stop is the NULL call: **`WAVE ""` stops and frees slot 0** (file pattern: `*church` ... `WAVE ""`, `*rumbling` ... `WAVE ""`). Nothing else touches the table (no stop on label / scene / battle). The port
+   keeps the same 16-slot table (`game.c OP_WAVE`, `audio_play_wave / audio_wave_alive / audio_wave_stop`): a slot is occupied while its sound is alive, `*name` loops, `WAVE ""` stops slot 0, a full table steals slot 0
+   (not measured in the guest: the 1 s release tick of a finished one-shot is ignored, so a slot frees at the end of its sound instead of up to 1 s later). FS1 (0x409df0) has one current buffer and no loop ever appears.
 4. The port's autoplay waits 1500 / 2500 ms after a click when a voice plays (harness policy, `game.c`), the original driver advances after 800 ms: dialogue timelines of autoplay runs differ by that, not the game.
-5. The original's `STAFF_ROLL` flip-book steps drift with the frame period (n8, +2.5 ms per 100 ms step at 3 ms frames): not a rule, not modelled.
+5. The original's `STAFF_ROLL` flip-book steps drift with the frame period (n8, +2.5 ms per 100 ms step at 3 ms frames): modelled for n8 only (see the V10 FS1 table note).
 
 ## Gates
 

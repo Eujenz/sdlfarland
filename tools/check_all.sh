@@ -7,7 +7,12 @@
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)" || exit 2
 cd "$ROOT" || exit 2
-export PATH=/c/msys64/ucrt64/bin:$PATH
+# MSYS2 UCRT64 first on PATH (also for Git Bash / PowerShell-launched shells), then resolve every tool to an
+# absolute path: `timeout` and some shells do not see PATH-relative gcc / pkg-config (rc 127).
+for d in /c/msys64/ucrt64/bin /ucrt64/bin; do [ -d "$d" ] && export PATH="$d:$PATH"; done
+export PATH="/usr/bin:$PATH"
+resolve() { local p; p="$(command -v "$1" 2>/dev/null)"; [ -n "$p" ] && echo "$p" || echo "$1"; }
+GCC="$(resolve gcc)"; PKGCONFIG="$(resolve pkg-config)"; TIMEOUT="$(resolve timeout)"; PYTHON="$(resolve python)"
 export SDL_VIDEODRIVER=offscreen
 LOG=out/check_all
 mkdir -p "$LOG" out || exit 2
@@ -36,7 +41,7 @@ overall=0
 step() {
     local name=$1 secs=$2
     shift 2
-    timeout "$secs" "$@" > "$LOG/$name.log" 2>&1
+    "$TIMEOUT" "$secs" "$@" > "$LOG/$name.log" 2>&1
     local rc=$?
     if [ $rc -eq 0 ]; then
         summary+=("$name=PASS")
@@ -60,20 +65,20 @@ built=0
 [[ "${summary[*]}" == *"build=PASS"* ]] && built=1
 
 # 2. headless tests, built with gcc exactly as in the file headers
-step rules_test_build 300 gcc -std=c99 -O1 -Wall -o out/rules_test.exe tests/rules_test.c src/rules.c src/tables.c \
-    src/res.c src/map.c src/stage.c src/video.c src/clock.c $(pkg-config --cflags --libs sdl2)
+step rules_test_build 300 "$GCC" -std=c99 -O1 -Wall -o out/rules_test.exe tests/rules_test.c src/rules.c src/tables.c \
+    src/res.c src/map.c src/stage.c src/video.c src/clock.c $("$PKGCONFIG" --cflags --libs sdl2)
 if [[ "${summary[*]}" != *"rules_test_build=FAIL"* ]]; then
     step rules_test 120 ./out/rules_test.exe "$BASE/extracted/TGL/FS"
 fi
-step ai_test_build 300 gcc -std=c99 -Wall -Wextra -Isrc tests/ai_test.c src/ai.c src/rules.c src/stage.c src/tables.c \
-    src/map.c src/res.c src/video.c src/apd.c src/clock.c -o out/ai_test.exe $(pkg-config --cflags --libs sdl2)
+step ai_test_build 300 "$GCC" -std=c99 -Wall -Wextra -Isrc tests/ai_test.c src/ai.c src/rules.c src/stage.c src/tables.c \
+    src/map.c src/res.c src/video.c src/apd.c src/clock.c -o out/ai_test.exe $("$PKGCONFIG" --cflags --libs sdl2)
 if [[ "${summary[*]}" != *"ai_test_build=FAIL"* ]]; then
     step ai_test 120 ./out/ai_test.exe "$BASE/extracted/TGL/FS"
 fi
 
 # 3. smoke regression: first battle of every start event (needs a fresh build3/farland.exe)
 if [ $built -eq 1 ]; then
-    step regress_smoke 1500 python tools/regress.py --smoke --exe build3/farland.exe
+    step regress_smoke 1500 "$PYTHON" tools/regress.py --smoke --exe build3/farland.exe
 else
     summary+=("regress_smoke=SKIP(build failed)")
     overall=1

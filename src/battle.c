@@ -662,8 +662,15 @@ static int sp_play(SpSprite *s, const Apd *a, const char *name, int flags, Uint3
     if (ai < 0)
         return 0;
     apd_play(&s->pl, a, ai, flags, now);
+    s->tplay = now;
     s->on = 1;
     return 1;
+}
+
+/* the time an effect sprite's anim sees (kmil != 0: the anim runs at kmil / 1000 of real speed) */
+static Uint32 sp_vt(const SpSprite *s, Uint32 now)
+{
+    return s->kmil ? s->tplay + (Uint32)(((Uint64)(now - s->tplay) * (Uint64)s->kmil) / 1000u) : now;
 }
 
 /* HITMARK (FS.EXE 0x41b933 / 0x427310 / 0x41e3ed): F./B.HITMARK on the target tile, 16 px up */
@@ -882,7 +889,7 @@ static void magic_snd(const Battle *b)
     if (b->act.cast_snd > 0) {
         char path[32];
         snprintf(path, sizeof(path), "WAVE/MAGIC%02d.WAV", b->act.cast_snd);
-        audio_play_sfx(path);
+        audio_play_spell(path);
     }
 }
 
@@ -1063,7 +1070,7 @@ static void sq_update(Game *g, Uint32 now)
     int sx, sy;
     tile_screen(f, b->act.tx, b->act.ty, &sx, &sy);
     for (int i = 0; i < b->sq.ns; i++)
-        apd_update(&b->sq.s[i].pl, now);
+        apd_update(&b->sq.s[i].pl, sp_vt(&b->sq.s[i], now));
     SpSprite *s0 = &b->sq.s[0];
     switch (mid) {
     case 9:
@@ -1285,12 +1292,15 @@ static void sq_update(Game *g, Uint32 now)
         if (!b->sq.impact) {
             if (!s0->on && ms >= 300) {
                 sp_play(s0, e, "TOUCH_DOWN", APD_RUN, now);
+                /* V18: the original's descent reaches the landing frame 1.47 s after the start; the APD delays alone give 0.95 s (traced FXT) */
+                s0->kmil = 950 * 1000 / 1470;
                 b->sq.pt = now; /* TOUCH_DOWN start */
             }
             if (s0->on) {
                 int idx = 99;
                 if (s0->pl.anim >= 0)
                     idx = e->anims[s0->pl.anim].steps[s0->pl.step].first + s0->pl.entry;
+                if (idx >= 10 && !b->sq.cnt) { FXT(b, now, "29 anim idx %d after %u ms", idx, (unsigned)(now - b->sq.pt)); b->sq.cnt = 1; }
                 if ((idx >= 10 || s0->pl.finished) && now - b->sq.pt >= 1470) { /* 0x41ed42: frame 10 = the landing */
                     b->sq.impact = 1;
                     b->sq.st0 = now;
@@ -1451,6 +1461,15 @@ static void act_update(Game *g, Uint32 now)
     Battle *b = &g->battle;
     Field *f = &g->field;
     Unit *u = b->act.u;
+    if (fxtrace_on()) { /* V18: stage changes of the action (abs game ms), for the after-effect timing comparison */
+        static int last_stage = -1;
+        static void *last_act;
+        if (last_stage != b->act.stage || last_act != (void *)b->act.u) {
+            fprintf(stderr, "FXT %u 0 STAGE %d abs %u\n", (unsigned)(now - b->act.t), b->act.stage, (unsigned)now);
+            last_stage = b->act.stage;
+            last_act = (void *)b->act.u;
+        }
+    }
     switch (b->act.stage) {
     case 0: /* walk */
         if (b->act.ndirs > 0) {
@@ -1798,11 +1817,20 @@ static void act_update(Game *g, Uint32 now)
                     }
                 }
             int min_ms = (mid == 9 || mid == 19 || mid == 38) ? 4000 : 500; /* 0x420cb2: c > 0x28 */
-            done = (b->act.fx_t0 && now - b->act.fx_t0 >= (Uint32)min_ms && !fx_busy(b) && !sq_busy(b)) ||
+            done = (b->act.fx_t0 && now - b->act.fx_t0 >= (Uint32)min_ms && !fx_busy(b) && !sq_busy(b) &&
+                    (farland_turbo || !audio_spell_playing())) || /* 0x420f97..0x420fbd: the effect ends only after its wave has stopped (turbo runs compress the effect, not the wave: no gate there) */
                    now - b->act.t > (mid == 47 ? 16000u : 9000u);
+        }
+        if (!done && !farland_turbo && fxtrace_on() && b->act.fx_t0 && !fx_busy(b) && !sq_busy(b) && audio_spell_playing()) {
+            static Uint32 held_act;
+            if (held_act != b->act.t) { /* V18: the wave gate is what keeps this effect alive */
+                held_act = b->act.t;
+                FXT(b, now, "GATE action %d snd %d held by its wave after %u ms of effect", b->act.action, b->act.cast_snd, (unsigned)(now - b->act.fx_t0));
+            }
         }
         if (!done)
             break;
+        audio_stop_spell();
         b->nfx = 0;
         b->sq.kind = 0;
         b->sq.ns = 0;
@@ -1835,8 +1863,20 @@ static void act_update(Game *g, Uint32 now)
         /* V3 (traced in the original, docs/verify/v3-v5-battle.md 5): from the end of the attack animation (mode word 2 -> 1) to the
          * first EXP meter tick the original takes 2.0 s (0x402f51 states 0-3: digits revealed 100 ms apart, wait for their
          * anims, then the 1000 ms wait of state 3 at 0x403aa9). */
-        if (now - b->act.t < POST_ACTION_MS)
-            break;
+        {
+            /* V18 (original, 0x402f51 result state word, FS1 + FS2 spells and items): the 0.7 s digit reveal of state 2 only exists when some
+             * target shows a number or a message (item 6 STR UP does too); a cast whose results are all plain RES_STATUS (silence, ... measured) goes to the 1 s wait (state 3)
+             * 0.74 s sooner (release -> EXP meter 1.25 s against 1.9 - 2.06 s with digits; total after the effect 5.77 / 5.75 s vs 6.0 - 6.46 s). */
+            int numeric = 0;
+            for (int k = 0; k < b->act.nres; k++)
+                if (b->act.res[k].value != RES_STATUS)
+                    numeric = 1;
+            Uint32 wait = POST_ACTION_MS;
+            if (!numeric && !farland_turbo && b->act.nres > 0 && b->act.action != 0) /* weapon attacks: not measured */
+                wait -= 740;
+            if (now - b->act.t < wait)
+                break;
+        }
         if (!b->act.hook_idx && b->act.action != 0) /* 0x41d32b: back to the caster once the numbers are shown */
             field_center_on(f, u->x, u->y);
         if (!b->act.hook_idx && b->act.action != 0) /* weapon hits: the damage pose stays until 0x402f86 (traced) */
@@ -4468,7 +4508,7 @@ void battle_update(Game *g, Uint32 now)
     for (int k = 0; k < b->nfx; k++)
         apd_update(&b->fx[k].pl, now);
     for (int k = 0; k < b->sq.ns; k++)
-        apd_update(&b->sq.s[k].pl, now);
+        apd_update(&b->sq.s[k].pl, sp_vt(&b->sq.s[k], now));
 
     if (SDL_getenv("FS2_TEST_ENDTURN") && !b->auto_party) {
         /* test-only (V1 verification): FS2_TEST_ENDTURN=N ends the player phase 4 s after it starts, N times; then, with
@@ -4716,7 +4756,7 @@ void battle_draw(Game *g, SDL_Surface *dst, Uint32 now)
                 x = wx - f->scroll_x;
                 y = wy - f->scroll_y + sp->dy;
             }
-            apd_player_draw(&sp->pl, now, dst, x, y);
+            apd_player_draw(&sp->pl, sp_vt(sp, now), dst, x, y);
         }
     if (b->sq.kind == 61 && b->sq.snap && !b->sq.done)
         split_draw(b, dst, (int)(now - b->sq.t0), b->act.u ? b->act.u->facing : 0);

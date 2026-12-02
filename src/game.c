@@ -775,18 +775,36 @@ static void run(Game *g, Uint32 now)
             break;
         case OP_WAVE: {
             const char *w = in->strs[0];
-            if (!w[0])
-                break; /* no-op */
+            /* FS2 0x40e010 (script handler 0x4117f6): 16 buffer slots; a call takes the first free slot, `WAVE ""` (null name) stops the
+             * buffer in slot 0 and frees it. A `*name` buffer is played looping and a slot is only freed once its buffer has stopped, so
+             * the loop runs until a `WAVE ""` reaches slot 0 (or all 16 slots fill and slot 0 is stolen). FS1 has one current buffer
+             * and no loop ever appears in its scripts. */
+            static int slot[16];
+            if (!w[0]) {
+                if (slot[0]) {
+                    audio_wave_stop(slot[0]);
+                    slot[0] = 0;
+                }
+                break;
+            }
             int loop = w[0] == '*';
             char path[128];
             snprintf(path, sizeof(path), "WAVE/%s.WAV", loop ? w + 1 : w);
             for (char *p = path; *p; p++)
                 if (*p == '\\')
                     *p = '/';
-            if (strchr(w, '\\'))
-                audio_play_voice(path);
-            else
-                audio_play_sfx(path);
+            for (int k = 0; k < 16; k++)
+                if (slot[k] && !audio_wave_alive(slot[k]))
+                    slot[k] = 0;
+            int sl = 0;
+            while (sl < 16 && slot[sl])
+                sl++;
+            if (sl == 16) { /* table full: slot 0 is stopped and reused */
+                audio_wave_stop(slot[0]);
+                sl = 0;
+            }
+            int h = audio_play_wave(path, loop, strchr(w, '\\') != NULL);
+            slot[sl] = h > 0 ? h : 0;
             break;
         }
         case OP_BGM:

@@ -36,6 +36,8 @@ typedef struct {
     int dy;    /* extra screen offset (tile mode) */
     int a, b;  /* per-sprite data (star target offsets) */
     ApdPlayer pl;
+    Uint32 tplay; /* real time the anim started */
+    int kmil;     /* playback speed in 1/1000 (0 = normal): V18, FS1 spell 29's angel descends slower than its APD delays */
 } SpSprite;
 
 typedef struct {
