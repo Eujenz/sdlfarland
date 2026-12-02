@@ -65,7 +65,7 @@ def spawn_ops(spawn):
     return out + op(0x0D, first)
 
 
-def build(game, outdir, stages, hold_ms, pre_ms, exe, spawn=''):
+def build(game, outdir, stages, hold_ms, pre_ms, exe, spawn='', noexit=False):
     os.makedirs(outdir, exist_ok=True)
     gd = os.path.join(BASE, 'gamedata', 'FS2' if game == 2 else 'FS')
     ev = 13 if game == 2 else 1
@@ -82,7 +82,10 @@ def build(game, outdir, stages, hold_ms, pre_ms, exe, spawn=''):
         p = e + 5
     tail = op(0x01, pre_ms)
     for s in stages:
-        tail += op(0x23) + op(0x0A, s) + (spawn_ops(spawn) if spawn else b'') + op(0x02, 8) + op(0x09) + op(0x01, 1500) * (hold_ms // 1500) + op(0x03, 8) + op(0x09)
+        tail += op(0x23) + op(0x0A, s) + (spawn_ops(spawn) if spawn else b'') + op(0x02, 8) + op(0x09)
+        if noexit and s == stages[-1]:
+            continue                                  # leave the script: the game returns to its field mode (not the script mode 4) on this map
+        tail += op(0x01, 1500) * (hold_ms // 1500) + op(0x03, 8) + op(0x09)
     tail += b'\xff\xff'
     start = len(d)
     d += tail
@@ -113,6 +116,7 @@ def main():
     ap.add_argument('--inst', type=int, default=51)
     ap.add_argument('--probe', default='', help='stage=name=addr:size[,..] overrides (repeat with ;)')
     ap.add_argument('--spawn', default='', help='name,id,x,y,anim[;...]: place objects (id 1000..3999) on every stage, camera on the first')
+    ap.add_argument('--noexit', action='store_true', help='the last stage ends the script after FADE_IN (no hold / FADE_OUT): the scene then runs in the field mode')
     ap.add_argument('--shots', type=int, default=4)
     ap.add_argument('--window', type=float, default=6)
     ap.add_argument('--exe', default=os.path.join(HERE, '..', '..', 'build3', 'farland.exe'))
@@ -126,7 +130,7 @@ def main():
     out = os.path.abspath(a.out)
     os.makedirs(out, exist_ok=True)
     injdir = os.path.join(out, 'inj')
-    build(a.game, injdir, stages, int(per * 1000), 30000, os.path.abspath(a.exe), a.spawn)
+    build(a.game, injdir, stages, int(per * 1000), 30000, os.path.abspath(a.exe), a.spawn, a.noexit)
     I = instmod.Instance(a.inst, game=a.game, inject_dir=injdir)
     I.prepare()
     shots = []
