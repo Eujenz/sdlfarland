@@ -73,6 +73,8 @@ typedef void (*MapSpriteFn)(void *ud, int diagonal, SDL_Surface *dst, int sx, in
 /* FS2 see-through (obstacles dithered over units); applies to the following map_draw() calls. */
 void map_set_see_through(int on);
 /* called after the parallax background is blitted (star fields); applies to the following map_draw() calls */
+/* origin of the parallax background layer for scroll (sx, sy) (0, 0 without a picture; the anchor of FS2 animated sea) */
+void map_bg_origin(const Map *m, int sx, int sy, int *x, int *y);
 void map_set_after_bg(void (*fn)(SDL_Surface *dst));
 void map_draw(const Map *m, SDL_Surface *dst, int sx, int sy, MapSpriteFn fn, void *ud);
 

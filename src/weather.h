@@ -25,7 +25,7 @@ void weather_clear(void);
 /* once per drawn frame, before drawing: steps the animation (>= 50 ms apart); `battle` = the original's mode word 1 */
 void weather_update(Uint32 now, int battle);
 /* FS2: the sky behind the map tiles (call before map_draw; fills the screen black first) */
-void weather_draw_back(SDL_Surface *dst);
+void weather_draw_back(SDL_Surface *dst, int bgx, int bgy); /* (bgx, bgy) = origin of the parallax background (map_bg_origin) */
 /* FS1: the particles over the finished frame */
 void weather_draw_front(SDL_Surface *dst);
 void weather_draw_stars(SDL_Surface *dst); /* map_draw hook: after the background, before tiles and sprites */

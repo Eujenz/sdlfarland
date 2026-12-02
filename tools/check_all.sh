@@ -12,6 +12,23 @@ export SDL_VIDEODRIVER=offscreen
 LOG=out/check_all
 mkdir -p "$LOG" out || exit 2
 
+# Data root (the folder holding extracted/ and gamedata/): env FS_BASE, else walk up from the
+# checkout, else (git worktree) walk up from the main checkout found via git's common dir.
+find_base() {
+    local d
+    if [ -n "$FS_BASE" ] && [ -d "$FS_BASE/extracted/TGL/FS" ]; then echo "$FS_BASE"; return 0; fi
+    for d in "$ROOT" "$(cd "$(git rev-parse --git-common-dir 2>/dev/null)/.." 2>/dev/null && pwd)"; do
+        while [ -n "$d" ] && [ "$d" != "/" ]; do
+            if [ -d "$d/extracted/TGL/FS" ]; then echo "$d"; return 0; fi
+            d="$(dirname "$d")"
+        done
+    done
+    return 1
+}
+BASE="$(find_base)" || { echo "check_all: data root not found; set FS_BASE (folder holding extracted/ and gamedata/)"; exit 2; }
+export FARLAND_DATA="$BASE/extracted/TGL"
+export FARLAND_GAMEDATA="$BASE/gamedata"
+
 summary=()
 overall=0
 
@@ -46,12 +63,12 @@ built=0
 step rules_test_build 300 gcc -std=c99 -O1 -Wall -o out/rules_test.exe tests/rules_test.c src/rules.c src/tables.c \
     src/res.c src/map.c src/stage.c src/video.c src/clock.c $(pkg-config --cflags --libs sdl2)
 if [[ "${summary[*]}" != *"rules_test_build=FAIL"* ]]; then
-    step rules_test 120 ./out/rules_test.exe
+    step rules_test 120 ./out/rules_test.exe "$BASE/extracted/TGL/FS"
 fi
 step ai_test_build 300 gcc -std=c99 -Wall -Wextra -Isrc tests/ai_test.c src/ai.c src/rules.c src/stage.c src/tables.c \
     src/map.c src/res.c src/video.c src/apd.c src/clock.c -o out/ai_test.exe $(pkg-config --cflags --libs sdl2)
 if [[ "${summary[*]}" != *"ai_test_build=FAIL"* ]]; then
-    step ai_test 120 ./out/ai_test.exe
+    step ai_test 120 ./out/ai_test.exe "$BASE/extracted/TGL/FS"
 fi
 
 # 3. smoke regression: first battle of every start event (needs a fresh build3/farland.exe)

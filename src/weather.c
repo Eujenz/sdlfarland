@@ -9,7 +9,7 @@
 #include "palfx.h"
 #include "video.h"
 
-enum { WX_NONE, WX_SNOW, WX_RAIN, WX_STORM, WX_STAR };
+enum { WX_NONE, WX_SNOW, WX_RAIN, WX_STORM, WX_STAR, WX_WATER };
 
 #define NPART 60 /* 0x45ccb8 = 0x3c */
 
@@ -24,6 +24,9 @@ typedef struct {
 static struct {
     int game, off, kind, map;
     WImg a;           /* snow / rain / cloud strips */
+    WImg wf[6];       /* water: the six 340 x 170 frames of the animated sea (0x46ec98[0..5]) */
+    int water_frame;  /* 0x46f13c */
+    int water_fixed;  /* grid origin (0, 0) instead of the background origin */
     SDL_Surface *bolt; /* storm: lightning sheet (5 x 2 cells of 64 x 192), colour key = pixel (0,0) */
     SDL_Color bolt_pal[256];
     int bolt_n;
@@ -83,6 +86,9 @@ void weather_set_star_speed(int v) { W.star_speed = v; }
 void weather_clear(void)
 {
     wimg_free(&W.a);
+    for (int i = 0; i < 6; i++)
+        wimg_free(&W.wf[i]);
+    W.water_frame = 0;
     SDL_FreeSurface(W.bolt);
     W.bolt = NULL;
     W.kind = WX_NONE;
@@ -166,6 +172,28 @@ void weather_set_map(int map_no)
             }
         }
     } else if (W.game == 2) {
+        if (map_no == 33 || map_no == 42 || map_no == 48 || map_no == 57) {
+            /* the animated sea: 0x4219a6 (case 5, maps 48 / 57: frames c..h resp. f..k, grid anchored at the parallax background origin) and
+             * 0x421065 (case 3, maps 33 / 42: frames c..h, grid fixed at (0, 0)); six St<nn><c>.bmp (340 x 170), loaded by 0x4221c8
+             * (palette relocated to the map range, no colour key: opaque) */
+            W.water_fixed = map_no == 33 || map_no == 42;
+            for (int i = 0; i < 6; i++) {
+                char path[32];
+                snprintf(path, sizeof(path), "MAP/ST%02d%c.BMP", map_no, 'C' + (map_no == 57 ? 3 : 0) + i);
+                if (wimg_load(&W.wf[i], path, 0, 0) != 0) {
+                    weather_clear();
+                    return;
+                }
+                W.wf[i].key = -1;
+                if (W.wf[i].img) {
+                    SDL_SetColorKey(W.wf[i].img, SDL_FALSE, 0);
+                    SDL_SetSurfaceBlendMode(W.wf[i].img, SDL_BLENDMODE_NONE);
+                }
+            }
+            W.kind = WX_WATER;
+            W.water_frame = 0;
+            return;
+        }
         if (map_no == 35 || map_no == 36 || map_no == 37 || map_no == 78) {
             if (wimg_load(&W.a, "MAP/ST35B.BMP", 639, 431) != 0) /* key = pixel (0x27f, 0x1af) */
                 return;
@@ -219,6 +247,13 @@ void weather_update(Uint32 now, int battle)
                 W.sy[i] = wrand(0x3c0) - 0x1e0;
                 W.sz[i] += 300;
             }
+        }
+        return;
+    }
+    if (W.kind == WX_WATER) { /* 0x421a3c: the frame advances when more than 200 ms have passed (0x46f20c := now) */
+        if (now - W.t_step > 200u) {
+            W.t_step = now;
+            W.water_frame = (W.water_frame + 1) % 6;
         }
         return;
     }
@@ -285,8 +320,25 @@ static void star_draw(SDL_Surface *dst)
     }
 }
 
-void weather_draw_back(SDL_Surface *dst)
+void weather_draw_back(SDL_Surface *dst, int bgx, int bgy)
 {
+    if (W.kind == WX_WATER) {
+        /* 0x421a80: the frame tiled over the screen on the background layer, grid 340 x 170 anchored at the parallax
+         * background origin (bgx, bgy) = 0x420a74's (x, y); start = (v % 340) - 340 with C remainder semantics */
+        WImg *w = &W.wf[W.water_frame];
+        if (!w->img)
+            return;
+        wimg_regrade(w);
+        SDL_FillRect(dst, NULL, SDL_MapRGB(dst->format, 0, 0, 0));
+        if (W.water_fixed)
+            bgx = bgy = 0;
+        for (int x = bgx % 340 - 340; x < 0x280; x += 340)
+            for (int y = bgy % 170 - 170; y < 0x1e0; y += 170) {
+                SDL_Rect d = {x, y, 0, 0};
+                SDL_BlitSurface(w->img, NULL, dst, &d);
+            }
+        return;
+    }
     if (W.kind == WX_STAR && W.map == 76) {
         SDL_FillRect(dst, NULL, SDL_MapRGB(dst->format, 0, 0, 0)); /* 0x4195f4: the frame starts with a clear (map 76: 0x41a319) */
         return;

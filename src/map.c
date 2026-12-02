@@ -319,6 +319,19 @@ static void draw_cell_dither(const Map *m, const MapCell *c, int layer, SDL_Surf
     }
 }
 
+/* origin of the parallax background layer (0x420a2a..0x420a30), also the anchor of the animated sea tiles */
+void map_bg_origin(const Map *m, int sx, int sy, int *x, int *y)
+{
+    if (!m->bg) { /* 0x420992: without a background picture the origin stays (0, 0) */
+        *x = *y = 0;
+        return;
+    }
+    int dx = m->hdr[0] ? (sx + SCREEN_W / 2) / m->hdr[0] : 0;
+    int dy = m->hdr[1] ? (sy + SCREEN_H / 2) / m->hdr[1] : 0;
+    *x = 32 * m->hdr[2] + SCREEN_W / 2 - dx;
+    *y = 16 * m->hdr[3] + SCREEN_H / 2 - dy;
+}
+
 static void (*g_after_bg)(SDL_Surface *);
 void map_set_after_bg(void (*fn)(SDL_Surface *dst)) { g_after_bg = fn; }
 
