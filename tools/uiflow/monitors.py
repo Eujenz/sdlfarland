@@ -199,8 +199,12 @@ class Walk:
         zero = big = 0
         n = 0
         worst = 0
+        # V18: a step over a height difference > 2 is JUMP1 / JUMP2 (DOWN2) / DOWN1 on a 70 ms arc (FS1 0x42821a, docs/verify/v18-fs1-anim-equip.md):
+        # neither smooth nor one APD step long, so its frames and its step are not judged with the plain-run rules
+        def isj(t):
+            return any(k in t[5] for k in ("JUMP", "DOWN1", "DOWN2"))
         for i in range(1, len(tr)):
-            if i in bounds:
+            if i in bounds or isj(tr[i]) or isj(tr[i - 1]):
                 continue
             dx, dy = tr[i][3] - tr[i - 1][3], tr[i][4] - tr[i - 1][4]
             n += 1
@@ -212,13 +216,15 @@ class Walk:
         s.check("INV-walk-smooth", bool(smooth),
                 "unit %d walk: %d of %d frames did not move, %d frames jumped > 8 px (worst %d px) - the position updates in ticks, not smoothly" %
                 (uid, zero, n, big, worst), DESC["INV-walk-smooth"])
-        if len(bounds) >= 2:
-            durs = [tr[bounds[i + 1]][0] - tr[bounds[i]][0] for i in range(len(bounds) - 1)]
+        plain = [i for i in range(len(bounds) - 1) if not any(isj(t) for t in tr[bounds[i]:bounds[i + 1]])]
+        if len(plain) >= 2:
+            durs = [tr[bounds[i + 1]][0] - tr[bounds[i]][0] for i in plain]
             avg = sum(durs) / len(durs)
-            want = max(set(t[6] for t in tr[bounds[0]:bounds[-1]]), key=[t[6] for t in tr[bounds[0]:bounds[-1]]].count)
+            frames = [t for i in plain for t in tr[bounds[i]:bounds[i + 1]]]
+            want = max(set(t[6] for t in frames), key=[t[6] for t in frames].count)
             s.check("INV-walk-step-ms", want > 0 and abs(avg - want) <= 2 * FRAME_MS and max(durs) - min(durs) <= 2 * FRAME_MS + 1,
                     "unit %d walk: tile steps took %s ms, the %s anim lasts %d ms (the exe waits for the anim end, +- 1 frame)" %
-                    (uid, durs, tr[bounds[0]][5], want), DESC["INV-walk-step-ms"])
+                    (uid, durs, frames[0][5], want), DESC["INV-walk-step-ms"])
 
 
 def rect_in(a, b, tol=0):

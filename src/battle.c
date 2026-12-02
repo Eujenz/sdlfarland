@@ -766,6 +766,24 @@ static SDL_Surface *fx_bg(int which)
     return cache[which];
 }
 
+/* V18 test aid FARLAND_FXTRACE=1: one line per palette-effect step of spells 29 / 35 (ms since the action began and since the sequence began),
+ * compared with the original's guest palette array (tools/origtrace/v18pal.py) */
+static int fxtrace_on(void)
+{
+    static int on = -1;
+    if (on < 0)
+        on = SDL_getenv("FARLAND_FXTRACE") != NULL;
+    return on;
+}
+#define FXT(b, now, ...)                                                                                  \
+    do {                                                                                                  \
+        if (fxtrace_on()) {                                                                               \
+            fprintf(stderr, "FXT %u %u ", (unsigned)((now) - (b)->act.t), (unsigned)((now) - (b)->sq.t0)); \
+            fprintf(stderr, __VA_ARGS__);                                                                 \
+            fputc(10, stderr);                                                                            \
+        }                                                                                                 \
+    } while (0)
+
 /* 29 MEICIA (0x41ee83): every 10 ms the 64 palette entries 0x20..0x5f (BMP entries 0x36..0x75 after the
  * 0x43dd17 shift of 0x16) rotate by one; k = number of rotations so far */
 static void fx_shine_rot(int k)
@@ -1260,34 +1278,39 @@ static void sq_update(Game *g, Uint32 now)
         break;
     }
     case 29: {
+        /* V18 (original traced: guest palette buffer 0x45d040 per tick + captures): the field stays black while TOUCH_DOWN descends; the picture
+         * and its colour cycle start at the landing, 1.47 s after TOUCH_DOWN started (not at its entry 10 = 0.95 s), one rotation per 10 ms (median
+         * 9.95 ms, a loop faster than the frame), and run until 4000 ms after the landing with the angel held (the port stopped them when the anim
+         * had finished, 0.7 s after the landing) */
         if (!b->sq.impact) {
             if (!s0->on && ms >= 300) {
                 sp_play(s0, e, "TOUCH_DOWN", APD_RUN, now);
-                b->sq.bg = 1;
-                fx_shine_rot(0);
-                pal_fade(b, now, 0, 0, 0, 0); /* the picture brings its own palette */
+                b->sq.pt = now; /* TOUCH_DOWN start */
             }
             if (s0->on) {
                 int idx = 99;
                 if (s0->pl.anim >= 0)
                     idx = e->anims[s0->pl.anim].steps[s0->pl.step].first + s0->pl.entry;
-                if (idx >= 10 || s0->pl.finished) { /* 0x41ed42: frame 10 = the landing */
+                if ((idx >= 10 || s0->pl.finished) && now - b->sq.pt >= 1470) { /* 0x41ed42: frame 10 = the landing */
                     b->sq.impact = 1;
                     b->sq.st0 = now;
                     b->sq.pt = now; /* palette cycle clock (0x45d4d8) */
                     b->sq.cnt = 0;
+                    b->sq.bg = 1;
+                    fx_shine_rot(0);
+                    pal_fade(b, now, 0, 0, 0, 0); /* the picture brings its own palette */
+                    FXT(b, now, "29 landing");
                     magic_snd(b);
                     sq_react(b, u, NULL, now);
                 }
             }
         } else {
-            if (b->sq.bg && now - b->sq.pt >= 10) { /* 0x41ee7c: every >= 10 ms one rotation step of the shine palette */
+            int want = (int)((now - b->sq.st0) / 10); /* 0x41ee7c: every >= 10 ms one rotation step of the shine palette */
+            if (b->sq.bg && want > b->sq.cnt) {
+                b->sq.cnt = want;
                 b->sq.pt = now;
-                fx_shine_rot(++b->sq.cnt);
-            }
-            if (s0->pl.finished && b->sq.bg) {
-                b->sq.bg = 0;
-                pal_fade(b, now, 300, 0, 0, 0);
+                fx_shine_rot(want);
+                FXT(b, now, "29 rot %d", want);
             }
             if (now - b->sq.st0 > 4000) { /* 0x41ee17: 4000 ms after the impact: MAGIC13 and the end */
                 audio_play_sfx("WAVE/MAGIC13.WAV");
@@ -1303,16 +1326,31 @@ static void sq_update(Game *g, Uint32 now)
             b->sq.st0 = now;
             b->sq.pt = now;
             b->sq.qr_s = 2;
+            FXT(b, now, "35 ripple start");
             memset(b->sq.qr_r, 0, sizeof(b->sq.qr_r));
             memset(b->sq.qr_g, 0, sizeof(b->sq.qr_g));
             b->sq.bg = 3;
             pal_fade(b, now, 0, 0, 0, 0);
         } else if (b->sq.stage == 2) {
-            /* 0x4208d4: a tick when (now - clock) / 20 >= s, at most one per frame (and per 16 ms here) */
-            if ((now - b->sq.st0) / 20 >= (Uint32)b->sq.qr_s && now - b->sq.pt >= 16) {
-                b->sq.pt = now;
-                if (fx_ripple_tick(b)) {
-                    b->sq.stage = 0x7f; /* ripple over */
+            /* 0x4208d4: a tick when (now - clock) / 20 >= s; after entry 90 one tick per game-loop pass (original traced: 127 ticks in
+             * 0.405 s = 3.2 ms each, s = 91 at 3.251 s, the end at 3.656 s) instead of one per 16 ms frame, which made the tail 2.1 s long */
+            if (b->sq.qr_s <= 90) {
+                if ((now - b->sq.st0) / 20 >= (Uint32)b->sq.qr_s) {
+                    fx_ripple_tick(b);
+                    FXT(b, now, "35 tick s=%d r90=%d", b->sq.qr_s, b->sq.qr_r[90]);
+                    if (b->sq.qr_s > 90) {
+                        b->sq.pt = now; /* the tail starts */
+                        b->sq.cnt = 0;
+                    }
+                }
+            } else {
+                int want = (int)((now - b->sq.pt) * 10 / 32);
+                while (b->sq.cnt < want && b->sq.stage == 2) {
+                    b->sq.cnt++;
+                    if (fx_ripple_tick(b)) {
+                        b->sq.stage = 0x7f; /* ripple over */
+                        FXT(b, now, "35 ripple end");
+                    }
                 }
             }
             if (b->sq.stage == 0x7f) {
@@ -1422,6 +1460,7 @@ static void act_update(Game *g, Uint32 now)
                 path[k] = dc[(unsigned char)b->act.dirs[k] & 3];
             path[b->act.ndirs] = 0;
             unit_set_variant(f, u, 'B', now);
+            u->jump_ok = 1; /* V18: steps over a height difference > 2 are jumps */
             unit_start_path(u, "run", path, now);
             b->act.stage = 1;
         } else {
@@ -1432,6 +1471,7 @@ static void act_update(Game *g, Uint32 now)
         if (u->moving)
             break;
         u->moved = 1;
+        u->jump_ok = 0;
         unit_set_variant(f, u, 'A', now);
         b->act.stage = 2;
         break;
@@ -1579,10 +1619,12 @@ static void act_update(Game *g, Uint32 now)
         } else {
             /* spells (FS.EXE 0x41b6c0): a caster with a learner mask shows CAST<k>A once (CHAR_xxE)
              * and then holds CAST<k>B while the effect sprites run; the effects start when the
-             * 'A' pose has finished. Items (pseudo spells 67-70, no mask) show no pose. */
+             * 'A' pose has finished. An item runs the pseudo spell ITEM+0x30 (0x404398): the consumables (67-70) have no mask and so
+             * no pose, but equipment used as an item (FS1, V18) has a group 1..5 = the real spells 1..5 (mask 4): CAST1A / CAST1B and the
+             * effect of BURST / HEAT / HEAT / EXPLODE / FLASH, as the original traced (F.CAST1A on the user). */
             int mid = b->act.action < 1000 ? b->act.action : item_w(b->act.action - 1000, 0x30);
             field_center_on(f, b->act.tx, b->act.ty); /* 0x41b912: the spell setup scrolls the camera to the cast tile */
-            if (b->act.action < 1000 && magic_w(mid, 0x34) != 0) {
+            if (magic_w(mid, 0x34) != 0) {
                 unit_set_variant(f, u, 'E', now);
                 if (u->variant == 'E') {
                     int k = cast_kind(mid);
@@ -1715,7 +1757,7 @@ static void act_update(Game *g, Uint32 now)
             if (b->act.cast_phase == 1 && u->anim.finished) {
                 bat_play(u, b->act.cast_b, b->act.cast_loop ? (APD_RUN | APD_LOOP) : APD_RUN, -1, now);
                 b->act.cast_phase = 2;
-                cast_b_sound(b->act.action); /* 0x41d655 / 0x41d699, as the B pose starts */
+                cast_b_sound(mid); /* 0x41d655 / 0x41d699, as the B pose starts */
             } else if (b->act.cast_phase == 0) {
                 b->act.cast_phase = 2;
             }
@@ -4367,7 +4409,21 @@ static int seq_update(Game *g, Uint32 now)
             return 1;
         }
     }
-    if (s->action == 0) {
+    if (s->action == -2) { /* V18 test aid: walk the actor to (tx, ty) with the game's own path (jump steps over a height difference > 2), then wait */
+        Reach rr;
+        char dirs[64];
+        reach_build(&rr, f->map, st, u);
+        int nd = reach_path(&rr, f->map, u, s->tx, s->ty, dirs, 63);
+        reach_free(&rr);
+        fprintf(stderr, "SEQ %d move %d,%d>%d,%d steps %d\n", g_seq_i + 1, u->x, u->y, s->tx, s->ty, nd);
+        if (nd <= 0) {
+            g_seq_run = 0;
+            g_seq_i++;
+            g_trace_step = 0;
+            return 1;
+        }
+        start_action(g, u, dirs, nd, -1, s->tx, s->ty, 0, now);
+    } else if (s->action == 0) {
         enter_move(g, u);
         start_attack(g, u, s->tx, s->ty, now);
     } else {

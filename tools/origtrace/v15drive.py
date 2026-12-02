@@ -56,6 +56,33 @@ def xsnap(o):
     return out
 
 
+class PalTrace(threading.Thread):
+    """--palwatch (V18): spin on the palette effect buffer of spells 29 / 35 (FS1 0x45d040: 91 RGBQUADs, tick counter 0x45d440, clock 0x45d4cc, rotation
+    clock 0x45d4d8) and log every change with the wall time (the same clock as the `# key` lines).  Reads return zeros while a popup runs: skipped."""
+    BUF, CNT, CLK = 0x45d040, 0x45d440, 0x45d4cc
+
+    def __init__(self, o, game):
+        super().__init__(daemon=True)
+        self.o, self.stop_ev, self.rows = o, threading.Event(), []
+        self.modew = G[game]['modew']
+
+    def run(self):
+        last = None
+        while not self.stop_ev.is_set():
+            try:
+                if not self.o.m.u16(self.modew):
+                    time.sleep(0.002)
+                    continue
+                t = time.time()
+                v = (self.o.m.u32(self.CNT), self.o.m.read(self.BUF, 0x16c))
+                if v != last:
+                    self.rows.append((t, v[0], self.o.m.u32(self.CLK), v[1].hex()))
+                    last = v
+            except Exception:
+                pass
+            time.sleep(0.001)
+
+
 class ResTrace(threading.Thread):
     """--memdump: poll the result-phase globals (actor pointer, result count, phase state, EXP total) while a step runs and log every change"""
     def __init__(self, o, game):
@@ -152,6 +179,20 @@ def find_tile(grid, ax, ay, d, how, facing, taken, k=0):
     return cand[0][2]
 
 
+def escape_target(o, ax, ay):
+    """V18: leave item target mode after a refused target (FS1 ignores ESC there).  Consumables accept the user itself (range 0..1), but equipment
+    used as an item (FS1) has the weapon's range and refuses the user too; the range map is built when the mode starts, so moving a friend does
+    not help.  What does: a second injected item command (item 1, a potion that must be in the inventory) restarts the target mode with
+    range 0..1, then ENTER on the user.  Returns True when done (the step's own lines are not printed, only its refusal)."""
+    o.post_cmd(6001, 4)
+    time.sleep(1.5)
+    if o.ui() != 4:
+        return False
+    o.cursor(ax, ay)
+    o.keys('ENTER')
+    return True
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--game', type=int, required=True)
@@ -162,6 +203,7 @@ def main():
     ap.add_argument('--only')
     ap.add_argument('--probe', action='store_true')
     ap.add_argument('--shots', type=float, default=0, help='with --memdump: press the DOSBox capture key every N seconds during a step')
+    ap.add_argument('--palwatch', action='store_true', help='V18: log the palette effect buffer of spells 29 / 35 (PAL file next to the log)')
     ap.add_argument('--memdump', action='store_true', help='log the result-phase globals during a step and the result list after it (MEM lines)')
     a = ap.parse_args()
     game = a.game
@@ -291,12 +333,15 @@ def main():
             else:
                 tgt = pool[0] if tk == 'dummy' else st.get('target_slot', [k for k in party_slots if k != ai][(n * 3) % (len(party_slots) - 1)])
                 adj = None
-                for d_ in (1,):
+                td = st.get('tdist', 1)        # V18: items with a range beyond 1 (equipment used as an item) get a target at that distance
+                if td == 1:
                     for dx, dy in ((0, 1), (1, 0), (-1, 0), (0, -1)):
                         c = (ax + dx, ay + dy)
                         if grid.free(*c) and c not in taken:
                             adj = c
                             break
+                else:
+                    adj = find_tile(grid, ax, ay, td, 'any', fc, taken, n)
                 if adj is None:
                     L('step %d %s: no free tile next to the user' % (n, st['name']))
                     continue
@@ -345,50 +390,64 @@ def main():
                                               sets=real, rng=st['rng'], kind=st['kind']))))
         refused = False
         rt = None
+        pt = None
+        if a.palwatch:
+            pt = PalTrace(o, game)
+            pt.start()
         if a.memdump:
             rt = ResTrace(o, game)
             rt.start()
         o.rng_set(*st['rng'])
         if st['kind'] == 'c':
             o.post_cmd(5000 + st['id'], 3)
-            time.sleep(1.2)
-            if o.m.u16(MODEW) and o.ui() == 3:
-                # shape 4 (range 0..0) asks for a tile: the only legal one should be the caster's own
-                if a.probe and game == 2:
-                    rm = V.range_map(o)
-                    for dy in range(-3, 4):
-                        L(''.join('%d' % rm.get((dx, dy), (0, 0))[1] for dx in range(-3, 4)))
-                # shape 5 (FS1 38 / 61) asks for a tile too: the first placed dummy on the axis (the caster turns towards the chosen tile)
-                ttile = place.get(pool[0], (ax, ay)) if st['shape'] == 5 else (ax, ay)
-                o.cursor(*ttile)
-                o.keys('ENTER')
-                t1 = time.time()
-                while time.time() - t1 < 30 and o.m.u16(MODEW) and o.ui() == 3:
-                    time.sleep(0.2)
-                if o.m.u16(MODEW) and o.ui() == 3:
-                    L('step %d: ENTER on %s refused in target mode (ui 3): aborting this step' % (n, ttile))
-                    o.keys('A')
-                    time.sleep(2)
-                    continue
-                L('# target mode, ENTER on the caster tile accepted')
-            t1 = time.time()                                  # the popup can take a while to appear: memory unreadable = it runs
-            while time.time() - t1 < 40 and o.m.u16(MODEW):
-                time.sleep(0.2)
-            for _try in range(2):
-                time.sleep(1.0)
-                o.keys('C')
-                t1 = time.time()
-                while time.time() - t1 < 20 and not o.m.u16(MODEW):
-                    time.sleep(0.2)
-                if o.m.u16(MODEW):
+            # V18: state-driven answer of the cast dialogs (the old fixed sequence stalled when a dialog showed up in another order, FS1 29 / 35:
+            # question -> C -> target mode (UI 3, readable) -> ENTER on the tile -> second question -> C -> animation).  The guest memory reads as
+            # zeros while a popup runs, and the key goes to whatever is open, so: unreadable -> C; UI 3 -> cursor + ENTER; mode word >= 2 -> started.
+            ttile = place.get(pool[0], (ax, ay)) if st['shape'] == 5 else (ax, ay)
+            t_start = time.time()
+            last_c = last_e = 0.0
+            nc = ne = 0
+            started = False
+            while time.time() - t_start < 150 and not started:
+                time.sleep(0.4)
+                try:
+                    rd = o.m.u16(MODEW)
+                except Exception:
+                    rd = 0
+                if rd >= 2:
+                    started = True
                     break
-                L('(popup still open after C, again)')
-            if not o.m.u16(MODEW):
-                L('# NOPOPUP-TARGET: "no target" popup (only the greyed entry and A): giving up with A')
-                o.keys('A')
-                t1 = time.time()
-                while time.time() - t1 < 25 and not o.m.u16(MODEW):
-                    time.sleep(0.2)
+                if rd and o.ui() == 3:
+                    if time.time() - last_e > 3.0 and ne < 4:
+                        if a.probe and game == 2:
+                            rm = V.range_map(o)
+                            for dy in range(-3, 4):
+                                L(''.join('%d' % rm.get((dx, dy), (0, 0))[1] for dx in range(-3, 4)))
+                        o.cursor(*ttile)
+                        o.keys('ENTER')
+                        L('# target mode: ENTER on %s' % (ttile,))
+                        last_e = time.time()
+                        ne += 1
+                    elif ne >= 4 and time.time() - last_e > 6.0:
+                        L('step %d: ENTER on %s refused in target mode (ui 3): aborting this step' % (n, ttile))
+                        o.keys('A')
+                        time.sleep(2)
+                        break
+                    continue
+                if not rd:
+                    if time.time() - last_c > 3.0:
+                        if nc >= 8:
+                            L('# NOPOPUP-TARGET: popup never accepted C: giving up with A')
+                            o.keys('A')
+                            time.sleep(4)
+                            break
+                        o.keys('C')
+                        L('# key C at %.3f' % time.time())
+                        last_c = time.time()
+                        nc += 1
+                    continue
+                if nc and rd == 1 and o.ui() == 0 and time.time() - last_c > 8.0:
+                    break            # answered but nothing runs (refused / instant): look at the result
             time.sleep(2.0)
         else:
             o.post_cmd(6000 + st['id'] - 1000, 4)
@@ -415,8 +474,9 @@ def main():
                 # item on the user itself to get back to idle (the step's own result lines are not printed)
                 L('step %d: item ENTER refused (ui 4): nothing happens; leaving with the item on the user' % n)
                 refused = True
-                o.cursor(ax, ay)
-                o.keys('ENTER')
+                if not escape_target(o, ax, ay):
+                    o.cursor(ax, ay)
+                    o.keys('ENTER')
                 time.sleep(2.0)
             time.sleep(2.0)
         if rt:
@@ -454,6 +514,12 @@ def main():
             o.keys('A')
             time.sleep(4.0)
             done = settle(o, 60, 6.5)
+        if pt:
+            pt.stop_ev.set()
+            with open(a.out + '_pal%d.jsonl' % n, 'w') as pf:
+                for r_ in pt.rows:
+                    pf.write(json.dumps(dict(t=r_[0], s=r_[1], clk=r_[2], buf=r_[3])) + chr(10))
+            L('# palwatch: %d changes' % len(pt.rows))
         if rt:
             rt.stop_ev.set()
             for r_ in rt.rows:

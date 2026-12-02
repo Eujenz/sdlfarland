@@ -269,6 +269,81 @@ static void action_anim(const Unit *u, int phase, char *out, size_t cap)
     }
 }
 
+/* V18 (FS1 0x42821a / 0x42fed9 / 0x42fc14, traced in the original): a battle step over a height difference of more than 2 (|dh * 8| > 0x10) is
+ * not a RUN step but three chained anims on the actor: JUMP1 (a single pattern, held about 140 ms), JUMP2 when the step goes up / DOWN2 when it
+ * goes down (5 ticks of 70 ms along the arc) and DOWN1 (about 140 ms), 0.58 s per step against 0.17 s for a plain one.  The arc is the exe's
+ * builder: tick c = 0..N (N = 4): position = c / N * (screen delta of the two tiles) and a parabola of height H = 8 px,
+ * y -= H - 4 H (N / 2 - c)^2 / N^2 (0x42fc14, called with p5 = 8, p7 = 4, p6 = 70 ms per tick). */
+static const Map *g_pmap;
+#define JUMP_H 8
+#define JUMP_N 4
+#define JUMP_TICK 70
+#define JUMP_HOLD1 140
+#define JUMP_HOLD3 140
+
+static int jump_begin(Unit *u, int dx, int dy, Uint32 now)
+{
+    if (!u->jump_ok || !g_pmap || SDL_strcasecmp(u->action, "run") != 0)
+        return 0;
+    const MapCell *c0 = map_cell(g_pmap, u->x, u->y), *c1 = map_cell(g_pmap, u->x + dx, u->y + dy);
+    if (!c0 || !c1 || abs(c1->height - c0->height) * 8 <= 0x10)
+        return 0;
+    int up = c1->height > c0->height;
+    char pre[8];
+    snprintf(pre, sizeof pre, "%s", facing_prefix(u->facing));
+    char n1[24], n2[24], n3[24];
+    snprintf(n1, sizeof n1, "%sJUMP1", pre);
+    snprintf(n2, sizeof n2, "%s%s", pre, up ? "JUMP2" : "DOWN2");
+    snprintf(n3, sizeof n3, "%sDOWN1", pre);
+    if (!u->apd || apd_find_anim(u->apd, n1) < 0 || apd_find_anim(u->apd, n2) < 0 || apd_find_anim(u->apd, n3) < 0)
+        return 0; /* the races with a single JUMP / DOWN anim keep the plain step */
+    int wx0, wy0, wx1, wy1;
+    map_tile_world(g_pmap, u->x, u->y, &wx0, &wy0);
+    map_tile_world(g_pmap, u->x + dx, u->y + dy, &wx1, &wy1);
+    u->jdh = c1->height - c0->height;
+    u->jdx = wx1 - wx0;
+    u->jdy = wy1 - wy0;
+    u->jstage = 1;
+    u->jt = now;
+    u->joff_x = u->joff_y = 0;
+    unit_play(u, "JUMP1", APD_RUN, now);
+    return 1;
+}
+
+/* returns 1 while the jump runs; at its end the caller commits the tile */
+static int jump_update(Unit *u, Uint32 now)
+{
+    Uint32 el = now - u->jt;
+    if (u->jstage == 1) {
+        if (el < JUMP_HOLD1)
+            return 1;
+        u->jstage = 2;
+        u->jt = now;
+        unit_play(u, u->jdh > 0 ? "JUMP2" : "DOWN2", APD_RUN, now);
+        return 1;
+    }
+    if (u->jstage == 2) {
+        int c = (int)(el / JUMP_TICK);
+        if (c >= JUMP_N) {
+            u->jstage = 3;
+            u->jt = now;
+            u->joff_x = u->jdx;
+            u->joff_y = u->jdy;
+            unit_play(u, "DOWN1", APD_RUN, now);
+            return 1;
+        }
+        double u2 = JUMP_N / 2.0 - c;
+        u->joff_x = u->jdx * c / JUMP_N;
+        u->joff_y = u->jdy * c / JUMP_N + (int)(4.0 * JUMP_H / (JUMP_N * JUMP_N) * u2 * u2 - JUMP_H);
+        return 1;
+    }
+    if (el < JUMP_HOLD3)
+        return 1;
+    u->jstage = 0;
+    u->joff_x = u->joff_y = 0;
+    return 0;
+}
+
 static void path_begin_step(Unit *u, Uint32 now)
 {
     u->hidden = 0;
@@ -276,6 +351,8 @@ static void path_begin_step(Unit *u, Uint32 now)
     int fc = path_dir(u->path[u->path_pos], &dx, &dy);
     if (fc >= 0)
         u->facing = fc;
+    if (jump_begin(u, dx, dy, now))
+        return;
     char base[32];
     action_anim(u, u->walk_phase, base, sizeof(base));
     unit_play(u, base, APD_RUN, now);
@@ -285,6 +362,23 @@ static void path_update(Unit *u, Uint32 now)
 {
     if (!u->moving)
         return;
+    if (u->jstage) {
+        if (jump_update(u, now))
+            return;
+        /* the jump is over: commit the tile like a finished step */
+        int jdx, jdy;
+        path_dir(u->path[u->path_pos], &jdx, &jdy);
+        u->x += jdx;
+        u->y += jdy;
+        u->walk_phase++;
+        if (++u->path_pos >= u->path_len) {
+            u->moving = 0;
+            apd_player_zero_offset(&u->anim, now);
+            return;
+        }
+        path_begin_step(u, now);
+        return;
+    }
     if (u->anim.anim < 0 || u->anim.flags & APD_LOOP) {
         /* not started yet (or idle loop): start the first step */
         path_begin_step(u, now);
@@ -434,8 +528,8 @@ void field_unit_screen(Field *f, const Unit *u, int *sx, int *sy)
         return;
     }
     apd_player_offset(&u->anim, SDL_GetTicks(), &ox, &oy);
-    *sx = wx - f->scroll_x + ox;
-    *sy = wy - f->scroll_y + oy;
+    *sx = wx - f->scroll_x + ox + (u->jstage ? u->joff_x : 0);
+    *sy = wy - f->scroll_y + oy + (u->jstage ? u->joff_y : 0);
 }
 
 /* Highlight / cursor tile marker: SYSTEM.APD patterns drawn with the colour key (FS.EXE 0x41b830: the anim named
@@ -512,6 +606,7 @@ void field_remove(Field *f, int id)
 
 void field_update(Field *f, Uint32 now)
 {
+    g_pmap = f->map;
     for (int k = 0; k < f->stage.nunits; k++) {
         Unit *u = &f->stage.units[k];
         if (!u->used || !u->apd)
@@ -749,7 +844,7 @@ static void draw_sprites(void *ud, int diagonal, SDL_Surface *dst, int sx, int s
                 if (lvl >= 8)
                     continue;
                 unit_regrade(u);
-                apd_player_draw_lvl(&u->anim, c->now, dst, wx - sx, wy - sy - u->dy, lvl);
+                apd_player_draw_lvl(&u->anim, c->now, dst, wx - sx + (u->jstage ? u->joff_x : 0), wy - sy - u->dy + (u->jstage ? u->joff_y : 0), lvl);
                 status_overlay_draw(f, u, dst, wx - sx, wy - sy - 0x38, c->now);
                 if (u->fx_sweat && f->system) {
                     apd_update(&u->fx_sweat_pl, c->now);

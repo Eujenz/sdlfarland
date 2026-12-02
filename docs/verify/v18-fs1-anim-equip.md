@@ -1,0 +1,84 @@
+# V18 - FS1 jump steps, spells 29 / 35 palette effect, equipment used as an item (2026-12-02)
+
+Three open items of V3 / V15 against the original (hidden-desktop DOSBox instance, guest RAM, `tools/origtrace`), FS1 event 15 battle save (9 party members).
+Evidence (logs, traces, captures) stays under `out/v18/` (git-ignored). Result: **item 3 matches the original in all 34 steps after one port fix; item 2 had four
+timing / sequence differences, all fixed; item 1 was a missing feature (the port never played JUMP / DOWN anims), implemented from the exe and checked on the
+anim names, patterns and durations of the original.**
+
+## 1. FS1 jump steps (V3 "moves with a jump arc")
+
+What the exe does (FS1 0x428096 / 0x42821a / 0x42fed9 / 0x42fc14): a battle unit's walk step is plain `RUN1/2` when `|height difference * 8| <= 0x10`
+(`0x426876` = 8 * (h(cell A) - h(cell B)), tested at 0x4281c4), otherwise **three chained anims on the actor's separate sprite**: `JUMP1` (a single pattern),
+then `JUMP2` when the step goes up / `DOWN2` when it goes down (a single pattern), then `DOWN1`. The composite is built by 0x42fed9 with the arc of 0x42fc14:
+`N + 1` points, point c: `x = dx c / N`, `y = dy c / N + 4 H (N/2 - c)^2 / N^2 - H` (dx / dy = screen delta of the two tiles), called with `H = 8`, `N = 4`,
+70 ms per point. Races whose CHAR_xxB has no `JUMP1 / JUMP2 / DOWN1 / DOWN2` (CHAR_02 / 06 have `JUMP` / `DOWN`) cannot do it. Party races climb 4 / drop 4..6
+(RACE +0x3a / +0x3c) so FS1 maps have such steps for every party unit.
+
+Original, driven by `tools/origtrace/v18jump.py` (unit placed on a tile, selected, destination chosen with the cursor words + ENTER, then ENTER on the facing question; the
+walk plays when the action is confirmed) with a **sprite-table trace** (all 128 entries at ~250 Hz: the walking actor is sprite 31, not the unit's own sprite; the
+unit rows of the state trace show only the destination):
+
+| step | original (actor sprite) | port before | port now |
+|---|---|---|---|
+| up, dh = +4 (facing north: `B.`) | `B.JUMP1` pat 12 (~140 ms), `B.JUMP2` pat 13 (4 ticks of ~70 ms, 0.29 s), `B.DOWN1` pat 15 (~140 ms): 0.58 s | `B.RUN1` 0.17 s | `B.JUMP1` p12 166 ms, `B.JUMP2` p13 267 ms, `B.DOWN1` p15 167 ms = 0.60 s |
+| down, dh = -4 (facing south: `F.`) | `F.JUMP1` p4, `F.DOWN2` p6 (4 ticks), `F.DOWN1` p7: 0.57 s | `F.RUN1` | `F.JUMP1` p4, `F.DOWN2` p6, `F.DOWN1` p7: 0.60 s |
+| plain, dh = 0 | `F.RUN1` p0 p1, 0.17 s | same | same, 0.17 s |
+
+The pattern numbers are CHAR_10B's (`F.JUMP1: P4`, `F.JUMP2: P5`, `F.DOWN2: P6`, `F.DOWN1: P7`, back: 12 / 13 / 14 / 15). Not visible in the trace: the sprite's pixel path during the
+arc (the offsets live in the composed pattern list, not in the sprite entry's x / y), so the arc is the exe's formula, not a measured curve.
+Port (src/field.c `jump_begin` / `jump_update`, `Unit.jump_ok` set by the battle sequencer for its `run` paths only): JUMP1 held 140 ms, 4 ticks of 70 ms along the
+arc, DOWN1 held 140 ms, tile committed at the end; event-script paths are not changed. `tools/uiflow/monitors.py`: INV-walk-smooth / INV-walk-step-ms skip jump steps (they are
+neither smooth nor one APD step long). Test aid: `FARLAND_TEST_SEQ` action `-2` (walk the actor to tx, ty).
+
+## 2. Spells 29 and 35: the palette effect against guest palette reads
+
+`v15drive.py --palwatch` (new) spins on the exe's effect buffer (FS1 0x45d040: 91 RGBQUADs, tick counter 0x45d440, clock 0x45d4cc) and logs every change with the wall time; the
+port prints `FXT` lines (`FARLAND_FXTRACE=1`, one per palette step). Steps c29-a / c35-a of the V15 layout, clean run (no capture thread: a capture every 1.2 s stalls the guest).
+
+**35 QUAKE ripple** (original, since the cast confirmation): ripple starts 1.45 s (s = 2), s runs 2..91 in **1.80 s = 20.2 ms per tick** (89 ticks), entry 90 reaches red 254, then the tail
+of 127 ticks (red 254 -> 0, 2 per tick) takes **0.405 s (3.2 ms per tick: one per game-loop pass)**, then s := -1 and the shake stage. Port: the 20 ms rule matched; **the tail took 2.13 s**
+(one tick per 16 ms frame). Fixed: the tail is paced at 3.2 ms per tick (port now 0.417 s).
+
+**29 MEICIA** (original): the field fades to black and **stays black while TOUCH_DOWN descends** (capture 1.16 s after the buffer fill: black field, units, the angel mid-air); the picture with the angel
+appears at the landing, which is **1.47 s after TOUCH_DOWN started** (the port's entry-10 rule gave 0.95 s); from the landing the 64 palette entries 0x20..0x5f rotate by one every
+**~10 ms (median 9.95 ms)** until **landing + 4.005 s** (MAGIC13, end), the angel stays on screen (captures at landing + 1.7 s and + 4.2 s). Port before: the picture was visible from the start of
+TOUCH_DOWN, the rotation ran once per 16 ms frame (60 / s instead of 100 / s) and **stopped when the TOUCH_DOWN anim finished, 0.7 s after the landing** (the 4 s cycle lasted 0.7 s). Fixed (battle.c case 29):
+black until the landing (at least 1470 ms after TOUCH_DOWN started), the picture and the cycle from the landing, the cycle time-based (`k = elapsed / 10 ms`), kept up to 4000 ms. `docs/battle-fx.md` rows 29 / 35 corrected.
+Left: the angel's descent in the original is slower than the port's APD timing (still mid-air 1.16 s after the start, the port's anim has landed at 0.45 s); the landing time is matched, not the pose between.
+
+## 3. Equipment used as an item (FS1) - V15's open item
+
+FS1's battle item list has no `ITEM+0x30` filter, so swords / armour in the pack are listed and usable. 34 steps (`tools/origtrace/v18equip.py` -> `v15drive.py` -> `v13port.py --game 1` -> `v15cmp.py`):
+every distinct effect class - weapon with no status for each use group 0..5, armour categories 1 / 2, status weapons (+0x34 = 2 poison, 3 sleep, 6 silence, 7 charm, 8 paralysis) on a
+target in that state / another state / dead, ranges 1..1, 1..2, 1..3, 1..5, 1..7 and 2..2, the user itself (refused), an enemy (refused). **34 / 34 match** (HP, MP, EXP, state, buffs, inventory, actor flags):
+
+* equipment has no HP / MP / stat fields, so only the state code does anything: state == +0x34 -> cleared (target 0 EXP, the user earns the support 7), else a miss (user 7 EXP); code 0 -> nothing happens, no EXP;
+  the item is **never used up** (inventory unchanged), the user's `acted` is set; a dead target is a miss; range = the weapon's own range (`0x2a..0x2c`: a sword refuses the user, 195 (2..2) refuses a friend at distance 1).
+* **Port fix (animation)**: the exe passes `ITEM+0x30` to the cast sequence as the spell id (0x404398), and the cast pose depends on that spell's learner mask: consumables (67-70) have none, but a weapon of group 1..5 is
+  spell 1..5 (mask 4), so the user plays `CAST1A / CAST1B` and the effect of BURST / HEAT / HEAT / EXPLODE / FLASH (original: `F.CAST1A` 1.4 s, `F.CAST1B`, back to stand); group 0 shows nothing. The port skipped the pose for every
+  item (`action < 1000` gate). Fixed (battle.c).
+* Not equal: the sequence after the effect lasts 0.7-0.9 s longer or shorter than the original's (CAST1B holds 2.9 s vs 3.6 s in step 1, but the port is longer in step 4): idle-RNG / frame phase, not chased.
+
+## 4. Driver fixes (v15drive.py)
+
+* **Refused item target** (the V15 stall): FS1 ignores ESC in target mode, and equipment refuses the user too (consumables accept range 0..1, so "use it on the user" worked for them only), so the old exit stalled. The range map
+  is built when the mode starts, so moving a friend does not help; a **second injected item command (item 1) restarts the mode with range 0..1** and ENTER on the user leaves it (`escape_target`, the layout must hold item 1).
+* **Cast dialogs** (FS1 29 / 35 flaked): state-driven loop instead of a fixed sequence (question -> C -> target mode -> ENTER -> second question -> C -> animation): unreadable memory -> C, UI 3 -> cursor + ENTER, mode word >= 2 -> started.
+* `--palwatch` (palette buffer log), `v18jump.py` (moves + sprite-table trace), `tdist` step field (items at distance > 1), `v13port.py --trace / --turbo 0` (port trace in real time with renumbered steps, `FXT` lines kept).
+  A capture thread (`--shots`) must not run while keys are sent (it presses Ctrl+F5): fine inside the animation wait only.
+
+## 5. Other bugs found
+
+* `docs/battle-fx.md` said the 29 picture is shown "only until the anim has finished": wrong (captured), fixed with the port.
+* The effect timing of 29 in the port started the picture and the sound 0.5 s early (landing at entry 10 = 0.95 s) - the sound still plays at the landing, now at 1.47 s.
+* `tools/check_all.sh`: under this agent's shell its two gcc steps return rc 127 (pkg-config not found through `timeout`); built and run by hand: rules_test 3602 checks, ai_test OK.
+
+## 6. Gates
+
+Build (MSYS2 UCRT64) ok. rules_test **3602 / 0**, ai_test OK, regress smoke PASS. `tools/regress.py --full`: **68 runs, 0 not-ok** (lost 0, stalemates 0, won 594 -> 589). **27 of 68 digests changed against the base commit**
+(22 with the same won / turn sequence): a jump step takes 0.58 s instead of 0.17 s, so five runs (fs1_05, 11, 22, 28, 29) finish one battle fewer inside the fixed 30-minute virtual limit and the others shift the time-limit cut;
+the equipment pose and the palette timing do not run in autobattle. `python tools/uiflow/run_all.py`: **466 check cells passed, 0 failed** (two walk invariants adapted for jump steps).
+
+## 7. Files
+
+`tools/origtrace/v18equip.py` (equipment layout), `v18jump.py` (jump probe), `v15drive.py` (`--palwatch`, `escape_target`, state-driven cast, `tdist`), `v13port.py` (`--trace`, `--turbo`, `FXT`), `tools/uiflow/monitors.py`; port `src/field.c`, `src/stage.h`, `src/battle.c`.

@@ -30,6 +30,8 @@ def main():
     ap.add_argument('--k', type=int, default=80)
     ap.add_argument('--timeout', type=int, default=600)
     ap.add_argument('--game', type=int, default=2)
+    ap.add_argument('--trace', action='store_true', help='V18: also write the port state trace <out>.jsonl (step numbers renumbered to the original steps)')
+    ap.add_argument('--turbo', type=int, default=1, help='0 = real-time run (frame-accurate timing for traces)')
     a = ap.parse_args()
     steps = json.load(open(a.steps))
     park = json.load(open(a.park))
@@ -76,7 +78,7 @@ def main():
     env = dict(os.environ, SDL_VIDEODRIVER='offscreen', SDL_AUDIODRIVER='dummy', FARLAND_TEST_SEQ=seq, FARLAND_TEST_SEQ_K=str(a.k),
                FARLAND_SAVE_DIR=os.path.join(a.data, 'SAVE'))
     env['PATH'] = 'C:/msys64/ucrt64/bin;' + env['PATH']
-    r = subprocess.run([a.exe, a.data] + (['--fs2'] if a.game == 2 else []) + ['--load', '30', '--turbo', '--nodraw', '--max-ms', '3000000'], env=env,
+    r = subprocess.run([a.exe, a.data] + (['--fs2'] if a.game == 2 else []) + ['--load', '30'] + (['--turbo', '--nodraw'] if a.turbo else []) + (['--trace', a.out + '_raw.jsonl'] if a.trace else []) + ['--max-ms', '3000000'], env=env,
                        capture_output=True, text=True, timeout=a.timeout)
     out = r.stderr + r.stdout
     # renumber the port's lines (1..len) back to the original's step numbers
@@ -84,10 +86,22 @@ def main():
         return m.group(1) + str(order[int(m.group(2)) - 1]) + m.group(3)
     res = []
     for ln in out.splitlines():
-        if ln.startswith(('SEQ ', 'DRY ', 'DRYB ', 'DRYU ')):
+        if ln.startswith(('SEQ ', 'DRY ', 'DRYB ', 'DRYU ', 'FXT ')):
             ln = re.sub(r'^(SEQ |DRYB |DRYU |DRY )(\d+)( )', ren, ln)
             res.append(ln)
     open(a.out + '.log', 'w').write('\n'.join(res) + '\n')
+    if a.trace and os.path.exists(a.out + '_raw.jsonl'):
+        # V18: the port trace with the step key renumbered from the replay line to the original's step number
+        import json as _j
+        with open(a.out + '_raw.jsonl') as fi, open(a.out + '.jsonl', 'w') as fo:
+            for ln in fi:
+                try:
+                    d_ = _j.loads(ln)
+                except ValueError:
+                    continue
+                if d_.get('step') and 0 < d_['step'] <= len(order):
+                    d_['step'] = order[d_['step'] - 1]
+                fo.write(_j.dumps(d_) + '\n')
     print(len(res), 'lines ->', a.out + '.log')
 
 
