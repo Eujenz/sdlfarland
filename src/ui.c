@@ -215,11 +215,6 @@ static void Tr(SDL_Surface *d, int xr, int y, uint32_t col, const char *s)
     T(d, xr - tw(s), y, col, s);
 }
 
-static void Tc(SDL_Surface *d, SDL_Rect r, uint32_t col, const char *s)
-{
-    T(d, r.x + (r.w - tw(s)) / 2, r.y + (r.h - 16) / 2 - 1, col, s);
-}
-
 static void Tf(SDL_Surface *d, int x, int y, uint32_t col, const char *fmt, ...)
 {
     char b[256];
@@ -261,25 +256,9 @@ static void panel_a(SDL_Surface *d, int x, int y, int w, int h, int a)
     game_draw_frame(d, x - 2, y - 2, wc, hc);
 }
 
-static void panel(SDL_Surface *d, int x, int y, int w, int h)
-{
-    panel_a(d, x, y, w, h, 170);
-}
-
 static void popup_panel(SDL_Surface *d, int x, int y, int w, int h)
 {
     panel_a(d, x, y, w, h, 255);
-}
-
-static void button(UiScreen *s, SDL_Surface *d, SDL_Rect r, const char *label, int enabled)
-{
-    int hot = enabled && inr(&r, s->mx, s->my);
-    fill_alpha(d, r, hot ? COL_HI : 0x101830u, hot ? 230 : 200);
-    SDL_Rect b[4] = {mkr(r.x, r.y, r.w, 1), mkr(r.x, r.y + r.h - 1, r.w, 1), mkr(r.x, r.y, 1, r.h),
-                     mkr(r.x + r.w - 1, r.y, 1, r.h)};
-    for (int i = 0; i < 4; i++)
-        fill_alpha(d, b[i], enabled ? 0xB8C0E8u : 0x585860u, 255);
-    Tc(d, r, enabled ? COL_TEXT : COL_DIM, label);
 }
 
 static void row_cursor(SDL_Surface *d, SDL_Rect r)
@@ -1047,13 +1026,15 @@ static void shop_draw(UiScreen *s, Game *g, SDL_Surface *d)
         snprintf(b, sizeof b, "%d", shop_price(s, k));
         int pw = (int)strlen(b) * 8; /* bold sans numerals, 8 px each, right edge at the end of the price column */
         int px = r.x + (s->fs2 ? 313 : 296) - pw;
+        if (!s->fs2) /* V22: FS1 prices are centred on the column (measured: '30' and '300' share the centre x = 404) */
+            px = r.x + 289 - pw / 2;
         if (s->fs2) /* FS2 dialog font: regular 16 px MingLiU numerals */
             text_draw(d, px, r.y + 2, (const uint8_t *)b, (int)strlen(b), &st);
         else
             for (int q = 0; b[q]; q++) {
                 char one[2] = {b[q], 0};
-                Tbold(d, px + q * 8, r.y + 4, RC_TEXT, one);
-                Tbold(d, px + q * 8 + 1, r.y + 4, RC_TEXT, one);
+                Tbold(d, px + q * 8, r.y + 1, RC_TEXT, one);
+                Tbold(d, px + q * 8 + 1, r.y + 1, RC_TEXT, one);
             }
     }
     SDL_SetClipRect(d, &clip0);
@@ -1066,8 +1047,8 @@ static void shop_draw(UiScreen *s, Game *g, SDL_Surface *d)
     fillr_rgb(d, mkr(db.x, db.y + db.h - 1, db.w, 1), 0xFFFFFFu);
     fillr_rgb(d, mkr(db.x + db.w - 1, db.y, 1, db.h), 0xFFFFFFu);
     if (s->nitems) {
-        g_text_size = s->fs2 ? 13 : 15;
-        draw_text_block(d, db.x + 3, db.y + 1, db.w - 6, 5, s->fs2 ? 14 : 18, RC_TEXT, com_text(0, s->items[s->cur]));
+        g_text_size = s->fs2 ? 13 : 16; /* V22: FS1 description = 16 px lines on a 16 px pitch (measured) */
+        draw_text_block(d, db.x + 3, db.y + 1, db.w - 6, 5, s->fs2 ? 14 : 16, RC_TEXT, com_text(0, s->items[s->cur]));
         g_text_size = 0;
     }
     /* 持有金 and the gold amount */
@@ -1080,12 +1061,13 @@ static void shop_draw(UiScreen *s, Game *g, SDL_Surface *d)
             text_draw(d, cx + 259, cy + 254, (const uint8_t *)UI_HELD_GOLD_FS2, 6, &st);
             text_draw(d, cx + 354 - (int)strlen(b) * 7, cy + 254, (const uint8_t *)b, (int)strlen(b), &st);
         } else {
-            text_draw(d, cx + 296, cy + 311, (const uint8_t *)UI_HELD_GOLD, (int)strlen(UI_HELD_GOLD), &st);
-            int pw = (int)strlen(b) * 8, px = cx + 348 + 56 - 2 - pw;
+            st.size = 16; /* V22: measured on the original: 16 px label, the amount 2 px higher and 1 px to the right */
+            text_draw(d, cx + 296, cy + 312, (const uint8_t *)UI_HELD_GOLD, (int)strlen(UI_HELD_GOLD), &st);
+            int pw = (int)strlen(b) * 8, px = cx + 348 + 56 - 1 - pw;
             for (int q = 0; b[q]; q++) {
                 char one[2] = {b[q], 0};
-                Tbold(d, px + q * 8, cy + 313, RC_TEXT, one);
-                Tbold(d, px + q * 8 + 1, cy + 313, RC_TEXT, one);
+                Tbold(d, px + q * 8, cy + 311, RC_TEXT, one);
+                Tbold(d, px + q * 8 + 1, cy + 311, RC_TEXT, one);
             }
         }
     }
@@ -1967,7 +1949,7 @@ static void push95(SDL_Surface *d, SDL_Rect r, const char *label, int enabled, i
     TextStyle st = tstyle(enabled ? RC_TEXT : RC_DIM);
     st.size = g_push_size;
     int lw = text_measure((const uint8_t *)label, (int)strlen(label), &st, NULL);
-    int tx = in.x + (in.w - lw) / 2 + down, ty = in.y + (in.h - 12) / 2 - 1 + down;
+    int tx = in.x + (in.w - lw) / 2 + down, ty = in.y + (in.h - (st.size > 12 ? st.size : 12)) / 2 - 1 + down; /* V22: the label of a bigger font sits higher (FS1 shop buttons, measured) */
     int nb = (int)strlen(label);
     if (lw > in.w - 2) { /* too wide for the button (FS1 重新開始(I)): the glyphs that do not fit are cut off */
         tx = in.x + 2;
@@ -2254,16 +2236,25 @@ static void slots_draw(UiScreen *s, SDL_Surface *d)
  * +0x6a), OK keeps it, Cancel / Esc restores the BGM that was playing when the dialog opened.
  * Episode (proc 0x4291e2): the 17 titles of table 0x45f1ac ("NN:title"), item 0 selected at first, OK / double
  * click returns the number NN parsed from the first two characters, Cancel returns 0. */
-#define LS_VIS 13
+/* Both are Win95 dialogs of the original (V22, captured live: BGM = dialog 0xa0 -> window 214 x 313 at (213, 69); episode = dialog 0x7c -> window
+ * 302 x 318 at (169, 67); client origin = window + (3, 22), 2.0 x 2.0 / 2.0 x 1.875 px per dialog unit).  The list is a white list box with a navy
+ * selection and the 18 px scroll bar; the episode list sits in a group box "請選擇遊戲部分" and its buttons are 遊戲開始(S) / 讀取(L). */
+#define LS_VIS_MAX 15
 
-static SDL_Rect ls_row(int i) { return mkr(46, 58 + i * 24, 548, 24); }
-static SDL_Rect ls_btn(const UiScreen *s, int which) /* 0 ok, 1 cancel (BGM list: wider spread) */
+static int ls_vis(const UiScreen *s) { return s->mode == 0 ? 15 : 14; }
+static int ls_rowh(const UiScreen *s) { return s->mode == 0 ? 16 : 15; }
+static SDL_Rect ls_win(const UiScreen *s) { return s->mode == 0 ? mkr(213, 69, 214, 313) : mkr(169, 67, 302, 318); }
+static SDL_Rect ls_box(const UiScreen *s) { return s->mode == 0 ? mkr(216, 91, 208, 244) : mkr(188, 112, 264, 214); }
+static SDL_Rect ls_row(const UiScreen *s, int i)
 {
-    if (s->mode == 0) {
-        static const int xs[2] = {120, 400};
-        return mkr(xs[which], 410, 120, 30);
-    }
-    return mkr(which == 0 ? 200 : 340, 410, 120, 30);
+    SDL_Rect b = ls_box(s);
+    return mkr(b.x + 2, b.y + 2 + i * ls_rowh(s), b.w - 4 - 18, ls_rowh(s));
+}
+static SDL_Rect ls_btn(const UiScreen *s, int which) /* 0 ok, 1 cancel */
+{
+    if (s->mode == 0)
+        return mkr(232 + which * 96, 343, 80, 28);
+    return mkr(194 + which * 136, 344, 112, 30);
 }
 
 #define LS_BGM_N 25
@@ -2290,8 +2281,8 @@ static void list_select(UiScreen *s, Game *g, int i)
     s->cur = i;
     if (s->cur < s->top)
         s->top = s->cur;
-    if (s->cur >= s->top + LS_VIS)
-        s->top = s->cur - LS_VIS + 1;
+    if (s->cur >= s->top + ls_vis(s))
+        s->top = s->cur - ls_vis(s) + 1;
     if (changed && s->mode == 0) /* LBN_SELCHANGE */
         list_play(g, s->cur);
 }
@@ -2316,8 +2307,8 @@ UiScreen *ui_list_open(Game *g, int episode)
     else {
         s->lorig = g->bgm;
         s->cur = g->bgm >= 0 && g->bgm < LS_BGM_N ? g->bgm : -1; /* -1: nothing selected */
-        if (s->cur >= LS_VIS)
-            s->top = s->cur - LS_VIS + 1;
+        if (s->cur >= ls_vis(s))
+            s->top = s->cur - ls_vis(s) + 1;
     }
     return s;
 }
@@ -2345,21 +2336,21 @@ static void list_event(UiScreen *s, Game *g, const SDL_Event *e)
         else if (k == SDLK_DOWN)
             list_select(s, g, c + 1);
         else if (k == SDLK_PAGEUP)
-            list_select(s, g, c - LS_VIS);
+            list_select(s, g, c - ls_vis(s));
         else if (k == SDLK_PAGEDOWN)
-            list_select(s, g, c + LS_VIS);
+            list_select(s, g, c + ls_vis(s));
         else if (k == SDLK_HOME)
             list_select(s, g, 0);
         else if (k == SDLK_END)
             list_select(s, g, s->nslots - 1);
-        else if (k == SDLK_RETURN || k == SDLK_KP_ENTER || k == SDLK_z)
+        else if (k == SDLK_RETURN || k == SDLK_KP_ENTER || k == SDLK_z || (k == SDLK_s && s->mode == 1))
             list_finish(s, g, 1);
-        else if (k == SDLK_ESCAPE || k == SDLK_x)
+        else if (k == SDLK_ESCAPE || k == SDLK_x || (k == SDLK_l && s->mode == 1)) /* 讀取(&L) = IDCANCEL: on to the load list */
             list_finish(s, g, 0);
     } else if (e->type == SDL_MOUSEWHEEL) {
         s->top -= e->wheel.y > 0 ? 1 : -1;
-        if (s->top > s->nslots - LS_VIS)
-            s->top = s->nslots - LS_VIS;
+        if (s->top > s->nslots - ls_vis(s))
+            s->top = s->nslots - ls_vis(s);
         if (s->top < 0)
             s->top = 0;
     } else if (e->type == SDL_MOUSEBUTTONDOWN) {
@@ -2370,8 +2361,8 @@ static void list_event(UiScreen *s, Game *g, const SDL_Event *e)
         }
         if (e->button.button != SDL_BUTTON_LEFT)
             return;
-        for (int i = 0; i < LS_VIS && s->top + i < s->nslots; i++) {
-            SDL_Rect r = ls_row(i);
+        for (int i = 0; i < ls_vis(s) && s->top + i < s->nslots; i++) {
+            SDL_Rect r = ls_row(s, i);
             if (inr(&r, x, y)) {
                 list_select(s, g, s->top + i);
                 if (e->button.clicks >= 2 && s->mode == 1) /* LBN_DBLCLK acts as OK */
@@ -2388,24 +2379,77 @@ static void list_event(UiScreen *s, Game *g, const SDL_Event *e)
 
 static void list_draw(UiScreen *s, SDL_Surface *d)
 {
-    panel(d, 24, 16, 592, 384);
-    /* title: "select stage" (Big5) for the episode list, "select BGM" for the BGM list */
-    T(d, 44, 30, COL_GOLD, s->mode ? "\xbf\xef\xbe\xdc\xc3\xf6\xa5\x64" : "\xbf\xef\xbe\xdc" "BGM");
-    for (int i = 0; i < LS_VIS && s->top + i < s->nslots; i++) {
+    SDL_Rect win = ls_win(s), bx = ls_box(s);
+    g_plain = 1;
+    /* caption: "select stage" (Big5) for the episode list, "select BGM" for the BGM list */
+    w95_window_cap(d, win, s->mode ? "\xbf\xef\xbe\xdc\xc3\xf6\xa5\x64" : "\xbf\xef\xbe\xdc\xa2\xd0\xa2\xd5\xa2\xdb", 12, 0);
+    {   /* the close box (WS_SYSMENU): 16 x 14 at the right end of the caption bar */
+        SDL_Rect cb = mkr(win.x + win.w - 3 - 2 - 16, win.y + 5, 16, 14);
+        fillr_rgb(d, cb, D95_LIGHT);
+        frame95(d, cb, 0xFFFFFFu, D95_LIGHT, 0x000000u, 0x808080u);
+        for (int k = 0; k < 8; k++) { /* the X: two 2-px diagonals */
+            fillr_rgb(d, mkr(cb.x + 4 + k, cb.y + 3 + k, 2, 1), 0x000000u);
+            fillr_rgb(d, mkr(cb.x + 4 + 7 - k, cb.y + 3 + k, 2, 1), 0x000000u);
+        }
+    }
+    if (s->mode == 1) { /* group box 請選擇遊戲部分 (etched frame, the caption cuts the top line) */
+        SDL_Rect gb = mkr(180, 95 + 8, 280, 240 - 8);
+        frame95(d, gb, 0x808080u, 0xFFFFFFu, 0xFFFFFFu, 0x808080u);
+        const char *cap = "\xbd\xd0\xbf\xef\xbe\xdc\xb9\x43\xc0\xb8\xb3\xa1\xa4\xc0";
+        fillr_rgb(d, mkr(gb.x + 8, gb.y - 2, tw(cap) + 4, 4), 0xC0C0C0u);
+        T(d, gb.x + 10, gb.y - 8, RC_TEXT, cap);
+    }
+    frame95(d, bx, 0x808080u, 0x000000u, 0xFFFFFFu, D95_LIGHT);
+    fillr_rgb(d, mkr(bx.x + 2, bx.y + 2, bx.w - 4, bx.h - 4), 0xFFFFFFu);
+    SDL_Rect clip0;
+    SDL_GetClipRect(d, &clip0);
+    SDL_Rect lc = mkr(bx.x + 2, bx.y + 2, bx.w - 4, bx.h - 4);
+    SDL_SetClipRect(d, &lc);
+    for (int i = 0; i < ls_vis(s) && s->top + i < s->nslots; i++) {
         int k = s->top + i;
-        SDL_Rect r = ls_row(i);
-        if (k == s->cur)
-            row_cursor(d, r);
-        T(d, r.x + 6, r.y + 3, COL_TEXT, s->lname[k]);
+        SDL_Rect r = ls_row(s, i);
+        uint32_t col = RC_TEXT;
+        if (k == s->cur) {
+            fillr_rgb(d, r, 0x000080u);
+            col = 0xFFFFFFu;
+            if (s->mode == 1) { /* the episode list owns the keyboard focus: dotted focus rectangle (the BGM list's focus is on 確定) */
+                for (int x = r.x; x < r.x + r.w; x += 2) {
+                    fillr_rgb(d, mkr(x, r.y, 1, 1), 0xFFFFFFu);
+                    fillr_rgb(d, mkr(x, r.y + r.h - 1, 1, 1), 0xFFFFFFu);
+                }
+                for (int y = r.y; y < r.y + r.h; y += 2) {
+                    fillr_rgb(d, mkr(r.x, y, 1, 1), 0xFFFFFFu);
+                    fillr_rgb(d, mkr(r.x + r.w - 1, y, 1, 1), 0xFFFFFFu);
+                }
+            }
+        }
+        lb_text_mono(d, r.x + 1, r.y - 1, col, s->lname[k]);
     }
-    if (s->nslots > LS_VIS) {
-        int th = 312 * LS_VIS / s->nslots;
-        int ty = 58 + (312 - th) * s->top / (s->nslots - LS_VIS);
-        fill_alpha(d, mkr(598, 58, 4, 312), 0x000000u, 120);
-        fill_alpha(d, mkr(598, ty, 4, th), 0xB8C0E8u, 220);
+    SDL_SetClipRect(d, &clip0);
+    sbar95(d, bx.x + bx.w - 2 - 18, bx.y + 2, bx.h - 4, s->nslots, ls_vis(s), s->top);
+    if (s->mode == 0) {
+        g_push_size = 15;
+        push95(d, ls_btn(s, 0), UI_OK, 1, 1);
+        push95(d, ls_btn(s, 1), UI_CANCEL, 1, 0);
+        g_push_size = 12;
+        {   /* the keyboard focus sits on 確定 (the list box comes last in the template): dotted focus rectangle */
+            SDL_Rect r = ls_btn(s, 0);
+            for (int x = r.x + 5; x < r.x + r.w - 5; x += 2) {
+                fillr_rgb(d, mkr(x, r.y + 5, 1, 1), 0x000000u);
+                fillr_rgb(d, mkr(x, r.y + r.h - 6, 1, 1), 0x000000u);
+            }
+            for (int y = r.y + 5; y < r.y + r.h - 5; y += 2) {
+                fillr_rgb(d, mkr(r.x + 5, y, 1, 1), 0x000000u);
+                fillr_rgb(d, mkr(r.x + r.w - 6, y, 1, 1), 0x000000u);
+            }
+        }
+    } else {
+        g_push_size = 15;
+        push95(d, ls_btn(s, 0), "\xb9\x43\xc0\xb8\xb6\x7d\xa9\x6c(S)", 1, 1); /* 遊戲開始(S) */
+        push95(d, ls_btn(s, 1), "\xc5\xaa\xa8\xfa(L)", 1, 0);                     /* 讀取(L) */
+        g_push_size = 12;
     }
-    button(s, d, ls_btn(s, 0), UI_OK, 1);
-    button(s, d, ls_btn(s, 1), UI_CANCEL, 1);
+    g_plain = 0;
 }
 
 /* ---------------------------------------------------------------------- */

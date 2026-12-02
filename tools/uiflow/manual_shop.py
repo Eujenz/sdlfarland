@@ -76,12 +76,14 @@ def flow_shop_fs1(s):
         pr = digits_at(s, y + 3, 360, 460)
         prices.append(pr)
     s.check("SHOP-prices", all(p.isdigit() for p in prices), "price columns %s" % prices, "every row has a price")
-    ends = set()
+    centres = set()
     for y, name in rows:
         gl = [t for t in texts(s) if t[2] == 8 and t[3] == 18 and abs(t[1] - (y + 2)) <= 4 and 360 <= t[0] < 460]
-        if gl:
-            ends.add(max(t[0] for t in gl))
-    s.check("SHOP-price-aligned", len(ends) <= 2, "price right edges %s" % sorted(ends), "the price column is right aligned")
+        n = len(digits_at(s, y + 3, 360, 460))
+        if gl and n:
+            centres.add(min(t[0] for t in gl) + 4 * n)
+    # V22: measured on the live original (FS1 shop): the price column is CENTRED, '30' and '300' share the centre x = 404 (8 px per digit)
+    s.check("SHOP-price-aligned", len(centres) == 1 and abs(list(centres)[0] - 404) <= 1, "price column centres %s" % sorted(centres), "the price column is centred on x 404 like the original")
     # description box (left), gold box (right): no overlap
     desc = [t for t in texts(s) if t[0] == 116 and 335 <= t[1] <= 420 and t[5]]
     gold_lbl = find_text(s, "持有金")

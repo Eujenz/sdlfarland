@@ -187,6 +187,11 @@ def check_menu(s, hs, en):
     got = [(tx(it), it["a"]) if not it["fl"] & 4 else ("", "") for it in L2["items"]]
     wantsys = [(e[0], e[1]) for e in exe[sysi][3]]
     s.check("TOWN-system-list", pop["open"] == 2 and got == wantsys, "系統 list %s, exe %s" % (got, wantsys), "系統 lists 讀取 F1 / 儲存 F5 / --- / 環境設定 F11 / 結束遊戲 ALT+F4 like the exe")
+    if s.slot == 0:  # V22: box widths measured on the live original (right click at 200,150: main 166, 移動 list 84, 系統 list 158; a sub-menu overlaps its parent by 6 px)
+        b0, b1, b2 = pop["lists"][0]["box"], pop["lists"][1]["box"], pop["lists"][2]["box"]
+        s.check("TOWN-menu-width", b0[2] == 166 and b1[2] == 84 and b2[2] == 158 and b1[0] == b0[0] + b0[2] - 6 and b2[0] == b0[0] + b0[2] - 6,
+                "widths main %s, 移動 %s, 系統 %s; sub x %s %s (main x %s)" % (b0[2], b1[2], b2[2], b1[0], b2[0], b0[0]),
+                "the popup boxes are as wide as the original's (166 / 84 / 158), sub-menus overlap their parent by 6 px")
     s.check("TOWN-system-sep", [bool(it["fl"] & 4) for it in L2["items"]] == [e[2] == 0 for e in exe[sysi][3]] and L2["items"][2]["r"][3] == 9,
             "separator flags %s" % [it["fl"] for it in L2["items"]], "the separator is a 9 px row")
     s.key("Escape")
@@ -380,7 +385,43 @@ def flow_town_shops(s):
             s.check("TSHOP-back-to-town", s.cur["mode"] == "town", "after leaving the shop the game is in mode %s" % s.cur["mode"], "leaving the shop returns to the town")
 
 
+def px(im, x, y):
+    return im.getpixel((x, y))[:3]
+
+
+def flow_lists(s):
+    """V22: the BGM list (right-click popup item 選擇BGM, only with CompleteFlag; test aid FARLAND_TEST_COMPLETE) is the original's Win95 dialog 0xa0:
+    window 214 x 313 at (213, 69), navy caption, white list box, navy selection on the current BGM, 確定 / 取消 (measured on a live capture)"""
+    ok = to_town(s)
+    s.check("LIST-town", ok, "the save did not land in the town hub", "the FS2 town save loads into the town map")
+    if not ok:
+        return
+    s.click(200, 150, "R", settle=6)
+    pop = popup_ui(s)
+    names = [tx(it) for it in pop["lists"][0]["items"]] if pop else []
+    s.check("LIST-bgm-item", any("BGM" in n for n in names), "popup items %s (no BGM item with CompleteFlag)" % names, "CompleteFlag adds the BGM item to the right-click popup")
+    s.key("b", settle=10)
+    s.check("LIST-bgm-open", P(s.cur)["uis"] == UIK["BGM"], "uis %s after the popup letter B" % P(s.cur)["uis"], "the BGM item opens the BGM list")
+    if P(s.cur)["uis"] != UIK["BGM"]:
+        return
+    im = s.image("bgm_list")
+    cap = px(im, 230, 80)
+    s.check("LIST-bgm-caption", cap == (0, 0, 128), "caption colour %s at (230, 80)" % (cap,), "navy Win95 caption bar at window y 72..89")
+    s.check("LIST-bgm-window", px(im, 213, 69) in ((192, 192, 192), (223, 223, 223)) and px(im, 426, 381) == (0, 0, 0), "corner pixels %s %s" % (px(im, 213, 69), px(im, 426, 381)), "the window is 214 x 313 at (213, 69)")
+    s.check("LIST-bgm-listbox", px(im, 330, 330) == (255, 255, 255) and px(im, 330, 94) == (255, 255, 255), "list background %s %s" % (px(im, 330, 330), px(im, 330, 94)), "the list box is white, 15 rows of 16 px from y 93")
+    sel = s.cur["bgm"] if "bgm" in s.cur else None
+    row1 = px(im, 380, 117)  # item 01 = the save's BGM, highlighted navy
+    s.check("LIST-bgm-selection", row1 == (0, 0, 128), "pixel of row 01 %s" % (row1,), "the current BGM is selected (navy row) when the list opens")
+    s.key("Down", settle=4)
+    s.check("LIST-bgm-down", px(s.image("bgm_down"), 380, 133) == (0, 0, 128), "Down did not move the selection to row 02", "Down moves the selection")
+    s.key("Escape", settle=6)
+    s.check("LIST-bgm-esc", P(s.cur)["uis"] == -1, "uis %s after Esc" % P(s.cur)["uis"], "Esc closes the BGM list")
+
+
+flow_lists.env = {"FARLAND_TEST_COMPLETE": "1"}
+
 FLOWS = [
+    ("town_lists", [(2, 0)], flow_lists),
     ("town_hub", [(2, 0), (2, 1)], flow_town),
     ("town_shops", [(2, 0), (2, 1)], flow_town_shops),
 ]
