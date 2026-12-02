@@ -54,6 +54,9 @@ typedef struct {
 } Map;
 
 Map *map_load(int map_no);
+/* Rewrite the palette of an 8-bit map-range image (indices 0xa..0x8f) with the shared palette of the loaded map (the last
+ * sheet wins, see docs/formats/map-palette.md); call before converting the image. No-op before the first map_load. */
+void map_shared_palette_fix(SDL_Surface *raw);
 void map_free(Map *m);
 /* FS2: bring the sheets in line with the current palette state (palfx.h); no-op when nothing changed */
 void map_regrade(Map *m);

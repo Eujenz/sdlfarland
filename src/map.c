@@ -28,28 +28,36 @@ static void strip_name(char *name)
         name[--n] = '\0';
 }
 
-/* Map sheets: colour key = palette index of the top-left pixel (FS.EXE 0x418fd6). In FS2 the 8-bit source is kept
- * (*raw_out / *key_out) so the sheet can be re-graded per palette entry. */
-static SDL_Surface *load_sheet(const char *name, SDL_Surface **raw_out, int *key_out)
+/* Shared map palette. The original draws every map image (the sheets, the background picture, the weather images) into
+ * one 8-bit screen with one hardware palette: the loaders relocate the image's indices [0xa, 0x7a) to [0x20, 0x90)
+ * (FS1 0x43dd17, FS2 0x445ee2) and every sheet then writes its relocated colours into that range (0x408264 / 0x40886e),
+ * so the LAST sheet of the map's sheet list defines the colours of all of them; the background picture only writes its
+ * palette when the map has no sheets (FS1 0x419206, FS2 0x42057b); the weather images never write.  The port keeps one
+ * palette per image, so the loaders rewrite each image's palette with the shared one (docs/formats/map-palette.md). */
+static SDL_Color g_shared[256];
+static int g_shared_n;
+
+void map_shared_palette_fix(SDL_Surface *raw)
 {
-    char bpath[64];
-    snprintf(bpath, sizeof(bpath), "MAP/%s", name);
-    SDL_Surface *raw = video_load_bmp(bpath);
-    if (!raw) {
-        fprintf(stderr, "map: missing sheet %s\n", bpath);
-        return NULL;
+    if (!g_shared_n || !raw || raw->format->BitsPerPixel != 8 || !raw->format->palette)
+        return;
+    SDL_Color c[256];
+    int n = raw->format->palette->ncolors > 256 ? 256 : raw->format->palette->ncolors;
+    memcpy(c, raw->format->palette->colors, sizeof(SDL_Color) * (size_t)n);
+    for (int i = 0x0a; i < 0x90 && i < n; i++) {
+        /* a pixel with index i shows hardware entry i; indices >= 0x7a are not relocated, so they read the entry that
+         * the relocation wrote there (the image's own colour i - 0x16) */
+        int src = i < 0x7a ? i : i - 0x16;
+        if (src < g_shared_n)
+            c[i] = g_shared[src];
     }
-    int key = -1;
-    if (raw->format->BitsPerPixel == 8 && raw->w > 0 && raw->h > 0)
-        key = ((const uint8_t *)raw->pixels)[0];
-    SDL_Surface *s = video_to_argb(raw, key);
-    if (palfx_on && raw_out && raw->format->palette) {
-        *raw_out = raw;
-        *key_out = key;
-    } else {
-        SDL_FreeSurface(raw);
-    }
-    return s;
+    SDL_SetPaletteColors(raw->format->palette, c, 0, n);
+}
+
+/* colour key = palette index of the top-left pixel (FS.EXE 0x418fd6) */
+static int sheet_key(const SDL_Surface *raw)
+{
+    return raw->format->BitsPerPixel == 8 && raw->w > 0 && raw->h > 0 ? ((const uint8_t *)raw->pixels)[0] : -1;
 }
 
 Map *map_load(int map_no)
@@ -165,36 +173,64 @@ Map *map_load(int map_no)
     }
     free(cnt);
 
+    /* the sheets in file order, then the optional background picture (name at +0x10); the shared palette comes first */
+    SDL_Surface *raws[MAP_MAX_SHEETS] = {0}, *bgr = NULL;
     for (int k = 0; k < m->nsheets; k++) {
-        char name[17];
+        char name[17], bpath[64];
         memcpy(name, buf + 0x40 + 16 * k, 16);
-        name[16] = '\0';
+        name[16] = 0;
         strip_name(name);
-        m->sheets[k] = load_sheet(name, &m->raw[k], &m->key[k]);
-        if (m->raw[k])
-            palsurf_init(&m->ps[k], m->raw[k]);
+        snprintf(bpath, sizeof(bpath), "MAP/%s", name);
+        raws[k] = video_load_bmp(bpath);
+        if (!raws[k])
+            fprintf(stderr, "map: missing sheet %s\n", bpath);
     }
-
-    /* optional background picture: name at +0x10 */
     {
         char name[17];
         memcpy(name, buf + 0x10, 16);
-        name[16] = '\0';
+        name[16] = 0;
         strip_name(name);
         if (name[0] && strchr(name, '.')) {
             char bpath[64];
             snprintf(bpath, sizeof(bpath), "MAP/%s", name);
-            SDL_Surface *raw = video_load_bmp(bpath);
-            if (raw) {
-                m->bg = video_to_argb(raw, -1);
-                SDL_SetSurfaceBlendMode(m->bg, SDL_BLENDMODE_NONE);
-                if (palfx_on && raw->format->palette) {
-                    m->bg_raw = raw;
-                    palsurf_init(&m->bg_ps, raw);
-                } else {
-                    SDL_FreeSurface(raw);
-                }
-            }
+            bgr = video_load_bmp(bpath);
+        }
+    }
+    g_shared_n = 0;
+    {
+        const SDL_Surface *pal_src = NULL;
+        for (int k = m->nsheets - 1; k >= 0 && !pal_src; k--)
+            if (raws[k] && raws[k]->format->palette)
+                pal_src = raws[k];
+        if (!pal_src && m->nsheets == 0 && bgr && bgr->format->palette)
+            pal_src = bgr;
+        if (pal_src) {
+            g_shared_n = pal_src->format->palette->ncolors > 256 ? 256 : pal_src->format->palette->ncolors;
+            memcpy(g_shared, pal_src->format->palette->colors, sizeof(SDL_Color) * (size_t)g_shared_n);
+        }
+    }
+    for (int k = 0; k < m->nsheets; k++) {
+        if (!raws[k])
+            continue;
+        map_shared_palette_fix(raws[k]);
+        m->key[k] = sheet_key(raws[k]);
+        m->sheets[k] = video_to_argb(raws[k], m->key[k]);
+        if (palfx_on && raws[k]->format->palette) {
+            m->raw[k] = raws[k];
+            palsurf_init(&m->ps[k], raws[k]);
+        } else {
+            SDL_FreeSurface(raws[k]);
+        }
+    }
+    if (bgr) {
+        map_shared_palette_fix(bgr);
+        m->bg = video_to_argb(bgr, -1);
+        SDL_SetSurfaceBlendMode(m->bg, SDL_BLENDMODE_NONE);
+        if (palfx_on && bgr->format->palette) {
+            m->bg_raw = bgr;
+            palsurf_init(&m->bg_ps, bgr);
+        } else {
+            SDL_FreeSurface(bgr);
         }
     }
     free(buf);

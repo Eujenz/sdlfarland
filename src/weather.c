@@ -93,6 +93,7 @@ static int wimg_load(WImg *w, const char *path, int kx, int ky)
     SDL_Surface *raw = video_load_bmp(path);
     if (!raw)
         return -1;
+    map_shared_palette_fix(raw); /* the weather images never write the palette: they show the map's shared colours */
     int key = -1;
     if (raw->format->BitsPerPixel == 8 && kx < raw->w && ky < raw->h)
         key = ((const uint8_t *)raw->pixels)[ky * raw->pitch + kx];
