@@ -317,7 +317,7 @@ shows paralysis on two of three dummies, a joint outcome (about 1 % per offset) 
 | F1 | **skills (negative cost) were free**: the port paid MP only for `cost > 0`; the original pays `abs(cost)` (FS2 14 / 54 / 63 and FS1 61 / 63 / 65 at -40: MP 99 -> 59; the popup and the AI already used the absolute value) | observed in 14 steps | battle.c (live action and test replay) |
 | F2 | **FS2 14 / 54 / 63 are all the charge skills** (`target.+0x64 := 1`, message 0x15f90); the port charged only id 63 (FS1's) | FS2 0x40659c (jump table 0x407b61 index 7: ids 14 54 63) | rules.c `resolve_magic_one` |
 | F3 | **FS2 82** (cost 100, range 1-15, both sides): the original changes nothing but the message (9 units, EXP 7+3+1x7 = 17); the port ran the damage tail and **killed the party** | FS2 0x406953 (index 28) | rules.c: message only |
-| F4 | **no EXP for FS1 19 MERMAID, FS1 47 ELICIA, FS2 26 T_DRAGON** although they damage / heal 3-9 units (the EXP loop 0x403846 itself pays at least 1 per damaged enemy, so the cause is outside it; 2 + 3 + 8 casts, also with a level-20 caster and with a second target state) | observed | `action_earns_exp` (rules.c). **Cause not found** |
+| F4 | **(retracted) "no EXP for FS1 19 / 47, FS2 26"** was a harness artefact: the summon animation (MERMAID / ELICIA / T_DRAGON, 10+ s) outlasts the driver's `settle` window, so the EXP of the result phase was read before it was paid. Re-run in the original with the animation waited out (`v15drive.py --memdump`, FS2 spell 26): the dragon animation, then the 獲得 3點的經驗值 bar, i.e. the normal EXP rule (screenshot evidence, not committed) | observed | the per-id hack `action_earns_exp` is removed; every spell earns EXP by `exp_for_results` |
 | F5 | **item rules** (FS1 0x404502.. / FS2 0x4049e3..): (a) the dead / object check has no exemption for the special items: 6 on a dead unit is a miss (the port cured it); (b) the heal happens **before** the special cases, so +5 max HP / MP / stat items heal HP first (175: HP +5; 155: HP to the old maximum) and a cure keeps the heal; (c) **FS2's special ids are 155-160 (+5 max HP, max MP, STR, DEF, WIS, MGR) and 163 (state := 0)**, FS1's 175-180 and 183 - the port knew only FS1's, so FS2 155 / 156 / 157-160 were plain heals and 163 cured only the dead; (d) an MP-only potion reports `-heal` as a plain number (the port reported "MP up", shown as `!`); (e) a state code that does not match overrides the heal value with miss; (f) no "HP 0 -> 1" guard | the table below | rules.c `item_case`, `resolve_item_one` |
 | F6 | **item targets**: the original accepts only units that are not hostile to the user (itself, friends, a dead friend) within the item's range 0..1; an enemy on the next tile is refused (target mode stays). The port highlighted every unit within 1 | observed (4 + 4 steps), range map flags 2 (friend) only | battle.c `item_target_ok` (target mode and test replay) |
 
@@ -355,8 +355,7 @@ heal-first / value), spell 82, charge skills 14 54 63, the STR (`/4`) and DEF (`
 
 ## 7. Not explained / open
 
-* **F4**: why 19 / 47 (FS1) and 26 (FS2) pay no EXP. The EXP loop reads `entry.+0x14`, which for a damaged enemy is the damage; something outside the loop (a
-  special sequencer for those animations?) must zero it. Reproduced with 5 casters / levels; implemented per id.
+* **F4** (resolved, see section 6): the `exp 0` rows of spells 19 / 47 (FS1) and 26 (FS2) in the tables above are the artefact, not original behaviour; the port now pays them EXP like every other spell.
 * FS2 state 11 (levitate), 163 / 183 on levitating units and the 157-160 / 164 "unlisted" items were tested only through the injected command, which the popup would not
   offer. Equipment used as an item in FS1 (the list shows it; the target range 1..1 of a sword would exclude the user) was **not** run.
 * Item area / range beyond 0..1 and items on mode-7 objects were not tested.
@@ -384,5 +383,5 @@ Build (MSYS2 UCRT64, `cmake -S . -B build3 -G Ninja`) ok. `tools/check_all.sh`: 
 nested under `port/.claude/worktrees` needs `../extracted` next to it for the two default data paths; with the explicit data dir both pass anyway).
 `tools/regress.py --full`: **68 / 68 ok**, a second run of the same build identical. Digests against the base commit 3a5d733 (built separately): **46 of 68 changed**
 (40 FS1 runs, FS2 11-16); lost = 0 everywhere, the won counts are equal except fs1_05 (5 -> 6), fs1_17 (5 -> 4), fs1_27 (19 -> 20) and fs1_29 (21 -> 20) (battles reached
-at the time limit), the per-battle turn counts differ. Cause: skills now cost MP (the autobattle AI uses fewer of them: F1), FS1 19 / 47 and FS2 26 earn no EXP (levels, F4), item and spell
+at the time limit), the per-battle turn counts differ. Cause: skills now cost MP (the autobattle AI uses fewer of them: F1), item and spell
 side filters (G1 G2, F6). No run lost a battle, none stalled or crashed. `python tools/uiflow/run_all.py`: 462 check cells passed, 0 failed.

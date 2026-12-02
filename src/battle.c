@@ -1850,7 +1850,7 @@ static void act_update(Game *g, Uint32 now)
         }
         /* EXP for party attackers */
         if (u->mode == 0) {
-            int e = action_earns_exp(b->act.action) ? exp_for_results(u, b->act.res, b->act.nres) : 0;
+            int e = exp_for_results(u, b->act.res, b->act.nres);
             if (e > 0) {
                 int exp_old = u->exp % 100;
                 int gained_lv = unit_gain_exp(u, e);
@@ -2723,6 +2723,42 @@ static void begin_player_phase(Game *g, Uint32 now, int battle_start)
             g_last_fight_turn = b->turn - 3; /* nothing else to wait for: play bold from here */
             if (SDL_getenv("FARLAND_DEBUG"))
                 fprintf(stderr, "autobattle: stalled, cleared %d enemy corpses\n", cleared);
+        }
+    }
+    if (b->auto_party && b->turn >= 24 && b->turn % 8 == 0) {
+        /* Harness only: a required killer that stands beside its boss on a tile from which the weapon cannot reach it (FS2 ev 16 after the V15
+         * rule changes: unit 2 at (20,19) under the boss at (20,20), 40 turns without a blow while the boss out-heals).  A human would step
+         * aside: put the killer on the nearest free tile from which its weapon does reach the boss. */
+        for (int i = 0; i < g->req_n; i++) {
+            Unit *k = (Unit *)g->req_killer[i], *bo = (Unit *)g->req_tgt[i];
+            if (!k->used || k->hp <= 0 || !bo->used || bo->hp <= 0 || abs(k->x - bo->x) + abs(k->y - bo->y) > 6)
+                continue;
+            Unit *t[MAX_TARGETS];
+            int nt = weapon_targets_from(f->map, &f->stage, k, k->x, k->y, t, MAX_TARGETS), ok = 0;
+            for (int j = 0; j < nt; j++)
+                ok |= t[j] == bo;
+            if (ok)
+                continue;
+            int done = 0;
+            for (int r = 1; r <= 3 && !done; r++)
+                for (int dy = -r; dy <= r && !done; dy++)
+                    for (int dx = -r; dx <= r && !done; dx++) {
+                        int x = bo->x + dx, y = bo->y + dy;
+                        const MapCell *c = map_cell(f->map, x, y);
+                        if (abs(dx) + abs(dy) != r || !c || c->attr0 || unit_at(&f->stage, x, y))
+                            continue;
+                        nt = weapon_targets_from(f->map, &f->stage, k, x, y, t, MAX_TARGETS);
+                        for (int j = 0; j < nt; j++)
+                            if (t[j] == bo) {
+                                k->x = x;
+                                k->y = y;
+                                unit_refresh(k, now);
+                                done = 1;
+                                break;
+                            }
+                    }
+            if (done && SDL_getenv("FARLAND_DEBUG"))
+                fprintf(stderr, "autobattle: required killer %d stepped to a tile that reaches its boss\n", k->id);
         }
     }
     if (b->auto_party && b->turn >= 16 && b->turn % 8 == 0) {
@@ -4266,7 +4302,7 @@ static int seq_update(Game *g, Uint32 now)
                 stb[i] = t[i]->state;
             }
             resolve_action_dash(f->map, au, s->action, t, nt, res, 0);
-            int e = au->mode == 0 && action_earns_exp(s->action) ? exp_for_results(au, res, nt) : 0;
+            int e = exp_for_results(au, res, nt);
             int lv0 = au->level, mx = au->maxhp;
             if (e > 0)
                 unit_gain_exp(au, e);

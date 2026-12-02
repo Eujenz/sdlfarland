@@ -115,9 +115,6 @@ int hit_chance(const Unit *att, const Unit *def, int base, int magic);
 
 /* EXP earned by a party attacker for these results (section 9 step 6). */
 int exp_for_results(const Unit *att, const Result *res, int n);
-/* (V15) 0 for the spells whose casts earn no EXP in the original although they damage / heal (FS1 19 MERMAID, FS1 47 ELICIA, FS2 26 T_DRAGON:
- * observed on 2 + 3 + 8 casts; the cause was not found in the exe - the EXP loop 0x403846 itself would pay at least 1 per damaged enemy) */
-int action_earns_exp(int action);
 /* Add EXP; returns number of levels gained (stats grow via unit_level_up). */
 int unit_gain_exp(Unit *u, int exp);
 

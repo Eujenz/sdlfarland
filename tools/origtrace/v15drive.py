@@ -14,6 +14,7 @@ import json
 import os
 import struct
 import sys
+import threading
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -21,8 +22,10 @@ import v13drive as V      # noqa: E402
 from v13drive import settle, snapb, units_at, park_tiles  # noqa: E402
 from v3drive import seq_lines, wait_ui  # noqa: E402
 
-G = {1: dict(modew=0x45de6c, inv=0x462c98, grid=(0x45cf80, 0x45cf84, 0x45ccdc, 0x45cfa4, 0x45cfa8)),
-     2: dict(modew=0x47020c, inv=0x4752c0, grid=(0x46f178, 0x46f17c, 0x46f120, 0x46f1a8, 0x46f1ac))}
+G = {1: dict(modew=0x45de6c, inv=0x462c98, grid=(0x45cf80, 0x45cf84, 0x45ccdc, 0x45cfa4, 0x45cfa8),
+             res=0x450120, nres=0x450990, rstate=0x45099c, rtotal=0x4509ac, ractor=0x4509a4),
+     2: dict(modew=0x47020c, inv=0x4752c0, grid=(0x46f178, 0x46f17c, 0x46f120, 0x46f1a8, 0x46f1ac),
+             res=0x462078, nres=0x4628e8, rstate=0x4628f4, rtotal=0x462904, ractor=0x4628fc, phase=(0x46f1d8, 0x46e314, 0x45e7ec))}
 DX = (0, 1, -1, 0)      # facing 0 +y, 1 +x, 2 -x, 3 -y
 DY = (1, 0, 0, -1)
 FLD = dict(hp=(0x26, '<h'), mp=(0x2a, '<h'), exp=(0x2c, '<h'), lv=(0x04, '<H'), st=(0x10, '<H'), x=(0x08, '<i'), y=(0x0c, '<i'),
@@ -50,6 +53,39 @@ def xsnap(o):
         mhp, = struct.unpack_from('<h', b, 0x24)
         mmp, = struct.unpack_from('<h', b, 0x28)
         out[k] = (mhp, mmp) + struct.unpack_from('<5h', b, 0x2e) + struct.unpack_from('<4i', b, 0x5c)
+    return out
+
+
+class ResTrace(threading.Thread):
+    """--memdump: poll the result-phase globals (actor pointer, result count, phase state, EXP total) while a step runs and log every change"""
+    def __init__(self, o, game):
+        super().__init__(daemon=True)
+        self.o, self.A, self.stop_ev, self.rows = o, G[game], threading.Event(), []
+
+    def run(self):
+        last, t0 = None, time.time()
+        while not self.stop_ev.is_set():
+            try:
+                A = self.A
+                v = (self.o.m.u32(A['ractor']), self.o.m.u32(A['nres']), self.o.m.u32(A['rstate']), self.o.m.u32(A['rtotal'])) +                     tuple(self.o.m.u32(x) for x in A.get('phase', ())) + (self.o.m.u16(A['modew']), self.o.ui())
+                if v != last:
+                    self.rows.append((round(time.time() - t0, 2),) + v)
+                    last = v
+            except Exception as e:
+                if last != 'err':
+                    self.rows.append((round(time.time() - t0, 2), 'ERR', repr(e)[:60]))
+                    last = 'err'
+            time.sleep(0.04)
+
+
+def res_dump(o, game):
+    """the result list (28-byte entries: target pointer, x, y, ..., +0x14 value) as the original leaves it after the action"""
+    A = G[game]
+    n = o.m.u32(A['nres'])
+    out = ['state %d count %d total %d' % (o.m.u32(A['rstate']), n, o.m.u32(A['rtotal']))]
+    for i in range(min(n, 20)):
+        e = struct.unpack('<7i', o.m.read(A['res'] + 0x1c * i, 0x1c))
+        out.append('e%d %s' % (i, ' '.join('%x' % (x & 0xffffffff) for x in e)))
     return out
 
 
@@ -125,6 +161,8 @@ def main():
     ap.add_argument('--out', required=True)
     ap.add_argument('--only')
     ap.add_argument('--probe', action='store_true')
+    ap.add_argument('--shots', type=float, default=0, help='with --memdump: press the DOSBox capture key every N seconds during a step')
+    ap.add_argument('--memdump', action='store_true', help='log the result-phase globals during a step and the result list after it (MEM lines)')
     a = ap.parse_args()
     game = a.game
     V.MODEW = G[game]['modew']
@@ -306,6 +344,10 @@ def main():
         L('PLAN %d %s' % (n, json.dumps(dict(actor=ai, id=st['id'], tx=tile[0], ty=tile[1], place={str(k): v for k, v in place.items()},
                                               sets=real, rng=st['rng'], kind=st['kind']))))
         refused = False
+        rt = None
+        if a.memdump:
+            rt = ResTrace(o, game)
+            rt.start()
         o.rng_set(*st['rng'])
         if st['kind'] == 'c':
             o.post_cmd(5000 + st['id'], 3)
@@ -377,6 +419,28 @@ def main():
                 o.keys('ENTER')
                 time.sleep(2.0)
             time.sleep(2.0)
+        if rt:
+            # a long animation (the summons) outlasts settle's stable window while the mode word is still 3: wait until it is back to 1 and stays
+            t1, ok1, ts = time.time(), None, 0
+            while time.time() - t1 < 200:
+                try:
+                    good = o.m.u16(MODEW) == 1 and o.ui() == 0
+                except Exception:
+                    good = False
+                if good:
+                    ok1 = ok1 or time.time()
+                    if time.time() - ok1 > 8:
+                        break
+                else:
+                    ok1 = None
+                if a.shots and time.time() - ts > a.shots:
+                    ts = time.time()
+                    try:
+                        o.d.key('C+F5')
+                    except Exception:
+                        pass
+                time.sleep(0.2)
+            L('# animation wait %.1f s (mode word %d)' % (time.time() - t1, o.m.u16(MODEW)))
         done = settle(o, 90, 6.5)
         if refused:
             o.step = 0
@@ -390,6 +454,15 @@ def main():
             o.keys('A')
             time.sleep(4.0)
             done = settle(o, 60, 6.5)
+        if rt:
+            rt.stop_ev.set()
+            for r_ in rt.rows:
+                if r_[1] == 'ERR':
+                    L('MEM %d t %.2f %s' % (n, r_[0], r_[2]))
+                    continue
+                L('MEM %d t %.2f actor %x count %d state %d total %d phase %s' % ((n,) + r_[:5] + (' '.join('%x' % x for x in r_[5:]),)))
+            for ln in res_dump(o, game):
+                L('MEM %d %s' % (n, ln))
         post = o.snap()
         postb = snapb(o)
         postx = xsnap(o)

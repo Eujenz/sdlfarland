@@ -1089,11 +1089,6 @@ int resolve_action_dash(const Map *m, Unit *att, int action, Unit **targets, int
 }
 
 /* ---- 9 steps 6/7: EXP ------------------------------------------------------------------------- */
-int action_earns_exp(int action)
-{
-    return !((tables_game() == 1 && (action == 19 || action == 47)) || (tables_game() == 2 && action == 26));
-}
-
 int exp_for_results(const Unit *att, const Result *res, int n)
 {
     if (att->mode != 0)
