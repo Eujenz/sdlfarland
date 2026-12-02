@@ -179,6 +179,7 @@ int game_run_event(Game *g, int no, const char *label)
     script_free(g->script);
     g->script = s;
     g->event_no = no;
+    weather_set_event(no);
     g->pc = pc;
     g->sp = 0;
     g->wait = WAIT_NONE;

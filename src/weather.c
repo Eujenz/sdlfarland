@@ -181,6 +181,9 @@ static int isin(int r, int deg)
     return sgn * v;
 }
 
+static int s_event;
+void weather_set_event(int event_no) { s_event = event_no; }
+
 void weather_set_map(int map_no)
 {
     weather_clear();
@@ -436,21 +439,20 @@ void weather_update(Uint32 now, int battle)
         }
         return;
     }
-    if (W.kind == WX_TWIN) { /* 0x41a6b0: a step when > 50 ms passed; in a battle 1 / 200 per call a lightning flash (0x41a7c9) */
+    if (W.kind == WX_TWIN) { /* 0x41a6b0: the frame steps when > 50 ms passed; in a battle 1 / 200 per layer build (= per presented frame, see "Spin-rate stepping") a lightning flash (0x41a7c9) */
         if (now - W.twin_t > 50u) {
             W.twin_t = now;
             W.twin_f = (W.twin_f + 1) % 7;
-            if (battle && W.m && !palfx_busy() && wrand(200) == 0) {
-                audio_play_sfx_rate("WAVE/magic04.WAV", 0);
-                pic_flash(now);
-            }
+        }
+        if (battle && W.m && s_event >= 40 && s_event <= 49 && !palfx_busy() && wrand(200) == 0) { /* 0x41a787: current EVENT 40..49 only */
+            audio_play_sfx_rate("WAVE/magic04.WAV", 0);
+            pic_flash(now);
         }
         return;
     }
     W.l16_now = now;
-    if (W.l16 && battle && !palfx_busy() && now - W.sp_t >= 50u) { /* 0x419c71: 1 / 50 per layer build: one of four pictures, its sound pitch and (the two big ones) the flash */
+    if (W.l16 && battle && !palfx_busy()) { /* 0x419c71: 1 / 50 per layer build (= per presented frame): one of four pictures, its sound pitch and (the two big ones) the flash */
         static const int LX[4] = {496, 0, 144, 0}, LY[4] = {48, 48, 192, 16}, LD[4] = {200, 400, 1000, 1400};
-        W.sp_t = now;
         const char *fb = SDL_getenv("FARLAND_FORCE_BOLT"); /* test aid: every layer build strikes with picture i (the live check forces the exe's RNG alike) */
         if (fb || wrand(50) == 0) {
             int i = fb ? atoi(fb) & 3 : wrand(4);
@@ -461,7 +463,7 @@ void weather_update(Uint32 now, int battle)
             W.l16_show = i;
             W.l16_x = x;
             W.l16_y = W.bgy + LY[i];
-            W.l16_until = now + 50u;
+            W.l16_until = now + 1u; /* one layer build = this frame only */
             if (SDL_getenv("FARLAND_TRACE_WX")) /* test aid */
                 fprintf(stderr, "weather: bolt %d at %d,%d t=%u\n", i, x, W.l16_y, (unsigned)now);
             audio_play_sfx_rate("WAVE/magic04.WAV", LD[i]);
@@ -492,7 +494,8 @@ void weather_update(Uint32 now, int battle)
     }
     if (W.kind == WX_CANDLE) { /* 0x420c05: frame 0..4; the 100 ms gate compares with 0x46f20c, which nothing stores for this case, so the
                                   exe steps once per main-loop spin (no Sleep / limiter in the loop): the port steps once per presented frame */
-        W.candle = (W.candle + 1) % 5;
+        const char *fc = SDL_getenv("FARLAND_FORCE_CANDLE"); /* test aid: hold the flame frame (the live check holds the exe's word alike) */
+        W.candle = fc ? atoi(fc) % 5 : (W.candle + 1) % 5;
         return;
     }
     if (W.kind == WX_CART) { /* 0x42171f: >= 50 ms (0x46f20c := now) */
