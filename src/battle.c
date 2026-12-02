@@ -518,17 +518,20 @@ static int ripple_index(int dx, int dy)
 }
 
 /* Per-spell override of every effect entry's start delay, applied after the generic setup (FS1 0x41d19e switch, FS2 0x424e1c): -1 = none.
- * FS1: 5 / 51 -> 1 ms, 32 / 40 / 45 -> 1000 ms, 67..69 -> 100 ms.  FS2: 5 / 51 -> 1, 10 / 32 / 45 -> 1000, 67..69 -> 100. */
+ * FS1: 5 / 51 -> 1 ms, 32 / 40 / 45 -> 1000 ms, 67..69 -> 100 ms.  FS2: 5 / 51 -> 1, 10 / 32 / 40 / 45 -> 1000 (V24: 40 falls through the "cat" case 0x424f04 into 0x424f2e), 67..69 -> 100. */
 static int fx_delay_all(int mid)
 {
     if (mid == 5 || mid == 51)
         return 1;
-    if (mid == 32 || mid == 45 || (mid == 40 && tables_game() == 1) || (mid == 10 && tables_game() == 2))
+    if (mid == 32 || mid == 45 || mid == 40 || (mid == 10 && tables_game() == 2))
         return 1000;
     if (mid >= 67 && mid <= 69)
         return 100;
     return -1;
 }
+
+/* the time an effect entry's anim sees (kmil != 0: the anim runs at kmil / 1000 of real speed) */
+#define FX_VT(b, k, now) ((b)->fx[k].kmil ? (b)->fx[k].tplay + (Uint32)(((Uint64)((now) - (b)->fx[k].tplay) * (Uint64)(b)->fx[k].kmil) / 1000u) : (now))
 
 static void fx_add(Battle *b, const Apd *e, int anim, int layer, int x, int y, int delay)
 {
@@ -543,6 +546,8 @@ static void fx_add(Battle *b, const Apd *e, int anim, int layer, int x, int y, i
     b->fx[b->nfx].hit = 0;
     b->fx[b->nfx].apd = e;
     b->fx[b->nfx].anim = anim;
+    b->fx[b->nfx].kmil = 0;
+    b->fx[b->nfx].tplay = 0;
     memset(&b->fx[b->nfx].pl, 0, sizeof(b->fx[0].pl));
     b->fx[b->nfx].pl.anim = -1;
     b->nfx++;
@@ -558,7 +563,11 @@ static void fx_add_screen(Battle *b, const Apd *e, int anim, int x, int y, int d
 
 static uint32_t fx_rand(int n)
 {
-    static uint32_t s = 12345;
+    static uint32_t s = 0;
+    if (!s) { /* test aid: FARLAND_FXSEED varies the presentation stream (V24 measured the spread of the random sequences) */
+        const char *e = SDL_getenv("FARLAND_FXSEED");
+        s = e ? (uint32_t)atoi(e) : 12345u;
+    }
     s = s * 1103515245u + 12345u;
     return (s >> 8) % (uint32_t)n; /* presentation only: leaves the game RNG alone */
 }
@@ -736,8 +745,12 @@ static int fx_act_kind(int mid)
         return 2;
     case 35:
         return tables_game() == 2 ? 2 : -1;
+    case 71: case 72: case 73: case 74: case 75: case 76: /* FS2 0x42722d table class 10 (0x4276fd): the breath's wave restarts at every entry activation (V24) */
+        return tables_game() == 2 ? 0 : -1;
     case 78:
         return tables_game() == 1 ? 2 : -1;
+    case 89: /* FS1 THUNDER1 (monster): outside every table, traced: the wave restarts when an entry on a target's tile activates (V24) */
+        return tables_game() == 1 ? 3 : -1;
     }
     return -1;
 }
@@ -747,6 +760,14 @@ static void fx_activate(Field *f, Battle *b, Unit *u, int mid, int x, int y, Uin
     int k = fx_act_kind(mid);
     if (k < 0 || farland_turbo)
         return;
+    if (k == 3) {
+        Unit *v = unit_at(&f->stage, x, y);
+        if (!v)
+            return;
+        sq_react(b, u, v, now);
+        magic_snd(b);
+        return;
+    }
     if (k == 1) {
         Unit *v = unit_at(&f->stage, x, y);
         if (v)
@@ -787,7 +808,7 @@ static int fx_wave_deferred(int mid)
 static int sq_has_seq(int mid)
 {
     if (tables_game() == 2) /* FS2 numbers its spells differently: only 12 (BLIZZARD, same shape) and 19 (own runner 1019) are scripted sequences here */
-        return mid == 12 || mid == 19 || mid == 26;
+        return mid == 12 || mid == 19 || mid == 26 || mid == 77 || mid == 78 || mid == 83;
     return mid == 9 || mid == 12 || mid == 19 || mid == 29 || mid == 35 || mid == 37 || mid == 38 || mid == 47 ||
            mid == 58 || mid == 60 || mid == 61 || mid == 62 || mid == 64 || mid == 77;
 }
@@ -806,11 +827,12 @@ static const int SQ_DX[4] = {0, 1, -1, 0}, SQ_DY[4] = {1, 0, 0, -1};
 
 static void sq_walk_start(Game *g, int mid, Uint32 now)
 {
+    int fs2crack = tables_game() == 2 && mid == 77; /* V24: FS2 77 CHICK cracks (F.CRACK) on the caster tile first, then the chick runs from that tile (0x428167 stage 0 -> 1) */
     Battle *b = &g->battle;
     Field *f = &g->field;
     Unit *u = b->act.u;
     int d = dir_between(u->x, u->y, b->act.tx, b->act.ty);
-    int x = u->x + SQ_DX[d], y = u->y + SQ_DY[d]; /* 0x41c92b: one step before the walk */
+    int x = fs2crack ? u->x : u->x + SQ_DX[d], y = fs2crack ? u->y : u->y + SQ_DY[d]; /* FS1 0x41c92b: one step before the walk */
     int steps = magic_w(mid, 0x20) - 1;
     if (steps > 11)
         steps = 11;
@@ -828,6 +850,13 @@ static void sq_walk_start(Game *g, int mid, Uint32 now)
         y = ny;
     }
     SpSprite *s = sq_new(b, 0, 1, b->sq.wx, b->sq.wy);
+    if (fs2crack) {
+        SpSprite *c = sq_new(b, 1, 1, u->x, u->y);
+        if (c)
+            sp_play_dir(c, b->sq.apd, "CRACK", u->facing, APD_RUN, now);
+        b->sq.stage = -1; /* waiting for the CRACK anim */
+        return;
+    }
     if (s)
         sp_play_dir(s, b->sq.apd, "RUN1", d, APD_RUN, now);
 }
@@ -993,6 +1022,7 @@ static void sq_begin(Game *g, int mid, Uint32 now)
     sq_cleanup(b);
     b->sq.impact = 0;
     b->sq.tail_on = 0;
+    memset(b->sq.hit_done, 0, sizeof(b->sq.hit_done));
     b->sq.apd = id[0] ? apd_get(id) : NULL;
     const Apd *e = b->sq.apd;
     if (!sq_has_seq(mid) || (!e && mid != 61 && mid != 35))
@@ -1002,6 +1032,10 @@ static void sq_begin(Game *g, int mid, Uint32 now)
         b->sq.kind = 1019;
     if (tables_game() == 2 && mid == 26)
         b->sq.kind = 1026;
+    if (tables_game() == 2 && mid == 78)
+        b->sq.kind = 1078;
+    if (tables_game() == 2 && mid == 83)
+        b->sq.kind = 1083;
     int sx, sy;
     tile_screen(f, b->act.tx, b->act.ty, &sx, &sy);
     switch (b->sq.kind) {
@@ -1026,6 +1060,40 @@ static void sq_begin(Game *g, int mid, Uint32 now)
                     t->a = 0;
                 break;
             }
+        break;
+    }
+    case 1078: { /* FS2 78 MISSILE (setup 0x42431f..0x4246b2, end gate 0x428311): 6 UP_MISSILE2 sprites at fixed screen offsets from the caster (3 pairs), one
+                  * DOWN_MISSILE2 per target on its tile; V24 */
+        static const int8_t UPO[4][6][2] = {
+            {{-18, -52}, {12, -42}, {-16, -56}, {14, -46}, {-14, -60}, {16, -50}},
+            {{18, -52}, {-12, -42}, {16, -56}, {-14, -46}, {14, -60}, {-16, -50}},
+            {{-24, -52}, {6, -62}, {-22, -56}, {8, -66}, {-20, -60}, {10, -70}},
+            {{24, -52}, {-6, -62}, {22, -56}, {-8, -66}, {20, -60}, {-10, -70}}};
+        int cx, cy;
+        tile_screen(f, u->x, u->y, &cx, &cy);
+        for (int i = 0; i < 6; i++)
+            sq_new(b, 1, 0, cx + UPO[u->facing & 3][i][0], cy + UPO[u->facing & 3][i][1]);
+        for (int k = 0; k < b->act.ntargets && b->sq.ns < 100; k++)
+            sq_new(b, 1, 1, b->act.targets[k]->x, b->act.targets[k]->y);
+        b->sq.stage = 0;
+        b->sq.cnt = -1;
+        break;
+    }
+    case 1083: { /* FS2 83 STARDUST (setup 0x4249be, end gate 0x428685): 80 STAR sprites (screen space, depth z = rand(300)) after the field has faded; stage 1 = the
+                  * starfield for 5000 ms (every 20 ms z -= 20, a star that gets closer than z = 100 reappears at a random (x, y) in +-960 x +-720 with z += 300,
+                  * screen position = centre + (x, y) * 100 / (z + 50), anim STARn with n = 4 - min((z - 100) / 50, 4)); stage 2 = the wave restarts, the targets react,
+                  * the palette comes back (V24) */
+        pal_fade(b, now, 650, 0, 217, 0);
+        for (int i = 0; i < 80; i++) {
+            SpSprite *t = sq_new(b, 1, 0, 320, 240);
+            if (t) {
+                t->a = (int)fx_rand(1920) - 960; /* x */
+                t->b = (int)fx_rand(1440) - 720; /* y */
+                t->dy = (int)fx_rand(300);       /* z */
+            }
+        }
+        b->sq.stage = 0;
+        b->sq.pt = now;
         break;
     }
     case 1019: { /* FS2 19 MDRAGON (0x423259 setup, 0x42563d start, 0x4264e5 runner, 0x427ee1 end): the field dims to 60 %, F.COMEHERE at the screen
@@ -1454,6 +1522,15 @@ static void sq_update(Game *g, Uint32 now)
         s0->tile = 1;
         s0->x = b->sq.wx;
         s0->y = b->sq.wy;
+        if (b->sq.stage == -1) { /* FS2 77: the CRACK anim runs first (end gate 0x428167 stage 0), then the walk starts */
+            if (b->sq.ns > 1 && !b->sq.s[1].pl.finished)
+                break;
+            if (b->sq.ns > 1)
+                b->sq.s[1].on = 0;
+            b->sq.stage = 0;
+            sp_play_dir(s0, e, "RUN1", b->sq.dir, APD_RUN, now);
+            break;
+        }
         if (!s0->pl.finished)
             break;
         if (b->sq.wpos >= b->sq.wn) {
@@ -1488,6 +1565,98 @@ static void sq_update(Game *g, Uint32 now)
             sp_play_dir(s0, e, nm, b->sq.dir, APD_RUN, now);
         }
         break;
+    case 1078: { /* FS2 78 MISSILE end gate (0x428311): stage 0 = the caster's A + B pose plays (traced 1.34 s); stage 1 = the UP anims (0.52 s; the exe also shows
+                  * pairs at the pose's patterns 4 / 7 / 11, not reproduced); stage 2 = DOWN missiles at 300 ms * k, each lands on its anim's pattern 0 (target reacts, the wave restarts) */
+        int nt = b->act.ntargets;
+        if (b->sq.stage == 0 && (u->anim.anim < 0 || u->anim.finished)) { /* the pose is over: the 6 UP missiles fly (traced: stage 1 lasts 0.52 s, one UP anim) */
+            for (int i = 0; i < 6; i++)
+                sp_play(&b->sq.s[i], e, "UP_MISSILE2", APD_RUN, now);
+            if (!farland_turbo)
+                audio_play_sfx("WAVE/MISSILE.WAV");
+            b->sq.stage = 1;
+            b->sq.st0 = now;
+        }
+        if (b->sq.stage == 1) {
+            int busy = 0;
+            for (int i = 0; i < 6; i++)
+                busy |= b->sq.s[i].on && !b->sq.s[i].pl.finished;
+            if (!busy) {
+                for (int i = 0; i < 6; i++)
+                    b->sq.s[i].on = 0;
+                b->sq.stage = 2;
+                b->sq.st0 = now;
+            }
+        }
+        if (b->sq.stage == 2) {
+            int all = 1;
+            for (int k = 0; k < nt; k++) {
+                SpSprite *t = &b->sq.s[6 + k];
+                if (!t->on && (int)(now - b->sq.st0) >= 300 * (k + 1))
+                    sp_play(t, e, "DOWN_MISSILE2", APD_RUN, now);
+                if (!t->on || !t->pl.finished)
+                    all = 0;
+                if (t->on && !b->sq.hit_done[k] && (t->pl.finished || apd_player_pattern(&t->pl) == 0)) {
+                    b->sq.hit_done[k] = 1;
+                    sq_react(b, u, b->act.targets[k], now);
+                    magic_snd(b);
+                }
+            }
+            if (all)
+                b->sq.done = 1;
+        }
+        break;
+    }
+    case 1083: { /* FS2 83 STARDUST: see sq_begin */
+        if (b->sq.stage == 0) { /* 0x4286c0: the fade-out (blocking in the exe, 650 ms here) */
+            if (now - b->sq.t0 >= 650) { /* traced total 8.4 s: pose 0.8 + fade 0.65 + 5.0 + wave 1.73 */
+                b->sq.stage = 1;
+                b->sq.st0 = now;
+                b->sq.pt = now;
+            }
+        } else if (b->sq.stage == 1) {
+            if ((int)(now - b->sq.st0) >= 5000) {
+                for (int i = 0; i < b->sq.ns; i++)
+                    b->sq.s[i].on = 0;
+                if (!farland_turbo)
+                    magic_snd(b);
+                sq_react(b, u, NULL, now);
+                pal_fade(b, now, 300, 0, 0, 0);
+                b->sq.stage = 2;
+                b->sq.done = 1; /* the end gate then waits for the restarted wave */
+                break;
+            }
+            while ((int)(now - b->sq.pt) >= 20) { /* 0x428790: one tick per 20 ms */
+                b->sq.pt += 20;
+                for (int i = 0; i < b->sq.ns; i++) {
+                    SpSprite *t = &b->sq.s[i];
+                    t->dy -= 20;
+                    if (t->dy < 100) {
+                        t->a = (int)fx_rand(1920) - 960;
+                        t->b = (int)fx_rand(1440) - 720;
+                        t->dy += 300;
+                    }
+                    int q = (t->dy - 100) / 50;
+                    if (q > 4)
+                        q = 4;
+                    int px = 320 + t->a * 100 / (t->dy + 50), py = 240 + t->b * 100 / (t->dy + 50);
+                    if (px < 0 || py < 0 || px > 640 || py > 480) {
+                        t->dy = 0;
+                        t->on = 0;
+                        continue;
+                    }
+                    t->x = px;
+                    t->y = py;
+                    char nm[8];
+                    snprintf(nm, sizeof(nm), "STAR%d", 4 - q);
+                    if (!t->on || t->c != 4 - q) {
+                        t->c = 4 - q;
+                        sp_play(t, e, nm, APD_RUN | APD_LOOP, now);
+                    }
+                }
+            }
+        }
+        break;
+    }
     case 12: { /* runner 0x41e87a: every frame r += dt / 2, angle += dt / 4 (r wraps in 50..450, angle in 0..360);
                 * position = cast tile + (r cos a, -r sin a / 2); anim index min(y / 200, 2); ends 4000 ms after the start */
         int dt = (int)(now - b->sq.pt);
@@ -1904,8 +2073,10 @@ static void act_update(Game *g, Uint32 now)
                         }
                     }
                     snprintf(b->act.cast_b, sizeof(b->act.cast_b), "CAST%dB", k);
-                    b->act.cast_loop = !(mid >= 83 && mid <= 88);
+                    b->act.cast_loop = !(mid >= 83 && mid <= 88) && !(tables_game() == 2 && mid == 78); /* FS2 78: the end gate waits for the B pose to end (V24) */
                     b->act.cast_phase = (k > 0 && u->anim.anim >= 0) ? 1 : 0;
+                    if (u->anim.anim >= 0)
+                        FXT(b, now, "POSE %s %s", u->sprite, u->anim.apd->anims[u->anim.anim].name);
                     if (SDL_getenv("FARLAND_DEBUG")) {
                         int sx, sy, tx = -1, ty = -1;
                         field_unit_screen(f, u, &sx, &sy);
@@ -1951,9 +2122,13 @@ static void act_update(Game *g, Uint32 now)
                     }
                 } else if (tables_game() == 2 && mid == 53) {
                     /* FS2 53 MARE (0x4246bc): the MARE sprite on the cast tile and F.EFFECT on every target's tile, all starting at 0 ms (4 entries traced) */
+                    /* V24 (end gate 0x4278c9, stage word traced 0 -> -2 -> -3): stage 0 plays the MARE sprite alone ('loud' at its pattern 4); at its end (-2) the
+                     * target sprites are shown (delay 1 ms), the targets react and the wave restarts; stage -3 waits for them: MARE (23 steps of 50 ms) + F.EFFECT */
                     fx_add(b, e, apd_find_anim(e, "MARE"), 1, b->act.tx, b->act.ty, 0);
+                    if (b->nfx > 0)
+                        b->fx[b->nfx - 1].kmil = 1150 * 1000 / 1480; /* traced: stage 0 ends 2.08 s after the setup = 1.48 s after the A pose (the full-screen palette work slows the sprite, as for FS1 29) */
                     for (int k = 0; k < b->act.ntargets; k++)
-                        fx_add(b, e, apd_find_anim(e, "F.EFFECT"), 1, b->act.targets[k]->x, b->act.targets[k]->y, 0);
+                        fx_add(b, e, apd_find_anim(e, "F.EFFECT"), 1, b->act.targets[k]->x, b->act.targets[k]->y, 1480);
                 } else if (mid == 55 || mid == 81) {
                     /* LSTEAL / DRAIN (FS1 0x41c322, FS2 0x423b58): EFFECTA on the cast tile (delay 1 ms), EFFECTB on the caster's tile 1600 ms later */
                     int aa = apd_find_anim(e, "EFFECTA"), ab = apd_find_anim(e, "EFFECTB");
@@ -2131,6 +2306,7 @@ static void act_update(Game *g, Uint32 now)
                 for (int k = 0; k < b->nfx; k++)
                     if (!b->fx[k].started && (Sint32)(now - b->act.fx_t0) >= b->fx[k].delay) {
                         b->fx[k].started = 1;
+                        b->fx[k].tplay = now;
                         apd_play(&b->fx[k].pl, b->fx[k].apd, b->fx[k].anim, APD_RUN, now);
                         if (!b->fx[k].screen)
                             fx_activate(f, b, u, mid, b->fx[k].x, b->fx[k].y, now);
@@ -4896,7 +5072,7 @@ void battle_update(Game *g, Uint32 now)
         for (int i = 0; i < b->pops[k].ndig; i++)
             apd_update(&b->pops[k].dig[i], now);
     for (int k = 0; k < b->nfx; k++)
-        apd_update(&b->fx[k].pl, now);
+        apd_update(&b->fx[k].pl, FX_VT(b, k, now));
     for (int k = 0; k < b->sq.ns; k++)
         apd_update(&b->sq.s[k].pl, sp_vt(&b->sq.s[k], now));
 
@@ -5120,11 +5296,11 @@ void battle_draw(Game *g, SDL_Surface *dst, Uint32 now)
                 continue;
             int wx, wy;
             if (b->fx[k].screen) {
-                apd_player_draw(&b->fx[k].pl, now, dst, b->fx[k].x, b->fx[k].y);
+                apd_player_draw(&b->fx[k].pl, FX_VT(b, k, now), dst, b->fx[k].x, b->fx[k].y);
                 continue;
             }
             map_tile_world(f->map, b->fx[k].x, b->fx[k].y, &wx, &wy);
-            apd_player_draw(&b->fx[k].pl, now, dst, wx - f->scroll_x, wy - f->scroll_y);
+            apd_player_draw(&b->fx[k].pl, FX_VT(b, k, now), dst, wx - f->scroll_x, wy - f->scroll_y);
             if (layer == 0) {
                 Unit *tu = unit_at(&f->stage, b->fx[k].x, b->fx[k].y);
                 if (tu && tu->is_char && tu->apd && !tu->hidden) {
