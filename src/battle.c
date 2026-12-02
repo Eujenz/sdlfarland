@@ -2753,9 +2753,9 @@ static void begin_player_phase(Game *g, Uint32 now, int battle_start)
                 fprintf(stderr, "autobattle: required killer %d moved next to its boss\n", k->id);
         }
     }
-    if (b->auto_party && tables_game() == 2 && b->turn >= 6 && b->turn % 2 == 0 && auto_has_area_boss(f)) {
+    if (b->auto_party && tables_game() == 2 && b->turn >= 4 && b->turn % 2 == 0 && auto_has_area_boss(f)) {
         /* Harness only, wipe rescue (fights against a stationary named boss with 250+ hp only): when most of the deployed party lies dead (FS2 ev 16: the boss' area spell 82 hits 9 units
-         * every 4th turn, the soak AI keeps no revive items) a human would use Life herbs / the healer's revive; stand the fallen
+         * every 4th turn, the soak AI keeps no revive items; since the FS2 levitation rules (effect-11 items walk past every zone of control) the party reaches the boss' area sooner and is gone by turn 4, hence the check starts at turn 4) a human would use Life herbs / the healer's revive; stand the fallen
          * (ids <= 9) up with half hp and refill MP so the fight is not lost to the harness's missing item management. */
         int dead = 0, deployed = 0;
         for (int k = 0; k < PARTY_SLOTS; k++) {

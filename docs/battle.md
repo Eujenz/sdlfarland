@@ -601,4 +601,11 @@ make battles non-reproducible).
   * Not reproduced exactly: the bolt is blitted opaque into the shared 0x20.. palette range (it only looks like a bolt while the flash palette is up); the port keys black out and
     draws it in its own colours.
   * Case 9 (0x421db2, with its own flash 0x422037: 1/50 per frame, 4 images, palette fade 8 ms) is unreachable: the stage table only maps stage 0x60 (no such map) to it.
+* **FS2 animated sea (cases 3 and 5 of 0x420aea, maps 33 / 42 and 48 / 57; src/weather.c `WX_WATER`)** - H, checked live against the original (ship map of event 14, 5 camera offsets):
+  the sea is not part of the map sheets (their sea area is the colour-key index 249, and STAGE57 has no background picture), it is six 340 x 170 frames loaded at the first call by 0x4221c8
+  (`St<nn><c>.bmp`, palette relocated to the map range, no colour key) and tiled over the background layer 0x463640 with `x = (X % 340) - 340 ... < 640 step 340`, `y = (Y % 170) - 170 ... < 480 step 170`
+  (C remainder). Letters: map 48 `c..h`, map 57 `f..k` (0x63 + 3 when the map is not 0x30), maps 33 / 42 `c..h`. `(X, Y)` = the parallax background origin when the map has a background picture
+  (0x420992 skips the computation otherwise), so with none **the grid is fixed to the screen at (0, 0)** (the original shows the same water phase at every camera offset; maps 33 / 42 never use the origin).
+  Tick: the frame index [0x46f13c] steps 0..5 when more than 200 ms passed (draw flag 0, 0x46f20c := now). Before this the port drew a black sea (the layer was never filled).
+  Not ported yet: the other cases of the same function (16, 21, 23 / 26 / 52, 53, 54 mine-cart scrolling ground + rails + cart, 69 sky): stage 54 and the lower part of stage 69 are still black.
 * Test aids: `FARLAND_TRACE_WX=1` logs the map selection and every flash. FS1 battles with weather: events 8 12 13 14 (snow), 16 (rain); FS2: events 16 17 (maps 35 36 37 78).

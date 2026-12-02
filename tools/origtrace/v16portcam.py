@@ -20,8 +20,12 @@ def main():
     ap.add_argument('--exe')
     ap.add_argument('--unit0', default='32,29')
     ap.add_argument('--prefix', default='p_cam')
-    ap.add_argument('--gamedata', default=os.path.join(os.environ.get('FS_BASE', os.path.join(HERE, '..', '..', '..')), 'gamedata'))
+    ap.add_argument('--gamedata', help='folder holding FS/ and FS2/ (default: FS_BASE/gamedata, else searched upwards from the repo, also from a worktree)')
     a = ap.parse_args()
+    if not a.gamedata:
+        import harness
+        base = os.environ.get('FS_BASE')
+        a.gamedata = os.path.join(base, 'gamedata') if base else str(harness.find_up('gamedata/FS/FS.EXE').parents[1])
     kit = os.path.abspath(os.path.join(a.out, '..', 'kit'))
     os.makedirs(os.path.join(kit, 'saves', 'fs2'), exist_ok=True)
     shutil.copy(a.layout, os.path.join(kit, 'saves', 'fs2', 'SAVE30.DAT'))
