@@ -38,6 +38,72 @@ static Unit *unit_at(Stage *st, int x, int y)
     return NULL;
 }
 
+/* FS2 spell 82 (天使的召喚) summon, effect setup 0x424861 (V24, original traced on EVENT16 b29): every record with state 9, id != 0 and mode
+ * not 0 / 7 (the hidden stubs of the stage) is copied by AddUnit (0x4251d1 -> 0x43f94c) to a random open tile within +-8 of the CASTER, state 0,
+ * the caster's facing, a free slot of 10..49.  Stats are rebuilt from RACE + level (the new units differ by the level-up noise).  The stubs
+ * stay, so every cast of 82 summons the whole set again.  The new units start invisible; the effect clock dissolves them in (0x425a58). */
+static Unit *g_summoned[BATTLE_SLOTS];
+static int g_nsummoned;
+
+static int summon_tile_free(const Field *f, int x, int y)
+{
+    const MapCell *c = map_cell(f->map, x, y);
+    if (!c || c->attr0 || c->attr1)
+        return 0;
+    for (int k = 0; k < MAX_UNITS; k++) { /* 0x43f208 mode 5: any record on the tile, state-9 records of ids other than 8 do not count */
+        const Unit *o = &f->stage.units[k];
+        if (o->used && o->id != 0 && !(o->state == ST_9 && o->id != 8) && o->x == x && o->y == y)
+            return 0;
+    }
+    return 1;
+}
+
+static void summon_spell82(Game *g, const Unit *caster, Uint32 now)
+{
+    Field *f = &g->field;
+    g_nsummoned = 0;
+    for (int k = 0; k < BATTLE_SLOTS; k++) {
+        const Unit *s = &f->stage.units[k];
+        if (!s->used || s->id == 0 || s->state != ST_9 || s->mode == 0 || s->mode == 7)
+            continue;
+        int x = 0, y = 0, ok = 0;
+        for (int i = 0; i < 20; i++) { /* the exe draws 20 pairs before it tests the last one (0x4248ce loop) */
+            x = caster->x + rng(17) - 8;
+            y = caster->y + rng(17) - 8;
+        }
+        for (int tries = 0; tries < 4000 && !(ok = summon_tile_free(f, x, y)); tries++) {
+            x = caster->x + rng(17) - 8;
+            y = caster->y + rng(17) - 8;
+        }
+        if (!ok)
+            continue;
+        Unit rec = *s;
+        rec.state = ST_OK;
+        rec.facing = caster->facing;
+        rec.x = x;
+        rec.y = y;
+        Unit *n = field_add_unit(f, &rec, now);
+        if (!n)
+            break;
+        n->hidden = 1; /* 0x43ff37(unit, 0) until the effect clock starts */
+        g_summoned[g_nsummoned++] = n;
+    }
+}
+
+static void summon_reveal(Uint32 now)
+{
+    for (int k = 0; k < g_nsummoned; k++) {
+        Unit *n = g_summoned[k];
+        n->hidden = 0;
+        n->fx_set = 1; /* 0x43bc13(8) then 0x43bc6b(0, 50 ms per level): dither 8 -> 0 */
+        n->fx_from = n->fx_alpha = 8;
+        n->fx_to = 0;
+        n->fx_ms = 50;
+        n->fx_t0 = now;
+    }
+    g_nsummoned = 0;
+}
+
 static int party_ready(const Unit *u)
 {
     return u->used && u->mode == 0 && !unit_disabled(u) && u->state != ST_HIDDEN && !(u->moved && u->acted);
@@ -2090,6 +2156,8 @@ static void act_update(Game *g, Uint32 now)
                     }
                 }
             }
+            if (tables_game() == 2 && mid == 82)
+                summon_spell82(g, u, now);
             b->act.cast_snd = magic_w(mid, 0x2E);
             char id[9];
             magic_anim_id(mid, id);
@@ -2284,6 +2352,8 @@ static void act_update(Game *g, Uint32 now)
                  * (0x41e10f) */
                 b->act.fx_t0 = now ? now : 1;
                 FXT(b, now, "CLOCK effect clock starts (spell %d)", mid);
+                if (tables_game() == 2 && mid == 82)
+                    summon_reveal(now);
                 if (fx_ff_spell(mid)) {
                     if (!farland_turbo)
                         audio_play_sfx("WAVE/MAGIC03.WAV");

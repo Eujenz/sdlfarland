@@ -40,6 +40,7 @@ int field_load(Field *f, int map_no, int stage_no);
 int field_load_map(Field *f, int map_no);
 /* Replace the units from STAGE`stage_no`. */
 int field_load_units(Field *f, int stage_no);
+Unit *field_add_unit(Field *f, const Unit *rec, Uint32 now); /* AddUnit at runtime (FS2 spell 82 summon) */
 void field_free(Field *f);
 
 void field_center_on(Field *f, int x, int y);

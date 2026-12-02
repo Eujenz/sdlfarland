@@ -95,6 +95,9 @@ typedef struct {
  * new units with stats from RACE + level-ups. Returns units added or -1. */
 int stage_load_units(Stage *st, int stage_no);
 
+/* AddUnit for one enemy-team record at runtime (the FS2 spell 82 summon): first free slot 10..49, NULL when none. */
+Unit *stage_add_unit(Stage *st, const Unit *t);
+
 /* Clear every slot (new game). */
 void stage_clear(Stage *st);
 
