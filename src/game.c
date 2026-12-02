@@ -813,7 +813,9 @@ static void run(Game *g, Uint32 now)
         case OP_BGM_FADE: { /* 0x42c74c(a, b): b 0 = to silence, else to full */
             float to = a[1] ? 1.f : 0.f;
             g->bgm_fade_b = a[1];
-            if (a[0] <= 0 || g->fast) {
+            if (audio_cd_device()) { /* MusicDevice 2: 0x42c74c returns at once, no ramp, the volume stays (V17) */
+                g->bgm_fade_on = 0;
+            } else if (a[0] <= 0 || g->fast) {
                 g->bgm_fade_on = 0;
                 g->bgm_fade_cur = to;
                 audio_set_bgm_fade(to);

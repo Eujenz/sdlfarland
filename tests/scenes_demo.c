@@ -87,7 +87,7 @@ int main(int argc, char **argv)
         Scene *s = scene_open(n);
         if (!s) { fprintf(stderr, "scene_open(%d) failed\n", n); continue; }
         if (n == 9) scene_set_assumed_bgm_length(s, 143000);
-        for (t = 0; t < 400000; t += 100)
+        for (t = 0; t < 400000; t += 10)
             if (scene_draw(s, NULL, t)) { dur = t; break; }
         printf("n=%d finishes at ~%u ms\n", n, (unsigned)dur);
         scene_free(s);

@@ -181,5 +181,6 @@ pixel identical to the port frame at the matching time (mean |diff| <= 0.01 of 2
 `(1, 0, 0x58)` put V10B / V11B at y 72 and V11C at y 88); n 33: V05 / V08 / V02D frames within 0.0-5 (collage), the glow (palette-cycled V02B then V02A, count / 2 entries per 4 s cycle over a ring that includes the entries below `first`)
 and the stars (the exe's effect table `0x4613b8`: three field types of 80 STAR.BMP sprites, exact update / projection / kill rules; only the random positions are the port's own)
 were measured and rewritten in v14 (glow 0.0002 pixel mismatch, star layers per sub-scene, `docs/verify/v14-staffroll-seethrough.md`).
+V17 (`docs/verify/v17-credits-voice.md`): every FS2 scene 23..33 and FS1 scene 1..10 re-measured with the scene-engine timers, all within 10 ms except FS1 n8 (+157 ms, flip-book frame drift); the n32 crawl clock starts at 33050 ms.
 `tools/origtrace/mkscene2.py`, `tests/scenes_demo.c -s<ms>` (build target `scenesdump`: `ninja -C build scenesdump`) are the tools; run with `/c/msys64/ucrt64/bin` **first** in `PATH`
 (an earlier `SDL2.dll` on the Windows PATH truncates every file name SDL opens to half its length: no fonts, wrong shot names).

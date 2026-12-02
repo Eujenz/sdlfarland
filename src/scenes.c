@@ -1433,8 +1433,8 @@ static int f2end_draw(Scene *s, SDL_Surface *dst, Uint32 el)
     f2end_blit(s, dst, 0, 24, 216, f2end_alpha((int)el, 2000, 1000, 10000, 1000));
     f2end_blit(s, dst, 1, 96, 192, f2end_alpha((int)el, 14000, 1000, 20000, 1000));
     f2end_blit(s, dst, 2, 120, 200, f2end_alpha((int)el, 24000, 1000, 31000, 1000));
-    if (el >= 33000u && el < 180000u) {
-        int ce = (int)el - 33000;
+    if (el >= 33050u && el < 180000u) { /* state 11 (the crawl object and the pan table clock) is first seen at 33054 ms in the original (V17: 33054, 38053, 58049 ... 158049, 175061) */
+        int ce = (int)el - 33050;
         for (i = 0; i < 7; i++) {
             int t0 = f2end_pan[i].t * 1000, dt = ce - t0;
             if (dt >= 0 && dt < 17000) {
