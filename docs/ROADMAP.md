@@ -47,7 +47,7 @@
 | V3 | 戰鬥動作與招式：攻擊/魔法動畫序列（含 1 代帶跳躍的招式）、法術 29/35 變色波紋、受擊、死亡 | 軌跡（動畫名、圖樣、調色盤） | 大致完成（`docs/verify/v3-v5-battle.md` 7）：原版法術/道具改用注入 WM_COMMAND 驅動（`docs/state-trace.md` 11）；1 代 11 個法術（含 29、35）、道具、2 代法術 4/道具/升級的傷害、目標、經驗、升級逐項吻合，修了 23/24 不傷害、直線法術 60/62、受擊姿勢 MIDDLE_DAMAGE；1 代跳躍招式與 29/35 調色盤未逐幀比，2 代多數法術的目標選擇在原版驅動不了 |
 | V4 | 敵方 AI：相同局面下的移動與目標 | 軌跡 | 部分完成（`docs/verify/v3-v5-battle.md` 8）：1 代 4 場、2 代 4 場的敵方移動逐回合比對，起始數回合每格位置與朝向完全一致，之後因亂數分歧；修了「移動後的敵人轉向最近敵人」 |
 | V5 | 傷害、命中、經驗值、升級數值 | 軌跡（HP/EXP 變化） | 待工具 |
-| V6 | 劇本特效：SYS 16/17 精確像素位置、SYS 40 每格特效、SPR_OFFSET、調色盤漸變、天氣與閃電顏色 | 軌跡 + 調色盤 + 自動像素比對 | 已修 SPR_OFFSET、SYS 16/17、SYS 40 星空（含繪製順序，原版實測）；EVENT02 小鳥、SYS 16/17 座標原版實測一致；調色盤分類漸變原版 FS2 軌跡逐類比對一致（tools/palcmp.py）；天氣僅比對程式碼（docs/verify/v6-v11.md） |
+| V6 | 劇本特效：SYS 16/17 精確像素位置、SYS 40 每格特效、SPR_OFFSET、調色盤漸變、天氣與閃電顏色 | 軌跡 + 調色盤 + 自動像素比對 | 已修 SPR_OFFSET、SYS 16/17、SYS 40 星空（含繪製順序，原版實測）；EVENT02 小鳥、SYS 16/17 座標原版實測一致；調色盤分類漸變原版 FS2 軌跡逐類比對一致（tools/palcmp.py）；天氣僅比對程式碼（docs/verify/v6-v11.md）；FS2 片尾 n31 / n33（時間、星空、光暈調色盤）與 FS2「隔物可見」已在原版實測並修正（docs/verify/v14-staffroll-seethrough.md） |
 | V7 | 戰鬥 UI：法術確認選單、敵方詳細視窗、已行動單位選單標題變灰、F8 選單位置（原版在滑鼠處） | 鍵盤驅動 + 自動像素比對 | F8 選單已改在指標處；F10 確認框一致；已行動標題變灰需滑鼠，未驗；HUD 側邊（依游標格螢幕 x）與 FS2「隔物可見」選項（含 Shift）已做；道具圖示已加 |
 | V8 | 角色一覽的裝備／特技／道具頁、商店、存讀檔清單、選項、標題、BGM 清單、Shift 選關 | 鍵盤驅動 + 自動像素比對 | 已對照並修文字／排版（存讀檔、角色一覽三頁）；選項與清單為移植版自有外觀；商店、BGM 清單、Shift 選關無法由鍵盤到達 |
 | V9 | 2 代城鎮畫面、右鍵選單與快捷鍵 | 鍵盤驅動 + 軌跡 | 城鎮畫面像素一致（0.04）；F1/F2/F5/F11 已對；人物一覽標題與「移動」變灰已修；右鍵選單需滑鼠，未驗 |
@@ -63,4 +63,4 @@
 
 ## 2026-12-02 pass
 
-FS2 enemy-phase camera (end target, battle start, follow), FIELD_UI reload, FS2 ending scene (STAFF_ROLL 32, 200 s), FS1 scene fade-out, save list and shop as Win95 dialogs: `docs/verify/v1-fs2.md` section 8, `v6-v11.md` "Fourth pass". Fifth pass (`v6-v11.md`): FS2 STAFF_ROLL 23 24 26 27 29 30 31 33 (`scenes.md` section 7), STAFF.LST Shift-JIS blanks, FS2 save list / shop captured and fixed (third shop button 人物一覽). Open: the a11 unit-8 state-9 records (not isolated, `v1-fs2.md` section 8), n33 glow / stars approximate, FS2 spells with a target (`v3-v5-battle.md` 9).
+FS2 enemy-phase camera (end target, battle start, follow), FIELD_UI reload, FS2 ending scene (STAFF_ROLL 32, 200 s), FS1 scene fade-out, save list and shop as Win95 dialogs: `docs/verify/v1-fs2.md` section 8, `v6-v11.md` "Fourth pass". Fifth pass (`v6-v11.md`): FS2 STAFF_ROLL 23 24 26 27 29 30 31 33 (`scenes.md` section 7), STAFF.LST Shift-JIS blanks, FS2 save list / shop captured and fixed (third shop button 人物一覽). Open: the a11 unit-8 state-9 records (not isolated, `v1-fs2.md` section 8), n33 glow / stars measured and rewritten (`v14-staffroll-seethrough.md`), FS2 see-through fixed (layer-0 parts dither too), FS2 spells with a target (`v3-v5-battle.md` 9).

@@ -208,8 +208,28 @@ def flow_save_load(s):
         s.check("LOAD-roundtrip", u1 == u0, "loaded state differs from the saved one: %s vs %s" % (u1, u0), "save then load restores the party")
 
 
+def flow_shadow(s):
+    """Every character has a ground shadow: a 50 % checkerboard of dark pixels (48 x 32 ellipse under the feet, docs/verify/v14).
+    Pixel check: on some row under a party unit's feet a run of alternating dark / light pixels (the checkerboard)."""
+    start_idle(s)
+    im = s.image("shadow")
+    best = 0
+    for u in s.party():
+        if u["hp"] <= 0 or not (30 <= u["sx"] < 610 and 20 <= u["sy"] < 350):
+            continue
+        for y in range(u["sy"] - 8, u["sy"] + 14):
+            dark = [max(im.getpixel((x, y))) <= 24 for x in range(u["sx"] - 24, u["sx"] + 25)]
+            run = 0
+            for a, b in zip(dark, dark[1:]):  # longest stretch that alternates
+                run = run + 1 if a != b else 0
+                best = max(best, run)
+    s.check("SHADOW-checker", best >= 8, "no unit has an alternating dark / light run under it (longest %d)" % best,
+            "a unit's ground shadow is a 50 % checkerboard")
+
+
 FLOWS = [
     ("enemy_phase", [(1, 6), (1, 0), (2, 2), (2, 3)], flow_enemy_phase),
     ("dead_units", [(1, 6), (2, 2)], flow_dead_units),
     ("save_load", [(1, 6), (2, 2)], flow_save_load),
+    ("shadow", [(1, 6), (2, 2)], flow_shadow),
 ]
