@@ -317,7 +317,7 @@ static void ctl_frame(Game *g, SDL_Surface *scr, Uint32 now, int *quit)
 
 static int g_play, g_autobattle, g_load = -1, g_save_at_start = -1, g_endturn;
 static const char *g_hook_label; /* --hook LABEL: run that script label (a battle hook) once in the first stable player phase */
-static int g_force_win, g_end_turn_once; /* test aids for tools/origtrace cross-verification (docs/verify) */
+static int g_force_win, g_force_lose, g_end_turn_once; /* test aids for tools/origtrace cross-verification (docs/verify) */
 static int g_ffwd; /* test aid: --ffwd N fast-forwards (like Ctrl) while the script pc < N */
 static Config g_cfg;
 static int g_see_flag;
@@ -392,7 +392,7 @@ static void test_battle_driver(Game *g)
             g_quit = 1;
         return;
     }
-    if (!(g_force_win || g_end_turn_once) || g->mode != 1 || !g->have_field || g->ui_screen)
+    if (!(g_force_win || g_force_lose || g_end_turn_once) || g->mode != 1 || !g->have_field || g->ui_screen)
         return;
     Battle *b = &g->battle;
     int stable = b->state == BS_PLAYER && !b->dlg && !b->pop;
@@ -406,6 +406,23 @@ static void test_battle_driver(Game *g)
                     u->hp = 0;
             }
             b->result = 1;
+            b->state = BS_DONE;
+        } else if (!stable)
+            et_wait = 0;
+        return;
+    }
+    if (g_force_lose && !fw_done) { /* V26: every party unit dead, the battle ends as a defeat (GAMEOVER label of EVENT99) */
+        if (stable && ++et_wait > 90) {
+            fw_done = 1;
+            et_wait = 0;
+            for (int k = 0; k < PARTY_SLOTS; k++) {
+                Unit *u = &g->field.stage.units[k];
+                if (u->used) {
+                    u->hp = 0;
+                    u->state = ST_DEAD;
+                }
+            }
+            b->result = -1;
             b->state = BS_DONE;
         } else if (!stable)
             et_wait = 0;
@@ -970,6 +987,10 @@ int main(int argc, char **argv)
         }
         if (strcmp(argv[a], "--force-win") == 0) {
             g_force_win = 1;
+            continue;
+        }
+        if (strcmp(argv[a], "--force-lose") == 0) {
+            g_force_lose = 1;
             continue;
         }
         if (strcmp(argv[a], "--end-turn-once") == 0) {
