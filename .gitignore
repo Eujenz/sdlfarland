@@ -29,3 +29,6 @@ tools/re/.fs2.asm
 # Game data is never committed (players supply their own copy)
 gamedata/
 extracted/
+
+# Not public: original-game screenshots, saves, traces with game text (kept locally)
+private/

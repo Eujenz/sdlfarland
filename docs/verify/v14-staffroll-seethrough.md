@@ -65,7 +65,7 @@ Fitting the observed palette (median colour per picture index from the Ctrl+F5 f
 ### Frame comparison (`pixdiff --tol 24`, score = fraction of pixels off; 21 shots)
 
 S0 stars 0.005 (random positions), S1 collage 0.10 .. 0.14 and S4 0.04 (1 px layer offset, see below), S2 / S5 0.0000 .. 0.0004, S3 glow 0.0002 .. 0.005, boy 0.002, end 0.0002.
-`docs/verify/v14-img/n33-orig-before-after.jpg`: original | before | after.
+`private/verify/img/n33-orig-before-after.jpg`: original | before | after.
 
 ### Still approximate
 
@@ -84,7 +84,7 @@ Base frames (option off) agree (1 differing pixel in the checked window).
 **Finding (SAVE07, temple, winged unit behind a pillar):** original = clean 50 % checkerboard of the wing through the pillar; port = the wing drawn **solid** over the pillar.
 Cause: `draw_cell_front_dither` redrew only the front-flag parts. `0x41c6f8` calls `0x41b51a` for both part kinds (mode 1 = flag parts, mode 2 = the others, +4 = dither), so the
 layer-0 parts (walls, pillars) of the diagonals in front of a sprite are dithered too.
-Fix (`map.c`): per diagonal, dither the layer-0 parts, then the sprites, then the front-flag parts. Result in the window x 98..125, y 364..391 (`docs/verify/v14-img/seethrough-pillar.png`: original off | original on | port before | port after):
+Fix (`map.c`): per diagonal, dither the layer-0 parts, then the sprites, then the front-flag parts. Result in the window x 98..125, y 364..391 (`private/verify/img/seethrough-pillar.png`: original off | original on | port before | port after):
 the changed-pixel mask of the port is the original's pattern pixel for pixel (same parity, rows 366..383 identical), 66 of the 97 pixels the port changes agree with the original (10 before the fix);
 the other 31 are the unit's idle-pose difference between two captures.
 
@@ -110,7 +110,7 @@ Measured on live captures (hidden-desktop DOSBox, `uicap.py`, saves FS2 SAVE02 /
   offset everywhere, e.g. ground 107 vs 104). SYSTEM.BMP's own index 10 is (17,17,17) in both games, so the original does not use that sheet's palette: the system and character sheets share the hardware
   slots 0x90.. and the last loaded character palette wins. The port takes index 10 of the drawn unit's palette group;
 * result, FS2 SAVE07 window x 200..245 y 280..296 around the angel's shadow: 11 of 782 pixels differ by more than 24, the dark-pixel masks differ in 6 (the angel's foot sprite); FS1 SAVE05
-  window under the right-hand winged unit: dark masks differ in 4 of 1150. `docs/verify/v14-img/shadow-fs2.png`: original | port before | port after.
+  window under the right-hand winged unit: dark masks differ in 4 of 1150. `private/verify/img/shadow-fs2.png`: original | port before | port after.
 
 Fix (`field.c`, `shadow_draw`): per-pixel write of the keyed pattern with that parity and colour (also drops the SDL blend-mode switching of the shared sheet).
 Regression check: `tools/uiflow` flow `shadow` (FS1 + FS2) looks for an alternating dark / light run of at least 8 pixels under a party unit.

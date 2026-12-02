@@ -9,7 +9,7 @@ Layout produced under --kit (never committed, it holds game data copies):
   port/                     farland.exe + DLLs, FS/ FS2/ data copies (saves inside FS/SAVE, FS2/SAVE)
   原版1代驗證.bat 原版2代驗證.bat 重構版1代驗證.bat 重構版2代驗證.bat, 驗證清單.md
 
-Sources (read only): <base>/Win95 on DOSBox/DOSBox, <base>/extracted/TGL/FS|FS2, docs/verify/v1-data/saves (FS1 battle
+Sources (read only): <base>/Win95 on DOSBox/DOSBox, <base>/extracted/TGL/FS|FS2, private/verify/saves (FS1 battle
 saves written by the port), FS2 battle / hub saves generated here by running the port headless
 (FARLAND_STOP_AT_BATTLE, FS2_TEST_SAVE).  Scenario edits only touch save bytes (positions, flags, MP, spells, items);
 no gameplay code is involved.  See docs/manual-kit.md.
@@ -237,7 +237,7 @@ def line_site(grid, occ, length=5):
 # ----------------------------------------------------------------------------------------------------------------------
 # Scenario builders.  Each returns (Sav, extra) ; extra = dict(files={name: bytes} to patch the game data)
 def fs1_base(ev):
-    s = Sav.load(os.path.join(REPO, 'docs', 'verify', 'v1-data', 'saves', 'SAVE%02d.DAT' % ev))
+    s = Sav.load(os.path.join(REPO, 'private', 'verify', 'saves', 'SAVE%02d.DAT' % ev))
     s.set_turn(0)
     return s
 

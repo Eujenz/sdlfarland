@@ -14,7 +14,7 @@ place in the owner's `Win95 on DOSBox\DOSBox\ISO`), `port\` (farland.exe + DLLs,
 folders), four `.bat` launchers and `驗證清單.md` (per slot: what to click, what to compare, where to note differences).
 
 Save sources and edits (bytes of the save only, no gameplay code):
-* FS1: `docs/verify/v1-data/saves/SAVE<event>.DAT` (port-written battle starts), header turn reset to 0, units edited per scenario
+* FS1: `private/verify/saves/SAVE<event>.DAT` (port-written battle starts), header turn reset to 0, units edited per scenario
   (moved / acted flags, MP and spell lists, positions found on the real map grid = `MapGrid` in the script, hostile clones, hp / state,
   inventory, gold).
 * FS2: the port is run headless (`FARLAND_STOP_AT_BATTLE=1` for the battle start of events 1, 4, 7, 10, 16; `FS2_TEST_SAVE=0` +

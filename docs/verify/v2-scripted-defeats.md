@@ -40,7 +40,7 @@ Nothing in either game continues the story after a lost battle.
 * Port: `farland <copy of FS2> --fs2 --load 30 --autoplay --turbo --trace`, test aids `FARLAND_TEST_PASS=1` (the party never acts,
   every player phase is ended = F10 + yes) and `FARLAND_TEST_HP="slot:hp,..."` (lowers HP at the battle start; same pokes as above).
 * Traces (JSONL, not committed, in `out/v2/`): original `o_*.jsonl`, port `p_*.jsonl`; condensed with `tools/origtrace/v2sum.py`
-  (the main traces are kept as `docs/verify/v2-evidence/*.jsonl.gz`; the per-trace summaries `sum_*.txt` were removed, regenerate with `v2sum.py <trace>`). Scan: `tools/scan_defeat_hooks.py` -> `docs/verify/v2-evidence/hooks_scan.txt`.
+  (the main traces are kept locally as `private/verify/v2-evidence/*.jsonl.gz` (not public); the per-trace summaries `sum_*.txt` were removed, regenerate with `v2sum.py <trace>`). Scan: `tools/scan_defeat_hooks.py` -> `docs/verify/v2-evidence/hooks_scan.txt`.
 
 ## 2. Exe addresses (FS2 `FS.EXE`, image base 0x400000)
 
@@ -70,7 +70,7 @@ Original, passive Eru (`o_ev3b2_clean.jsonl`; an earlier run `o_ev3b2_loss.jsonl
 ```
 
 
-Screenshot of the original after the game over: `docs/verify/v2-orig-ev3b2-after-gameover-title.png` (the save list; the
+Screenshot of the original after the game over: `private/verify/img/v2-orig-ev3b2-after-gameover-title.png` (the save list; the
 second game over of the session showed the same dialog). Pressing Enter on that dialog quits the game; loading row 31 (`Alt+D`)
 returns to the battle. So: **game over, then the title**. The story does not continue.
 
@@ -158,7 +158,7 @@ unit NN (full list: `docs/verify/v2-evidence/hooks_scan.txt`).
 
 ## 7. Diff original vs port (EV3 loss, `tools/origtrace/diff.py`)
 
-`python tools/origtrace/diff.py o_ev3b2_clean.jsonl p_ev3b2_b.jsonl` (output not kept; regenerate from `o_ev3b2_clean` / `p_ev3b2_b` in `v2-evidence/`):
+`python tools/origtrace/diff.py o_ev3b2_clean.jsonl p_ev3b2_b.jsonl` (output not kept; regenerate from `o_ev3b2_clean` / `p_ev3b2_b` in `private/verify/v2-evidence/`):
 the battle outcome is identical (same pre-attack hook `battle18`, Eru 66 -> 20 -> 0, `gameover` at the same script offset
 within the label, `abnormal`). Differences listed are the known ones of the state-trace work (palette excursions and the
 first-sample camera / sprite pixel offsets of the loaded save, BGM timing 24 s because the original waits for the click, enemy moves
