@@ -47,6 +47,7 @@ static SDL_AudioDeviceID g_dev;
 static int g_inited, g_offline;
 
 static Chan g_voice;
+static Chan g_spell; /* the spell effect's own wave buffer (FS.EXE 0x45de54 / FS2 0x47010c): the effect lasts until it has finished */
 static Chan g_sfx[MAX_SFX];
 static Chan g_amb; /* looping map ambience (FS2 map 21 "spectate", FS.EXE 0x420cb2) */
 static unsigned g_sfx_next;
@@ -263,6 +264,7 @@ void audio_render(int16_t *out, int frames)
         SDL_LockMutex(g_lock);
         cd_mix(acc, n, g_bgmv * g_master);
         chan_mix(&g_voice, acc, n, g_voicev * g_master);
+        chan_mix(&g_spell, acc, n, g_sfxv * g_master);
         for (int k = 0; k < MAX_SFX; k++)
             chan_mix(&g_sfx[k], acc, n, g_sfxv * g_master);
         chan_mix(&g_amb, acc, n, g_sfxv * g_master);
@@ -332,6 +334,7 @@ void audio_shutdown(void)
         SDL_CloseAudioDevice(g_dev);
     g_dev = 0;
     chan_set(&g_voice, NULL);
+    chan_set(&g_spell, NULL);
     for (int k = 0; k < MAX_SFX; k++)
         chan_set(&g_sfx[k], NULL);
     chan_set(&g_amb, NULL);
@@ -350,9 +353,58 @@ int audio_play_voice(const char *relpath)
     if (!s)
         return -1;
     SDL_LockMutex(g_lock);
+    if (g_voice.active && g_voice.smp) { /* 0x409df0 never stops the old buffer: an unfinished voice plays on under the new one */
+        int k = -1;
+        for (int i = 0; i < MAX_SFX; i++)
+            if (!g_sfx[i].active) {
+                k = i;
+                break;
+            }
+        if (k >= 0) {
+            sample_free(g_sfx[k].smp);
+            g_sfx[k] = g_voice;
+            g_voice.smp = NULL;
+            g_voice.active = 0;
+        }
+    }
     chan_set(&g_voice, s);
     SDL_UnlockMutex(g_lock);
     return 0;
+}
+
+/* The spell effect's wave (MAGICnn.WAV): own buffer, replayed from the start by every call; audio_spell_playing() is the
+ * "status & DSBSTATUS_PLAYING" test of the effect's end gate (FS.EXE 0x420fa1, FS2 0x428b11). */
+int audio_play_spell(const char *relpath)
+{
+    if (!g_inited)
+        return -1;
+    Sample *s = sample_load(relpath);
+    if (!s)
+        return -1;
+    SDL_LockMutex(g_lock);
+    chan_set(&g_spell, s);
+    SDL_UnlockMutex(g_lock);
+    return 0;
+}
+
+int audio_spell_playing(void)
+{
+    int r;
+    if (!g_inited)
+        return 0;
+    SDL_LockMutex(g_lock);
+    r = g_spell.active;
+    SDL_UnlockMutex(g_lock);
+    return r;
+}
+
+void audio_stop_spell(void)
+{
+    if (!g_inited)
+        return;
+    SDL_LockMutex(g_lock);
+    chan_set(&g_spell, NULL);
+    SDL_UnlockMutex(g_lock);
 }
 
 int audio_voice_playing(void)
@@ -427,6 +479,13 @@ int audio_play_loop(const char *relpath, int rate_delta)
 }
 
 /* ---------- CUE ---------- */
+/* MusicDevice 2 of the exe (a CD image is loaded): 0x42c74c does nothing, so BGM_FADE has no ramp and BGM_STOP never waits (V17: 28 ms from
+ * the fade op to the next BGM op in the original on the CD back end, 1.25 s here before) */
+int audio_cd_device(void)
+{
+    return g_inited && g_bin != NULL;
+}
+
 int audio_set_cd_image(const char *cue_path)
 {
     if (!g_inited)

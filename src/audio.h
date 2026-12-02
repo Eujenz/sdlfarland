@@ -25,10 +25,14 @@ void audio_render(int16_t *out, int frames);
 
 void audio_update(void);
 
-/* Voice: single channel, a new voice replaces the old one. relpath is
+/* Voice: one current channel; a new voice starts under the unfinished old one (it plays on, as in the exe). relpath is
  * relative to the game dir, e.g. "WAVE/stage01/1-001.WAV". Returns 0 on success. */
 int  audio_play_voice(const char *relpath);
 int  audio_voice_playing(void);
+/* the spell effect's own wave buffer (battle): an effect lasts until it has finished (V17) */
+int  audio_play_spell(const char *relpath);
+int  audio_spell_playing(void);
+void audio_stop_spell(void);
 
 /* SFX: a few overlapping channels (oldest is stolen when full). */
 int  audio_play_sfx(const char *relpath);
@@ -39,6 +43,7 @@ int  audio_play_loop(const char *relpath, int rate_delta); /* the sample plays r
 /* CD image: parse CUE and stream the BIN from disk. NULL clears it.
  * Returns 0 on success. */
 int  audio_set_cd_image(const char *cue_path);
+int  audio_cd_device(void); /* 1 = a CD image is loaded (the exe's MusicDevice 2: no BGM fade ramp at all) */
 
 /* BGM: with a CD image -> CD track bgm_no+2; else MIDI MIDI/BGMnn_GS.MID
  * (falls back to BGMnn.MID). bgm_no < 0 stops. Returns 0 on success. */

@@ -29,6 +29,7 @@ def main():
     ap.add_argument('--only')
     ap.add_argument('--k', type=int, default=80)
     ap.add_argument('--timeout', type=int, default=600)
+    ap.add_argument('--trace', help='also write the port state trace (JSONL, step-tagged) here')
     a = ap.parse_args()
     steps = json.load(open(a.steps))
     park = json.load(open(a.park))
@@ -75,7 +76,7 @@ def main():
     env = dict(os.environ, SDL_VIDEODRIVER='offscreen', SDL_AUDIODRIVER='dummy', FARLAND_TEST_SEQ=seq, FARLAND_TEST_SEQ_K=str(a.k),
                FARLAND_SAVE_DIR=os.path.join(a.data, 'SAVE'))
     env['PATH'] = 'C:/msys64/ucrt64/bin;' + env['PATH']
-    r = subprocess.run([a.exe, a.data, '--fs2', '--load', '30', '--turbo', '--nodraw', '--max-ms', '3000000'], env=env,
+    r = subprocess.run([a.exe, a.data, '--fs2', '--load', '30', '--turbo', '--nodraw', '--max-ms', '3000000'] + (['--trace', a.trace] if a.trace else []), env=env,
                        capture_output=True, text=True, timeout=a.timeout)
     out = r.stderr + r.stdout
     # renumber the port's lines (1..len) back to the original's step numbers
