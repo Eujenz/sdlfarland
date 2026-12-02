@@ -181,8 +181,8 @@ void bui_unit_sprite(SDL_Surface *dst, const Unit *u, int x, int y)
 void bui_unit_panel(SDL_Surface *dst, const Unit *u, Uint32 now, int tile_screen_x)
 {
     int right = tile_screen_x <= 320;
-    int px = right ? 352 : 0, py = 380;
-    game_draw_frame(dst, px - 2, py - 2, 16, 4);
+    int px = right ? 348 : 0, py = 380; /* V25: the right panel starts at x 348 (name 438, state 582 measured; was 352) */
+    game_draw_frame(dst, px, py - 4, 16, 4); /* V25: frame origin (348 / 0, 376): its white edge pixel is at +4 (measured at 352,380) */
     if (u->apd) { /* the unit's front stand pose (first frame of F.STAND) */
         static ApdPlayer pl;
         int ai = apd_find_anim(u->apd, "F.STAND");
@@ -190,7 +190,7 @@ void bui_unit_panel(SDL_Surface *dst, const Unit *u, Uint32 now, int tile_screen
             ai = apd_find_anim(u->apd, "STAND");
         if (ai >= 0) {
             apd_play(&pl, u->apd, ai, 0, 0);
-            apd_player_draw(&pl, 0, dst, px + 50, py + 70);
+            apd_player_draw(&pl, 0, dst, px + 47, py + 73); /* V25: stand sprite 3 px left / 3 px lower than before (matched against the original) */
         }
     }
     (void)now;
@@ -657,8 +657,8 @@ static void draw_list(const W95Popup *p, int which, SDL_Surface *d)
         int ry = l->ry[i], rh = l->rh[i];
         int x0 = l->box.x + 3, w = l->box.w - 6;
         if (it->flags & W95_SEP) {
-            fillr(d, x0, ry + 4, w, 1, C_SHADOW);
-            fillr(d, x0, ry + 5, w, 1, C_WHITE);
+            fillr(d, x0, ry + 3, w, 1, C_SHADOW); /* V25: measured on the FS1 popup: the groove sits 1 px higher */
+            fillr(d, x0, ry + 4, w, 1, C_WHITE);
             continue;
         }
         int hot = p->hot[which] == i && !(it->flags & W95_GREY && 0);

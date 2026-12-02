@@ -55,6 +55,21 @@ class Fail(Exception):
     pass
 
 
+def ucrt_path(path):
+    """PATH for farland.exe: the MSYS2 UCRT64 bin dir first (its SDL2 / runtime DLLs), found from UCRT64_BIN, the toolchain on PATH or the
+    default MSYS2 location; unchanged when none exists (non-Windows, or a static build)."""
+    if os.name != "nt":
+        return path
+    cands = [os.environ.get("UCRT64_BIN"), os.path.join(os.environ.get("MSYS2_ROOT", "C:\\msys64"), "ucrt64", "bin")]
+    g = shutil.which("gcc", path=path)
+    if g and "ucrt64" in g.lower():
+        cands.append(os.path.dirname(g))
+    for c in cands:
+        if c and os.path.isdir(c):
+            return c + os.pathsep + path
+    return path
+
+
 class Session:
     def __init__(self, game, slot, name, outroot, monitors=None, exe=None, timeout=240, extra_args=(), data_base=None, env_extra=None):
         self.game, self.slot, self.name = game, slot, name
@@ -68,8 +83,7 @@ class Session:
         env = dict(os.environ, SDL_VIDEODRIVER="offscreen", SDL_AUDIODRIVER="dummy", FARLAND_SAVE_DIR=str((self.out / "saves").resolve()))
         env.pop("FARLAND_UNITS", None)
         env.update(env_extra or {})
-        if os.name == "nt":
-            env["PATH"] = r"C:\msys64\ucrt64\bin;" + env.get("PATH", "")
+        env["PATH"] = ucrt_path(env.get("PATH", ""))
         args = [str(exe), str(gamedata(game, data_base))]
         if game == 2:
             args.append("--fs2")

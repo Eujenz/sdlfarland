@@ -312,6 +312,7 @@ static void emit_probe(Sb *o, Game *g, Uint32 now, const char *extra)
             free(buf);
         }
         sb_add(o, ",\"popunit\":%d", unit_id_of(b->pop_unit));
+        sb_add(o, ",\"hudunit\":%d,\"curtile\":[%d,%d]", unit_id_of(b->hud_unit), f->cursor_x, f->cursor_y);
         if (f->hl && f->map && (hl1 + hl2) < 400) {
             sb_add(o, ",\"hl\":[");
             int first = 1;

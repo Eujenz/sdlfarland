@@ -96,6 +96,27 @@ int main(int argc, char **argv)
     CHECK(maxwrap <= maxin + 200, "no click at the wrap (step %d, largest inside %d)", maxwrap, maxin);
     free(buf);
     audio_wave_stop(h2);
+
+    /* V25: the script slot table releases a finished one-shot at the next 1 s timer tick (FS2 0x40e158), not when the sound ends.
+     * RUN.WAV 1.50 s started at t = 0: the sound is over at 1.5 s, the slot is freed by the tick at 2.0 s. */
+    uint32_t t = 100000;
+    int ph = audio_play_wave("WAVE/RUN.WAV", 0, 0);
+    int len = audio_wave_len_ms(ph);
+    CHECK(len >= 1400 && len <= 1600, "RUN.WAV length %d ms", len);
+    audio_wave_stop(ph);
+    CHECK(audio_script_wave("run", t) == 0, "script one-shot: slot 0");
+    render(1700);
+    t += 1700; /* sound over, no tick yet */
+    CHECK(audio_script_wave("run", t) == 1, "one-shot over at 1.7 s but its slot still held until the 2 s tick: next call takes slot 1");
+    render(400);
+    t += 400; /* 2.1 s: tick at 2.0 s freed slot 0 */
+    CHECK(audio_script_wave("run", t) == 0, "slot 0 free after the 2 s tick: next call takes slot 0");
+    CHECK(audio_script_wave("*rumbling", t) == 0, "a loop always takes slot 0 (replaces the running one-shot)");
+    render(500);
+    t += 500;
+    CHECK(audio_script_wave("run", t) == 2, "slot 0 holds the loop, slot 1 a one-shot still playing: next one-shot takes slot 2");
+    audio_script_wave("", t);
+    CHECK(audio_script_wave("run", t) == 0, "WAVE \"\" freed slot 0: next one-shot takes it");
     audio_shutdown();
     printf("%d checks passed, %d failed\n", g_pass, g_fail);
     return g_fail ? 1 : 0;
