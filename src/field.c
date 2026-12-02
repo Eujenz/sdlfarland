@@ -582,7 +582,13 @@ static void fx_shadow_draw(Field *f, SDL_Surface *dst, int x, int y)
     SDL_SetSurfaceBlendMode(sheet, SDL_BLENDMODE_NONE);
 }
 
-static void shadow_draw(Field *f, const Unit *u, SDL_Surface *dst, int x, int y)
+/* Ground shadow of a character (SMALL / MIDDLE / LARGE / HUGE of SYSTEM.APD, one pattern, solid index 10): the original draws it as a
+ * 50 % checkerboard (every other pixel, anchored to the world: (camera x + camera y + screen x + screen y) even = drawn, the same
+ * parity as the see-through dither of map.c).  Colour: index 10 of the unit's own palette group.  The system sheet and the character
+ * sheets share the 8-bit hardware slots 0x90.., the character that loaded last decides, so FS1 shows (17,17,17) and FS2 (5,5,5),
+ * the colour of the unit's own outline.  (The old code alpha-blended the sheet: SDL ignores the alpha of a colour-keyed 8-bit sheet,
+ * so almost nothing came out.) */
+static void shadow_draw(Field *f, const Unit *u, SDL_Surface *dst, int x, int y, int sx, int sy)
 {
     static const char *names[] = {NULL, "SMALL", "MIDDLE", "LARGE", "HUGE"};
     if (!f->system || u->state == 10 || !u->is_char || u->no_shadow)
@@ -593,20 +599,40 @@ static void shadow_draw(Field *f, const Unit *u, SDL_Surface *dst, int x, int y)
     if (s > 4)
         s = 4;
     int ai = apd_find_anim(f->system, names[s]);
-    if (ai < 0 || f->system->anims[ai].nentries == 0)
+    if (ai < 0 || f->system->anims[ai].nentries == 0 || f->system->nsheets == 0 || dst->format->BitsPerPixel != 32)
         return;
-    /* The shadow frames in SYSTEM.BMP are solid dark (index 10); the original
-     * blends them so the ground shows through (a light shadow). */
-    SDL_Surface *sheet = f->system->nsheets > 0 ? f->system->sheets[0] : NULL;
-    if (sheet) {
-        SDL_SetSurfaceBlendMode(sheet, SDL_BLENDMODE_BLEND);
-        SDL_SetSurfaceAlphaMod(sheet, 112);
+    SDL_Surface *sheet = f->system->sheets[0];
+    const ApdAnim *an = &f->system->anims[ai];
+    const ApdPattern *pt = &f->system->patterns[an->entries[0].pattern];
+    Uint32 col = 0xFF111111u;
+    if (u->apd && u->apd->nsheets > 0 && u->apd->sheets[0] && u->apd->sheets[0]->format->palette &&
+        u->apd->sheets[0]->format->palette->ncolors > 10) {
+        apd_regrade(u->apd, unit_spec(u));
+        const SDL_Color *c = &u->apd->sheets[0]->format->palette->colors[10];
+        col = 0xFF000000u | ((Uint32)c->r << 16) | ((Uint32)c->g << 8) | c->b;
     }
-    apd_draw_pattern(f->system, f->system->anims[ai].entries[0].pattern, dst, x, y, 0);
-    if (sheet) {
-        SDL_SetSurfaceAlphaMod(sheet, 255);
-        SDL_SetSurfaceBlendMode(sheet, SDL_BLENDMODE_NONE);
+    if (SDL_MUSTLOCK(sheet))
+        SDL_LockSurface(sheet);
+    for (int k = 0; k < pt->count; k++) {
+        const ApdFrame *fr = &f->system->frames[pt->frames[k]];
+        if (fr->sheet != 0)
+            continue;
+        for (int r = 0; r < fr->h; r++) {
+            int Y = y - (int16_t)pt->h2 + fr->oy + r;
+            if (Y < 0 || Y >= dst->h)
+                continue;
+            const Uint8 *row = (const Uint8 *)sheet->pixels + (size_t)(fr->y + r) * sheet->pitch + fr->x;
+            Uint32 *out = (Uint32 *)((Uint8 *)dst->pixels + (size_t)Y * dst->pitch);
+            for (int c = 0; c < fr->w; c++) {
+                int X = x + fr->ox + c;
+                if (X < 0 || X >= dst->w || row[c] == fr->key || ((sx + sy + X + Y) & 1) != 0)
+                    continue;
+                out[X] = col;
+            }
+        }
     }
+    if (SDL_MUSTLOCK(sheet))
+        SDL_UnlockSurface(sheet);
 }
 
 /* The status sprite the unit reload 0x435ee0 puts above a unit (instance +0x78, SYSTEM.APD, looping, placed 0x38 px above the
@@ -691,7 +717,7 @@ static void draw_sprites(void *ud, int diagonal, SDL_Surface *dst, int sx, int s
                     apd_player_offset(&u->anim, c->now, &ox, &oy);
                 if (unit_fx_level(u, c->now) >= 8)
                     continue; /* the dissolved sprite's shadow sprite (+0x74) goes with it */
-                shadow_draw(f, u, dst, wx - sx + ox, wy - sy + oy);
+                shadow_draw(f, u, dst, wx - sx + ox, wy - sy + oy, sx, sy);
                 if (u->fx_shadow && !u->is_char)
                     fx_shadow_draw(f, dst, wx - sx, wy - sy);
             } else {

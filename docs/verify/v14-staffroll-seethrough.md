@@ -89,10 +89,36 @@ the changed-pixel mask of the port is the original's pattern pixel for pixel (sa
 the other 31 are the unit's idle-pose difference between two captures.
 
 Not verified: the dither of front-flag (layer 1) parts and the Shift-held path (`GetAsyncKeyState` is not reachable with posted keys); no kit save has a unit behind such a part. SAVE02 / 04: the see-through changes the port makes there are only the move-range highlight (animated), the original shows none.
-**Open, separate bug seen on the way:** the original draws every character's ground shadow as a 50 % checkerboard (clearly visible under units in all three saves, with and without the option); the port frames show no shadow
+**Separate bug seen on the way (fixed, section C):** the original draws every character's ground shadow as a 50 % checkerboard (clearly visible under units in all three saves, with and without the option); the port frames show no shadow
 under these units (`shadow_draw` is reached with race size 3 but nothing is visible; not investigated).
+
+## C. Unit ground shadow (the "open bug" of section B)
+
+Symptom: the original draws every character's shadow as a 50 % checkerboard of dark pixels; the port showed almost nothing (a barely visible tint).
+`shadow_draw` was reached with the right size class (race word 0x38 -> SMALL / MIDDLE / LARGE / HUGE), position and pattern; the layer order was fine
+(shadow before the body of its diagonal, same as the original) and nothing overdraws it.
+
+Root cause: the shadow was drawn by `SDL_SetSurfaceAlphaMod(sheet, 112)` + blend on the colour-keyed 8-bit SYSTEM sheet. SDL (sdl2-compat on SDL3) does not apply
+the surface alpha to a palettised, colour-keyed blit the way the code assumed, so the solid index-10 ellipse came out only faintly. (With alpha 255 it is a solid
+black ellipse, so the blit itself was right.) The original never blends: it writes the pattern dithered.
+
+Measured on live captures (hidden-desktop DOSBox, `uicap.py`, saves FS2 SAVE02 / 04 / 07 and FS1 SAVE05 of the manual_verify kit, port `--load N`, same camera):
+
+* mask: every other pixel of the 48 x 32 ellipse, `(camera x + camera y + screen x + screen y)` even = drawn (checked as the exact opposite parity first, then fixed; all cameras in the
+  kit saves have an even x + y, so the world-anchored form is the same as the see-through dither of `map.c`, but the odd-camera case (mid scroll) is not verified);
+* colour: FS1 (16,16,16), FS2 (4,4,4) in the original = the unit's own outline colour, port (17,17,17) / (5,5,5) (the original's 6-bit DAC rounds down to a multiple of 4; the port has this
+  offset everywhere, e.g. ground 107 vs 104). SYSTEM.BMP's own index 10 is (17,17,17) in both games, so the original does not use that sheet's palette: the system and character sheets share the hardware
+  slots 0x90.. and the last loaded character palette wins. The port takes index 10 of the drawn unit's palette group;
+* result, FS2 SAVE07 window x 200..245 y 280..296 around the angel's shadow: 11 of 782 pixels differ by more than 24, the dark-pixel masks differ in 6 (the angel's foot sprite); FS1 SAVE05
+  window under the right-hand winged unit: dark masks differ in 4 of 1150. `docs/verify/v14-img/shadow-fs2.png`: original | port before | port after.
+
+Fix (`field.c`, `shadow_draw`): per-pixel write of the keyed pattern with that parity and colour (also drops the SDL blend-mode switching of the shared sheet).
+Regression check: `tools/uiflow` flow `shadow` (FS1 + FS2) looks for an alternating dark / light run of at least 8 pixels under a party unit.
+Not changed: the FX shadow `fx_shadow_draw` (LARGE.M of script-spawned sprites) still uses the alpha path.
 
 ## Gates
 
 Build (MSYS2 UCRT64, Ninja) ok; `rules_test` 3555 / 0; `tools/regress.py --full` 68 / 68 ok, digests and W/L sequences identical to the previous `out/regress/last.json` (only drawing code changed);
 `tools/uiflow/run_all.py` 177 pass / 0 fail.
+
+After the shadow fix (C): `rules_test` 3555 / 0; `tools/regress.py --full` 68 / 68, no differences against the previous `last.json` (`--nodraw` runs, drawing only); `tools/uiflow/run_all.py` 179 pass / 0 fail (new flow `shadow`).
