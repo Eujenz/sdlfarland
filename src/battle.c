@@ -2685,7 +2685,10 @@ static void act_update(Game *g, Uint32 now)
                         set_msg(b, UI_FOUND, now, 1500);
                     }
                 }
-                if (d == 1 && o->state == 0 && (o->loot_item > 0 || o->loot_gold > 0)) {
+                /* V26 (live original): the loot is taken only when the acting unit stands ON the object (distance 0); a unit that
+                 * killed the owner from the next tile leaves the chest where it is.  The exe then sits in a modal wait (mode 7, UI 0,
+                 * nothing redrawn) until a key / click, with no timer (measured: > 12 s untouched, ended by any key). */
+                if (d == (tables_game() == 1 ? 0 : 1) && o->state == 0 && (o->loot_item > 0 || o->loot_gold > 0)) { /* FS2 not measured: unchanged */
                     char m[64];
                     if (o->loot_gold > 0) {
                         g->gold += o->loot_gold;
@@ -2693,7 +2696,10 @@ static void act_update(Game *g, Uint32 now)
                     } else {
                         snprintf(m, sizeof(m), "%s%s", UI_GOT_ITEM, item_name(o->loot_item));
                     }
-                    set_msg(b, m, now, 1500);
+                    int wait_key = !(b->auto_party || g->autoplay || SDL_getenv("FARLAND_TEST_SEQ") || SDL_getenv("FARLAND_TEST_PASS") ||
+                                     SDL_getenv("FARLAND_NO_BANNER") || g->fast);
+                    set_msg(b, m, now, wait_key && tables_game() == 1 ? 0x3fffffff : 1500);
+                    b->banner = wait_key && tables_game() == 1;
                     o->used = 0;
                 }
             }

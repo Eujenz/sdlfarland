@@ -105,7 +105,7 @@ def flow_dead_units(s):
     killed = (not ee) or ee[0]["hp"] <= 0
     s.check("DEAD-kill-works", killed, "the 1 HP enemy survived the human attack (hp %s): attack missed or was not delivered" % (ee[0]["hp"] if ee else None),
             "a 1 HP enemy dies from a human attack")
-    if killed and ee and not ee[0]["hid"] and ee[0]["hp"] <= 0:
+    if killed and ee and not ee[0]["hid"] and ee[0]["hp"] <= 0 and ee[0].get("md") != 7:  # a looted kill is a chest (mode 7) that stays until a unit stands on it (V26)
         s.check("INV-dead-pose", ee[0]["st"] == 1 and "DOWN_DAMAGE" in ee[0].get("aname", ""),
                 "killed enemy (slot %d) shows anim %s state %d, expected DOWN_DAMAGE" % (e["slot"], ee[0].get("aname"), ee[0]["st"]), DESC["INV-dead-pose"])
         others = [x for x in s.party() if x["hp"] > 0 and not x["acted"]]
