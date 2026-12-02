@@ -55,6 +55,8 @@ static const char *state_anim(const Unit *u)
 {
     if (u->state == 10)
         return "HIDE";
+    if (u->state == 11)
+        return "LEVITATE"; /* FS2 spell 35: F./B.LEVITATE (anim name table of the exe) */
     if (u->state == 4)
         return "S/DAMAGE";
     if (u->state == 5)

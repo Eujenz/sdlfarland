@@ -80,6 +80,7 @@ int reach_path(const Reach *r, const Map *m, const Unit *u, int x, int y, char *
 #define RES_WELL 0x15f97
 #define RES_HP_UP 0x15f98
 #define RES_MP_UP 0x15f99
+#define RES_LEVITATE 0x15f9a /* FS2 0x4058b0 */
 typedef struct {
     Unit *target;
     int hit, crit;

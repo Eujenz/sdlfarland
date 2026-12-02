@@ -406,6 +406,63 @@ int main(int argc, char **argv)
         CHECK(hero->moved == 0 && hero->acted == 0, "round reset flags");
     }
 
+    /* ---- V13 (docs/verify/v13-fs2-targeted-spells.md): FS2 data - support EXP of every non-damage entry, spell 35 = levitate ---- */
+    {
+        char d2[1100];
+        size_t ld = strlen(dir);
+        snprintf(d2, sizeof d2, "%s", argc > 2 ? argv[2] : dir);
+        if (argc <= 2 && ld >= 2 && !strcmp(dir + ld - 2, "FS"))
+            snprintf(d2 + ld, sizeof d2 - ld, "2");
+        const Map *m2 = m; /* the FS1 map is only read for tile heights (weapons); spells do not need one */
+        if (res_init(d2) == 0 && tables_load(2) == 0) {
+            Unit a, t, e;
+            Result r, rs[3];
+            memset(&a, 0, sizeof a);
+            a.used = 1; a.id = 3; a.race = 2; a.level = 12; a.mode = 0; a.maxhp = a.hp = 60; a.maxmp = a.mp = 99;
+            a.str = a.def = a.wis = a.mgr = a.agr = 50; a.x = 5; a.y = 5;
+            t = a;
+            t.id = 2; t.race = 0; t.level = 2; t.maxhp = 40; t.hp = 10; t.x = 6;
+            Unit *tl[1] = {&t};
+            memset(&r, 0, sizeof r);
+            resolve_action(m2, &a, 35, tl, 1, &r);
+            CHECK(t.state == ST_LEVITATE && t.hp == 10 && r.value == RES_LEVITATE && t.persist == 12 * 5 + 20,
+                  "FS2 spell 35 levitates (state %d hp %d value %x persist %d)", t.state, t.hp, r.value, t.persist);
+            memset(&r, 0, sizeof r);
+            resolve_action(m2, &a, 35, tl, 1, &r);
+            CHECK(r.value == RES_MISS && t.state == ST_LEVITATE, "levitate on a levitating unit misses");
+            t.state = 0;
+            t.race = 4; /* RACE+0x3e != 99 */
+            CHECK(race_w(4, 0x3e) != 99 && race_w(0, 0x3e) == 99, "FS2 race table (4: %d, 0: %d, game %d)", race_w(4, 0x3e), race_w(0, 0x3e), tables_game());
+            memset(&r, 0, sizeof r);
+            resolve_action(m2, &a, 35, tl, 1, &r);
+            CHECK(r.value != RES_LEVITATE && t.state == 0, "levitate needs RACE+0x3e == 99 (value %x state %d)", r.value, t.state);
+            t.race = 0;
+            t.state = ST_LEVITATE;
+            t.persist = 72;
+            status_tick(&t);
+            CHECK(t.persist == 52, "levitate tick: persist -20 (%d)", t.persist);
+            /* EXP: FS.EXE 0x403846..0x403a85: every entry with value != 0 that is not a numeric enemy result earns the support bonus */
+            memset(rs, 0, sizeof rs);
+            rs[0].target = &t; rs[0].value = RES_STR_UP;
+            CHECK(exp_for_results(&a, rs, 1) == 7, "buff on a friend: 7 EXP (%d)", exp_for_results(&a, rs, 1));
+            rs[1].target = &t; rs[1].value = RES_LEVITATE;
+            rs[2].target = &t; rs[2].value = -5;
+            CHECK(exp_for_results(&a, rs, 3) == 7 + 3 + 1, "support bonus 7, 3, 1 (%d)", exp_for_results(&a, rs, 3));
+            rs[0].value = 0;
+            CHECK(exp_for_results(&a, rs, 1) == 0, "value 0 earns nothing");
+            e = a;
+            e.id = 8; e.race = 10; e.mode = 1; e.maxhp = 100; e.hp = 100; e.level = 12;
+            rs[0].target = &e; rs[0].value = RES_MISS;
+            CHECK(exp_for_results(&a, rs, 1) == 7, "missed / status message on an enemy: support bonus 7 (%d)", exp_for_results(&a, rs, 1));
+            rs[0].value = RES_STATUS;
+            CHECK(exp_for_results(&a, rs, 1) == 7, "status message on an enemy: 7 (%d)", exp_for_results(&a, rs, 1));
+            rs[0].value = 20;
+            CHECK(exp_for_results(&a, rs, 1) >= 1 && exp_for_results(&a, rs, 1) != 7 + 0x7fff, "numeric enemy result: damage EXP (%d)",
+                  exp_for_results(&a, rs, 1));
+        } else
+            printf("FS2 data not available at %s: V13 checks skipped\n", d2);
+    }
+
     printf("\n%d checks passed, %d failed\n", g_pass, g_fail);
     map_free(m);
     return g_fail ? 1 : 0;

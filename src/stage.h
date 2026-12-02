@@ -15,7 +15,7 @@
 
 /* unit states (word +0x10) */
 enum { ST_OK = 0, ST_DEAD = 1, ST_POISON = 2, ST_SLEEP = 3, ST_STONE = 4, ST_FROZEN = 5, ST_SILENCE = 6,
-       ST_CHARM = 7, ST_PARALYSIS = 8, ST_9 = 9, ST_HIDDEN = 10 };
+       ST_CHARM = 7, ST_PARALYSIS = 8, ST_9 = 9, ST_HIDDEN = 10, ST_LEVITATE = 11 /* FS2 only: spell 35 */ };
 
 typedef struct {
     /* --- record (STAGE file / runtime 0x7c struct) --- */

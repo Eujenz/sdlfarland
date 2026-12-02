@@ -722,6 +722,20 @@ static void resolve_magic_one(Unit *att, Unit *t, Result *r, int id, int *draine
         } else
             r->value = RES_MISS;
         return;
+    case 35: /* FS2 only (FS1's 35 is the QUAKE damage spell, which falls through to the damage tail) */
+        if (tables_game() != 2)
+            break;
+        /* FS2 0x405836..0x4058c3 (V13, original: state 0 -> 11, HP unchanged): a target in any state but 0 -> miss; in battle the race
+         * word +0x3e must be 99 and 0x43e8bd(unit, 0xb) (the sprite switch) must succeed; then +0x68 := caster level * 5 + 20,
+         * state := 11, message 0x15f9a. No damage. */
+        if (t->state != 0 || race_w(t->race, 0x3e) != 99) {
+            r->value = RES_MISS;
+            return;
+        }
+        t->persist = att->level * 5 + 20;
+        t->state = ST_LEVITATE;
+        r->value = RES_LEVITATE;
+        return;
     case 3: bi = 0; msg = RES_STR_UP; break;
     case 33: bi = 1; msg = RES_DEF_UP; break;
     case 44: bi = 3; msg = RES_MGR_UP; break;
@@ -1016,10 +1030,14 @@ int exp_for_results(const Unit *att, const Result *res, int n)
     for (int i = 0; i < n; i++) {
         const Unit *t = res[i].target;
         int v = res[i].value;
-        if (!t || v >= RES_STATUS)
+        /* FS.EXE 0x403846..0x403a85 (FS2; FS1 0x402f51 state 6): entries with value 0 are skipped; an enemy (mode != 0) with a numeric
+         * value (< 0x15f90) earns the damage EXP, EVERY other entry - a party target, or any status / buff / miss code (>= 0x15f90),
+         * on whichever side - earns the support bonus 7, 3, 1, 1.. (V13: buff, cure, levitate and missed status spells give +7 in the
+         * original; the port gave 0) */
+        if (!t || v == 0)
             continue;
         int e;
-        if (t->mode != 0) {
+        if (t->mode != 0 && v < RES_STATUS) {
             int eb = race_w(t->race, 0x14);
             e = t->maxhp > 0 ? eb * v / t->maxhp : 0;
             if (t->hp == 0)
@@ -1029,8 +1047,6 @@ int exp_for_results(const Unit *att, const Result *res, int n)
             int f = imax(10, (t->level - att->level) * 20 + 100);
             e = imax(1, e * f / 100);
         } else {
-            if (v == 0)
-                continue;
             e = sup;
             sup = imax(1, sup / 2);
         }
@@ -1072,6 +1088,7 @@ int status_tick(Unit *u)
     case 6: u->persist -= 15; break;
     case 7: u->persist -= 10; break;
     case 8: u->persist -= 10; break;
+    case ST_LEVITATE: u->persist -= 20; break; /* FS2 0x4085a5 */
     default:
         return 0; /* 4 petrified never recovers; 0,1,9,10 nothing */
     }

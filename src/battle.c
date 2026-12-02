@@ -3988,11 +3988,12 @@ void battle_mouse(Game *g, int x, int y, int button, Uint32 now)
  * action: 0 weapon, n spell id, 1000+n item.  Before each step every unit is restored (HP/MP full, state 0, buffs 0, flags 0),
  * the optional sets are applied and the RNG words are written; the tool driving the original does exactly the same with
  * guest-memory pokes.  After the action the changed unit fields and the RNG words are printed to stderr ("SEQ ..."). */
-typedef struct { int rng[3], actor, action, tx, ty, nset; int sl[8], val[8]; char fld[8][4]; } SeqStep;
-static SeqStep g_seq[64];
+typedef struct { int rng[3], actor, action, tx, ty, nset; int sl[32], val[32]; char fld[32][4]; } SeqStep;
+static SeqStep g_seq[128];
 static int g_seq_n = -1, g_seq_i, g_seq_run;
 static Uint32 g_seq_idle;
 static int16_t g_seq_pre[BATTLE_SLOTS][8];
+static int16_t g_seq_pre_buff[BATTLE_SLOTS][5];
 
 static void seq_snap(Stage *st, int16_t (*out)[8])
 {
@@ -4013,14 +4014,14 @@ static void seq_load(void)
     FILE *fp = path ? fopen(path, "r") : NULL;
     char line[512];
     g_seq_n = 0;
-    while (fp && fgets(line, sizeof line, fp) && g_seq_n < 64) {
+    while (fp && fgets(line, sizeof line, fp) && g_seq_n < 128) {
         SeqStep *s = &g_seq[g_seq_n];
         int off = 0;
         if (line[0] == '#' || sscanf(line, "%d %d %d %d %d %d %d%n", &s->rng[0], &s->rng[1], &s->rng[2], &s->actor,
                                       &s->action, &s->tx, &s->ty, &off) != 7)
             continue;
         s->nset = 0;
-        for (char *tok = strtok(line + off, " \t\r\n"); tok && s->nset < 8; tok = strtok(NULL, " \t\r\n")) {
+        for (char *tok = strtok(line + off, " \t\r\n"); tok && s->nset < 32; tok = strtok(NULL, " \t\r\n")) {
             int sl, v;
             char f[8];
             if (sscanf(tok, "%d:%3[a-z]=%d", &sl, f, &v) == 3) {
@@ -4070,6 +4071,11 @@ static int seq_update(Game *g, Uint32 now)
                 fprintf(stderr, "SEQ %d stats slot %d mhp %d mmp %d str %d def %d wis %d mgr %d agr %d\n", g_seq_i + 1, k, u->maxhp,
                         u->maxmp, u->str, u->def, u->wis, u->mgr, u->agr);
             }
+        for (int k = 0; k < BATTLE_SLOTS; k++) {
+            const Unit *u = &st->units[k];
+            if (u->used && u->id && memcmp(g_seq_pre_buff[k], u->buff, sizeof u->buff) != 0)
+                fprintf(stderr, "SEQ %d buff slot %d %d %d %d %d %d\n", g_seq_i + 1, k, u->buff[0], u->buff[1], u->buff[2], u->buff[3], u->buff[4]);
+        }
         fprintf(stderr, "SEQ %d rng %d %d %d\n", g_seq_i + 1, rx, ry, rz);
         g_seq_run = 0;
         g_seq_i++;
@@ -4168,11 +4174,16 @@ static int seq_update(Game *g, Uint32 now)
             for (int i = 0; i < nt; i++)
                 fprintf(stderr, " %d:%d>%d:%d>%d:%d", (int)(t[i] - st->units), hpb[i], t[i]->hp, stb[i], t[i]->state, res[i].value);
             fprintf(stderr, "\n");
+            for (int i = 0; i < nt; i++)
+                fprintf(stderr, "DRYB %d k %d slot %d %d %d %d %d %d\n", g_seq_i + 1, k, (int)(t[i] - st->units), t[i]->buff[0], t[i]->buff[1],
+                        t[i]->buff[2], t[i]->buff[3], t[i]->buff[4]);
             memcpy(st->units, bak, sizeof bak);
         }
     }
     rng_set(s->rng[0], s->rng[1], s->rng[2]);
     seq_snap(st, g_seq_pre);
+    for (int k = 0; k < BATTLE_SLOTS; k++)
+        memcpy(g_seq_pre_buff[k], st->units[k].buff, sizeof g_seq_pre_buff[k]);
     Unit *u = &st->units[s->actor % BATTLE_SLOTS];
     b->sel = u;
     g_trace_step = g_seq_i + 1;
