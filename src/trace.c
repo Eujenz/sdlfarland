@@ -382,6 +382,12 @@ static char *state_json(Game *g, Uint32 now, int probe, const char *extra)
     if (town)
         sb_add(&o, ",\"town\":{\"m\":%d,\"en\":%d,\"all\":%d,\"night\":%d,\"dark\":%d,\"lamp\":%d,\"hov\":%d}", tt.mode,
                tt.enabled, tt.show_all, tt.phase == 2, tt.phase == 3, tt.lamp, tt.hover);
+    if (town) {
+        char *pb = malloc(32768);
+        if (fs2_trace_popup(pb, 32768))
+            sb_add(&o, ",\"tpop\":%s", pb);
+        free(pb);
+    }
     if (g_trace_step > 0)
         sb_add(&o, ",\"step\":%d", g_trace_step);
     if (g->mode == 1) {

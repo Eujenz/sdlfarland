@@ -8,6 +8,7 @@
 #include <string.h>
 
 #include "audio.h"
+#include "bui.h"
 #include "autoplay_shop.h"
 #include "cursors.h"
 #include "exe.h"
@@ -83,9 +84,7 @@ static struct {
     int confirm_result;
     int hot_loaded;
     int menu;                  /* right-click popup open */
-    int menu_sub;              /* open submenu: 0 none, 1 move (locations), 2 system */
-    int menu_x, menu_y;        /* popup origin = cursor position when opened */
-    int menu_hot;              /* highlighted row, -1 none */
+    W95Popup *pop;             /* the popup (bui.c Win95 widget) */
 } S = {.phase = 1, .hover = -1};
 
 /* Hotspot rectangles, recovered from the exe table 0x45fda0 (stride 0x28): left, top, right, bottom of
@@ -916,6 +915,13 @@ int fs2_trace_town(const Game *g, Fs2TownTrace *t)
     return 1;
 }
 
+int fs2_trace_popup(char *buf, size_t cap)
+{
+    if (S.mode != M_TOWN || !S.menu || !S.pop)
+        return 0;
+    return w95_popup_dump(S.pop, buf, cap);
+}
+
 static int hit_hover(int x, int y)
 {
     int first = -1;
@@ -931,7 +937,6 @@ static int hit_hover(int x, int y)
 
 static void menu_open(int x, int y);
 static int menu_event(Game *g, const SDL_Event *e);
-static void draw_menu_list(SDL_Surface *dst, int which);
 
 #define BTN_W 64
 #define BTN_H 24
@@ -1103,8 +1108,10 @@ void fs2_town_update(Game *g, Uint32 now)
                 fprintf(stderr, "[fs2] test state: Flag[0]=%d Flag[1]=%d gold=%d enabled=%d%d%d phase=%d\n", g->vars[0], g->vars[1],
                         g->gold, S.enabled[0], S.enabled[1], S.enabled[2], S.phase);
                 menu_open(420, 150);
-                S.menu_sub = atoi(tm);
-                S.menu_hot = 0;
+                SDL_Rect pr;
+                int id;
+                if (w95_popup_parent_rect(S.pop, atoi(tm) == 1 ? 1 : 2, &pr))
+                    w95_popup_mouse(S.pop, pr.x + pr.w / 2, pr.y + pr.h / 2, 0, &id);
             }
         }
         if (g->autoplay && !S.menu && !fs2_test_seq_active() && now - S.t0 > 900) {
@@ -1512,98 +1519,39 @@ static void draw_town(SDL_Surface *dst)
 }
 
 /* ------------------------------------------------------------------------ */
-/* Right-click popup (FS2 FS.EXE 0x43d8bb, menu resource 0x67 sub-menu 6; commands 0x43d6a0)          */
+/* Right-click popup (FS2 FS.EXE 0x43d8bb): a real Windows popup menu = the menu resource 0x67 sub-menu 6 (the town    */
+/* name popup) with the location list inserted at position 0 and, after the ending, "BGM(&B)" appended. Drawn and     */
+/* driven by the same Win95 popup as the battle one (bui.c): 18 px rows, bevel, keyboard + mouse.                     */
 /* ------------------------------------------------------------------------ */
 
-enum { MC_GOTO = 100, MC_MOVE = 200, MC_NAMES, MC_ROSTER, MC_FULL, MC_SYSTEM, MC_LOAD, MC_SAVE, MC_OPT, MC_QUIT, MC_BGM };
-
-typedef struct {
-    char label[48];
-    const char *key; /* shortcut text or NULL */
-    int cmd;
-} MItem;
-
-#define MENU_ROW 22
-#define MENU_W 180
-
-/* Fill `it` for list `which` (0 top, 1 move, 2 system); returns the count. */
-static int menu_items(int which, MItem *it)
-{
-    int n = 0;
-#define ADD(txt, k, c) \
-    do { \
-        snprintf(it[n].label, sizeof(it[n].label), "%s", txt); \
-        it[n].key = k; \
-        it[n].cmd = c; \
-        n++; \
-    } while (0)
-    if (which == 0) {
-        ADD("\xb2\xbe\xb0\xca", ">", MC_MOVE);                                           /* move: location list */
-        ADD("\xc5\xe3\xa5\xdc\xa5\x69\xa5\x68\xaa\xba\xb3\xf5\xa9\xd2", NULL, MC_NAMES); /* show reachable places */
-        ADD("\xa4\x48\xaa\xab\xa4\x40\xc4\xfd", "F2", MC_ROSTER);                         /* roster */
-        ADD("\xa5\xfe\xb5\x65\xad\xb1\xc5\xe3\xa5\xdc", "F4", MC_FULL);                   /* full screen */
-        ADD("\xa8\x74\xb2\xce", ">", MC_SYSTEM);                                         /* system */
-        if (S.complete) /* 0x43d968: the ending (SYS 55, registry CompleteFlag) adds "select BGM" (command 0x6b) */
-            ADD("\xbf\xef\xbe\xdc" "BGM(B)", NULL, MC_BGM);
-    } else if (which == 1) {
-        for (int i = 0; i < S.nhot && n < 16; i++)
-            if (S.enabled[i])
-                ADD(S.hot[i].name[0] ? S.hot[i].name : S.hot[i].event_label, NULL, MC_GOTO + i);
-    } else {
-        ADD("\xc5\xaa\xa8\xfa", "F1", MC_LOAD);                   /* load */
-        ADD("\xc0\x78\xa6\x73", "F5", MC_SAVE);                   /* save */
-        ADD("\xc0\xf4\xb9\xd2\xb3\x5d\xa9\x77", "F11", MC_OPT);   /* options */
-        ADD("\xb5\xb2\xa7\xf4\xb9\x43\xc0\xb8", NULL, MC_QUIT);   /* quit */
-    }
-#undef ADD
-    return n;
-}
-
-static SDL_Rect menu_rect(int which)
-{
-    MItem it[16];
-    int n = menu_items(which, it);
-    SDL_Rect r = {S.menu_x, S.menu_y, MENU_W, n * MENU_ROW + 8};
-    if (r.x + r.w > SCREEN_W)
-        r.x = SCREEN_W - r.w;
-    if (r.y + r.h > SCREEN_H)
-        r.y = SCREEN_H - r.h;
-    if (which) { /* beside the parent row */
-        SDL_Rect p = menu_rect(0);
-        r.x = p.x + p.w - 4;
-        r.y = p.y + 4 + (which == 1 ? 0 : 4) * MENU_ROW;
-        if (r.x + r.w > SCREEN_W)
-            r.x = p.x - r.w + 4;
-        if (r.y + r.h > SCREEN_H)
-            r.y = SCREEN_H - r.h;
-    }
-    if (r.x < 0)
-        r.x = 0;
-    if (r.y < 0)
-        r.y = 0;
-    return r;
-}
+enum { MC_GOTO = 100, MC_NAMES = 200, MC_ROSTER, MC_FULL, MC_LOAD, MC_SAVE, MC_OPT, MC_QUIT, MC_BGM };
 
 static void menu_open(int x, int y)
 {
+    if (S.pop)
+        w95_popup_free(S.pop);
+    W95Popup *p = S.pop = w95_popup_new();
+    w95_popup_set_minw(p, 0); /* a Windows menu is as wide as its text */
+    /* 0x43d8bb: AppendMenu(sub, 0, i, name 0x45fdc4) for every enabled place, InsertMenu(menu6, 0, POPUP, "\xb2\xbe\xb0\xca(&M)") */
+    w95_popup_add(p, 0, "\xb2\xbe\xb0\xca(&M)", NULL, 0, 0, 1);
+    for (int i = 0; i < S.nhot && i < 15; i++)
+        if (S.enabled[i])
+            w95_popup_add(p, 1, S.hot[i].name[0] ? S.hot[i].name : S.hot[i].event_label, NULL, MC_GOTO + i, 0, 0);
+    w95_popup_add(p, 0, "\xc5\xe3\xa5\xdc\xa5\x69\xa5\x68\xaa\xba\xb3\xf5\xa9\xd2(&D)", NULL, MC_NAMES, 0, 0);
+    w95_popup_add(p, 0, "\xa4\x48\xaa\xab\xa4\x40\xc4\xfd(&L)", "F2", MC_ROSTER, 0, 0);
+    w95_popup_add(p, 0, UI_P_FULL "(&F)", "F4", MC_FULL, video_is_fullscreen() ? W95_CHECK : 0, 0);
+    w95_popup_add(p, 0, UI_P_SYSTEM "(&S)", NULL, 0, 0, 2);
+    w95_popup_add(p, 2, UI_P_LOAD "(&L)", "F1", MC_LOAD, 0, 0);
+    w95_popup_add(p, 2, UI_P_SAVE "(&S)", "F5", MC_SAVE, 0, 0);
+    w95_popup_add(p, 2, "", NULL, 0, W95_SEP, 0);
+    w95_popup_add(p, 2, UI_P_OPT "(&E)", "F11", MC_OPT, 0, 0);
+    w95_popup_add(p, 2, UI_P_QUIT "(&Q)", "ALT+F4", MC_QUIT, 0, 0);
+    if (S.complete) /* 0x43d968: the ending (SYS 55, registry CompleteFlag) appends "BGM(&B)" (command 0x6b) */
+        w95_popup_add(p, 0, "\xbf\xef\xbe\xdc" "BGM(&B)", NULL, MC_BGM, 0, 0);
+    w95_popup_open(p, x, y);
     S.menu = 1;
-    S.menu_sub = 0;
-    S.menu_x = x;
-    S.menu_y = y;
-    S.menu_hot = -1;
     S.hover = -1;
     set_cursor(0);
-}
-
-/* Row under (x,y) in list `which`, -1 when outside */
-static int menu_row_at(int which, int x, int y)
-{
-    SDL_Rect r = menu_rect(which);
-    MItem it[16];
-    int n = menu_items(which, it);
-    if (x < r.x || x >= r.x + r.w || y < r.y + 4 || y >= r.y + 4 + n * MENU_ROW)
-        return -1;
-    return (y - r.y - 4) / MENU_ROW;
 }
 
 static void push_key(SDL_Keycode k)
@@ -1620,7 +1568,6 @@ static void push_key(SDL_Keycode k)
 static void menu_exec(Game *g, int cmd)
 {
     S.menu = 0;
-    S.menu_sub = 0;
     if (cmd >= MC_GOTO && cmd < MC_GOTO + 16) {
         town_trigger(g, cmd - MC_GOTO);
         return;
@@ -1660,91 +1607,22 @@ static void menu_exec(Game *g, int cmd)
     }
 }
 
-/* returns 1 when the event was consumed by the popup */
+/* returns 1 when the event was consumed by the popup (a Windows menu loop swallows all input) */
 static int menu_event(Game *g, const SDL_Event *e)
 {
-    MItem it[16];
-    if (e->type == SDL_MOUSEMOTION) {
-        int x = e->motion.x, y = e->motion.y;
-        int r = S.menu_sub ? menu_row_at(S.menu_sub, x, y) : -1;
-        if (r >= 0) {
-            S.menu_hot = r;
-            return 1;
-        }
-        int t = menu_row_at(0, x, y);
-        if (t >= 0) {
-            menu_items(0, it);
-            S.menu_sub = it[t].cmd == MC_MOVE ? 1 : it[t].cmd == MC_SYSTEM ? 2 : 0;
-            S.menu_hot = S.menu_sub ? -1 : t;
-        } else if (!S.menu_sub) {
-            S.menu_hot = -1;
-        }
-        return 1;
-    }
-    if (e->type == SDL_MOUSEBUTTONDOWN) {
-        int x = e->button.x, y = e->button.y;
-        if (e->button.button == SDL_BUTTON_LEFT) {
-            if (S.menu_sub) {
-                int r = menu_row_at(S.menu_sub, x, y);
-                if (r >= 0) {
-                    menu_items(S.menu_sub, it);
-                    menu_exec(g, it[r].cmd);
-                    return 1;
-                }
-            }
-            int t = menu_row_at(0, x, y);
-            if (t >= 0) {
-                menu_items(0, it);
-                if (it[t].cmd == MC_MOVE || it[t].cmd == MC_SYSTEM)
-                    S.menu_sub = it[t].cmd == MC_MOVE ? 1 : 2;
-                else
-                    menu_exec(g, it[t].cmd);
-                return 1;
-            }
-        }
-        S.menu = 0; /* click outside / right click closes */
-        S.menu_sub = 0;
-        return 1;
-    }
-    if (e->type == SDL_KEYDOWN) {
-        if (e->key.keysym.sym == SDLK_ESCAPE) {
-            S.menu = 0;
-            S.menu_sub = 0;
-            return 1;
-        }
-        S.menu = 0; /* a shortcut key closes the popup and then acts */
-        S.menu_sub = 0;
-        return 0;
-    }
-    return e->type == SDL_MOUSEBUTTONUP;
-}
-
-static void draw_menu_list(SDL_Surface *dst, int which)
-{
-    MItem it[16];
-    int n = menu_items(which, it);
-    SDL_Rect r = menu_rect(which);
-    draw_box(dst, r);
-    for (int i = 0; i < n; i++) {
-        int hot;
-        if (which == 0)
-            hot = S.menu_sub ? (S.menu_sub == 1 ? i == 0 : i == 4) : i == S.menu_hot;
-        else
-            hot = which == S.menu_sub && i == S.menu_hot;
-        SDL_Rect row = {r.x + 5, r.y + 4 + i * MENU_ROW, r.w - 10, MENU_ROW};
-        if (hot)
-            SDL_FillRect(dst, &row, 0xFF4A5090u);
-        TextStyle st = text_style_default();
-        st.size = 16;
-        st.color = 0xFCFCFC;
-        st.effect = TEXT_SHADOW;
-        st.effect_color = 0x101010u;
-        text_draw(dst, row.x + 4, row.y + 3, (const uint8_t *)it[i].label, (int)strlen(it[i].label), &st);
-        if (it[i].key) {
-            int w = text_measure((const uint8_t *)it[i].key, (int)strlen(it[i].key), &st, NULL);
-            text_draw(dst, row.x + row.w - w - 4, row.y + 3, (const uint8_t *)it[i].key, (int)strlen(it[i].key), &st);
-        }
-    }
+    int id = 0, r = 1;
+    if (e->type == SDL_MOUSEMOTION)
+        w95_popup_mouse(S.pop, e->motion.x, e->motion.y, 0, &id);
+    else if (e->type == SDL_MOUSEBUTTONDOWN) {
+        if (e->button.button == SDL_BUTTON_LEFT || e->button.button == SDL_BUTTON_RIGHT) /* TPM_RIGHTBUTTON */
+            r = w95_popup_mouse(S.pop, e->button.x, e->button.y, e->button.button == SDL_BUTTON_RIGHT ? 3 : 1, &id);
+    } else if (e->type == SDL_KEYDOWN)
+        r = w95_popup_key(S.pop, e->key.keysym.sym, &id);
+    if (r == 2)
+        menu_exec(g, id);
+    else if (r == 3)
+        S.menu = 0;
+    return 1;
 }
 
 /* ------------------------------------------------------------------------ */
@@ -1770,12 +1648,6 @@ static void push_mouse(int x, int y, int btn)
     ev.button.x = x;
     ev.button.y = y;
     SDL_PushEvent(&ev);
-}
-
-static void click_row(int which, int row)
-{
-    SDL_Rect r = menu_rect(which);
-    push_mouse(r.x + r.w / 2, r.y + 4 + row * MENU_ROW + MENU_ROW / 2, SDL_BUTTON_LEFT);
 }
 
 static void test_dump(Game *g)
@@ -1827,25 +1699,16 @@ static int test_seq_run_token(Game *g, const char *t)
                 cmd = cmds[i].cmd;
         if (!strncmp(t + 3, "goto", 4))
             cmd = MC_GOTO + atoi(t + 7);
-        MItem it[16];
         if (!S.menu)
             menu_open(420, 150);
-        for (int which = 0; which < 3 && cmd >= 0; which++) {
-            int n = menu_items(which, it);
-            for (int r = 0; r < n; r++) {
-                if (it[r].cmd != cmd)
-                    continue;
-                if (which) { /* the parent row of the submenu first */
-                    MItem top[16];
-                    int nt = menu_items(0, top);
-                    for (int p = 0; p < nt; p++)
-                        if (top[p].cmd == (which == 1 ? MC_MOVE : MC_SYSTEM))
-                            click_row(0, p);
-                }
-                click_row(which, r);
-                fprintf(stderr, "[fs2 test] popup item '%s' (list %d row %d)\n", t + 3, which, r);
-                return 900;
-            }
+        int list;
+        SDL_Rect r, pr;
+        if (cmd >= 0 && w95_popup_find(S.pop, cmd, &list, &r)) {
+            if (list && w95_popup_parent_rect(S.pop, list, &pr)) /* the parent row of the submenu first */
+                push_mouse(pr.x + pr.w / 2, pr.y + pr.h / 2, SDL_BUTTON_LEFT);
+            push_mouse(r.x + r.w / 2, r.y + r.h / 2, SDL_BUTTON_LEFT);
+            fprintf(stderr, "[fs2 test] popup item '%s' (list %d)\n", t + 3, list);
+            return 900;
         }
         fprintf(stderr, "[fs2 test] popup item '%s' not found\n", t + 3);
         return 300;
@@ -1859,7 +1722,7 @@ static int test_seq_run_token(Game *g, const char *t)
 void fs2_new_game(Game *g)
 {
     leave_town(g);
-    S.menu = S.menu_sub = 0;
+    S.menu = 0;
     S.show_all = 0;
     S.lamp = 0;
     S.phase = 1;
@@ -1951,7 +1814,7 @@ void fs2_save_state(Game *g, SaveGame *s)
 void fs2_load_state(Game *g, const SaveGame *s)
 {
     leave_town(g);
-    S.menu = S.menu_sub = 0;
+    S.menu = 0;
     snprintf(S.title, sizeof(S.title), "%s", s->title);
     S.show_all = get32le(s->town + TOWN_SHOW) != 0;
     for (int i = 0; i < 16; i++)
@@ -1968,9 +1831,7 @@ void fs2_town_draw(Game *g, SDL_Surface *dst, Uint32 now)
     case M_TOWN:
         draw_town(dst);
         if (S.menu) {
-            draw_menu_list(dst, 0);
-            if (S.menu_sub)
-                draw_menu_list(dst, S.menu_sub);
+            w95_popup_draw(S.pop, dst);
         }
         break;
     case M_MSG: {

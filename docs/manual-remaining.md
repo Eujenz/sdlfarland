@@ -50,7 +50,7 @@ are pure appearance / feel (the owner's eye on the original and the port side by
 | item | what | how | by |
 |---|---|---|---|
 | 2-1 | town places: cursor, name balloon, hit area | **A+o** | `town_hub`: hit and label rectangles and names read from the ORIGINAL FS2 FS.EXE (0x45fda0); `TOWN-hover`, `TOWN-hand` (161), `TOWN-balloon`, `TOWN-hit-edge`, `TOWN-disabled` (look of the balloon: H5) |
-| 2-2 | town right-click menu | A (look: H5) | `TOWN-menu-items`, `TOWN-menu-position`, `TOWN-show-all-on/off` |
+| 2-2 | town right-click menu | A | `TOWN-menu-*` (items, accelerators, 18 px rows, position, hot row, sub-menus, Esc, outside click, click dispatch to names / roster / load / save, keyboard), `TOWN-system-*`, `TOWN-show-all-on/off`; compared with the menu resource 0x67 sub-menu 6 read from the original FS.EXE; drawn by the same Win95 popup as the battle menu |
 | 2-3 | weapon / general store | A | `town_shops`: `TSHOP-*` |
 | 2-4 | F2 roster (2 people) | A | `TOWN-roster-count`, `TOWN-roster-closes` |
 | 2-5 | roster pages | A | `roster_skills`, `roster_items`, `roster_equip` on FS2 SAVE01 |
@@ -73,8 +73,8 @@ are pure appearance / feel (the owner's eye on the original and the port side by
 
 ## What still needs a human (7 items, docs/manual-checklist-next.md)
 H1 real-mouse feel of the drag / hand cursor / F3 cursor and the pointing-hand look; H2 the two cast animations (MEICIA, QUAKE) as moving pictures;
-H3 dash-attack animation and walk feel; H4 shop / sell-dialog look next to the original; H5 FS2 town look: balloons and the right-click menu
-(the port draws that menu with its own 22-px rows, the original is a Windows menu with 18-px rows like the battle popup); H6 boss look;
+H3 dash-attack animation and walk feel; H4 shop / sell-dialog look next to the original; H5 FS2 town look: the name balloons
+(the right-click menu is now the same Win95 popup as the battle one, 18-px rows, checked by uiflow); H6 boss look;
 H7 roster figure pose per state, the angel mark over a dead unit.
 
 ## Port bugs found and fixed by these checks

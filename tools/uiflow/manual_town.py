@@ -2,6 +2,7 @@
 The hotspot table (hit and label rectangles, names) is read straight from the ORIGINAL FS2 FS.EXE (0x45fda0, 15 records of 0x28 bytes), so the
 port's hit test is checked against the exe's data, not against itself."""
 import os
+import re
 import struct
 
 from harness import Fail, big5, find_up, FRAME_MS, gamedata
@@ -51,6 +52,207 @@ def to_town(s):
     return False
 
 
+def exe_town_menu():
+    """the town name popup of the ORIGINAL exe: menu resource 0x67, sub-menu 6 (named 奧特蘭克達), as nested
+    [(text without &, accel, id, children or None)]; the resource texts are Unicode"""
+    d = (gamedata(2) / "FS.EXE").read_bytes()
+    pe = struct.unpack_from("<I", d, 0x3C)[0]
+    nsec = struct.unpack_from("<H", d, pe + 6)[0]
+    opt = struct.unpack_from("<H", d, pe + 20)[0]
+    secs = []
+    o = pe + 24 + opt
+    for i in range(nsec):
+        vs, va, rs_, rp = struct.unpack_from("<IIII", d, o + 8)
+        secs.append((va, max(vs, rs_), rp))
+        o += 40
+
+    def off(r):
+        for va, sz, rp in secs:
+            if va <= r < va + sz:
+                return rp + r - va
+
+    rs = off(struct.unpack_from("<I", d, pe + 24 + 96 + 16)[0])
+
+    def ents(o):
+        n = struct.unpack_from("<HH", d, o + 12)
+        return [struct.unpack_from("<II", d, o + 16 + 8 * i) for i in range(n[0] + n[1])]
+
+    blob = None
+    for tid, so in ents(rs):
+        if tid == 4:
+            for nid, so2 in ents(rs + (so & 0x7FFFFFFF)):
+                if nid == 0x67:
+                    for lid, so3 in ents(rs + (so2 & 0x7FFFFFFF)):
+                        dr, sz = struct.unpack_from("<II", d, rs + so3)
+                        blob = d[off(dr):off(dr) + sz]
+    assert blob
+
+    def s16(p):
+        e = p
+        while blob[e:e + 2] != b"\0\0" or (e - p) % 2:
+            e += 1
+        return blob[p:e].decode("utf-16le"), e + 2
+
+    def parse(p):
+        items = []
+        while True:
+            fl = struct.unpack_from("<H", blob, p)[0]
+            p += 2
+            if fl & 0x10:
+                t, p = s16(p)
+                kids, p = parse(p)
+                items.append((t, 0, kids))
+            else:
+                cid = struct.unpack_from("<H", blob, p)[0]
+                t, p = s16(p + 2)
+                items.append((t, cid, None))
+            if fl & 0x80:
+                return items, p
+
+    items, _ = parse(4)
+    pop = [it for it in items if it[0] == "奧特蘭克達"][0]
+
+    def norm(its):
+        out = []
+        for (t, cid, kids) in its:
+            acc = ""
+            if "\t" in t:
+                t, acc = t.split("\t", 1)
+            t = re.sub(r"\(&(.)\)", lambda m: "(" + m.group(1) + ")", t)
+            t = t.replace("&", "")
+            out.append((t, acc, cid, norm(kids) if kids is not None else None))
+        return out
+
+    return norm(pop[2])
+
+
+def popup_ui(s):
+    """the open popup (state trace "tpop": lists / items / rectangles, texts decoded), or None"""
+    p = s.cur.get("tpop")
+    if not p:
+        return None
+    for l in p["lists"]:
+        for it in l["items"]:
+            if isinstance(it["t"], str) and "t_dec" not in it:
+                it["t_dec"] = big5(it["t"])
+    return p
+
+
+def tx(it):
+    return it.get("t_dec", it["t"])
+
+
+def check_menu(s, hs, en):
+    """2-4: the right-click menu. In the original it is a standard Windows popup (menu resource 0x67 sub-menu 6, 18 px rows) with the place list
+    inserted at position 0; the port draws it with the same Win95 popup as the battle menu"""
+    exe = exe_town_menu()
+    s.move(320, 240)
+    s.click(320, 240, "R", settle=4)
+    pop = popup_ui(s)
+    s.check("TOWN-menu-open", pop is not None, "a right click on the ground opened no popup", "a right click opens the popup menu")
+    if not pop:
+        return
+    L0 = pop["lists"][0]
+    names = [h[3] for h in hs if en >> h[0] & 1]
+    texts0 = [tx(it) for it in L0["items"]]
+    want0 = ["移動(M)"] + [e[0] for e in exe]
+    s.check("TOWN-menu-items", texts0 == want0, "popup items %s, exe %s" % (texts0, want0), "移動 / 顯示可去的場所 / 人物一覽 / 全畫面顯示 / 系統 as in the exe resource")
+    accs = [it["a"] for it in L0["items"]]
+    s.check("TOWN-menu-accel", accs == [""] + [e[1] for e in exe], "accelerator texts %s" % accs, "F2 / F4 shown right-aligned like the exe resource")
+    box = L0["box"]
+    s.check("TOWN-menu-position", box[0] == 320 and box[1] == 240, "box %s for a right click at 320,240" % box, "the popup opens at the pointer")
+    rows = [it["r"] for it in L0["items"]]
+    s.check("TOWN-menu-rows", all(r[3] == 18 for r in rows) and rows[0][1] == box[1] + 3 and all(b[1] == a[1] + a[3] for a, b in zip(rows, rows[1:])) and box[3] == 18 * len(rows) + 6,
+            "rows %s box %s" % (rows, box), "18 px rows inside a 3 px bevel (standard Windows menu metrics)")
+    s.check("TOWN-menu-cursor", cid(s) == CUR["ARROW"] or cid(s) == CUR["SYSTEM"], "cursor over the menu %s" % cid(s))
+    s.png("town_menu")
+    # hovering over 移動 opens the place list: exactly the enabled places, id = 100 + place index
+    r0 = L0["items"][0]["r"]
+    s.move(r0[0] + 20, r0[1] + 9)
+    s.run(3)
+    pop = popup_ui(s)
+    s.check("TOWN-menu-hot", pop["hot"][0] == 0 and pop["open"] == 1, "hot %s open %s after hovering 移動" % (pop["hot"], pop["open"]), "hovering a row highlights it and opens its sub-menu")
+    L1 = pop["lists"][1]
+    ids = [it["id"] - 100 for it in L1["items"]]
+    s.check("TOWN-move-list", [tx(it) for it in L1["items"]] == names and ids == [h[0] for h in hs if en >> h[0] & 1],
+            "移動 list %s ids %s, enabled places %s" % ([tx(it) for it in L1["items"]], ids, names), "移動 lists exactly the enabled places, command = place index")
+    s.check("TOWN-move-rows", all(it["r"][3] == 18 for it in L1["items"]), "place rows %s" % [it["r"] for it in L1["items"]], "the place list has 18 px rows too")
+    # 系統 sub-menu: the exe's Load / Save / separator / Options / Quit
+    sysi = [i for i, e in enumerate(exe) if e[3] is not None][0]
+    sys_row = L0["items"][sysi + 1]
+    s.move(sys_row["r"][0] + 20, sys_row["r"][1] + 9)
+    s.run(3)
+    pop = popup_ui(s)
+    L2 = pop["lists"][2]
+    got = [(tx(it), it["a"]) if not it["fl"] & 4 else ("", "") for it in L2["items"]]
+    wantsys = [(e[0], e[1]) for e in exe[sysi][3]]
+    s.check("TOWN-system-list", pop["open"] == 2 and got == wantsys, "系統 list %s, exe %s" % (got, wantsys), "系統 lists 讀取 F1 / 儲存 F5 / --- / 環境設定 F11 / 結束遊戲 ALT+F4 like the exe")
+    s.check("TOWN-system-sep", [bool(it["fl"] & 4) for it in L2["items"]] == [e[2] == 0 for e in exe[sysi][3]] and L2["items"][2]["r"][3] == 9,
+            "separator flags %s" % [it["fl"] for it in L2["items"]], "the separator is a 9 px row")
+    s.key("Escape")
+    s.run(3)
+    s.check("TOWN-menu-esc", popup_ui(s) is None, "Esc left the popup open", "Esc closes the popup")
+
+    def open_menu():
+        s.move(320, 240)
+        s.click(320, 240, "R", settle=3)
+        return popup_ui(s)
+
+    # click dispatch: names toggle (and the popup closes), roster, load, save
+    all0 = s.cur["town"]["all"]
+    pop = open_menu()
+    ok = pop is not None and click_item(s, pop, 200)
+    s.check("TOWN-menu-names", ok and s.cur["town"]["all"] == 1 - all0 and popup_ui(s) is None, "顯示可去的場所: all %s -> %s" % (all0, s.cur["town"]["all"]), "顯示可去的場所 toggles all names and closes the popup")
+    if s.cur["town"]["all"] != all0:
+        s.click(5, 5, settle=3)
+    for ident, kind, nm in ((201, "ROSTER", "人物一覽"), (203, "LOAD", "讀取"), (204, "SAVE", "儲存")):
+        pop = open_menu()
+        ok = pop is not None and click_item(s, pop, ident)
+        s.check("TOWN-menu-" + kind.lower(), ok and P(s.cur)["uis"] == UIK[kind], "%s: uis=%s" % (nm, P(s.cur)["uis"]), "%s opens its screen" % nm)
+        s.key("Escape")
+        s.run(15)
+    # a click outside closes the popup and does not toggle the names
+    pop = open_menu()
+    all0 = s.cur["town"]["all"]
+    s.click(5, 5, settle=3)
+    s.check("TOWN-menu-outside", popup_ui(s) is None and s.cur["town"]["all"] == all0, "click outside: popup %s all %s" % (popup_ui(s) is not None, s.cur["town"]["all"]), "a click outside only closes the popup")
+    # keyboard: Down, Right opens the place list; Esc, Esc close
+    pop = open_menu()
+    s.key("Down")
+    s.key("Right")
+    s.run(3)
+    pop = popup_ui(s)
+    s.check("TOWN-menu-keys", pop is not None and pop["open"] == 1 and pop["focus"] == 1, "Down+Right: %s" % (pop and [pop["hot"], pop["open"], pop["focus"]],), "the keyboard walks the menu like a Windows menu")
+    s.key("Escape")
+    s.key("Escape")
+    s.run(3)
+    s.check("TOWN-menu-closed", popup_ui(s) is None, "popup still open after Esc Esc", "Esc closes the sub-menu then the popup")
+
+
+def click_item(s, pop, ident):
+    for li, l in enumerate(pop["lists"]):
+        for it in l["items"]:
+            if it["id"] == ident and ident != 0:
+                if li:
+                    par = [p for p in pop["lists"][0]["items"] if p["sub"] == li][0]
+                    s.move(par["r"][0] + 20, par["r"][1] + 9)
+                    s.run(2)
+                s.click(it["r"][0] + 20, it["r"][1] + 9, settle=4)
+                return True
+    return False
+
+
+def check_menu_goto(s, hs, en):
+    """choosing a place in the 移動 list = clicking it on the map"""
+    s.move(320, 240)
+    s.click(320, 240, "R", settle=3)
+    pop = popup_ui(s)
+    first = [h for h in hs if en >> h[0] & 1][0]
+    ok = pop is not None and click_item(s, pop, 100 + first[0])
+    s.run(10)
+    s.check("TOWN-menu-goto", ok and s.cur["mode"] != "town", "choosing %s from 移動 did not leave the hub (mode %s)" % (first[3], s.cur["mode"]), "choosing a place in 移動 enters it")
+
+
 def flow_town(s):
     """2-1 / 2-2 / 2-7 / 2-4"""
     ok = to_town(s)
@@ -92,26 +294,7 @@ def flow_town(s):
     s.check("TOWN-show-all-on", s.cur["town"]["all"] == 1, "a click on empty ground did not show all names", "a click on empty ground shows all the names")
     s.click(5, 5, settle=3)
     s.check("TOWN-show-all-off", s.cur["town"]["all"] == 0, "the second click did not hide the names", "a second click hides them again")
-    # right-click menu
-    base2 = set(texts(s))
-    s.click(320, 240, "R", settle=4)
-    ents = sorted([(t[1], t[5].strip()) for t in texts(s) if t not in base2 and 320 <= t[0] <= 340 and t[5].strip()])
-    labs = [e[1] for e in ents]
-    s.check("TOWN-menu-items", labs[:5] == ["移動", "顯示可去的場所", "人物一覽", "全畫面顯示", "系統"], "right-click menu: %s" % labs, "the right-click menu: 移動 / 顯示可去的場所 / 人物一覽 / 全畫面顯示 / 系統")
-    s.check("TOWN-menu-position", bool(ents) and 320 <= min(t[0] for t in texts(s) if t[5].strip() == "移動") <= 335 and 240 <= ents[0][0] <= 255,
-            "first menu row text at %s for a right click at 320,240" % (ents[:1],), "the menu opens at the pointer")
-    s.check("TOWN-menu-cursor", cid(s) == CUR["ARROW"] or cid(s) == CUR["SYSTEM"], "cursor over the menu %s" % cid(s))
-    # 移動 sub-list: the enabled places
-    mv = [t for t in texts(s) if t[5].strip() == "移動" and t[0] < 400]
-    if mv:
-        s.move(*text_center(mv[0]))
-        s.run(3)
-        sub = sorted([(t[1], t[5].strip()) for t in texts(s) if t not in base2 and t[0] != 329 and t[5].strip() and t[5].strip() not in (">", "F2", "F4")])
-        names = [h[3] for h in hs if en >> h[0] & 1]
-        s.check("TOWN-move-list", set(names) <= {x[1] for x in sub} and len(sub) >= len(names), "移動 sub-list %s, enabled places %s" % ([x[1] for x in sub], names),
-                "移動 lists exactly the enabled places")
-    s.key("Escape")
-    s.run(3)
+    check_menu(s, hs, en)
     # F2 roster of the hub
     s.key("F2")
     s.run(4)
@@ -124,6 +307,7 @@ def flow_town(s):
         s.key("Escape")
         s.run(3)
         s.check("TOWN-roster-closes", P(s.cur)["uis"] < 0 and s.cur["mode"] == "town", "Esc left mode %s uis %s" % (s.cur["mode"], P(s.cur)["uis"]), "Esc closes the roster and returns to the town")
+    check_menu_goto(s, hs, en)
 
 
 def flow_town_shops(s):
