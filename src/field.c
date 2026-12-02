@@ -207,7 +207,7 @@ static void unit_setup(Field *f, Unit *u, Uint32 now)
     u->is_char = 0;
     u->unanimated = 0;
     u->stale_row = 0;
-    if (u->race == 68 || u->race >= race_count()) {
+    if (UNIT_IS_PLACEHOLDER(u) || u->race >= race_count()) {
         u->hidden = 1; /* invisible placeholder */
         return;
     }
@@ -355,7 +355,13 @@ static void path_begin_step(Unit *u, Uint32 now)
         return;
     char base[32];
     action_anim(u, u->walk_phase, base, sizeof(base));
-    unit_play(u, base, APD_RUN, now);
+    if (!unit_play(u, base, APD_RUN, now)) {
+        /* V21 (FS2 EVENT3 goodnight): `PATH 1 "dragged"` plays the two-step pair DRAGGED1 / DRAGGED2 like WALK1 / WALK2 (the APD has no
+         * plain DRAGGED); the port found nothing and teleported the unit with its idle pose */
+        char b2[40];
+        snprintf(b2, sizeof(b2), "%s%d", base, 1 + (u->walk_phase & 1));
+        unit_play(u, b2, APD_RUN, now);
+    }
 }
 
 static void path_update(Unit *u, Uint32 now)

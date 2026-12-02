@@ -91,7 +91,7 @@ class Driver:
                 self.fail_n = getattr(self, 'fail_n', 0) + 1
                 # SYS 8 confirm: Alt+Y.  Shop item list: Alt+R (走出商店) opens a yes/no box, then Alt+Y.  Reward EXP split dialog
                 # (分配經驗值, SYS 9): Alt+B (均衡分配) then Tab Tab Space (決定).  Tried in turn while the state stays unreadable.
-                k = ('A+Y', 'A+R', 'A+Y', 'A+B WAIT400 TAB TAB SPACE')[(self.fail_n - 1) % 4]
+                k = ('A+Y', 'A+R WAIT700 A+Y', 'A+B WAIT400 TAB TAB SPACE', 'ESC WAIT300 A+R WAIT700 A+Y')[(self.fail_n - 1) % 4]
                 print('unreadable state at %.1f s: %s' % (t, k), file=sys.stderr)
                 self._press(k)
 
