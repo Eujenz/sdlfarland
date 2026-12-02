@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Farland Saga engine reimplementation — entry point.
  *
  *   farland <game_dir> [--fs2] [--cd file.cue]

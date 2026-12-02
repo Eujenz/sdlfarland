@@ -154,7 +154,8 @@ $cfg = @'
 $cfg = $cfg -replace "\r?\n", "`r`n"
 [IO.File]::WriteAllText((Join-Path $Out 'farland.cfg.example'), $cfg, (New-Object System.Text.UTF8Encoding($true)))
 
-Write-Host '== Write README.md (player part) and LICENSE-NOTE.txt'
+Write-Host '== Copy LICENSE, write README.md (player part) and LICENSE-NOTE.txt'
+Copy-Item -LiteralPath (Join-Path $Root 'LICENSE') -Destination (Join-Path $Out 'LICENSE') -Force
 $readme = [IO.File]::ReadAllText((Join-Path $Root 'README.md'), (New-Object System.Text.UTF8Encoding($false)))
 $readme = $readme -replace '(?s)## 開發者.*$', ''
 $readme = $readme.Replace('見 `docs/ROADMAP.md` 與 `docs/verify/`。', '見原始碼倉庫的 docs/ROADMAP.md 與 docs/verify/。')
@@ -180,11 +181,11 @@ $note = @'
    Farland Saga and all its assets are (c) TGL. This project is not affiliated
    with or endorsed by TGL.
 
-3. 引擎程式碼：原始碼倉庫目前沒有附 LICENSE 檔案，尚未指定開放授權；
-   在擁有者明確標示授權之前，請僅供個人遊玩，不要轉載或修改後散布。
-   Engine code: the source repository does not yet carry a LICENSE file, so no
-   open-source license has been granted. Until the owner states one, use it for
-   personal play only.
+3. 引擎程式碼依 GNU GPL 第 3 版或更新版本（GPL-3.0-or-later）授權，全文見隨附的
+   LICENSE 檔。原版遊戲資料不包含在本發行包中，也不受本授權涵蓋。
+   Engine code is licensed under the GNU GPL v3 or later (GPL-3.0-or-later);
+   see the bundled LICENSE file. Original game data is NOT included and is NOT
+   covered by this license.
 
 4. 字型：引擎不附帶任何字型，文字使用你電腦上的系統字型（例如 Windows 的
    微軟正黑體、細明體 mingliu.ttc），這些字型的授權屬其原廠商。

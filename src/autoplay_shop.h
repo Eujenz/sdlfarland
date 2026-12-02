@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Test harness only (--autoplay / --autobattle): a sensible shopper. Never called in a normal run. */
 #ifndef FARLAND_AUTOPLAY_SHOP_H
 #define FARLAND_AUTOPLAY_SHOP_H

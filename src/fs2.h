@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Farland Saga 2 (時空道標) runtime differences: SYS sub-command table,
  * FS2-only opcodes (36 town map, 37/3A flags, 3B title, 3C jump, 3E
  * objective, 3F) and the town-map mode. Called from game.c. */

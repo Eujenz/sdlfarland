@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
 /* State trace for original-vs-port comparison (docs/state-trace.md). */
 #ifndef FARLAND_TRACE_H
 #define FARLAND_TRACE_H

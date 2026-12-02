@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Scrolling markup text (opening crawl, staff rolls). See credits.h and docs/system-ui.md section 6. */
 #include "credits.h"
 #include "res.h"

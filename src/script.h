@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Event script byte-code (DATA/EVENTnn.DAT). See docs/formats/event.md.
  * The file is pre-decoded into an instruction array; labels map to indices. */
 #ifndef FARLAND_SCRIPT_H

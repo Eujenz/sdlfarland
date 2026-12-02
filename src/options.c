@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
 /* F11 options screen. See options.h. Visual style copied from ui.c. */
 #include "options.h"
 

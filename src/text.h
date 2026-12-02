@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Text rendering: game bytes (Big5 with Shift-JIS contamination) -> Unicode -> TTF glyphs
  * drawn onto a 32-bit ARGB SDL_Surface. Original: GDI TextOutA, bold Big5 face, 640x480.
  *

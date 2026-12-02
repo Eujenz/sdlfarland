@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
 /* APD sprite/animation files (SPRITE/NAME.APD). See docs/formats/apd.md.
  * Frames are rects cut from 1-2 sheet BMPs; patterns composite several frames;
  * anims are named scripts ("F.STAND", "B.RUN1", ...) of S/P/M commands. */

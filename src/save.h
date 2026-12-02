@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Save/load in the original FS.EXE format (docs/formats/save.md).
  * File = 0x194-byte header + 50 x 0x7c unit records, "<root>/SAVE/SAVExx.DAT". */
 #ifndef FARLAND_SAVE_H

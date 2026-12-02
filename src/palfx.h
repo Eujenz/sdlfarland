@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
 /* FS2 hardware-palette emulation (faithful model of FS.EXE 0x408df0 / 0x408bc1 / 0x44602e).
  *
  * The original draws every asset into one 8-bit screen whose 256-entry palette is shared: each image's palette is

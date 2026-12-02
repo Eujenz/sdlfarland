@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
 /* farland.cfg load / save / auto-detection. See config.h. */
 #include "config.h"
 

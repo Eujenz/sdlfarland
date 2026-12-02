@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Battle rules (FS1), recovered from FS.EXE: docs/battle.md.
  * Pure game logic, no drawing: tables, RNG, unit stats, movement reach,
  * targets, hit rolls, damage/spell resolution, status ticks, EXP. */

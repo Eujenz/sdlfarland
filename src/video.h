@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Video: the original runs at 640x480, 8-bit paletted (DirectDraw), remapping
  * each asset's palette into one hardware palette. We instead compose in 32-bit
  * ARGB (every 8-bit asset keeps its own palette) and upscale via an SDL texture. */

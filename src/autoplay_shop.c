@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Test harness only (--autoplay / --autobattle): shop like a sensible player. See autoplay_shop.h. */
 #include <SDL.h>
 #include "autoplay_shop.h"

@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
 /* User settings stored in farland.cfg (key=value, next to the executable).
  * Command-line flags are applied by main AFTER config_load() and override it. */
 #ifndef FARLAND_CONFIG_H

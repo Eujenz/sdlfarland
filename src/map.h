@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
 /* FM2 stage map (MAP/STAGEnn.MAP). See docs/formats/map.md and the
  * "M1 answers" section of docs/engine-exe.md (geometry from FS.EXE 0x4154c8).
  *

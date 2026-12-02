@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Hard-coded story picture sequences of FS.EXE: script op 0x34 STAFF_ROLL n (opening crawl, story visuals,
  * ending, staff roll). Reverse-engineered timelines, see docs/scenes.md.
  *

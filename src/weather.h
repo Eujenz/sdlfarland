@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Map weather: the animated overlays the original draws on a few maps (docs/battle.md "Battle weather").
  *
  *  FS1 (FS.EXE 0x41adb0 [mode 0x45cfb8 = map number]): snow on maps 8 12 13 14 28 78, rain on map 16; 60 sprites

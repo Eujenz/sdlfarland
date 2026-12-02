@@ -84,7 +84,10 @@ It contains **no game data**: you must own the original game and point the engin
 
 ## 授權與資料
 
-見 `LICENSE-NOTE.txt`。本專案不含任何原版遊戲資料；《神奇傳說》與相關素材版權屬 TGL。
+引擎程式碼以 **GNU GPL v3 或更新版本（GPL-3.0-or-later）** 授權，全文見 `LICENSE`；發行包內的說明見 `LICENSE-NOTE.txt`。
+**原版遊戲資料（《神奇傳說》1 代與 2 代的圖片、音樂、劇本等）不包含在本倉庫或發行包中，也不受本授權涵蓋**；《神奇傳說》與相關素材版權屬 TGL，遊玩者必須自備合法取得的原版檔案。
+
+Engine code: GPL-3.0-or-later (see `LICENSE`). Original game data (Farland Saga 1 and 2, TGL) is not included, is not covered by this license, and players must supply their own legally owned copy.
 
 ## 開發者
 

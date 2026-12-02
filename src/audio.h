@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Audio module: software mixer (44.1 kHz stereo S16) for voice, SFX and
  * CD-DA BGM streamed from a CUE/BIN image, with a native MIDI fallback
  * (Windows winmm MCI sequencer, or SDL2_mixer when built with

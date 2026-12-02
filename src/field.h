@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Field: a loaded stage scene — map + units with sprites, camera, drawing.
  * Rules from docs/engine-exe.md "M1 answers" and docs/script-semantics.md. */
 #ifndef FARLAND_FIELD_H

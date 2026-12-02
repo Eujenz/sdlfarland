@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
 /* In-game F11 settings screen (docs/system-ui.md 2.3, dialog 109) with volume sliders, window
  * scale and fullscreen. Same shape as ui.h: modal; route every SDL event to options_event(),
  * call options_update() once per frame, options_draw() on top of the game (dims what is below),

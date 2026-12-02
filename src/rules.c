@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Battle rules core (FS1), implemented from docs/battle.md (recovered from FS.EXE).
  * Pure logic, no drawing.  Section numbers in comments refer to battle.md.
  * Confidence markers: M = medium / ambiguous in the spec, the most literal reading was taken. */
