@@ -775,6 +775,7 @@ void field_draw(Field *f, SDL_Surface *dst, Uint32 now)
         apd_hl_cycle(f->system, f->hl_phase);
     }
     weather_update(now, !f->script_mode);
+    weather_update_map(f->map, now);
     if (farland_nodraw) /* soak mode: the state side effects above (highlight phase, weather palette flashes) only */
         return;
     {
@@ -785,6 +786,7 @@ void field_draw(Field *f, SDL_Surface *dst, Uint32 now)
     /* 0x41c86b: option on and mode word 0x47020c == 1 (field / battle UI), or Shift held (GetAsyncKeyState(VK_SHIFT)) */
     map_set_see_through(g_see_fs2 && ((g_see_opt && !f->script_mode) || (SDL_GetModState() & KMOD_SHIFT)));
     map_set_after_bg(weather_draw_stars);
+    map_set_bg_shift(f->map->bg ? weather_bg_shift(f->map->bg->w) : 0);
     map_draw(f->map, dst, f->scroll_x, f->scroll_y, draw_sprites, &c);
     map_set_see_through(0);
     map_set_after_bg(NULL);

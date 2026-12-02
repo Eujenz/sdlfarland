@@ -32,6 +32,8 @@ int  audio_voice_playing(void);
 
 /* SFX: a few overlapping channels (oldest is stolen when full). */
 int  audio_play_sfx(const char *relpath);
+/* Looping ambience (one channel; NULL stops it): FS2 map 21 plays WAVE/SPECTATE.WAV for as long as the map is loaded. */
+int  audio_play_loop(const char *relpath, int rate_delta); /* the sample plays rate_delta Hz slower (FS1 map 19: 2000) */
 
 /* CD image: parse CUE and stream the BIN from disk. NULL clears it.
  * Returns 0 on success. */

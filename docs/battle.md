@@ -607,5 +607,40 @@ make battles non-reproducible).
   (C remainder). Letters: map 48 `c..h`, map 57 `f..k` (0x63 + 3 when the map is not 0x30), maps 33 / 42 `c..h`. `(X, Y)` = the parallax background origin when the map has a background picture
   (0x420992 skips the computation otherwise), so with none **the grid is fixed to the screen at (0, 0)** (the original shows the same water phase at every camera offset; maps 33 / 42 never use the origin).
   Tick: the frame index [0x46f13c] steps 0..5 when more than 200 ms passed (draw flag 0, 0x46f20c := now). Before this the port drew a black sea (the layer was never filled).
-  Not ported yet: the other cases of the same function (16, 21, 23 / 26 / 52, 53, 54 mine-cart scrolling ground + rails + cart, 69 sky): stage 54 and the lower part of stage 69 are still black.
-* Test aids: `FARLAND_TRACE_WX=1` logs the map selection and every flash. FS1 battles with weather: events 8 12 13 14 (snow), 16 (rain); FS2: events 16 17 (maps 35 36 37 78).
+* **Map background animations - every case of the two jump tables** (FS2 0x420aea, FS1 0x419766; `src/weather.c`, `map_set_bg_shift` / `map_pal_*` in `src/map.c`). Order of the
+  FS2 layer builder 0x42091d: the layer is cleared to colour 0, the map's background picture is drawn at the parallax origin, **then** 0x420aea(now, x, y, draw = 1) draws on top
+  (`weather_draw_stars` = the after-background hook in the port; maps without a picture are drawn by `weather_draw_back`); 0x422926 calls it per frame with draw = 0 (state step).
+  Status: **done** = ported, **n/a** = nothing visible, **open** = not ported.
+  FS2 (stage = [0x46f188], case = byte table 0x422177[stage - 0x10], 11 cases):
+
+  | case | stages | what | status |
+  | --- | --- | --- | --- |
+  | 0 (0x420b45) | 16 | candle flames: `St16d` / `St16e` (240 x 288, key = pixel (0,0)) blitted over the bg picture (the church) at (x + 0x3f0, y + 0x80); frame [0x46f13c] 0..4 each > 100 ms, image = frame < 3 ? frame : 1, and image 2 does not exist (frame 2 shows the plain picture) | done (the exe never stores `now`, so it steps once per main-loop spin; the port uses the 100 ms gate) |
+  | 1 (0x420cb2) | 21 | looped `WAVE\SPECTATE.WAV` (crowd noise, DirectSound Play(looping)), loaded once, freed with the map | done (`audio_play_loop`, own mixer channel at the SFX volume) |
+  | 2 (0x420cf7) | 23 26 52 | the bg picture is rotated one pixel column to the left every >= 100 ms (all rows memmove'd, `now` stored; counter 0x46f0d0 mod width). Stage 52 also draws `St52c` at (x, y) and `St52d` at (x + 0x190, y) (400 x 480, key (0,0): mountains) over the picture | done (the picture is drawn in two parts, `map_set_bg_shift`) |
+  | 3 (0x421065) | 33 42 | animated sea, grid fixed at (0,0) | done (previous commit) |
+  | 4 (0x4211b5) | 35 36 37 78 | storm sky + lightning | done (previous commits) |
+  | 5 (0x4219a6) | 48 57 | animated sea anchored at the bg origin | done (previous commit) |
+  | 6 (0x4215b5) | 53 | returns "redraw" every 10 ms while the screen-shake amplitude [0x46f1a4] != 0 (the quake of the script op); no pictures | n/a |
+  | 7 (0x4215ea) | 54 | mine-cart ride, all fixed to the screen: ground `St54d` (1024 x 1408) window (640 x 480) at source (gx, gy) -> (0,0) plus, when gx < 0, the window shifted by (+1024, -512) (clip as 0x409554); rails `St54c` (192 x 480, key) from (rx, ry) in steps (+192, -96) while x < 640; cart `St54b` (2 x 2 cells of 176 x 112, key) cell (f & 1, f >> 1) at (0xe0, 0xb8). Start gx = 0x180, gy = 0x140, rx = 0, ry = 0x120, f = 0. Step every >= 50 ms (`now` stored): gx -= 2, gy += 1 (gx < -0x280: gx += 0x400, gy -= 0x200); rx += 0x18, ry -= 0xc (rx > 0: rx -= 0xc0, ry += 0x60); f = (f + 1) & 3 | done (before: 95 % black) |
+  | 8 (0x421b2b) | 69 | three sky strips on the lower part: images `St69c..h` (480 x 112, key), layer i = 2, 1, 0 (far to near) draws images 2i / 2i + 1 alternately from x = X + off[i] (X = bg origin x) in steps of 480 at y = 0x190 - 64 i; off[i] += 3 - i every >= 50 ms (not stored), `while off > -0x1e0: off -= 0x3c0` | done (before: lower 80 % black) |
+  | 9 (0x421db2) | 96 (no such map) | unreachable | n/a |
+  | none (table value 10) | all other stages | - | - |
+
+  Port timing choices where the exe never stores `now` (cases 0 and 8: the gate stays open, one step per main-loop spin, the rate depends on the machine): the intended gate (100 / 50 ms).
+  Not verified live (the exe was read, DOSBox was not driven for these stages): the step rates and the exact screen position of cases 0 / 7 / 8 follow from the code (all arguments are constants or the bg origin).
+  FS1 (map = [0x45cfb8], case = byte table 0x41aaae[map - 1], 9 cases; the snow / rain function 0x41adb0 is separate and done):
+
+  | case | maps | what | status |
+  | --- | --- | --- | --- |
+  | 0 (0x41979d) | 1 6 9 81 89 95 | palette shimmer: every step the map-palette entries 0x82..0x87 (sheet colours 108..113) take the colours T[phase] of table 0x44d51c (116 / 117 / 118 / 119 permutations), phase + 1 mod 5 (no time gate in the exe; the port steps per 50 ms) | done (`weather_update_map`, `map_pal_copy`) |
+  | 1 (0x41998b) | 16 22 64 | the bg picture (clouds) rotates one column per 50 ms; map 16 only: in battle (mode 1) 1/50 per frame a lightning picture (`St16C..F`) at a table position, sound `magic04` and a palette flash (0x20.. to white and back) | rotation done; lightning open |
+  | 2 (0x419869) | 19 | waterfall: palette entries 0x88..0x8f (colours 114..121) rotate by one every 50 ms; `WAVE\FALL.WAV` looped, played 2000 Hz below its own rate | done |
+  | 3 (0x419da3) | 23 | 80 sparkles of `st23b.bmp` (32 x 32 cells, random positions on a 32 grid, frame table 0x44d5b8, every > 100 ms) drawn over the picture | open |
+  | 4 (0x41a031) | 24 | the layer is filled with colour 0x20 (sheet colour 10 = (1,1,1)) after the 32 x 32 picture | n/a (black, as drawn) |
+  | 5 (0x41a054) | 25 61 76 | star field | done (previous commits) |
+  | 6 (0x41a6aa) | 30 31 32 | fill colour 0x20 / 0x3f / 0x31 (all black), two animated sprites of the bg picture (0x40 x 0x50 cells, frames 0..5) and a 1/200 lightning flash with `magic04` in battle | open |
+  | 7 (0x41a490) | 77 | fill colour 0x80 (sheet colour 106 = (1,1,1)) | n/a |
+  | 8 (0x41a4b5) | 82 99 | the bg picture rotates one column per 60 ms | done |
+  | 9 (0x41aa7f) | the rest | - | - |
+* Test aids: `FARLAND_TRACE_WX=1` logs the map selection and every flash; `FARLAND_STAGE_FRAMES=N` (with `--stage N --fs2 --shot`) draws N frames 50 ms of virtual time apart before the shot (`--fs2` is needed for the FS2 backgrounds). FS1 battles with weather: events 8 12 13 14 (snow), 16 (rain); FS2: events 16 17 (maps 35 36 37 78).

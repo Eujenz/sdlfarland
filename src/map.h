@@ -57,6 +57,8 @@ Map *map_load(int map_no);
 void map_free(Map *m);
 /* FS2: bring the sheets in line with the current palette state (palfx.h); no-op when nothing changed */
 void map_regrade(Map *m);
+void map_pal_cycle(Map *m, int first, int n);
+void map_pal_copy(Map *m, int dst, const int *src, int n);
 
 MapCell *map_cell(const Map *m, int x, int y);
 
@@ -76,6 +78,7 @@ void map_set_see_through(int on);
 /* origin of the parallax background layer for scroll (sx, sy) (0, 0 without a picture; the anchor of FS2 animated sea) */
 void map_bg_origin(const Map *m, int sx, int sy, int *x, int *y);
 void map_set_after_bg(void (*fn)(SDL_Surface *dst));
+void map_set_bg_shift(int cols); /* the bg picture is drawn rotated to the left by this many columns (0 = as stored) */
 void map_draw(const Map *m, SDL_Surface *dst, int sx, int sy, MapSpriteFn fn, void *ud);
 
 #endif

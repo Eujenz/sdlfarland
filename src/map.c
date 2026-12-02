@@ -334,6 +334,54 @@ void map_bg_origin(const Map *m, int sx, int sy, int *x, int *y)
 
 static void (*g_after_bg)(SDL_Surface *);
 void map_set_after_bg(void (*fn)(SDL_Surface *dst)) { g_after_bg = fn; }
+static void pal_dirty(PalSurf *ps) { ps->serial = ~palfx_serial(); }
+
+/* FS1 palette animation: rotate colours [first, first + n) of every map palette left by one */
+void map_pal_cycle(Map *m, int first, int n)
+{
+    PalSurf *all[MAP_MAX_SHEETS + 1];
+    int na = 0;
+    for (int k = 0; k < m->nsheets; k++)
+        all[na++] = &m->ps[k];
+    all[na++] = &m->bg_ps;
+    for (int a = 0; a < na; a++) {
+        PalSurf *ps = all[a];
+        if (ps->n < first + n)
+            continue;
+        SDL_Color c0 = ps->orig[first];
+        for (int i = 0; i + 1 < n; i++)
+            ps->orig[first + i] = ps->orig[first + i + 1];
+        ps->orig[first + n - 1] = c0;
+        pal_dirty(ps);
+    }
+}
+
+/* colours [dst, dst + n) := colours src[0..n) (indices into the same palette) */
+void map_pal_copy(Map *m, int dst, const int *src, int n)
+{
+    PalSurf *all[MAP_MAX_SHEETS + 1];
+    int na = 0;
+    for (int k = 0; k < m->nsheets; k++)
+        all[na++] = &m->ps[k];
+    all[na++] = &m->bg_ps;
+    for (int a = 0; a < na; a++) {
+        PalSurf *ps = all[a];
+        SDL_Color tmp[16];
+        int ok = ps->n >= dst + n;
+        for (int i = 0; i < n && ok; i++)
+            ok = src[i] < ps->n;
+        if (!ok)
+            continue;
+        for (int i = 0; i < n; i++)
+            tmp[i] = ps->orig[src[i]];
+        for (int i = 0; i < n; i++)
+            ps->orig[dst + i] = tmp[i];
+        pal_dirty(ps);
+    }
+}
+
+static int g_bg_shift;
+void map_set_bg_shift(int cols) { g_bg_shift = cols; }
 
 void map_draw(const Map *m, SDL_Surface *dst, int sx, int sy, MapSpriteFn fn, void *ud)
 {
@@ -342,7 +390,15 @@ void map_draw(const Map *m, SDL_Surface *dst, int sx, int sy, MapSpriteFn fn, vo
         int dx = m->hdr[0] ? (sx + SCREEN_W / 2) / m->hdr[0] : 0;
         int dy = m->hdr[1] ? (sy + SCREEN_H / 2) / m->hdr[1] : 0;
         SDL_Rect d = {32 * m->hdr[2] + SCREEN_W / 2 - dx, 16 * m->hdr[3] + SCREEN_H / 2 - dy, 0, 0};
-        SDL_BlitSurface(m->bg, NULL, dst, &d);
+        if (g_bg_shift > 0 && g_bg_shift < m->bg->w) {
+            /* FS2 0x420dc7: the picture's pixel rows are rotated to the left (column i shows old column (i + shift) % w) */
+            SDL_Rect s1 = {g_bg_shift, 0, m->bg->w - g_bg_shift, m->bg->h}, s2 = {0, 0, g_bg_shift, m->bg->h};
+            SDL_Rect d2 = {d.x + m->bg->w - g_bg_shift, d.y, 0, 0};
+            SDL_BlitSurface(m->bg, &s1, dst, &d);
+            SDL_BlitSurface(m->bg, &s2, dst, &d2);
+        } else {
+            SDL_BlitSurface(m->bg, NULL, dst, &d);
+        }
         if (g_after_bg)
             g_after_bg(dst);
     }

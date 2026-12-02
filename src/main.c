@@ -860,6 +860,10 @@ static void run_stage_viewer(int map_no, int stage_no)
             f.map->nsheets, f.map->ncells, f.map->world_w, f.map->world_h, f.stage.nunits);
     SDL_Surface *scr = video_screen();
     int dragging = 0;
+    /* test aid: FARLAND_STAGE_FRAMES=N draws N frames 50 ms of virtual time apart before the --shot (animated backgrounds) */
+    const char *nf_env = SDL_getenv("FARLAND_STAGE_FRAMES");
+    int nframes = nf_env ? atoi(nf_env) : 1, frame = 0;
+    Uint32 t0 = SDL_GetTicks();
 
     while (!g_quit) {
         SDL_Event e;
@@ -885,12 +889,14 @@ static void run_stage_viewer(int map_no, int stage_no)
         if (ks[SDL_SCANCODE_DOWN]) f.scroll_y += sp;
         map_clamp_scroll(f.map, &f.scroll_x, &f.scroll_y);
 
-        Uint32 now = SDL_GetTicks();
+        Uint32 now = nf_env ? t0 + 50u * (Uint32)frame : SDL_GetTicks();
         field_update(&f, now);
         SDL_FillRect(scr, NULL, 0xFF000000);
         field_draw(&f, scr, now);
         video_present(256);
         farland_clock_advance(FARLAND_TURBO_STEP_MS);
+        if (++frame < nframes)
+            continue;
         if (g_shot) {
             video_save(g_shot);
             break;
