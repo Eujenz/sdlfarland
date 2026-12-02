@@ -774,6 +774,7 @@ void field_draw(Field *f, SDL_Surface *dst, Uint32 now)
         f->hl_phase = (f->hl_phase + 1) & 7;
         apd_hl_cycle(f->system, f->hl_phase);
     }
+    weather_set_scroll(f->scroll_x, f->scroll_y);
     weather_update(now, !f->script_mode);
     weather_update_map(f->map, now);
     if (farland_nodraw) /* soak mode: the state side effects above (highlight phase, weather palette flashes) only */

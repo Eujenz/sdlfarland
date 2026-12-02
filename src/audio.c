@@ -386,6 +386,29 @@ int audio_play_sfx(const char *relpath)
     return 0;
 }
 
+int audio_play_sfx_rate(const char *relpath, int rate_delta)
+{
+    if (!g_inited)
+        return -1;
+    Sample *s = sample_load(relpath);
+    if (!s)
+        return -1;
+    if (rate_delta && (int)s->rate > rate_delta)
+        s->rate = (uint32_t)((int)s->rate - rate_delta);
+    SDL_LockMutex(g_lock);
+    int k = -1;
+    for (int i = 0; i < MAX_SFX; i++)
+        if (!g_sfx[i].active) {
+            k = i;
+            break;
+        }
+    if (k < 0)
+        k = (int)(g_sfx_next++ % MAX_SFX);
+    chan_set(&g_sfx[k], s);
+    SDL_UnlockMutex(g_lock);
+    return 0;
+}
+
 /* Looping ambience on its own channel (a new one replaces the old; NULL stops). */
 int audio_play_loop(const char *relpath, int rate_delta)
 {
