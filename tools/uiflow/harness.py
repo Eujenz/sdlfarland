@@ -64,7 +64,7 @@ class Session:
         for f in kit_saves(game).glob("*"):
             if f.is_file():
                 shutil.copy(f, self.out / "saves" / f.name)
-        exe = exe or os.environ.get("FARLAND_EXE") or (ROOT / "build" / ("farland.exe" if os.name == "nt" else "farland"))
+        exe = exe or os.environ.get("FARLAND_EXE") or (ROOT / "build3" / ("farland.exe" if os.name == "nt" else "farland"))
         env = dict(os.environ, SDL_VIDEODRIVER="offscreen", SDL_AUDIODRIVER="dummy", FARLAND_SAVE_DIR=str((self.out / "saves").resolve()))
         env.pop("FARLAND_UNITS", None)
         env.update(env_extra or {})

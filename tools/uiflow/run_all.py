@@ -2,7 +2,7 @@
 
     python tools/uiflow/run_all.py [--flow NAME ...] [--game 1|2] [--build] [--keep] [--out DIR]
 
-Needs build/farland.exe (--build runs cmake + ninja first).  Failure screenshots: <out>/fail/*.png; per-session logs in
+Needs build3/farland.exe (--build runs cmake + ninja first).  Failure screenshots: <out>/fail/*.png; per-session logs in
 <out>/<session>/ ; machine-readable result: <out>/results.json.  See docs/ui-flows.md."""
 import argparse
 import json
@@ -35,8 +35,8 @@ def build():
     env = dict(os.environ)
     if os.name == "nt":
         env["PATH"] = r"C:\msys64\ucrt64\bin;" + env["PATH"]
-    subprocess.check_call(["cmake", "-S", str(ROOT), "-B", str(ROOT / "build"), "-G", "Ninja"], env=env, cwd=ROOT)
-    subprocess.check_call(["ninja", "-C", str(ROOT / "build")], env=env, cwd=ROOT)
+    subprocess.check_call(["cmake", "-S", str(ROOT), "-B", str(ROOT / "build3"), "-G", "Ninja"], env=env, cwd=ROOT)
+    subprocess.check_call(["ninja", "-C", str(ROOT / "build3")], env=env, cwd=ROOT)
 
 
 def main():
