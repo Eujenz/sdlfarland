@@ -1,11 +1,10 @@
 # 神奇傳說（Farland Saga）引擎重製版
 
-**Farland Saga engine reimplementation** 是以 C99 與 SDL2 重新實作的《神奇傳說》（*Farland Saga*，TGL，2001）第 1 代與第 2 代遊戲引擎。
-本專案的形式參考 [SDLPAL](https://github.com/sdlpal/sdlpal)：只提供引擎，直接讀取你手上原版遊戲的檔案來執行。
+這是一套讓你在新版 Windows 上重玩《神奇傳說》（*Farland Saga*，TGL，2001）第 1 代和第 2 代的免費引擎。
+它不附任何遊戲內容，你要用自己手上的原版遊戲檔案來玩。做法參考 [SDLPAL](https://github.com/sdlpal/sdlpal)。
 
-**English summary:** an open-source engine reimplementation (C99 + SDL2, SDLPAL-style) of *Farland Saga* 1 and 2 (TGL, 2001).
-It contains **no game data**: you must own the original game and point the engine at its install folder.
-Engine code is GPL-3.0-or-later. Windows is tested; Linux/macOS builds are untested.
+**English summary:** a free, open-source engine (C99 + SDL2, in the spirit of SDLPAL) that lets you play *Farland Saga* 1 and 2 (TGL, 2001) on modern systems.
+It contains **no game data**: you need your own copy of the original game. The engine is GPL-3.0-or-later. Windows is tested; Linux and macOS are untested.
 
 -----
 
@@ -13,10 +12,10 @@ Engine code is GPL-3.0-or-later. Windows is tested; Linux/macOS builds are untes
 
 引擎程式碼以 **GNU 通用公共授權條款第 3 版或更新版本（GPL-3.0-or-later）** 釋出，全文見 [LICENSE](LICENSE)。作者與致謝見 [AUTHORS.md](AUTHORS.md)。
 
-本專案的專案形式參考 [SDLPAL](https://github.com/sdlpal/sdlpal)。引擎的文字顯示使用你電腦上的系統字型，**不附帶任何字型**。
+本專案的做法參考 [SDLPAL](https://github.com/sdlpal/sdlpal)，在此致謝。文字顯示用的是你電腦裡的字型，專案不附任何字型。
 
-本專案**不包含**原版遊戲的任何程式碼或資料檔（圖片、音樂、語音、劇本等），這些都不受本授權涵蓋。
-《神奇傳說》與相關素材的版權屬 **TGL** 所有，本專案與 TGL 無關，也未獲其授權或背書。你必須自備合法取得的原版遊戲。
+本專案**不含**原版遊戲的任何程式或資料（圖片、音樂、語音、劇本等），這些不在本授權範圍內。
+《神奇傳說》和相關素材的版權屬於 **TGL**。本專案與 TGL 沒有關係，也沒有得到他們的授權或背書。請自備合法取得的原版遊戲。
 
 Engine code: GPL-3.0-or-later (see `LICENSE`). Original game data (Farland Saga 1 and 2, TGL) is not included, is not covered by this license, and players must supply their own legally owned copy.
 
@@ -24,33 +23,33 @@ Engine code: GPL-3.0-or-later (see `LICENSE`). Original game data (Farland Saga 
 
 ## 這是什麼
 
-引擎直接讀取原版的遊戲檔案（SZDD 壓縮檔不必先解開），讓原版遊戲能在新版 Windows 上以視窗或全螢幕執行。
-1 代與 2 代都可以遊玩。劇情、戰鬥公式、敵方 AI、存檔格式都照原版執行檔逆向後實作，並與執行中的原版逐項比對過（見下方「已驗證」）。
+這個引擎直接讀原版的遊戲檔案，不用先解壓縮或轉檔，就能讓老遊戲在新版 Windows 上用視窗或全螢幕玩。
+1 代和 2 代都能玩。劇情、戰鬥、敵人的行動、存檔格式，都照原版遊戲的做法重寫，也已經和原版逐項比對過（見下方「已驗證」）。
 
 -----
 
 ## 取得遊戲資料
 
-本專案不含遊戲資料。你需要：
+專案本身不含遊戲資料，你需要準備：
 
-1. **原版遊戲的安裝資料夾**：1 代是含 `FS.EXE` 與 `DATA` 資料夾的那個資料夾，2 代是含 `FS2.EXE` 的資料夾。1 代、2 代可只備其一。
-2. （選用）**光碟映像**（`.CUE` / `.BIN`）：有的話可播放原版 CD 音軌音樂；沒有就改用 MIDI 音樂。
+1. **原版遊戲的安裝資料夾**：1 代是有 `FS.EXE` 和 `DATA` 資料夾的那一個，2 代是有 `FS2.EXE` 的那一個。只有其中一代也可以。
+2. （選用）**光碟映像**（`.CUE` / `.BIN`）：有的話可以聽到原版光碟裡的音樂；沒有的話會改播 MIDI 音樂。
 
 -----
 
 ## 下載與建置
 
-目前支援的平台：
+支援的平台：
 
-  * **Windows 10/11（64 位元）**：已實測。
-  * **Linux、macOS**：程式碼以 CMake 建置，但**尚未實機測試**，不保證可用。
+  * **Windows 10/11（64 位元）**：已實際測試。
+  * **Linux、macOS**：程式碼可以建置，但**還沒有實際測試**，不保證能用。
 
-### Windows（預先建置的發行包）
+### Windows（直接下載發行包）
 
-發行包由 `win32/package.ps1` 產生，內含 `farland.exe` 與所需 DLL，**不需要安裝 MSYS2**。
-解壓縮到任一資料夾（`farland.exe` 與 DLL 要放在一起），接著看下面的「執行遊戲」。
+發行包裡有 `farland.exe` 和需要的 DLL，不用另外安裝任何東西。
+解壓縮到任一資料夾就好（`farland.exe` 和 DLL 要放在一起），接著看下面的「執行遊戲」。
 
-### Windows（自行建置：MSYS2 UCRT64 + CMake/Ninja）
+### Windows（自己建置：MSYS2 UCRT64 + CMake/Ninja）
 
 ```shell
 pacman -S mingw-w64-ucrt-x86_64-{gcc,cmake,ninja,SDL2,SDL2_ttf,SDL2_mixer,pkgconf}
@@ -58,8 +57,8 @@ cmake -S . -B build -G Ninja
 cmake --build build
 ```
 
-要自己打包發行包：`powershell -NoProfile -ExecutionPolicy Bypass -File win32\package.ps1`
-（需要 `C:\msys64\ucrt64`，輸出在 `dist\farland\` 與 `dist\farland-win64-<日期>.zip`）。
+想自己打包發行包：`powershell -NoProfile -ExecutionPolicy Bypass -File win32\package.ps1`
+（需要 `C:\msys64\ucrt64`，成品在 `dist\farland\` 和 `dist\farland-win64-<日期>.zip`）。
 
 ### GNU/Linux 與 macOS（未測試）
 
@@ -71,21 +70,21 @@ brew install cmake ninja pkg-config sdl2 sdl2_ttf sdl2_mixer
 cmake -S . -B build -G Ninja && cmake --build build
 ```
 
-以上是依 CMake 設定推得的步驟，尚未在這兩個平台實際驗證。遊戲資料以不分大小寫的方式查檔（`DATA/EVENT01.DAT` 與 `data/event01.dat` 皆可）。
+這些步驟是照建置設定推出來的，沒有在這兩個平台上試過。找遊戲檔案時不分大小寫，`DATA/EVENT01.DAT` 和 `data/event01.dat` 都可以。
 
 -----
 
 ## 執行遊戲
 
-讓引擎找到遊戲資料，三種方式擇一：
+要讓引擎找到你的遊戲資料，三種方式挑一種：
 
-  * **自動偵測**：把遊戲資料夾放在 `farland.exe` 旁邊或其上一層，資料夾名稱為 `FS`、`FS2`（或 `TGL\FS`、`TGL\FS2`），直接雙擊 `farland.exe`。光碟映像若放在遊戲資料夾內、`ISO` 子資料夾或上一層也會自動找到。
-  * **設定檔**：把 [farland.cfg.example](farland.cfg.example) 複製成 `farland.cfg`（與 `farland.exe` 同資料夾），拿掉 `game_dir=` 前面的 `#`，填入遊戲資料夾路徑。
-  * **命令列**：`farland.exe "D:\Games\TGL\FS"`；玩 2 代就指向含 `FS2.EXE` 的資料夾（或加 `--fs2`）；要用 CD 音樂加 `--cd "D:\...\FS_Music.CUE"`。命令列參數優先於設定檔。
+  * **自動找**：把遊戲資料夾放在 `farland.exe` 旁邊或上一層，資料夾取名 `FS`、`FS2`（或 `TGL\FS`、`TGL\FS2`），然後直接雙擊 `farland.exe`。光碟映像放在遊戲資料夾裡、`ISO` 子資料夾或上一層，也會自動找到。
+  * **設定檔**：把 [farland.cfg.example](farland.cfg.example) 複製成 `farland.cfg`（和 `farland.exe` 放同一個資料夾），刪掉 `game_dir=` 前面的 `#`，後面填上遊戲資料夾的路徑。
+  * **命令列**：`farland.exe "D:\Games\TGL\FS"`。要玩 2 代，就指向有 `FS2.EXE` 的資料夾（或加 `--fs2`）。要聽光碟音樂，加 `--cd "D:\...\FS_Music.CUE"`。命令列的設定比設定檔優先。
 
-遊戲中按 **F11** 可開選項畫面（音量、音樂來源、視窗倍率、全螢幕等），設定會寫回 `farland.cfg`。
+遊戲中按 **F11** 可以開選項畫面，調音量、音樂來源、視窗大小、全螢幕等，改完會自動存進 `farland.cfg`。
 
-### 操作方式（與原版相同）
+### 操作方式（和原版一樣）
 
 | 場合 | 操作 |
 |---|---|
@@ -102,56 +101,56 @@ cmake -S . -B build -G Ninja && cmake --build build
 | F11 | 選項 |
 | F12 | 結束遊戲 |
 
-2 代城鎮畫面的右鍵選單與快捷鍵同上。劇情中按 Esc 也可離開。
+2 代的城鎮畫面，右鍵選單和快捷鍵也一樣。劇情中按 Esc 也可以離開。
 
 ### 存檔
 
-存檔格式與原版 `SAVE` 檔相容：寫在遊戲資料夾裡原版的存檔位置，原版存的檔可以讀，引擎存的檔原版也能讀。**建議先備份你的原版存檔資料夾。**
+存檔和原版互通：存在遊戲資料夾裡原版放存檔的位置，原版存的檔這裡讀得到，這裡存的檔原版也讀得到。**建議先備份你原本的存檔資料夾。**
 
 ### 音樂
 
-Windows 用系統 MIDI（winmm）與內建 CD 混音器；MIDI 音色取決於你的系統音源。
-建置時可用 `-DFARLAND_AUDIO=auto|winmm|mixer|none` 選擇 MIDI 後端（預設 `auto`：Windows 用 winmm，其他平台用 SDL2_mixer）。
-CD 音軌（`--cd *.CUE`）由內建混音器直接讀 BIN，與後端無關。
+Windows 上，MIDI 音樂用系統內建的播放功能，所以音色會因你的電腦音源而不同。光碟音樂則由引擎自己播放。
+自己建置時可以用 `-DFARLAND_AUDIO=auto|winmm|mixer|none` 選 MIDI 的播放方式（預設 `auto`：Windows 用 winmm，其他平台用 SDL2_mixer）。
+光碟音樂（`--cd *.CUE`）直接讀 BIN 檔，和這個選項無關。
 
 -----
 
 ## 設定
 
-引擎以設定檔 `farland.cfg`（放在 `farland.exe` 同資料夾）設定；完整說明見 [farland.cfg.example](farland.cfg.example)。常用的有：
+設定都寫在 `farland.cfg`（放在 `farland.exe` 同一個資料夾），完整說明見 [farland.cfg.example](farland.cfg.example)。常用的有：
 
-  * `game_dir`、`game`、`cd_image`：遊戲資料夾、哪一代、光碟映像。
-  * `music`：`cd`（CD 音軌）、`midi`、`off`。
+  * `game_dir`、`game`、`cd_image`：遊戲資料夾、玩哪一代、光碟映像。
+  * `music`：`cd`（光碟音樂）、`midi`、`off`。
   * `fullscreen`（1/0）、`window_scale`（視窗放大 1～4 倍）。
   * `master_volume` / `bgm_volume` / `voice_volume` / `sfx_volume`（0～100）。
   * `swap_mouse`：左右鍵對調。
-  * `font`：遊戲內文字用的字型檔；空白＝自動找系統的微軟正黑體或細明體。
-  * **`ui_font`：系統視窗（存讀檔、角色一覽、商店等 Windows 95 風格對話框）的字型。** 預設 `auto`＝使用 Windows 內建的 **細明體（`C:\Windows\Fonts\mingliu.ttc` 的 PMingLiU）**，因為原版這些視窗用它的內嵌點陣字，用這個字型畫面與原版最接近。若系統沒有細明體會自動改用遊戲字型；`off`＝一律用遊戲字型；也可填其他 TTF/TTC 檔路徑。
+  * `font`：遊戲內文字用的字型檔；留空就自動找系統的微軟正黑體或細明體。
+  * **`ui_font`：存讀檔、角色一覽、商店這些 Windows 95 風格視窗用的字型。** 預設 `auto`，會用 Windows 內建的 **細明體（`C:\Windows\Fonts\mingliu.ttc` 的 PMingLiU）**，因為原版這些視窗就是這種字，畫面最像原版。電腦沒有細明體時，會改用遊戲字型。填 `off` 就一律用遊戲字型，也可以填其他 TTF/TTC 字型檔的路徑。
 
 -----
 
 ## 已驗證
 
-開發過程中，原版遊戲（在 DOSBox 內執行）與本引擎逐項比對，包括：1 代第 1～25 話的人物登場與位置、2 代城鎮畫面（像素一致）、
-戰鬥傷害／命中／經驗與升級、法術與道具、敵方 AI 起始回合的移動、Game Over 流程、劇情特效與調色盤、片頭片尾與工作人員名單時間。
-另有自動測試：1 代 50 話與 2 代 18 話全部可打通（68 個起始事件迴歸 68/68 通過）、系統畫面操作流程測試 177 項通過。
+開發時，我們讓原版遊戲（在 DOSBox 裡執行）和這個引擎做同樣的事，再逐項比對結果，包括：1 代第 1～25 話的人物登場與位置、2 代城鎮畫面（像素完全一致）、
+戰鬥的傷害／命中／經驗與升級、法術與道具、敵人開頭幾回合的移動、Game Over 流程、劇情特效與調色、片頭片尾與工作人員名單的時間。
+自動檢查也都通過：1 代 50 話和 2 代 18 話都能一路打通，系統畫面的操作流程測試 177 項全過。
 詳細結果見 `docs/ROADMAP.md` 與 `docs/verify/`。
 
 ## 已知差異與限制
 
-  * **平台**：只在 Windows 10/11（64 位元）實測。macOS、Linux 的程式碼可建置，但沒有實機驗證。
-  * **2 代部分有目標選擇的法術**，與原版的逐項比對未完成（原版自動驅動不到它們）；其餘法術與道具數值已吻合。
-  * **敵方 AI**：起始數回合的移動與原版逐格一致，之後因亂數序列不同而分歧（原版亂數無法重現），整體行為相同但不保證逐步一致。
-  * **全畫面顯示（F4）**：照原版維持可切換。
-  * 選項畫面、部分清單（BGM 清單等）是本引擎自有外觀，不是原版畫面；2 代的存檔／商店對話框尚未與原版逐像素比對。
-  * 2 代片尾部分畫面、法術 30 的 10 ms 震動等微小細節未做或未驗證。
-  * 尚在人工實玩驗證階段，遇到問題請回報（附上存檔與操作）。
+  * **平台**：只在 Windows 10/11（64 位元）實測。macOS、Linux 可以建置，但沒有實際試過。
+  * **2 代部分需要選目標的法術**：還沒和原版比對完（原版的自動操作碰不到它們）。其他法術和道具的數值都對得上。
+  * **敵人的行動**：開頭幾回合和原版一格不差，之後因為亂數不同會慢慢分岔（原版的亂數沒辦法重現）。整體行為一樣，但不保證每一步都相同。
+  * **全畫面顯示（F4）**：和原版一樣可以切換。
+  * 選項畫面和部分清單（例如背景音樂清單）是這個引擎自己的樣子，不是原版畫面。2 代的存檔和商店視窗，還沒有和原版逐像素比對。
+  * 2 代片尾的部分畫面、法術 30 那 10 毫秒的震動等小細節，還沒做或沒驗證。
+  * 還在請人實際玩過來確認的階段，遇到問題請回報，最好附上存檔和你做了什麼。
 
 -----
 
 ## 開發與貢獻
 
-  * **問題回報**：請到 [GitHub 倉庫](https://github.com/Eujenz/sdlfarland) 開 Issue，附上存檔與操作步驟；中文或英文皆可。
-  * **貢獻**：歡迎 Pull Request。程式碼必須以 GPL-3.0-or-later 相容的方式授權，請勿提交任何原版遊戲資料。
-  * **建置、測試與開發筆記**：見 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)。提交前可執行 `bash tools/check_all.sh`（MSYS2 UCRT64 下的建置與無視窗檢查）。
-  * **目錄**：`src/` 引擎原始碼、`tests/` 單元測試、`tools/` 回歸與逆向工具、`docs/` 格式與驗證文件、`win32/` Windows 打包。
+  * **回報問題**：請到 [GitHub 倉庫](https://github.com/Eujenz/sdlfarland) 開 Issue，附上存檔和操作步驟，中文或英文都可以。
+  * **貢獻程式**：歡迎送 Pull Request。程式碼的授權要能和 GPL-3.0-or-later 相容，請不要提交任何原版遊戲資料。
+  * **建置、測試與開發筆記**：見 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)。提交前可在 MSYS2 UCRT64 執行 `bash tools/check_all.sh`，它會建置並跑一輪不開視窗的檢查。
+  * **目錄**：`src/` 引擎原始碼、`tests/` 單元測試、`tools/` 比對與分析工具、`docs/` 格式與驗證文件、`win32/` Windows 打包。
