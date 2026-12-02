@@ -101,6 +101,8 @@ class Instance:
         """Save list dialog: slot index = save file number (slot 30 == dialog row 31)."""
         if slot == 31:
             self.desk.keys('END A+D')
+        elif slot >= 16:                       # counted from the end (HOME + 24 DOWN was seen one row too far)
+            self.desk.keys('END ' + 'UP ' * (31 - slot) + 'A+D')
         else:
             self.desk.keys('HOME ' + 'DOWN ' * slot + 'A+D')
 

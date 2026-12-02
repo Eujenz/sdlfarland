@@ -22,7 +22,7 @@ if '--no-orig' not in sys.argv:
     inj = os.path.join(out, 'i%s' % tag)
     subprocess.run([sys.executable, os.path.join(here, 'mkinject.py'), str(n), inj, '--label', label], env=env, check=True)
     o = os.path.join(out, 'o%s.jsonl' % tag)
-    subprocess.run([sys.executable, os.path.join(here, 'run_orig.py'), '--inst', '3', '--inject-dir', inj, '--skip-waits',
+    subprocess.run([sys.executable, os.path.join(here, 'run_orig.py'), '--inst', os.environ.get('V1_INST', '3'), '--inject-dir', inj, '--skip-waits',
                     '--after-keys', 'F10 WAIT700 ENTER', '--until', until, '--secs', secs, '--shots-dir', os.path.join(out, 's%s' % tag), '--out', o], env=env, timeout=1100)
     with open(os.path.join(out, 'd%s.txt' % tag), 'w', encoding='utf-8') as f:
         subprocess.run([sys.executable, os.path.join(here, 'diff.py'), o, p], env=env, stdout=f)

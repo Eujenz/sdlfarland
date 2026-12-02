@@ -316,6 +316,7 @@ static void ctl_frame(Game *g, SDL_Surface *scr, Uint32 now, int *quit)
 }
 
 static int g_play, g_autobattle, g_load = -1, g_save_at_start = -1, g_endturn;
+static const char *g_hook_label; /* --hook LABEL: run that script label (a battle hook) once in the first stable player phase */
 static int g_force_win, g_end_turn_once; /* test aids for tools/origtrace cross-verification (docs/verify) */
 static int g_ffwd; /* test aid: --ffwd N fast-forwards (like Ctrl) while the script pc < N */
 static Config g_cfg;
@@ -373,7 +374,24 @@ static void apply_cfg(const Config *c, void *ud)
  * F10 + Enter in the next stable player phase and quits once the following player phase has been reached. */
 static void test_battle_driver(Game *g)
 {
-    static int fw_done, et_stage, et_wait, et_turn;
+    static int fw_done, et_stage, et_wait, et_turn, hk_stage;
+    if (g_hook_label && g->mode == 1 && g->have_field && !g->ui_screen && hk_stage == 0) {
+        Battle *hb = &g->battle;
+        int hs = hb->state == BS_PLAYER && !hb->dlg && !hb->pop;
+        if (hs && ++et_wait > 90) {
+            et_wait = 0;
+            hk_stage = game_hook(g, g_hook_label) ? 1 : 2;
+            if (hk_stage == 2)
+                g_quit = 1;
+        } else if (!hs)
+            et_wait = 0;
+        return;
+    }
+    if (g_hook_label && hk_stage == 1 && g->mode == 1) { /* the hook ended and handed back to the battle */
+        if (++et_wait > 120)
+            g_quit = 1;
+        return;
+    }
     if (!(g_force_win || g_end_turn_once) || g->mode != 1 || !g->have_field || g->ui_screen)
         return;
     Battle *b = &g->battle;
@@ -944,6 +962,10 @@ int main(int argc, char **argv)
         }
         if (strcmp(argv[a], "--trace") == 0 && a + 1 < argc) {
             trace_open(argv[++a]); /* state trace JSONL (docs/state-trace.md) */
+            continue;
+        }
+        if (strcmp(argv[a], "--hook") == 0 && a + 1 < argc) {
+            g_hook_label = argv[++a];
             continue;
         }
         if (strcmp(argv[a], "--force-win") == 0) {
