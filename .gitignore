@@ -1,14 +1,31 @@
+# Python
 __pycache__/
 *.pyc
-out/
-build/
 .venv-re/
-tools/re/.fs1.asm
-tools/re/.fs2.asm
-build2/
+
+# Build outputs
+build/
 build*/
+out/
 dist/
 *.exe
 *.dll
+*.o
+*.obj
+*.zip
+
+# Logs and local test output
+*.log
+
+# Reverse-engineering scratch
+tools/re/.fs1.asm
+tools/re/.fs2.asm
+
+# Local tool state / editors
 .claude/
-out_*.log
+.vscode/
+.idea/
+
+# Game data is never committed (players supply their own copy)
+gamedata/
+extracted/

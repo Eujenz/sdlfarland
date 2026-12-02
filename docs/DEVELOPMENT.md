@@ -38,7 +38,7 @@ cmake -S . -B build -G Ninja && cmake --build build
 
 CD 音軌（`--cd *.CUE`）由內建混音器直接讀 BIN，與後端無關。缺少音訊檔或音訊裝置時只記錄訊息，不會中斷遊戲。
 
-發佈版：`powershell -File tools/package.ps1`（輸出到 `dist/farland/`，含所需 DLL）。
+發佈版：`powershell -File win32/package.ps1`（輸出到 `dist/farland/`，含所需 DLL）。
 
 ## 執行
 

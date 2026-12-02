@@ -1,6 +1,6 @@
 ﻿# Builds a Release farland.exe, assembles the player package in dist\farland\ and zips it to dist\farland-win64-<yyyymmdd>.zip (engine only, no game data).
 # Windows PowerShell 5.1 compatible. Usage (from anywhere):
-#   powershell -NoProfile -ExecutionPolicy Bypass -File tools\package.ps1
+#   powershell -NoProfile -ExecutionPolicy Bypass -File win32\package.ps1
 #
 # Requires MSYS2 UCRT64 at C:\msys64\ucrt64\bin (gcc, cmake, ninja, pkgconf, objdump).
 # Non-system DLLs are found recursively with `objdump -p` ("DLL Name:" lines) and copied
@@ -82,84 +82,16 @@ while ($queue.Count -gt 0) {
 Write-Host ("Copied {0} DLL(s): {1}" -f $copied.Count, ($copied -join ', '))
 
 Write-Host '== Write farland.cfg.example'
-$cfg = @'
-# 神奇傳說 (Farland Saga) 引擎 - 設定檔範例
-#
-# 用法：複製本檔為 farland.cfg（與 farland.exe 放在同一個資料夾），
-# 拿掉想修改的那一行開頭的 # 再改值。每個項目都可省略。
-# 格式：key=value。以 # 或 ; 開頭的是註解。
-# 命令列參數（遊戲資料夾、--cd、--fs2 ...）優先於本檔。
-# 遊戲中按 F11 開選項畫面，改的設定也會寫回 farland.cfg。
-#
-# 本引擎不含任何遊戲資料，請自備原版遊戲檔案。
-
-# 遊戲資料夾：含 FS.EXE（1 代）或 FS2.EXE（2 代）與 DATA 資料夾的那個資料夾。
-# 留空＝自動偵測 farland.exe 旁邊或上一層名為 FS / FS2（或 TGL\FS）的資料夾。
-#game_dir=D:\Games\TGL\FS
-#game_dir=D:\Games\TGL\FS2
-
-# 玩哪一代：1 或 2。通常由 game_dir 自動判斷（資料夾內有 FS2.EXE 就是 2）。
-#game=1
-
-# 光碟映像（.cue），用來播放原版 CD 音軌音樂。沒有就留空（改用 MIDI）。
-#cd_image=D:\Games\FS_Music.CUE
-
-# 音樂來源：cd（CD 音軌，需 cd_image）、midi、off（關閉）。
-#music=midi
-
-# 全螢幕：1＝全螢幕，0＝視窗。遊戲中按 F4 也能切換。
-#fullscreen=0
-
-# 視窗放大倍率：1～4。
-#window_scale=2
-
-# 音效：on 或 off。
-#sfx=on
-
-# 音量 0～100。
-#master_volume=100
-#bgm_volume=80
-#voice_volume=100
-#sfx_volume=100
-
-# 左右鍵對調（原版 ExchangeButton 選項）。
-#swap_mouse=0
-
-# 關閉縮放效果（原版 DisableZoom 選項）。
-#disable_zoom=0
-
-# 跳過戰鬥動畫：我方 / 敵方。
-#skip_battle_anim_friend=0
-#skip_battle_anim_enemy=0
-
-# 關閉調色盤淡入淡出／閃光效果。
-#disable_palette_fx=0
-
-# 關閉特效動畫。
-#disable_effect_anim=0
-
-# 2 代「隔物可見」選項（原版選項）：1＝開。
-#see_through=0
-
-# 遊戲內文字字型檔（TTF/TTC）。留空＝自動找系統的微軟正黑體或細明體。
-# 引擎不附帶字型，請用你電腦上已有的字型。
-#font=C:\Windows\Fonts\msjh.ttc
-
-# 系統視窗（存讀檔、角色一覽、商店等 Windows 95 風格對話框）的字型。
-#   auto（預設）＝使用 Windows 內建的細明體 mingliu.ttc（PMingLiU），畫面最接近原版
-#   off＝一律使用上面的遊戲字型
-#   或填入其他 TTF/TTC 檔案路徑
-#ui_font=auto
-'@
+$cfg = [IO.File]::ReadAllText((Join-Path $Root 'farland.cfg.example'), (New-Object System.Text.UTF8Encoding($false)))
 $cfg = $cfg -replace "\r?\n", "`r`n"
 [IO.File]::WriteAllText((Join-Path $Out 'farland.cfg.example'), $cfg, (New-Object System.Text.UTF8Encoding($true)))
 
 Write-Host '== Copy LICENSE, write README.md (player part) and LICENSE-NOTE.txt'
 Copy-Item -LiteralPath (Join-Path $Root 'LICENSE') -Destination (Join-Path $Out 'LICENSE') -Force
+Copy-Item -LiteralPath (Join-Path $Root 'AUTHORS.md') -Destination (Join-Path $Out 'AUTHORS.md') -Force
 $readme = [IO.File]::ReadAllText((Join-Path $Root 'README.md'), (New-Object System.Text.UTF8Encoding($false)))
-$readme = $readme -replace '(?s)## 開發者.*$', ''
+$readme = $readme -replace '(?s)-----\s*\r?\n\s*## 開發與貢獻.*$', ''
 $readme = $readme.Replace('見 `docs/ROADMAP.md` 與 `docs/verify/`。', '見原始碼倉庫的 docs/ROADMAP.md 與 docs/verify/。')
-$readme = $readme.Replace(' Developer and test notes are in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).', '')
 $readme = $readme -replace "\r?\n", "`r`n"
 [IO.File]::WriteAllText((Join-Path $Out 'README.md'), $readme.TrimEnd() + "`r`n", (New-Object System.Text.UTF8Encoding($true)))
 
