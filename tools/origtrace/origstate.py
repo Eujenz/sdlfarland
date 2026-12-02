@@ -5,6 +5,7 @@ All addresses are FS1 virtual addresses (FS.EXE image base 0x400000); FS2 has it
 import glob
 import os
 import struct
+import sys
 import time
 import zlib
 
@@ -91,7 +92,9 @@ PAL_CLASSES = ((0x10, 0x20), (0x20, 0x90), (0x90, 0xd0), (0xd0, 0xf0))
 
 MODE_NAME = {1: 'battle', 2: 'battle', 3: 'battle', 4: 'script', 8: 'scene'}
 
-BASE = os.environ.get('FS_BASE', os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..")))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+import fsroot  # noqa: E402  (data root: FS_BASE, walk up, or the main checkout of a worktree)
+BASE = fsroot.base()
 
 
 def event_fingerprints(game):

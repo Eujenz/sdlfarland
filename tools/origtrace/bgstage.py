@@ -49,7 +49,23 @@ def op(o, *a):
     return b'\xff' + bytes([o]) + b''.join(num(x) for x in a)
 
 
-def build(game, outdir, stages, hold_ms, pre_ms, exe):
+def spawn_ops(spawn):
+    """'name,id,x,y,anim[;name,id,x,y,anim...]' -> per entry SPAWN_SPRITE (0x13) + ANIM (0x08, looping, flip 0) [+ WAIT 100 between entries, so looping
+    anims start in different phases], then SCROLL_UNIT (0x0d) on the first: objects (id 1000..3999) on the map"""
+    out, first = b'', None
+    for ent in spawn.split(';'):
+        name, uid, x, y, anim = ent.split(',')
+        uid = int(uid)
+        first = uid if first is None else first
+        an = anim if anim.startswith('*') else '*' + anim
+        out += (op(0x13) + name.encode('latin-1') + bytes([0]) + num(uid) + num(int(x)) + num(int(y)) + op(0x08, uid) +
+                an.encode('latin-1') + bytes([0]) + num(0))
+        if ';' in spawn:
+            out += op(0x01, 100)
+    return out + op(0x0D, first)
+
+
+def build(game, outdir, stages, hold_ms, pre_ms, exe, spawn=''):
     os.makedirs(outdir, exist_ok=True)
     gd = os.path.join(BASE, 'gamedata', 'FS2' if game == 2 else 'FS')
     ev = 13 if game == 2 else 1
@@ -66,7 +82,7 @@ def build(game, outdir, stages, hold_ms, pre_ms, exe):
         p = e + 5
     tail = op(0x01, pre_ms)
     for s in stages:
-        tail += op(0x23) + op(0x0A, s) + op(0x02, 8) + op(0x09) + op(0x01, 1500) * (hold_ms // 1500) + op(0x03, 8) + op(0x09)
+        tail += op(0x23) + op(0x0A, s) + (spawn_ops(spawn) if spawn else b'') + op(0x02, 8) + op(0x09) + op(0x01, 1500) * (hold_ms // 1500) + op(0x03, 8) + op(0x09)
     tail += b'\xff\xff'
     start = len(d)
     d += tail
@@ -96,6 +112,7 @@ def main():
     ap.add_argument('--out', required=True)
     ap.add_argument('--inst', type=int, default=51)
     ap.add_argument('--probe', default='', help='stage=name=addr:size[,..] overrides (repeat with ;)')
+    ap.add_argument('--spawn', default='', help='name,id,x,y,anim[;...]: place objects (id 1000..3999) on every stage, camera on the first')
     ap.add_argument('--shots', type=int, default=4)
     ap.add_argument('--window', type=float, default=6)
     ap.add_argument('--exe', default=os.path.join(HERE, '..', '..', 'build3', 'farland.exe'))
@@ -109,7 +126,7 @@ def main():
     out = os.path.abspath(a.out)
     os.makedirs(out, exist_ok=True)
     injdir = os.path.join(out, 'inj')
-    build(a.game, injdir, stages, int(per * 1000), 30000, os.path.abspath(a.exe))
+    build(a.game, injdir, stages, int(per * 1000), 30000, os.path.abspath(a.exe), a.spawn)
     I = instmod.Instance(a.inst, game=a.game, inject_dir=injdir)
     I.prepare()
     shots = []

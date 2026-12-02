@@ -58,7 +58,7 @@ def main():
     ap.add_argument('--secs', type=float, default=700)
     ap.add_argument('--adv', type=int, default=800)
     ap.add_argument('--settle', type=float, default=8)
-    ap.add_argument('--port-exe', default=os.path.join(REPO, 'build', 'farland.exe'))
+    ap.add_argument('--port-exe', default=os.path.join(REPO, 'build3', 'farland.exe'))
     ap.add_argument('--no-port', action='store_true')
     a = ap.parse_args()
     events = [int(x) for x in a.events.split(',')]

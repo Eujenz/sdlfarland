@@ -35,13 +35,9 @@ def find_data():
     env = os.environ.get("FARLAND_DATA")
     if env:
         return env
-    d = ROOT
-    for _ in range(8):
-        c = os.path.join(d, "extracted", "TGL")
-        if os.path.isdir(c):
-            return c
-        d = os.path.dirname(d)
-    sys.exit("extracted/TGL not found; set FARLAND_DATA")
+    sys.path.insert(0, HERE)
+    import fsroot
+    return os.path.join(fsroot.base(), "extracted", "TGL")
 
 
 def find_exe(arg):

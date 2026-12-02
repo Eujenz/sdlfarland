@@ -57,6 +57,11 @@ Map *map_load(int map_no);
 /* Rewrite the palette of an 8-bit map-range image (indices 0xa..0x8f) with the shared palette of the loaded map (the last
  * sheet wins, see docs/formats/map-palette.md); call before converting the image. No-op before the first map_load. */
 void map_shared_palette_fix(SDL_Surface *raw);
+/* generation of the shared palette (0 = none loaded); and the rewrite of entries 0x0a..0x8f of a palette with it */
+unsigned map_shared_palette_gen(void);
+int map_shared_palette_mapno(void); /* map number the shared palette belongs to (debug trace) */
+int map_shared_palette_mapno(void); /* map number the shared palette belongs to (debug trace) */
+int map_shared_palette_apply(SDL_Color *c, int n);
 void map_free(Map *m);
 /* FS2: bring the sheets in line with the current palette state (palfx.h); no-op when nothing changed */
 void map_regrade(Map *m);

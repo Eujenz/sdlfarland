@@ -8,8 +8,11 @@ import argparse
 import os
 import struct
 import subprocess
+import sys
 
-BASE = os.environ.get('FS_BASE', os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..")))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+import fsroot  # noqa: E402  (data root: FS_BASE, walk up, or the main checkout of a worktree)
+BASE = fsroot.base()
 
 
 def num(v):
@@ -28,7 +31,7 @@ def main():
     ap.add_argument('--bgm', type=int, default=-1)
     ap.add_argument('--pre-wait', type=int, default=0, help='WAIT ms before the first scene (time to attach to the guest memory)')
     ap.add_argument('--tail', help='raw script bytes (hex) instead of the scene list, e.g. a shop: ff31 0a 0b 00 ffff')
-    ap.add_argument('--port-exe', default=os.path.join(os.path.dirname(__file__), '..', '..', 'build', 'farland.exe'))
+    ap.add_argument('--port-exe', default=os.path.join(os.path.dirname(__file__), '..', '..', 'build3', 'farland.exe'))
     a = ap.parse_args()
     os.makedirs(a.outdir, exist_ok=True)
     gd = os.path.join(BASE, 'gamedata', 'FS2')

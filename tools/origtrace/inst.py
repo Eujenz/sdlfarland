@@ -20,7 +20,9 @@ from guestmem import GuestMem  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
-BASE = os.environ.get('FS_BASE', os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..")))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+import fsroot  # noqa: E402  (data root: FS_BASE, walk up, or the main checkout of a worktree)
+BASE = fsroot.base()
 WIN95 = os.path.join(BASE, 'Win95 on DOSBox', 'DOSBox')
 PRISTINE_IMG = os.path.join(WIN95, 'c.img')
 DOSBOX_EXE = os.path.join(WIN95, 'DOSBox-Daum.exe')

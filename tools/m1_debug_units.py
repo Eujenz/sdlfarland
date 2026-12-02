@@ -22,6 +22,7 @@ from PIL import Image, ImageDraw
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import fsroot  # noqa: E402
 import parse_stage  # noqa: E402
 import render_map   # noqa: E402
 
@@ -94,7 +95,7 @@ def main():
     ap.add_argument("map_no", type=int)
     ap.add_argument("stage_no", type=int)
     ap.add_argument("-o", "--output")
-    ap.add_argument("--root", default=os.path.join(os.path.dirname(PORT), "gamedata", "FS"))
+    ap.add_argument("--root", default=os.path.join(fsroot.gamedata(), "FS"))
     a = ap.parse_args()
     out = a.output or os.path.join(PORT, "out", "m1_units_map%02d_stage%03d.png" % (a.map_no, a.stage_no))
     mapdir = os.path.join(a.root, "MAP")
