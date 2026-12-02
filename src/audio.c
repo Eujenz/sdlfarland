@@ -39,6 +39,7 @@ typedef struct {
     Sample   *smp;     /* owned */
     uint64_t  pos;     /* 32.32 fixed-point source frame position */
     int       active;
+    int       loop;    /* wraps to the start at the end (ambient loop) */
 } Chan;
 
 static SDL_mutex *g_lock;
@@ -47,6 +48,7 @@ static int g_inited, g_offline;
 
 static Chan g_voice;
 static Chan g_sfx[MAX_SFX];
+static Chan g_amb; /* looping map ambience (FS2 map 21 "spectate", FS.EXE 0x420cb2) */
 static unsigned g_sfx_next;
 
 static float g_master = 1, g_bgmv = 1, g_voicev = 1, g_sfxv = 1;
@@ -163,6 +165,7 @@ static void chan_set(Chan *c, Sample *s)
     c->smp = s;
     c->pos = 0;
     c->active = s != NULL;
+    c->loop = 0;
 }
 
 /* Mix one channel into acc (int32 stereo). Linear-interpolating resampler. */
@@ -175,6 +178,10 @@ static void chan_mix(Chan *c, int32_t *acc, int frames, float gain)
     int g = (int)(gain * 256);
     for (int i = 0; i < frames; i++) {
         uint32_t idx = (uint32_t)(c->pos >> 32);
+        if (idx >= s->frames && c->loop && s->frames) {
+            c->pos %= (uint64_t)s->frames << 32;
+            idx = (uint32_t)(c->pos >> 32);
+        }
         if (idx >= s->frames) {
             c->active = 0;
             break;
@@ -258,6 +265,7 @@ void audio_render(int16_t *out, int frames)
         chan_mix(&g_voice, acc, n, g_voicev * g_master);
         for (int k = 0; k < MAX_SFX; k++)
             chan_mix(&g_sfx[k], acc, n, g_sfxv * g_master);
+        chan_mix(&g_amb, acc, n, g_sfxv * g_master);
         SDL_UnlockMutex(g_lock);
         for (int i = 0; i < n * 2; i++) {
             int v = acc[i];
@@ -326,6 +334,7 @@ void audio_shutdown(void)
     chan_set(&g_voice, NULL);
     for (int k = 0; k < MAX_SFX; k++)
         chan_set(&g_sfx[k], NULL);
+    chan_set(&g_amb, NULL);
     cd_close();
     SDL_DestroyMutex(g_lock);
     g_lock = NULL;
@@ -373,6 +382,46 @@ int audio_play_sfx(const char *relpath)
     if (k < 0)
         k = (int)(g_sfx_next++ % MAX_SFX);
     chan_set(&g_sfx[k], s);
+    SDL_UnlockMutex(g_lock);
+    return 0;
+}
+
+int audio_play_sfx_rate(const char *relpath, int rate_delta)
+{
+    if (!g_inited)
+        return -1;
+    Sample *s = sample_load(relpath);
+    if (!s)
+        return -1;
+    if (rate_delta && (int)s->rate > rate_delta)
+        s->rate = (uint32_t)((int)s->rate - rate_delta);
+    SDL_LockMutex(g_lock);
+    int k = -1;
+    for (int i = 0; i < MAX_SFX; i++)
+        if (!g_sfx[i].active) {
+            k = i;
+            break;
+        }
+    if (k < 0)
+        k = (int)(g_sfx_next++ % MAX_SFX);
+    chan_set(&g_sfx[k], s);
+    SDL_UnlockMutex(g_lock);
+    return 0;
+}
+
+/* Looping ambience on its own channel (a new one replaces the old; NULL stops). */
+int audio_play_loop(const char *relpath, int rate_delta)
+{
+    if (!g_inited)
+        return -1;
+    Sample *s = relpath ? sample_load(relpath) : NULL;
+    if (relpath && !s)
+        return -1;
+    if (s && rate_delta && (int)s->rate > rate_delta)
+        s->rate = (uint32_t)((int)s->rate - rate_delta); /* DirectSound SetFrequency(rate - delta) */
+    SDL_LockMutex(g_lock);
+    chan_set(&g_amb, s);
+    g_amb.loop = s != NULL;
     SDL_UnlockMutex(g_lock);
     return 0;
 }

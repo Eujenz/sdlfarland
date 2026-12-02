@@ -6,10 +6,12 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "audio.h"
+#include "map.h"
 #include "palfx.h"
 #include "video.h"
 
-enum { WX_NONE, WX_SNOW, WX_RAIN, WX_STORM, WX_STAR };
+enum { WX_NONE, WX_SNOW, WX_RAIN, WX_STORM, WX_STAR, WX_WATER, WX_CANDLE, WX_ROTBG, WX_CART, WX_SKY, WX_SPARK, WX_TWIN };
 
 #define NPART 60 /* 0x45ccb8 = 0x3c */
 
@@ -24,6 +26,9 @@ typedef struct {
 static struct {
     int game, off, kind, map;
     WImg a;           /* snow / rain / cloud strips */
+    WImg wf[6];       /* water: the six 340 x 170 frames of the animated sea (0x46ec98[0..5]) */
+    int water_frame;  /* 0x46f13c */
+    int water_fixed;  /* grid origin (0, 0) instead of the background origin */
     SDL_Surface *bolt; /* storm: lightning sheet (5 x 2 cells of 64 x 192), colour key = pixel (0,0) */
     SDL_Color bolt_pal[256];
     int bolt_n;
@@ -36,6 +41,34 @@ static struct {
     /* star field (0x41a054 / 0x41a111 / 0x41a308): 0x45ccf8 x, 0x45ccfa y, 0x45ccfe z (words), 0x46d274 speed (SYS 40) */
     int sx[NPART + 20], sy[NPART + 20], sz[NPART + 20];
     int star_speed;
+    /* FS2 0x420aea cases 0 / 2 / 7 / 8 (docs/battle.md "Map background animations") */
+    WImg big;                 /* case 7: St54d, the 1024 x 1408 ground */
+    int bgx, bgy;             /* last parallax background origin (weather_draw_back), used by the over-background passes */
+    int candle;               /* case 0: [0x46f13c] 0..4 */
+    int rot;                  /* pixel columns the background picture has been rotated by (0x46f0d0 / 0x45cca0, unwrapped) */
+    int rot_ms;               /* rotation period (0 = the picture is static) */
+    Uint32 rot_t;
+    int pal_case;             /* FS1 0x419766: 0 = colour shimmer (0x82..0x87), 2 = rotating palette (0x88..0x8f), -1 none */
+    int pal_phase;
+    Uint32 pal_t;
+    int ground_x, ground_y;   /* case 7: 0x46ed40 / 0x46ed44 */
+    int rail_x, rail_y;       /* case 7: 0x46ed50 / 0x46ed54 */
+    int cart_f;               /* case 7: [0x46f13c] & 3 */
+    int sky_off[3];           /* case 8: 0x46f13c.. */
+    /* FS1 0x419766 cases 3 / 6 / 1 (docs/battle.md "Map background animations") */
+    const Map *m;             /* the loaded map (weather_update_map) */
+    int scx, scy;             /* camera (weather_set_scroll) */
+    int spx[80], spy[80], spc[80], spf[80]; /* case 3: 0x45ccf8 x, 0x45ccfa y, 0x45ccfc column, 0x45ccfe frame (80 sparkles of st23b) */
+    Uint32 sp_t;              /* 0x45d01c */
+    WImg pic;                 /* case 6: the bg picture as a keyed sprite sheet (key = pixel (0, 0)) */
+    int twin_f;               /* case 6: 0x45d014 / 0x45d018 (both step together, 0..6) */
+    Uint32 twin_t;
+    int l16;                  /* map 16: the lightning pictures St16C..F are loaded (WImg wl[4]) */
+    WImg wl[4];
+    int l16_show;             /* picture index shown by the current layer build, -1 none */
+    int l16_x, l16_y;
+    Uint32 l16_until, l16_now;
+    int bolt_pending;         /* a flash was started: the palette fade runs in palfx */
 } W;
 
 static int wrand(int n)
@@ -60,6 +93,7 @@ static int wimg_load(WImg *w, const char *path, int kx, int ky)
     SDL_Surface *raw = video_load_bmp(path);
     if (!raw)
         return -1;
+    map_shared_palette_fix(raw); /* the weather images never write the palette: they show the map's shared colours */
     int key = -1;
     if (raw->format->BitsPerPixel == 8 && kx < raw->w && ky < raw->h)
         key = ((const uint8_t *)raw->pixels)[ky * raw->pitch + kx];
@@ -67,6 +101,19 @@ static int wimg_load(WImg *w, const char *path, int kx, int ky)
     w->raw = raw;
     w->key = key;
     palsurf_init(&w->ps, raw);
+    return w->img ? 0 : -1;
+}
+
+/* an image blitted without the colour key (the draw flag 0 of 0x40922a): every pixel is opaque */
+static int wimg_load_opaque(WImg *w, const char *path)
+{
+    if (wimg_load(w, path, 0, 0) != 0)
+        return -1;
+    SDL_FreeSurface(w->img);
+    w->key = -1;
+    w->img = video_to_argb(w->raw, -1);
+    if (w->img)
+        SDL_SetSurfaceBlendMode(w->img, SDL_BLENDMODE_NONE);
     return w->img ? 0 : -1;
 }
 
@@ -83,6 +130,23 @@ void weather_set_star_speed(int v) { W.star_speed = v; }
 void weather_clear(void)
 {
     wimg_free(&W.a);
+    wimg_free(&W.big);
+    for (int i = 0; i < 6; i++)
+        wimg_free(&W.wf[i]);
+    W.water_frame = 0;
+    W.candle = W.rot = W.cart_f = 0;
+    W.rot_ms = 0;
+    W.pal_case = -1;
+    W.pal_phase = 0;
+    memset(W.sky_off, 0, sizeof(W.sky_off));
+    wimg_free(&W.pic);
+    for (int i = 0; i < 4; i++)
+        wimg_free(&W.wl[i]);
+    W.l16 = 0;
+    W.l16_show = -1;
+    W.twin_f = 0;
+    W.m = NULL;
+    audio_play_loop(NULL, 0); /* the ambience of map 21 ends with the map (0x41bda7 frees the sound slots) */
     SDL_FreeSurface(W.bolt);
     W.bolt = NULL;
     W.kind = WX_NONE;
@@ -127,6 +191,50 @@ void weather_set_map(int map_no)
     W.t_step = SDL_GetTicks();
     if (SDL_getenv("FARLAND_TRACE_WX")) /* test aid */
         fprintf(stderr, "weather: map %d game %d t=%u\n", map_no, W.game, (unsigned)W.t_step);
+    if (W.game == 1) { /* FS1 0x419766 cases that act on the palette / the bg picture (docs/battle.md "Map background animations") */
+        if (map_no == 16 || map_no == 22 || map_no == 64) { /* case 1: the bg picture (clouds) rotates one column per 50 ms */
+            W.rot_ms = 50;
+            W.rot_t = W.t_step;
+        } else if (map_no == 82 || map_no == 99) { /* case 8: the same per 60 ms */
+            W.rot_ms = 60;
+            W.rot_t = W.t_step;
+        } else if (map_no == 1 || map_no == 6 || map_no == 9 || map_no == 81 || map_no == 89 || map_no == 95) {
+            W.pal_case = 0;
+            W.pal_t = W.t_step;
+        } else if (map_no == 19) { /* case 2: the waterfall: palette rotation + the looped "fall" sound, 2000 Hz below its own rate */
+            W.pal_case = 2;
+            W.pal_t = W.t_step;
+            audio_play_loop("WAVE/FALL.WAV", 2000);
+        }
+    }
+    if (W.game == 1 && map_no == 16) { /* case 1 (0x41998b): the lightning pictures St16C..F, loaded with the sound at the first call */
+        int ok = 1;
+        static const char *nm[4] = {"MAP/ST16C.BMP", "MAP/ST16D.BMP", "MAP/ST16E.BMP", "MAP/ST16F.BMP"};
+        for (int i = 0; i < 4; i++)
+            ok = ok && wimg_load_opaque(&W.wl[i], nm[i]) == 0;
+        W.l16 = ok;
+        W.l16_show = -1;
+        W.sp_t = W.t_step;
+    }
+    if (W.game == 1 && map_no == 23) { /* case 3 (0x419da3): 80 sparkles of st23b.bmp (10 x 5 cells of 32 x 32) over a flat fill */
+        if (wimg_load_opaque(&W.a, "MAP/ST23B.BMP") != 0)
+            return;
+        W.kind = WX_SPARK;
+        for (int i = 0; i < 80; i++) {
+            W.spx[i] = (wrand(0x500) & ~0x1f) - 0x140;
+            W.spy[i] = (wrand(0x3c0) & ~0x1f) - 0xf0;
+            W.spc[i] = wrand(10);
+            W.spf[i] = wrand(20);
+        }
+        W.sp_t = W.t_step;
+        return;
+    }
+    if (W.game == 1 && (map_no == 30 || map_no == 31 || map_no == 32)) { /* case 6 (0x41a6aa): two animated sprites of the bg sheet */
+        W.kind = WX_TWIN;
+        W.twin_f = 0;
+        W.twin_t = W.t_step;
+        return;
+    }
     if (W.game == 1 && (map_no == 25 || map_no == 61 || map_no == 76)) {
         /* 0x419766 case 0x19 / 0x3d / 0x4c: 80 stars of MAP/STAR.BMP (8 cells of 16 x 16, key pixel (0,0)) flying out of the
          * screen centre in perspective; map 76 clears the screen first */
@@ -166,6 +274,89 @@ void weather_set_map(int map_no)
             }
         }
     } else if (W.game == 2) {
+        if (map_no == 33 || map_no == 42 || map_no == 48 || map_no == 57) {
+            /* the animated sea: 0x4219a6 (case 5, maps 48 / 57: frames c..h resp. f..k, grid anchored at the parallax background origin) and
+             * 0x421065 (case 3, maps 33 / 42: frames c..h, grid fixed at (0, 0)); six St<nn><c>.bmp (340 x 170), loaded by 0x4221c8
+             * (palette relocated to the map range, no colour key: opaque) */
+            W.water_fixed = map_no == 33 || map_no == 42;
+            for (int i = 0; i < 6; i++) {
+                char path[32];
+                snprintf(path, sizeof(path), "MAP/ST%02d%c.BMP", map_no, 'C' + (map_no == 57 ? 3 : 0) + i);
+                if (wimg_load(&W.wf[i], path, 0, 0) != 0) {
+                    weather_clear();
+                    return;
+                }
+                W.wf[i].key = -1;
+                if (W.wf[i].img) {
+                    SDL_SetColorKey(W.wf[i].img, SDL_FALSE, 0);
+                    SDL_SetSurfaceBlendMode(W.wf[i].img, SDL_BLENDMODE_NONE);
+                }
+            }
+            W.kind = WX_WATER;
+            W.water_frame = 0;
+            return;
+        }
+        if (map_no == 21) { /* case 1 (0x420cb2): the looped crowd noise wave\SPECTATE.wav (DirectSound Play(looping)) while the map is loaded */
+            audio_play_loop("WAVE/SPECTATE.WAV", 0);
+            return;
+        }
+        if (map_no == 16) { /* case 0 (0x420b45): St16d / St16e, 240 x 288, key = pixel (0, 0): the candle flames on the altar of the bg picture */
+            for (int i = 0; i < 2; i++) {
+                char path[32];
+                snprintf(path, sizeof(path), "MAP/ST16%c.BMP", 'D' + i);
+                if (wimg_load(&W.wf[i], path, 0, 0) != 0) {
+                    weather_clear();
+                    return;
+                }
+            }
+            W.kind = WX_CANDLE;
+            return;
+        }
+        if (map_no == 23 || map_no == 26 || map_no == 52) { /* case 2 (0x420cf7): the bg picture rotates one pixel column to the left per 100 ms */
+            W.rot_ms = 100;
+            W.rot_t = W.t_step;
+            if (map_no == 52) {
+                W.kind = WX_ROTBG; /* St52c / St52d (400 x 480, key = pixel (0, 0)) are drawn on top at the bg origin and + 400 */
+                for (int i = 0; i < 2; i++) {
+                    char path[32];
+                    snprintf(path, sizeof(path), "MAP/ST52%c.BMP", 'C' + i);
+                    if (wimg_load(&W.wf[i], path, 0, 0) != 0)
+                        wimg_free(&W.wf[i]);
+                }
+            }
+            return;
+        }
+        if (map_no == 54) { /* case 7 (0x4215ea): the mine-cart ride: scrolling ground (St54d), rails (St54c), cart (St54b), all fixed to the screen */
+            if (wimg_load(&W.big, "MAP/ST54D.BMP", 0, 0) != 0 || wimg_load(&W.wf[0], "MAP/ST54C.BMP", 0, 0) != 0 ||
+                wimg_load(&W.wf[1], "MAP/ST54B.BMP", 0, 0) != 0) {
+                weather_clear();
+                return;
+            }
+            W.big.key = -1; /* opaque */
+            if (W.big.img) {
+                SDL_SetColorKey(W.big.img, SDL_FALSE, 0);
+                SDL_SetSurfaceBlendMode(W.big.img, SDL_BLENDMODE_NONE);
+            }
+            W.ground_x = 0x180;
+            W.ground_y = 0x140;
+            W.rail_x = 0;
+            W.rail_y = 0x120;
+            W.cart_f = 0;
+            W.kind = WX_CART;
+            return;
+        }
+        if (map_no == 69) { /* case 8 (0x421b2b): three sky strips St69c..h (480 x 112, key = pixel (0, 0)) scrolling over the lower part of the bg picture */
+            for (int i = 0; i < 6; i++) {
+                char path[32];
+                snprintf(path, sizeof(path), "MAP/ST69%c.BMP", 'C' + i);
+                if (wimg_load(&W.wf[i], path, 0, 0) != 0) {
+                    weather_clear();
+                    return;
+                }
+            }
+            W.kind = WX_SKY;
+            return;
+        }
         if (map_no == 35 || map_no == 36 || map_no == 37 || map_no == 78) {
             if (wimg_load(&W.a, "MAP/ST35B.BMP", 639, 431) != 0) /* key = pixel (0x27f, 0x1af) */
                 return;
@@ -203,8 +394,84 @@ static void storm_flash(Uint32 now)
     palfx_set_all(0x20, 0xb0, palfx_op_master(), 2, now);
 }
 
+/* FS1 lightning flash (0x41a7f6 / 0x419d45): the map colours 0x20..0x8f take the bg picture's palette at once, the character colours
+ * 0x90..0xcf drop to 40 %, then everything fades back to the master colours at 8 ms per step */
+static void pic_flash(Uint32 now)
+{
+    if (!W.m || !W.m->bg_raw || !W.m->bg_raw->format->palette)
+        return;
+    const SDL_Palette *pal = W.m->bg_raw->format->palette;
+    PalOp ops[0x70];
+    for (int k = 0; k < 0x70; k++) {
+        int i = 0xa + k;
+        SDL_Color c = i < pal->ncolors ? pal->colors[i] : (SDL_Color){0, 0, 0, 255};
+        ops[k] = palfx_op_rgb(c.r, c.g, c.b);
+    }
+    if (SDL_getenv("FARLAND_TRACE_WX")) /* test aid */
+        fprintf(stderr, "weather: fs1 flash t=%u\n", (unsigned)now);
+    palfx_set(0x20, 0x70, ops, 0, now);
+    palfx_set_all(0x90, 0x40, palfx_op_scale(40, 40, 40), 0, now);
+    palfx_set_all(0x20, 0xb0, palfx_op_master(), 8, now);
+}
+
+void weather_set_scroll(int sx, int sy)
+{
+    W.scx = sx;
+    W.scy = sy;
+}
+
 void weather_update(Uint32 now, int battle)
 {
+    if (W.kind == WX_SPARK) { /* 0x419e76: every > 100 ms all 80 frames step; past 20 the sparkle respawns */
+        if (now - W.sp_t > 100u) {
+            W.sp_t = now;
+            for (int i = 0; i < 80; i++) {
+                if (++W.spf[i] > 20) {
+                    W.spx[i] = (wrand(0x500) & ~0x1f) - 0x140;
+                    W.spy[i] = (wrand(0x3c0) & ~0x1f) - 0xf0;
+                    W.spc[i] = wrand(10);
+                    W.spf[i] = 0;
+                }
+            }
+        }
+        return;
+    }
+    if (W.kind == WX_TWIN) { /* 0x41a6b0: a step when > 50 ms passed; in a battle 1 / 200 per call a lightning flash (0x41a7c9) */
+        if (now - W.twin_t > 50u) {
+            W.twin_t = now;
+            W.twin_f = (W.twin_f + 1) % 7;
+            if (battle && W.m && wrand(200) == 0) {
+                audio_play_sfx_rate("WAVE/magic04.WAV", 0);
+                pic_flash(now);
+            }
+        }
+        return;
+    }
+    W.l16_now = now;
+    if (W.l16 && battle && now - W.sp_t >= 50u) { /* 0x419c71: 1 / 50 per layer build: one of four pictures, its sound pitch and (the two big ones) the flash */
+        static const int LX[4] = {496, 0, 144, 0}, LY[4] = {48, 48, 192, 16}, LD[4] = {200, 400, 1000, 1400};
+        W.sp_t = now;
+        if (wrand(50) == 0) {
+            int i = wrand(4);
+            int pw = W.m && W.m->bg ? W.m->bg->w : 950;
+            int x = W.bgx + LX[i] - weather_bg_shift(pw) + pw;
+            if (x >= 0x280)
+                x -= pw;
+            W.l16_show = i;
+            W.l16_x = x;
+            W.l16_y = W.bgy + LY[i];
+            W.l16_until = now + 50u;
+            if (SDL_getenv("FARLAND_TRACE_WX")) /* test aid */
+                fprintf(stderr, "weather: bolt %d at %d,%d t=%u\n", i, x, W.l16_y, (unsigned)now);
+            audio_play_sfx_rate("WAVE/magic04.WAV", LD[i]);
+            if (i < 2)
+                pic_flash(now);
+        }
+    }
+    if (W.rot_ms && now - W.rot_t >= (Uint32)W.rot_ms) { /* FS2 0x420dc7 (>= 100 ms, 0x46f20c := now), FS1 0x419a31 (50 ms) / 0x41a4c4 (60 ms) */
+        W.rot_t = now;
+        W.rot++;
+    }
     if (W.kind == WX_NONE)
         return;
     if (W.kind == WX_STAR) { /* 0x41a154: a step every >= 20 ms */
@@ -219,6 +486,50 @@ void weather_update(Uint32 now, int battle)
                 W.sy[i] = wrand(0x3c0) - 0x1e0;
                 W.sz[i] += 300;
             }
+        }
+        return;
+    }
+    if (W.kind == WX_CANDLE) { /* 0x420c05: frame 0..4 every > 100 ms (the exe never stores `now` here: it really steps once per spin) */
+        if (now - W.t_step > 100u) {
+            W.t_step = now;
+            W.candle = (W.candle + 1) % 5;
+        }
+        return;
+    }
+    if (W.kind == WX_CART) { /* 0x42171f: >= 50 ms (0x46f20c := now) */
+        if (now - W.t_step >= 50u) {
+            W.t_step = now;
+            W.ground_x -= 2;
+            W.ground_y += 1;
+            if (W.ground_x < -0x280) {
+                W.ground_x += 0x400;
+                W.ground_y -= 0x200;
+            }
+            W.rail_x += 0x18;
+            W.rail_y -= 0xc;
+            if (W.rail_x > 0) {
+                W.rail_x -= 0xc0;
+                W.rail_y += 0x60;
+            }
+            W.cart_f = (W.cart_f + 1) & 3;
+        }
+        return;
+    }
+    if (W.kind == WX_SKY) { /* 0x421c15: >= 50 ms (not stored: really once per spin) */
+        if (now - W.t_step >= 50u) {
+            W.t_step = now;
+            for (int i = 0; i < 3; i++) {
+                W.sky_off[i] += 3 - i;
+                while (W.sky_off[i] > -0x1e0)
+                    W.sky_off[i] -= 0x3c0;
+            }
+        }
+        return;
+    }
+    if (W.kind == WX_WATER) { /* 0x421a3c: the frame advances when more than 200 ms have passed (0x46f20c := now) */
+        if (now - W.t_step > 200u) {
+            W.t_step = now;
+            W.water_frame = (W.water_frame + 1) % 6;
         }
         return;
     }
@@ -285,8 +596,49 @@ static void star_draw(SDL_Surface *dst)
     }
 }
 
-void weather_draw_back(SDL_Surface *dst)
+void weather_draw_back(SDL_Surface *dst, int bgx, int bgy)
 {
+    W.bgx = bgx;
+    W.bgy = bgy;
+    if (W.kind == WX_CART && W.big.img && W.wf[0].img && W.wf[1].img) {
+        /* 0x421810: the layer is cleared, then (1) the 640 x 480 window of St54d at (ground_x, ground_y) -> (0, 0), plus (when ground_x < 0) the window
+         * shifted by (+1024, -512) (the ground is periodic with that vector), clipped like 0x409554; (2) the rails St54c from (rail_x, rail_y) in steps
+         * of (+192, -96) while x < 640; (3) the cart: cell (frame & 1, frame >> 1) of the 2 x 2 sheet St54b (176 x 112) at (0xe0, 0xb8) */
+        wimg_regrade(&W.big);
+        wimg_regrade(&W.wf[0]);
+        wimg_regrade(&W.wf[1]);
+        SDL_FillRect(dst, NULL, SDL_MapRGB(dst->format, 0, 0, 0));
+        SDL_Rect s1 = {W.ground_x, W.ground_y, 0x280, 0x1e0}, d1 = {0, 0, 0, 0};
+        SDL_BlitSurface(W.big.img, &s1, dst, &d1);
+        if (W.ground_x < 0) {
+            SDL_Rect s2 = {W.ground_x + 0x400, W.ground_y - 0x200, 0x280, 0x1e0}, d2 = {0, 0, 0, 0};
+            SDL_BlitSurface(W.big.img, &s2, dst, &d2);
+        }
+        for (int x = W.rail_x, y = W.rail_y; x < 0x280; x += 0xc0, y -= 0x60) {
+            SDL_Rect d = {x, y, 0, 0};
+            SDL_BlitSurface(W.wf[0].img, NULL, dst, &d);
+        }
+        SDL_Rect cs = {(W.cart_f & 1) * 0xb0, (W.cart_f >> 1) * 0x70, 0xb0, 0x70}, cd = {0xe0, 0xb8, 0, 0};
+        SDL_BlitSurface(W.wf[1].img, &cs, dst, &cd);
+        return;
+    }
+    if (W.kind == WX_WATER) {
+        /* 0x421a80: the frame tiled over the screen on the background layer, grid 340 x 170 anchored at the parallax
+         * background origin (bgx, bgy) = 0x420a74's (x, y); start = (v % 340) - 340 with C remainder semantics */
+        WImg *w = &W.wf[W.water_frame];
+        if (!w->img)
+            return;
+        wimg_regrade(w);
+        SDL_FillRect(dst, NULL, SDL_MapRGB(dst->format, 0, 0, 0));
+        if (W.water_fixed)
+            bgx = bgy = 0;
+        for (int x = bgx % 340 - 340; x < 0x280; x += 340)
+            for (int y = bgy % 170 - 170; y < 0x1e0; y += 170) {
+                SDL_Rect d = {x, y, 0, 0};
+                SDL_BlitSurface(w->img, NULL, dst, &d);
+            }
+        return;
+    }
     if (W.kind == WX_STAR && W.map == 76) {
         SDL_FillRect(dst, NULL, SDL_MapRGB(dst->format, 0, 0, 0)); /* 0x4195f4: the frame starts with a clear (map 76: 0x41a319) */
         return;
@@ -320,10 +672,113 @@ void weather_draw_back(SDL_Surface *dst)
 /* The star pass runs between the parallax background and the tiles / sprites (FS.EXE 0x4195a2 calls 0x419766 with the
  * draw flag set right after the background blit, 0x41a308 skips the draw for flag 0): stars are behind every unit on
  * all star maps (live check, FS1 EVENT25 maps 76 / 25: no star pixel over a sprite). */
+static void fill_idx(SDL_Surface *dst, int idx, int r, int g, int b)
+{
+    int in[3] = {r, g, b}, out[3];
+    palfx_rgb(idx, in, out);
+    SDL_FillRect(dst, NULL, SDL_MapRGB(dst->format, (Uint8)out[0], (Uint8)out[1], (Uint8)out[2]));
+}
+
 void weather_draw_stars(SDL_Surface *dst)
 {
     if (W.kind == WX_STAR)
         star_draw(dst);
+    if (W.kind == WX_SPARK && W.a.img) { /* 0x419f52: the whole layer := colour 0x20 (the 1 x 1 bg picture is gone), then the cells (opaque) at the bg origin + (x, y) */
+        static const int ROW[13] = {4, 3, 2, 1, 0, 0, 0, 0, 0, 1, 2, 3, 4}; /* 0x44d5b8 */
+        wimg_regrade(&W.a);
+        fill_idx(dst, 0x20, 1, 1, 1);
+        for (int i = 0; i < 80; i++) {
+            if (W.spf[i] < 0 || W.spf[i] >= 13)
+                continue;
+            SDL_Rect src = {W.spc[i] * 32, ROW[W.spf[i]] * 32, 32, 32}, d = {W.bgx + W.spx[i], W.bgy + W.spy[i], 0, 0};
+            SDL_BlitSurface(W.a.img, &src, dst, &d);
+        }
+    }
+    if (W.kind == WX_TWIN && W.m) { /* 0x41a741: the layer := colour 0x20 / 0x3f / 0x31, then two sprites of the sheet (64 x 80 cells, key pixel (0, 0)) at tiles (12, 15), (16, 15) */
+        if (!W.pic.img && W.m->bg_raw) {
+            W.pic.raw = SDL_ConvertSurface(W.m->bg_raw, W.m->bg_raw->format, 0);
+            if (W.pic.raw) {
+                W.pic.key = ((const uint8_t *)W.pic.raw->pixels)[0];
+                W.pic.img = video_to_argb(W.pic.raw, W.pic.key);
+                palsurf_init(&W.pic.ps, W.pic.raw);
+            }
+        }
+        int idx = W.map == 30 ? 0x20 : W.map == 31 ? 0x3f : 0x31;
+        if (idx == 0x20)
+            fill_idx(dst, idx, 1, 1, 1);
+        else
+            fill_idx(dst, idx, 0, 0, 0);
+        if (W.pic.img) {
+            wimg_regrade(&W.pic);
+            static const int TX[2] = {12, 16}, DY[2] = {0x70, 0x88};
+            for (int k = 0; k < 2; k++) {
+                int wx, wy;
+                map_tile_world(W.m, TX[k], 15, &wx, &wy);
+                SDL_Rect src = {W.twin_f * 64, k * 80, 64, 80}, d = {wx - W.scx - 0x20, wy - W.scy - DY[k], 0, 0};
+                if (SDL_getenv("FARLAND_TRACE_WX")) /* test aid */
+                    fprintf(stderr, "weather: twin %d at %d,%d frame %d (scroll %d,%d)\n", k, d.x, d.y, W.twin_f, W.scx, W.scy);
+                SDL_BlitSurface(W.pic.img, &src, dst, &d);
+            }
+        }
+    }
+    if (W.l16_show >= 0 && W.wl[W.l16_show].img && (int)(W.l16_now - W.l16_until) < 0) { /* 0x419ce9: the lightning picture (opaque) */
+        wimg_regrade(&W.wl[W.l16_show]);
+        SDL_Rect d = {W.l16_x, W.l16_y, 0, 0};
+        SDL_BlitSurface(W.wl[W.l16_show].img, NULL, dst, &d);
+    }
+    /* the animated pieces that 0x420aea draws on the background layer after the bg picture (called only for maps with a picture) */
+    if (W.kind == WX_CANDLE) { /* 0x420c45: frames 0 1 (2 = nothing: 0x46ec98[2] is empty) 1 1 at (x + 0x3f0, y + 0x80) */
+        int idx = W.candle < 3 ? W.candle : 1;
+        if (idx < 2 && W.wf[idx].img) {
+            wimg_regrade(&W.wf[idx]);
+            SDL_Rect d = {W.bgx + 0x3f0, W.bgy + 0x80, 0, 0};
+            SDL_BlitSurface(W.wf[idx].img, NULL, dst, &d);
+        }
+    } else if (W.kind == WX_ROTBG) { /* 0x420ff6: St52c at (x, y), St52d at (x + 0x190, y) */
+        for (int i = 0; i < 2; i++)
+            if (W.wf[i].img) {
+                wimg_regrade(&W.wf[i]);
+                SDL_Rect d = {W.bgx + 0x190 * i, W.bgy, 0, 0};
+                SDL_BlitSurface(W.wf[i].img, NULL, dst, &d);
+            }
+    } else if (W.kind == WX_SKY) { /* 0x421c91: layers 2, 1, 0 (far to near) of 480-wide strips at y = 400 - 64 i, from x + off[i], alternating images 2i / 2i + 1 */
+        for (int i = 2; i >= 0; i--) {
+            int k = 0;
+            for (int x = W.bgx + W.sky_off[i]; x < 0x280; x += 0x1e0, k++) {
+                if (x + 0x1e0 < 0)
+                    continue;
+                WImg *w = &W.wf[2 * i + (k & 1)];
+                if (!w->img)
+                    continue;
+                wimg_regrade(w);
+                SDL_Rect s = {0, 0, 0x1e0, 0x70}, d = {x, 0x190 - (i << 6), 0, 0};
+                SDL_BlitSurface(w->img, &s, dst, &d);
+            }
+        }
+    }
+}
+
+/* FS1 0x419766 cases 0 and 2: colour animation of the map palette (every sheet and the bg picture share it) */
+void weather_update_map(Map *m, Uint32 now)
+{
+    W.m = m;
+    if (!m || W.pal_case < 0 || now - W.pal_t < 50u)
+        return;
+    W.pal_t = now;
+    if (W.pal_case == 2) { /* 0x41991b: palette entries 0x88..0x8f (map sheet colours 114..121) rotate by one */
+        map_pal_cycle(m, 114, 8);
+    } else { /* 0x4197d1: entries 0x82..0x87 (colours 108..113) := colours T[phase][i] (table 0x44d51c, 5 phases), phase + 1 mod 5 */
+        static const int T[5][6] = {{116, 117, 117, 118, 118, 119}, {117, 116, 117, 118, 118, 119}, {117, 116, 118, 117, 118, 119},
+                                    {116, 117, 118, 117, 119, 118}, {116, 117, 117, 118, 119, 118}};
+        map_pal_copy(m, 108, T[W.pal_phase], 6);
+        W.pal_phase = (W.pal_phase + 1) % 5;
+    }
+}
+
+/* case 2: how far the bg picture (width w) has been rotated to the left (0x46f0d0 modulo the width) */
+int weather_bg_shift(int w)
+{
+    return W.rot_ms && w > 0 ? W.rot % w : 0;
 }
 
 void weather_draw_front(SDL_Surface *dst)

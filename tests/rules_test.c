@@ -489,6 +489,7 @@ int main(int argc, char **argv)
             rs[0].value = 20;
             CHECK(exp_for_results(&a, rs, 1) >= 1 && exp_for_results(&a, rs, 1) != 7 + 0x7fff, "numeric enemy result: damage EXP (%d)",
                   exp_for_results(&a, rs, 1));
+<<<<<<< HEAD
             /* ---- V15: self-centred spells (FS2) ---- */
             {
                 Unit u = a, v = a;
@@ -571,6 +572,108 @@ int main(int argc, char **argv)
                 memset(&q, 0, sizeof q);
                 resolve_action(m2, &a, 1002, ul, 1, &q);
                 CHECK(q.value == RES_MISS, "item 2 on a healthy unit misses");
+=======
+            /* ---- V16 (docs/verify/v16-levitate-shadow.md): levitation in the reach flood.  The original was compared cell by cell in 15 cases
+             * (tools/origtrace/v16reach.py / v16port.py); here the same rules on a synthetic 11 x 11 map ---- */
+            {
+                enum { N = 11 };
+                static MapCell mc[N * N];
+                static MapCell *mg[N * N];
+                static Map sm;
+                static Stage ss;
+                memset(&sm, 0, sizeof sm);
+                memset(mc, 0, sizeof mc);
+                sm.n = N;
+                sm.w = sm.h = 6;
+                sm.ox = 3000;
+                sm.oy = 3000;
+                sm.world_w = sm.world_h = 100000;
+                sm.grid = mg;
+                for (int y = 0; y < N; y++)
+                    for (int x = 0; x < N; x++) {
+                        MapCell *c = &mc[y * N + x];
+                        c->x = (int16_t)x;
+                        c->y = (int16_t)y;
+                        c->terrain = 1;
+                        mg[y * N + x] = c;
+                    }
+                mc[5 * N + 6].height = 20; /* (6,5): a 20 high ledge, the climb limit of race 0 is 4 */
+                mc[5 * N + 4].attr1 = 1;   /* (4,5): water: no entry, terrain forced to 0 (cost 99) */
+                Unit h;
+                memset(&h, 0, sizeof h);
+                h.used = 1; h.id = 1; h.race = 0; h.mode = 0; h.x = 5; h.y = 5;
+                CHECK(race_w(0, 0x3e) == 99 && race_w(0, 0x40) == 5 && race_w(0, 0x3a) == 4, "FS2 race 0: terrain 0 cost %d, terrain 1 cost %d, climb %d",
+                      race_w(0, 0x3e), race_w(0, 0x40), race_w(0, 0x3a));
+                CHECK(unit_item_effect(&h, 11) == 0 && !unit_levitating(&h), "plain unit is not levitating");
+                Reach rc;
+                memset(&ss, 0, sizeof ss);
+                ss.units[0] = h;
+                ss.nunits = 1;
+                /* state 0: ledge and water are out of reach, the flat tile behind is 5 away */
+                reach_build(&rc, &sm, &ss, &ss.units[0]);
+                CHECK(rc.remain[5 * N + 6] < 0 && rc.remain[5 * N + 4] < 0 && rc.remain[6 * N + 5] == 25, "state 0: ledge %d, water %d, flat %d",
+                      rc.remain[5 * N + 6], rc.remain[5 * N + 4], rc.remain[6 * N + 5]);
+                reach_free(&rc);
+                /* state 11: unlimited climb (and drop), but NOT the water */
+                ss.units[0].state = ST_LEVITATE;
+                CHECK(unit_levitating(&ss.units[0]), "state 11 on a ground race levitates");
+                reach_build(&rc, &sm, &ss, &ss.units[0]);
+                CHECK(rc.remain[5 * N + 6] == 25 && rc.remain[5 * N + 4] < 0, "state 11: ledge %d (25), water %d (unreachable)", rc.remain[5 * N + 6],
+                      rc.remain[5 * N + 4]);
+                reach_free(&rc);
+                /* ... and back down: a unit on the ledge reaches the flat ground, state 0 does not */
+                ss.units[0].x = 6;
+                ss.units[0].y = 5;
+                reach_build(&rc, &sm, &ss, &ss.units[0]);
+                CHECK(rc.remain[5 * N + 5] == 25, "state 11: drop from the ledge %d", rc.remain[5 * N + 5]);
+                reach_free(&rc);
+                ss.units[0].state = 0;
+                reach_build(&rc, &sm, &ss, &ss.units[0]);
+                CHECK(rc.remain[5 * N + 5] < 0, "state 0 cannot drop 20 (%d)", rc.remain[5 * N + 5]);
+                reach_free(&rc);
+                ss.units[0].x = 5;
+                ss.units[0].y = 5;
+                /* an effect-11 item (accessory 126): same height rules, and terrain 0 costs what terrain 1 costs: the water is crossable */
+                ss.units[0].equip[2] = 126;
+                CHECK(unit_item_effect(&ss.units[0], 11) && unit_levitating(&ss.units[0]), "item 126 has effect 11");
+                reach_build(&rc, &sm, &ss, &ss.units[0]);
+                CHECK(rc.remain[5 * N + 6] == 25 && rc.remain[5 * N + 4] == 25, "item 11: ledge %d, water %d (both 25)", rc.remain[5 * N + 6],
+                      rc.remain[5 * N + 4]);
+                reach_free(&rc);
+                /* an effect-10 item (accessory 96, not levitating): every step costs 1 less */
+                ss.units[0].equip[2] = 96;
+                CHECK(unit_item_effect(&ss.units[0], 10) && !unit_levitating(&ss.units[0]), "item 96 has effect 10");
+                reach_build(&rc, &sm, &ss, &ss.units[0]);
+                CHECK(rc.remain[6 * N + 5] == 26 && rc.remain[7 * N + 5] == 22 && rc.remain[5 * N + 6] < 0, "item 10: flat %d (26) %d (22), ledge %d",
+                      rc.remain[6 * N + 5], rc.remain[7 * N + 5], rc.remain[5 * N + 6]);
+                reach_free(&rc);
+                ss.units[0].equip[2] = 0;
+                /* zone of control: a hostile unit next to a tile makes it a dead end (remain 1); a levitating unit has none */
+                Unit en;
+                memset(&en, 0, sizeof en);
+                en.used = 1; en.id = 20; en.race = 0; en.mode = 6; en.x = 5; en.y = 9; en.hp = en.maxhp = 30;
+                ss.units[1] = en;
+                ss.nunits = 2;
+                reach_build(&rc, &sm, &ss, &ss.units[0]);
+                int zoc_a = rc.remain[8 * N + 5], zoc_b = rc.remain[7 * N + 5];
+                reach_free(&rc);
+                ss.units[0].state = ST_LEVITATE;
+                reach_build(&rc, &sm, &ss, &ss.units[0]);
+                CHECK(zoc_a == 1 && zoc_b == 20 && rc.remain[8 * N + 5] == 15, "ZOC: next to the enemy %d (1), two away %d (20); levitating %d (15)", zoc_a, zoc_b,
+                      rc.remain[8 * N + 5]);
+                reach_free(&rc);
+                /* a flier (race 4, terrain 0 cost 4) is no ground race: state 11 changes nothing for it */
+                ss.units[0].race = 4;
+                CHECK(!unit_levitating(&ss.units[0]), "race 4 (RACE+0x3e == 4) never levitates");
+                /* levitate (spell 35) on a unit that carries an effect-11 item misses (0x40587b..0x40588d) */
+                Unit lv = h, caster = h;
+                caster.id = 3; caster.race = 2; caster.level = 12; caster.mp = 99;
+                lv.id = 2; lv.x = 6; lv.equip[2] = 126;
+                Unit *tl2[1] = {&lv};
+                Result r2;
+                memset(&r2, 0, sizeof r2);
+                resolve_action(m2, &caster, 35, tl2, 1, &r2);
+                CHECK(r2.value == RES_MISS && lv.state == 0, "levitate on a unit with an effect-11 item misses (value %x state %d)", r2.value, lv.state);
             }
         } else
             printf("FS2 data not available at %s: V13 checks skipped\n", d2);

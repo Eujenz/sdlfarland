@@ -16,18 +16,24 @@
 
 #include <SDL.h>
 
+#include "map.h"
+
 void weather_set_game(int game_no);  /* 1 = FS1, 2 = FS2 */
 void weather_set_disabled(int off);  /* option DisableEffectAnime (FS1 snow / rain only) */
 void weather_set_star_speed(int v);  /* SYS 40: fall rate of the map-76 star field (0x46d274) */
+void weather_set_scroll(int sx, int sy); /* camera of the field about to be drawn (FS1 map 30 / 31 / 32 sprites sit on map tiles) */
 void weather_set_map(int map_no);    /* map (re)loaded: selects the weather of that map, or none */
 void weather_clear(void);
 
 /* once per drawn frame, before drawing: steps the animation (>= 50 ms apart); `battle` = the original's mode word 1 */
 void weather_update(Uint32 now, int battle);
+/* FS1 palette animations (0x419766 cases 0 / 2): once per frame after weather_update, with the loaded map */
+void weather_update_map(Map *m, Uint32 now);
 /* FS2: the sky behind the map tiles (call before map_draw; fills the screen black first) */
-void weather_draw_back(SDL_Surface *dst);
+void weather_draw_back(SDL_Surface *dst, int bgx, int bgy); /* (bgx, bgy) = origin of the parallax background (map_bg_origin) */
 /* FS1: the particles over the finished frame */
 void weather_draw_front(SDL_Surface *dst);
+int  weather_bg_shift(int w);              /* FS2 maps 23 / 26 / 52: columns the bg picture of width w is rotated to the left */
 void weather_draw_stars(SDL_Surface *dst); /* map_draw hook: after the background, before tiles and sprites */
 
 #endif

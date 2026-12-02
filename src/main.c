@@ -854,12 +854,29 @@ static void show_image(const char *relpath, int hold_ms)
 static void run_stage_viewer(int map_no, int stage_no)
 {
     Field f;
+    if (SDL_getenv("FARLAND_STAGE_FRAMES")) { /* test aid: the animated maps need the palette state (flashes, keyed bg sheets) */
+        palfx_on = 1;
+        palfx_reset(0);
+    }
     if (field_load(&f, map_no, stage_no) != 0)
         return;
     fprintf(stderr, "map %02d: %dx%d, %d sheets, %d cells, world %dx%d, %d units\n", map_no, f.map->w, f.map->h,
             f.map->nsheets, f.map->ncells, f.map->world_w, f.map->world_h, f.stage.nunits);
     SDL_Surface *scr = video_screen();
     int dragging = 0;
+    /* test aid: FARLAND_STAGE_FRAMES=N draws N frames 50 ms of virtual time apart before the --shot (animated backgrounds) */
+    const char *nf_env = SDL_getenv("FARLAND_STAGE_FRAMES");
+    int nframes = nf_env ? atoi(nf_env) : 1, frame = 0;
+    const char *sc_env = SDL_getenv("FARLAND_STAGE_SCROLL"); /* test aid: "x,y" = the camera (a script LOAD_MAP starts at 0,0) */
+    if (sc_env) {
+        int sx = 0, sy = 0;
+        if (sscanf(sc_env, "%d,%d", &sx, &sy) == 2) {
+            f.scroll_x = sx;
+            f.scroll_y = sy;
+        }
+    }
+    const char *every = SDL_getenv("FARLAND_STAGE_EVERY"); /* test aid: write every frame as <prefix>_NNN.bmp */
+    Uint32 t0 = SDL_GetTicks();
 
     while (!g_quit) {
         SDL_Event e;
@@ -885,12 +902,19 @@ static void run_stage_viewer(int map_no, int stage_no)
         if (ks[SDL_SCANCODE_DOWN]) f.scroll_y += sp;
         map_clamp_scroll(f.map, &f.scroll_x, &f.scroll_y);
 
-        Uint32 now = SDL_GetTicks();
+        Uint32 now = nf_env ? t0 + 50u * (Uint32)frame : SDL_GetTicks();
         field_update(&f, now);
         SDL_FillRect(scr, NULL, 0xFF000000);
         field_draw(&f, scr, now);
         video_present(256);
         farland_clock_advance(FARLAND_TURBO_STEP_MS);
+        if (every) {
+            char fn[512];
+            snprintf(fn, sizeof fn, "%s_%03d.bmp", every, frame);
+            video_save(fn);
+        }
+        if (++frame < nframes)
+            continue;
         if (g_shot) {
             video_save(g_shot);
             break;

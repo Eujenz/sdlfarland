@@ -227,9 +227,50 @@ def flow_shadow(s):
             "a unit's ground shadow is a 50 % checkerboard")
 
 
+def flow_shadow_cam(s):
+    """V16 (docs/verify/v16-levitate-shadow.md): the ground-shadow checkerboard moves rigidly with its unit, whatever the camera.  In the original (the
+    scroll words poked with the sprites' screen positions shifted along, shadow captured at camera offsets 0 / 1 / 2 / 3 px) every dark pixel of the
+    shadow satisfies (screen x + screen y + camera x + camera y) even, i.e. a camera step of one pixel moves the pattern with the sprite; a
+    pattern fixed to the screen would flip at an odd camera sum.  Pixel check: the dark mask around a unit's feet at camera + (1, 0) / (0, 1) /
+    (1, 1) equals the mask at the first camera, shifted by the unit's own screen displacement."""
+    start_idle(s)
+    base = None
+    for u in s.party():
+        if u["hp"] <= 0 or not (60 <= u["sx"] < 580 and 40 <= u["sy"] < 400):
+            continue
+        im0 = s.image("shadowcam0")
+        win = [(x, y) for y in range(u["sy"] + 4, u["sy"] + 15) for x in range(u["sx"] - 22, u["sx"] + 23)]
+        dark0 = {(x - u["sx"], y - u["sy"]) for x, y in win if max(im0.getpixel((x, y))) <= 24}
+        if len(dark0) >= 40:
+            base = (u, dark0)
+            break
+    if base is None:
+        s.check("SHADOWCAM-unit", False, "no party unit with a visible shadow in the middle of the screen", "a unit to look at")
+        return
+    u0, dark0 = base
+    cam0 = s.cur["cam"][:]
+    results = []
+    for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, -1), (3, 2), (-3, -2)):
+        s.setcam(cam0[0] + dx, cam0[1] + dy)
+        cam = s.cur["cam"][:]
+        u = [x for x in s.party() if x["slot"] == u0["slot"]][0]
+        if cam == cam0:
+            continue
+        im = s.image("shadowcam1")
+        dark = {(x - u["sx"], y - u["sy"]) for y in range(u["sy"] + 4, u["sy"] + 15) for x in range(u["sx"] - 22, u["sx"] + 23)
+                if 0 <= x < 640 and 0 <= y < 480 and max(im.getpixel((x, y))) <= 24}
+        results.append(((cam[0] - cam0[0]) + (cam[1] - cam0[1]), len(dark ^ dark0), len(dark0)))
+        s.setcam(cam0[0], cam0[1])
+    s.check("SHADOWCAM-odd", any(r[0] % 2 for r in results), "the camera could not be moved by an odd amount (%s)" % results, "the camera can be put on an odd sum")
+    s.check("SHADOWCAM-rigid", bool(results) and all(r[1] <= r[2] // 10 for r in results),
+            "dark-mask differences (camera step, differing pixels, shadow pixels) %s: the shadow pattern does not move with the sprite" % results,
+            "the shadow checkerboard keeps its place relative to the unit at odd and even camera steps")
+
+
 FLOWS = [
     ("enemy_phase", [(1, 6), (1, 0), (2, 2), (2, 3)], flow_enemy_phase),
     ("dead_units", [(1, 6), (2, 2)], flow_dead_units),
     ("save_load", [(1, 6), (2, 2)], flow_save_load),
     ("shadow", [(1, 6), (2, 2)], flow_shadow),
+    ("shadow_cam", [(1, 6), (2, 2)], flow_shadow_cam),
 ]
