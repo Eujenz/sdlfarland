@@ -153,6 +153,8 @@ typedef struct {
         int bg;         /* full-screen picture replacing the field: 0 none, 1 SHINE, 2 MOON, 3 QUAKE ripple */
         int bg_until;   /* bg shown while ms < bg_until (0 = whole sequence) */
         SDL_Surface *snap; /* screen snapshot for the diagonal split (61) */
+        int tail_on;    /* V19: the sequence is over, a palette fade tail (blocking fades of the exe) is running */
+        Uint32 tail_t0;
         int impact;     /* 29: impact reached */
         int cx0, cy0;   /* 61: cut position (screen) */
         int qr_s;       /* 35: ripple tick counter (FS.EXE stage variable 0x45d440) */

@@ -106,7 +106,7 @@ rs8 after 1.25 s (1.89 - 2.06 s with a number or a message such as STR UP). The 
 (battle.c stage 4): in real time a spell / item whose results are all `RES_STATUS` waits 740 ms less (`--turbo` keeps its short fixed wait, so the digests do not move). After: FS2 c28 5.73 (-0.04), FS1 c28 5.77 (+0.02).
 Weapon attacks were not measured and keep the old wait. Messages (item 6 = STR UP) count as digits (original 2.03 s).
 
-**Effect windows that are not equal** (effect buffer set -> released, original vs port; not touched, listed): FS2 19 8.18 vs 5.78 (-2.40; FS2 19 is not FS1's MERMAID), FS2 39 7.43 vs 4.75 (-2.68; three targets, the original
+**Effect windows that are not equal** (effect buffer set -> released, original vs port; **resolved in V19, `v19-effect-windows.md`**: generic effects cover the whole area, wave start / restart rules, FS2 APD scripts parsed wrong, FS2 spells 19 / 39 are their own sequences; the numbers below are the V18b state): FS2 19 8.18 vs 5.78 (-2.40; FS2 19 is not FS1's MERMAID), FS2 39 7.43 vs 4.75 (-2.68; three targets, the original
 runs the per-target animation in sequence), FS1 4 7.04 vs 4.77 (-2.28, three targets), FS1 35 7.65 vs 6.92 (-0.73), FS1 29 6.72 vs 6.20 (-0.52 before the descent fix), FS2 c4 +0.31, FS2 c28 -0.35 (2.36 vs 2.02),
 FS2 items 3.00 / 2.90 / 2.98 vs 2.68 / 2.70 / 2.68 (-0.2 - -0.3), FS1 items equal (+0.01 / -0.15). Spells 12 and 58 (the long waves) match (-0.06 / -0.04 / -0.01), so the wave gate (v17 doc) is wired but binds nowhere in these runs.
 

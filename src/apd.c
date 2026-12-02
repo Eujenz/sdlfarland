@@ -56,36 +56,93 @@ static int src_find(const ApdSrc *sc, const char *nm, int nlen, const char **txt
     return -1;
 }
 
-/* Parse one anim's script text into ops. Tokens (separated by whitespace or line breaks; FS2 often puts several on
- * one line): Sn | Pa[-b][,c[-d]...] | Mx,y | Nn | @name. Pattern lists may carry modifiers in front of a number
+/* A pattern list (the text after "P", or a continuation line): numbers, ranges "a-b", commas, modifiers in front of a number
  * (A(n) B(n) C D H V, "(n)": tags and second parameters, 0x42dd21) which do not change the pattern list. */
+static int parse_plist(const char *p, ApdOp *out, int cap, int n, int *pending)
+{
+    long prev = -1;
+    int range = 0;
+    while (*p) {
+        if (*p == ',') {
+            range = 0;
+            p++;
+        } else if (*p == '-') {
+            range = 1;
+            p++;
+        } else if ((*p >= '0' && *p <= '9')) {
+            char *end;
+            long v = strtol(p, &end, 10);
+            p = end;
+            long from = range && prev >= 0 ? (v >= prev ? prev + 1 : prev - 1) : v;
+            int stp = from <= v ? 1 : -1;
+            for (long k = from;; k += stp) {
+                if (n < cap) {
+                    out[n++] = (ApdOp){APD_OP_PATTERN, (int16_t)k, 0};
+                    (*pending)++;
+                }
+                if (k == v)
+                    break;
+            }
+            prev = v;
+            range = 0;
+        } else if (*p == '(') { /* "(n)" second parameter */
+            while (*p && *p != ')')
+                p++;
+            if (*p)
+                p++;
+        } else {
+            p++; /* modifier letters A B C D H V */
+        }
+    }
+    return n;
+}
+
+/* Parse one anim's script text into ops. The exe's compiler (0x42dd21) is a character machine: a command letter (S P M N @) selects
+ * what the following numbers mean and the mode lasts until the next letter, across spaces and line breaks. FS2 scripts glue commands
+ * ("P1-6M0,0", "S50P48,48", "P11-13,12,N8") and wrap long pattern lists onto lines without a P (V19), so a token is cut at the next
+ * command letter and a token that starts with a digit / comma / modifier continues the pattern list.
+ * Commands: Sn | Pa[-b][,c[-d]...] | Mx,y | Nn | @name. */
 static int parse_script(const ApdSrc *sc, const char *txt, int len, ApdOp *out, int cap, int n, int depth, int *delay,
                         int *pending)
 {
     int i = 0;
+    char mode = 0;
     while (i < len) {
         if (txt[i] == '\0')
             break;
         int e = i;
         while (e < len && txt[e] != '\r' && txt[e] != '\n' && txt[e] != '\0' && txt[e] != ' ' && txt[e] != '\t')
             e++;
+        int cut = e;
+        if (toupper((unsigned char)txt[i]) != '@')
+            for (int q = i + 1; q < e; q++) {
+                char ch = (char)toupper((unsigned char)txt[q]);
+                if (ch == 'M' || ch == 'N' || ch == 'S' || ch == 'P' || ch == '@') {
+                    cut = q;
+                    break;
+                }
+            }
+        e = cut;
         char line[256];
         int L = e - i < 255 ? e - i : 255;
         memcpy(line, txt + i, (size_t)L);
         line[L] = '\0';
-        i = e + 1;
+        i = (cut < len && (txt[cut] == '\r' || txt[cut] == '\n' || txt[cut] == '\0' || txt[cut] == ' ' || txt[cut] == '\t')) ? cut + 1 : cut;
         if (L == 0)
             continue;
         char c = (char)toupper((unsigned char)line[0]);
         if (c == 'S') {
+            mode = 'S';
             int d = atoi(line + 1);
             *delay = d > 0 ? d : 200;
             if (n < cap)
                 out[n++] = (ApdOp){APD_OP_DELAY, (int16_t)atoi(line + 1), 0};
         } else if (c == 'N') {
+            mode = 'N';
             if (n < cap)
                 out[n++] = (ApdOp){APD_OP_PAD, (int16_t)atoi(line + 1), 0};
         } else if (c == '@') {
+            mode = 0;
             if (depth < 4 && sc) {
                 char nm[40];
                 int k = 0;
@@ -106,6 +163,7 @@ static int parse_script(const ApdSrc *sc, const char *txt, int len, ApdOp *out, 
                 }
             }
         } else if (c == 'M') {
+            mode = 'M';
             int dx = 0, dy = 0;
             /* battle sprites (CHAR_xxB) write "M,-32,16" with a leading comma: the move was parsed as 0,0 and the walk
              * hopped from tile to tile instead of sliding (item 3) */
@@ -114,41 +172,10 @@ static int parse_script(const ApdSrc *sc, const char *txt, int len, ApdOp *out, 
                 out[n++] = (ApdOp){APD_OP_MOVE, (int16_t)dx, (int16_t)dy};
             *pending = 0;
         } else if (c == 'P') {
-            const char *p = line + 1;
-            long prev = -1;
-            int range = 0;
-            while (*p) {
-                if (*p == ',') {
-                    range = 0;
-                    p++;
-                } else if (*p == '-') {
-                    range = 1;
-                    p++;
-                } else if ((*p >= '0' && *p <= '9')) {
-                    char *end;
-                    long v = strtol(p, &end, 10);
-                    p = end;
-                    long from = range && prev >= 0 ? (v >= prev ? prev + 1 : prev - 1) : v;
-                    int stp = from <= v ? 1 : -1;
-                    for (long k = from;; k += stp) {
-                        if (n < cap) {
-                            out[n++] = (ApdOp){APD_OP_PATTERN, (int16_t)k, 0};
-                            (*pending)++;
-                        }
-                        if (k == v)
-                            break;
-                    }
-                    prev = v;
-                    range = 0;
-                } else if (*p == '(') { /* "(n)" second parameter */
-                    while (*p && *p != ')')
-                        p++;
-                    if (*p)
-                        p++;
-                } else {
-                    p++; /* modifier letters A B C D H V */
-                }
-            }
+            mode = 'P';
+            n = parse_plist(line + 1, out, cap, n, pending);
+        } else if (mode == 'P') {
+            n = parse_plist(line, out, cap, n, pending); /* a wrapped pattern list */
         }
     }
     return n;
