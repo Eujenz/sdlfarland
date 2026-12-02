@@ -103,12 +103,6 @@ int units_hostile(const Unit *a, const Unit *b)
     return ((a->mode != 0) != (b->mode != 0)) ^ (a->state == 7);
 }
 
-/* Same-side test used by spell side filters (hostility without the dead/object exclusions). */
-static int units_same_side(const Unit *a, const Unit *b)
-{
-    return (((a->mode != 0) != (b->mode != 0)) ^ (a->state == 7)) == 0;
-}
-
 /* 0x43738d */
 int dir_between(int x1, int y1, int x2, int y2)
 {
@@ -526,10 +520,12 @@ int spell_hit_list(const Map *m, Stage *st, const Unit *u, int magic, int tx, in
             continue;
         if (!in_shape(m, u, magic, tx, ty, t->x, t->y))
             continue;
-        int same = (t == u) || units_same_side(u, t);
-        if (side == 0 && same)
+        /* FS2 0x401f1e..0x401f51 (V15): side 2 takes everyone; side 0 needs hostile(caster, unit), side 1 needs NOT hostile (the caster
+         * itself and mode-1 units count as not hostile, 0x43f113) */
+        int hostile = units_hostile(u, t);
+        if (side == 0 && !hostile)
             continue;
-        if (side == 1 && !same)
+        if (side == 1 && hostile)
             continue;
         out[n++] = t;
     }
@@ -804,8 +800,24 @@ static void resolve_magic_one(Unit *att, Unit *t, Result *r, int id, int *draine
         else
             r->value = RES_MISS;
         return;
+    case 82:
+        if (tables_game() != 2)
+            break;
+        /* FS2 0x406953 (V15, original: spell 82 on 9 units at distance 1..15, party and dummies: nothing changes, caster EXP +17 = 7 + 3 + 1 * 7):
+         * the case only stores the message 0x15f90 - no damage, no state (the summoning of the animation is a presentation effect) */
+        r->value = RES_STATUS;
+        return;
+    case 14: case 54:
+        if (tables_game() != 2)
+            break;
+        /* fall through */
     case 63:
-        att->charged = 1;
+        /* FS2 0x40659c (ids 14, 54, 63 share it; V15: the three charge skills of the original, MP 99 -> 59 and charged 0 -> 1 on the caster):
+         * target.+0x64 := 1, message 0x15f90.  The caster is the only unit at distance 0..0 */
+        if (tables_game() == 2)
+            t->charged = 1;
+        else
+            att->charged = 1;
         r->value = RES_STATUS;
         return;
     default:
@@ -813,7 +825,10 @@ static void resolve_magic_one(Unit *att, Unit *t, Result *r, int id, int *draine
     }
     if (bi >= 0) {
         int stat = bi == 0 ? t->str : bi == 1 ? t->def : bi == 3 ? t->mgr : t->agr; /* M: base stat, not total */
-        int nb = imin(t->buff[bi] + stat / 10 + 1, stat / 2);
+        /* FS2 0x404e63 (spell 3, STR): cap = stat / 4 (`sar eax, 2`); the DEF / MGR / AGR cases 0x4057c4 / 0x405b79 / 0x405116 and every FS1 case
+         * cap at stat / 2 (V15: read from both exes) */
+        int cap = (bi == 0 && tables_game() == 2) ? stat / 4 : stat / 2;
+        int nb = imin(t->buff[bi] + stat / 10 + 1, cap);
         t->buff[bi] = (int16_t)nb;
         r->value = msg;
         return;
@@ -922,60 +937,81 @@ int resolve_action(const Map *m, Unit *att, int action, Unit **targets, int ntar
     return resolve_action_dash(m, att, action, targets, ntargets, res, 0);
 }
 
-static int special_item_cure(int id, int state)
+/* Items (action >= 1000), FS1 0x404502..0x40732c / FS2 0x4049e3..0x407a92 (V15: read from both exes and checked against the original):
+ * 1. a dead (state 1) or object (mode 7) target is a miss unless the item's +0x34 is 1 (revive); the special items below get no exemption
+ * 2. +0x16 > 0: heal = min(+0x16, maxHP - HP), value = -heal;  +0x18 > 0: mp heal = min(+0x18, maxMP - MP), and when +0x16 == 0 the value is
+ *    -(mp heal) (a plain number, like an HP heal - there is no MP message)
+ * 3. byte table on id - 6 (FS1 0x40735d, FS2 0x407ac3): 6 any state -> well (else miss; the state is cleared either way), 7 states 1 / 3,
+ *    8 and 9 states 1 / 5 (well, else miss), +5 on max HP / max MP / STR / DEF / WIS / MGR (FS1 175..180, FS2 155..160; value = the message
+ *    0x15f98 / 99 / 91 / 92 / 93 / 94, capped 999; the heal of step 2 has happened already), FS1 183 / FS2 163 state := 0 (value untouched)
+ * 4. every other id with +0x34 != 0: state == +0x34 -> state := 0 and (value 0 only) well, else value := miss (also over a heal value) */
+static int item_case(int id)
 {
     switch (id) {
-    case 6: return state != 0;
-    case 7: return state == 1 || state == 3;
-    case 8: case 9: return state == 1 || state == 5;
-    case 183: return state != 0;
+    case 6: return 1;
+    case 7: return 2;
+    case 8: case 9: return 3;
     }
-    return -1;
+    int b = tables_game() == 2 ? 155 : 175;
+    if (id >= b && id <= b + 5)
+        return 4 + (id - b);
+    if (id == (tables_game() == 2 ? 163 : 183))
+        return 10;
+    return 0;
 }
 
 static void resolve_item_one(Unit *t, Result *r, int id)
 {
     int code = item_f(id, 0x34);
-    int special = (id == 6 || id == 7 || id == 8 || id == 9 || id == 183);
-    if ((t->state == 1 || t->mode == 7) && code != 1 && !special) {
+    if ((t->state == 1 || t->mode == 7) && code != 1) {
         r->value = RES_MISS;
         return;
     }
-    if (id >= 175 && id <= 180) {
-        switch (id) {
-        case 175: t->maxhp = (int16_t)imin(STAT_CAP, t->maxhp + 5); r->value = RES_HP_UP; break;
-        case 176: t->maxmp = (int16_t)imin(STAT_CAP, t->maxmp + 5); r->value = RES_MP_UP; break;
-        case 177: t->str = (int16_t)imin(STAT_CAP, t->str + 5); r->value = RES_STR_UP; break;
-        case 178: t->def = (int16_t)imin(STAT_CAP, t->def + 5); r->value = RES_DEF_UP; break;
-        case 179: t->wis = (int16_t)imin(STAT_CAP, t->wis + 5); r->value = RES_WIS_UP; break;
-        case 180: t->mgr = (int16_t)imin(STAT_CAP, t->mgr + 5); r->value = RES_MGR_UP; break;
-        }
+    int hp = item_f(id, 0x16), mp = item_f(id, 0x18);
+    if (hp > 0) {
+        int hh = imin(hp, t->maxhp - t->hp);
+        r->value = -hh;
+        t->hp = (int16_t)(t->hp + hh);
+    }
+    if (mp > 0) {
+        int mh = imin(mp, t->maxmp - t->mp);
+        t->mp = (int16_t)(t->mp + mh);
+        if (hp == 0)
+            r->value = -mh;
+    }
+    int c = item_case(id);
+    switch (c) {
+    case 1:
+        r->value = t->state != 0 ? RES_WELL : RES_MISS;
+        t->state = 0;
+        return;
+    case 2: case 3: {
+        int a = c == 2 ? 3 : 5;
+        if (t->state == 1 || t->state == a) {
+            r->value = RES_WELL;
+            t->state = 0;
+        } else
+            r->value = RES_MISS;
         return;
     }
-    int hp = item_f(id, 0x16), mp = item_f(id, 0x18);
-    int hh = imax(0, imin(hp, t->maxhp - t->hp));
-    int mh = imax(0, imin(mp, t->maxmp - t->mp));
-    t->hp = (int16_t)(t->hp + hh);
-    t->mp = (int16_t)(t->mp + mh);
-    r->value = hh > 0 ? -hh : (mh > 0 ? RES_MP_UP : 0);
-    if (hh == 0 && mh == 0 && hp > 0)
-        r->value = 0;
-    if (special) {
-        if (special_item_cure(id, t->state)) {
-            t->state = 0;
-            r->value = r->value ? r->value : RES_WELL;
-        } else if (!hh && !mh)
-            r->value = RES_MISS;
-    } else if (code != 0) {
+    case 4: t->maxhp = (int16_t)imin(STAT_CAP, t->maxhp + 5); r->value = RES_HP_UP; return;
+    case 5: t->maxmp = (int16_t)imin(STAT_CAP, t->maxmp + 5); r->value = RES_MP_UP; return;
+    case 6: t->str = (int16_t)imin(STAT_CAP, t->str + 5); r->value = RES_STR_UP; return;
+    case 7: t->def = (int16_t)imin(STAT_CAP, t->def + 5); r->value = RES_DEF_UP; return;
+    case 8: t->wis = (int16_t)imin(STAT_CAP, t->wis + 5); r->value = RES_WIS_UP; return;
+    case 9: t->mgr = (int16_t)imin(STAT_CAP, t->mgr + 5); r->value = RES_MGR_UP; return;
+    case 10:
+        t->state = 0;
+        return;
+    }
+    if (code != 0) {
         if (t->state == code) {
-            t->state = 0;
-            if (!r->value)
+            if (r->value == 0)
                 r->value = RES_WELL;
-        } else if (!hh && !mh)
+            t->state = 0;
+        } else
             r->value = RES_MISS;
     }
-    if (t->state == 0 && t->hp <= 0)
-        t->hp = 1; /* M: revived unit never stays at 0 HP */
 }
 
 int resolve_action_dash(const Map *m, Unit *att, int action, Unit **targets, int ntargets, Result *res, int dash)
@@ -1023,6 +1059,11 @@ int resolve_action_dash(const Map *m, Unit *att, int action, Unit **targets, int
 }
 
 /* ---- 9 steps 6/7: EXP ------------------------------------------------------------------------- */
+int action_earns_exp(int action)
+{
+    return !((tables_game() == 1 && (action == 19 || action == 47)) || (tables_game() == 2 && action == 26));
+}
+
 int exp_for_results(const Unit *att, const Result *res, int n)
 {
     if (att->mode != 0)

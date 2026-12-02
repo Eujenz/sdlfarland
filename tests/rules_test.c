@@ -406,6 +406,36 @@ int main(int argc, char **argv)
         CHECK(hero->moved == 0 && hero->acted == 0, "round reset flags");
     }
 
+    /* ---- V15: FS1 item cases (FS1 0x404502.. / byte table 0x40735d) and charge skill ---- */
+    {
+        Unit u = *hero, a = *hero;
+        Unit *ul[1] = {&u};
+        Result q;
+        u.maxhp = 100; u.maxmp = 50; u.hp = 10; u.mp = 50; u.state = 5;
+        memset(&q, 0, sizeof q);
+        resolve_action(m, &a, 1000 + 183, ul, 1, &q); /* FS1 183: full heal, state := 0 whatever it was */
+        CHECK(u.state == 0 && u.hp == 100 && u.mp == 50 && q.value == -90, "FS1 item 183 (st %d hp %d v %d)", u.state, u.hp, q.value);
+        u.hp = 10; u.maxhp = 100;
+        memset(&q, 0, sizeof q);
+        resolve_action(m, &a, 1000 + 175, ul, 1, &q); /* FS1 175: heals 5 first, then max HP +5 */
+        CHECK(u.maxhp == 105 && u.hp == 15 && q.value == RES_HP_UP, "FS1 item 175 (mhp %d hp %d)", u.maxhp, u.hp);
+        u.str = 40;
+        memset(&q, 0, sizeof q);
+        resolve_action(m, &a, 1000 + 177, ul, 1, &q);
+        CHECK(u.str == 45 && q.value == RES_STR_UP, "FS1 item 177 STR +5 (%d)", u.str);
+        u.state = 1; u.hp = 0;
+        memset(&q, 0, sizeof q);
+        resolve_action(m, &a, 1000 + 6, ul, 1, &q); /* FS1 6 has no revive code: a dead target is a miss */
+        CHECK(q.value == RES_MISS && u.state == 1, "FS1 item 6 on a dead unit misses");
+        a.charged = 0;
+        memset(&q, 0, sizeof q);
+        {
+            Unit *al[1] = {&a};
+            resolve_action(m, &a, 63, al, 1, &q); /* FS1 63 charges the caster; FS1 14 / 54 are plain damage skills */
+        }
+        CHECK(a.charged == 1 && q.value == RES_STATUS, "FS1 spell 63 charges (%d)", a.charged);
+    }
+
     /* ---- V13 (docs/verify/v13-fs2-targeted-spells.md): FS2 data - support EXP of every non-damage entry, spell 35 = levitate ---- */
     {
         char d2[1100];
@@ -459,6 +489,89 @@ int main(int argc, char **argv)
             rs[0].value = 20;
             CHECK(exp_for_results(&a, rs, 1) >= 1 && exp_for_results(&a, rs, 1) != 7 + 0x7fff, "numeric enemy result: damage EXP (%d)",
                   exp_for_results(&a, rs, 1));
+            /* ---- V15: self-centred spells (FS2) ---- */
+            {
+                Unit u = a, v = a;
+                Unit *vl[1] = {&v};
+                Result q;
+                v.hp = 33; v.state = 0;
+                memset(&q, 0, sizeof q);
+                resolve_action(m2, &u, 82, vl, 1, &q);
+                CHECK(v.hp == 33 && v.state == 0 && q.value == RES_STATUS, "FS2 82 changes nothing, message only (hp %d st %d v %x)", v.hp, v.state, q.value);
+                static const int charge_ids[3] = {14, 54, 63};
+                for (int ci = 0; ci < 3; ci++) {
+                    int id = charge_ids[ci];
+                    u.charged = 0;
+                    memset(&q, 0, sizeof q);
+                    vl[0] = &u;
+                    resolve_action(m2, &u, id, vl, 1, &q);
+                    CHECK(u.charged == 1 && q.value == RES_STATUS, "FS2 charge skill %d sets charged (%d, v %x)", id, u.charged, q.value);
+                }
+                /* STR buff: new = min(buff + str / 10 + 1, str / 4) in FS2 (DEF / MGR / AGR keep str / 2) */
+                v = a;
+                v.str = 80; v.def = 80; v.buff[0] = 15; v.buff[1] = 15;
+                vl[0] = &v;
+                memset(&q, 0, sizeof q);
+                resolve_action(m2, &u, 3, vl, 1, &q);
+                CHECK(v.buff[0] == 20 && q.value == RES_STR_UP, "FS2 spell 3: STR buff capped at str / 4 (%d)", v.buff[0]);
+                memset(&q, 0, sizeof q);
+                resolve_action(m2, &u, 33, vl, 1, &q);
+                CHECK(v.buff[1] == 24, "FS2 spell 33: DEF buff 15 + 9 = 24 under the str / 2 cap (%d)", v.buff[1]);
+                v.def = 40; v.buff[1] = 15;
+                memset(&q, 0, sizeof q);
+                resolve_action(m2, &u, 33, vl, 1, &q);
+                CHECK(v.buff[1] == 20, "FS2 spell 33: DEF buff capped at def / 2 (%d)", v.buff[1]);
+            }
+            /* ---- V15: item cases (FS2 0x4049e3 / byte table 0x407ac3) ---- */
+            {
+                Unit u = a;
+                u.maxhp = 100; u.maxmp = 50;
+                Unit *ul[1] = {&u};
+                Result q;
+                /* item 6: heals 10 first, then the message is well / miss by the state, the state is cleared either way */
+                u.hp = 10; u.mp = 50; u.state = 3;
+                memset(&q, 0, sizeof q);
+                resolve_action(m2, &a, 1006, ul, 1, &q);
+                CHECK(q.value == RES_WELL && u.state == 0 && u.hp == 20, "item 6 cures sleep + heals 10 (v %x st %d hp %d)", q.value, u.state, u.hp);
+                u.state = 1; u.hp = 0;
+                memset(&q, 0, sizeof q);
+                resolve_action(m2, &a, 1006, ul, 1, &q);
+                CHECK(q.value == RES_MISS && u.state == 1 && u.hp == 0, "item 6 on a dead unit misses (no exemption)");
+                /* item 7 revives (+0x34 == 1) and cures sleep, not poison */
+                memset(&q, 0, sizeof q);
+                resolve_action(m2, &a, 1007, ul, 1, &q);
+                CHECK(u.state == 0 && u.hp == 20 && q.value == RES_WELL, "item 7 revives with 20 HP (st %d hp %d)", u.state, u.hp);
+                u.state = 2;
+                memset(&q, 0, sizeof q);
+                resolve_action(m2, &a, 1007, ul, 1, &q);
+                CHECK(q.value == RES_MISS && u.state == 2, "item 7 misses poison");
+                /* FS2 155 / 156 / 157..160: heal first, then +5 on max HP / max MP / STR..MGR; 163 clears any state */
+                u.state = 0; u.hp = 10; u.maxhp = 100;
+                memset(&q, 0, sizeof q);
+                resolve_action(m2, &a, 1155, ul, 1, &q);
+                CHECK(u.maxhp == 105 && u.hp == 100 && q.value == RES_HP_UP, "item 155: heal to the old max, then max HP +5 (mhp %d hp %d)", u.maxhp, u.hp);
+                u.str = 50;
+                memset(&q, 0, sizeof q);
+                resolve_action(m2, &a, 1157, ul, 1, &q);
+                CHECK(u.str == 55 && q.value == RES_STR_UP, "item 157: STR +5 (%d)", u.str);
+                u.state = 5; u.hp = 10;
+                memset(&q, 0, sizeof q);
+                resolve_action(m2, &a, 1163, ul, 1, &q);
+                CHECK(u.state == 0 && u.hp > 10 && q.value < 0, "item 163 clears any state, keeps the heal value (st %d v %d)", u.state, q.value);
+                /* an MP-only potion reports its heal as a plain negative number */
+                u.hp = 100; u.mp = 10;
+                memset(&q, 0, sizeof q);
+                resolve_action(m2, &a, 1161, ul, 1, &q);
+                CHECK(u.mp == 40 && q.value == -30, "MP potion 161: value -30 (mp %d v %d)", u.mp, q.value);
+                /* item 2 (+0x34 == 2): poison -> well, anything else -> miss */
+                u.state = 2;
+                memset(&q, 0, sizeof q);
+                resolve_action(m2, &a, 1002, ul, 1, &q);
+                CHECK(u.state == 0 && q.value == RES_WELL, "item 2 cures poison");
+                memset(&q, 0, sizeof q);
+                resolve_action(m2, &a, 1002, ul, 1, &q);
+                CHECK(q.value == RES_MISS, "item 2 on a healthy unit misses");
+            }
         } else
             printf("FS2 data not available at %s: V13 checks skipped\n", d2);
     }

@@ -1477,9 +1477,8 @@ static void act_update(Game *g, Uint32 now)
             }
         }
         if (b->act.action > 0 && b->act.action < 1000) {
-            int cost = magic_w(b->act.action, 0x16);
-            if (cost > 0)
-                u->mp = (int16_t)(u->mp - cost);
+            int cost = magic_w(b->act.action, 0x16); /* V15 (original, FS2 14 / 54 / 63 cost -40: MP 99 -> 59): a skill pays |cost| too */
+            u->mp = (int16_t)(u->mp - (cost < 0 ? -cost : cost));
             g_spell_used[b->act.action & 127]++;
         }
         if (b->act.action >= 1000)
@@ -1851,7 +1850,7 @@ static void act_update(Game *g, Uint32 now)
         }
         /* EXP for party attackers */
         if (u->mode == 0) {
-            int e = exp_for_results(u, b->act.res, b->act.nres);
+            int e = action_earns_exp(b->act.action) ? exp_for_results(u, b->act.res, b->act.nres) : 0;
             if (e > 0) {
                 int exp_old = u->exp % 100;
                 int gained_lv = unit_gain_exp(u, e);
@@ -3075,9 +3074,19 @@ static void popup_open(Game *g, int x, int y, Unit *u)
             w95_popup_add(p, 0, t, a, 0, (u->acted || bad || u->state == ST_SILENCE) ? W95_GREY : 0, 1);
         }
         int ni = 0;
-        for (int k = 0; k < 80; k++) {
-            int it = g->inv[k].item, cnt = g->inv[k].count;
-            if (cnt <= 0 || item_w(it, 0x2E) < 3)
+        /* FS2 0x41fa1a..0x41faa5 / FS1 0x418789.. (V15): the list runs over the ITEM ids 1.. in order (not over the inventory slots); an id
+         * is listed when its count (the first inventory slot holding it, 0x43ee85 / 0x4371be) is > 0 and, in FS2, ITEM+0x30 (the animation,
+         * 67-70 for consumables) is not 0 */
+        for (int it = 1; it < item_count(); it++) {
+            int cnt = 0;
+            for (int k = 0; k < 80; k++)
+                if (g->inv[k].item == it) {
+                    cnt = g->inv[k].count;
+                    break;
+                }
+            /* FS1 (0x4187a2..0x41880a) lists every id with a count > 0, equipment included (it is not used up, 0x436b89 takes cat >= 3 only);
+             * FS2 adds the ITEM+0x30 test */
+            if (cnt <= 0 || (tables_game() == 2 && item_w(it, 0x30) == 0))
                 continue;
             snprintf(a, sizeof a, "%3d  ", cnt);
             w95_popup_add(p, 2, item_name(it), a, CMD_ITEM + it, 0, 0);
@@ -3193,6 +3202,18 @@ static void popup_command(Game *g, int id, Uint32 now)
     }
 }
 
+/* V15: legal target of an item for the user u: a unit within the item's range (ITEM +0x2a..+0x2c, 0..1 for consumables) that is not
+ * hostile to u (itself included) and not an object */
+static int item_target_ok(const Unit *u, const Unit *t, int item)
+{
+    if (!t->used || !t->id || t->mode == 7)
+        return 0;
+    int d = abs(t->x - u->x) + abs(t->y - u->y);
+    if (d < item_w(item, 0x2a) || d > item_w(item, 0x2c))
+        return 0;
+    return !units_hostile(u, t);
+}
+
 static void begin_targeting(Game *g, int action)
 {
     Battle *b = &g->battle;
@@ -3207,10 +3228,11 @@ static void begin_targeting(Game *g, int action)
         for (int k = 0; k < nt; k++)
             field_hl_set(f, t[k]->x, t[k]->y, HL_TARGET);
     } else if (action >= 1000) {
-        /* items: the unit itself or an adjacent unit (M: range not traced) */
+        /* items: the unit itself or an adjacent unit that is not hostile to the user (V15, original FS2 item target mode: friendly
+         * units flag 2, an enemy next to the user is refused; a dead party unit is accepted) */
         for (int k = 0; k < BATTLE_SLOTS; k++) {
             Unit *t = &f->stage.units[k];
-            if (t->used && t->mode != 7 && abs(t->x - u->x) + abs(t->y - u->y) <= 1)
+            if (item_target_ok(u, t, action - 1000))
                 field_hl_set(f, t->x, t->y, HL_CAST);
         }
     } else {
@@ -3996,6 +4018,25 @@ static int g_seq_n = -1, g_seq_i, g_seq_run;
 static Uint32 g_seq_idle;
 static int16_t g_seq_pre[BATTLE_SLOTS][8];
 static int16_t g_seq_pre_buff[BATTLE_SLOTS][5];
+/* V15: the fields the V3 snapshot does not carry (max HP / MP, base stats, flags, persist counter) and the inventory */
+#define SEQ_NX 11
+static int32_t g_seq_pre_x[BATTLE_SLOTS][SEQ_NX];
+static int16_t g_seq_inv0[80][2], g_seq_inv_pre[80][2];
+static int g_seq_inv0_set;
+static int iabs_(int v) { return v < 0 ? -v : v; }
+
+static void seq_snapx(const Stage *st, int32_t (*out)[SEQ_NX])
+{
+    for (int k = 0; k < BATTLE_SLOTS; k++) {
+        const Unit *u = &st->units[k];
+        int32_t *o = out[k];
+        memset(o, 0, SEQ_NX * sizeof(int32_t));
+        if (!u->used || !u->id)
+            continue;
+        o[0] = u->maxhp; o[1] = u->maxmp; o[2] = u->str; o[3] = u->def; o[4] = u->wis; o[5] = u->mgr; o[6] = u->agr;
+        o[7] = u->moved; o[8] = u->acted; o[9] = u->charged; o[10] = u->persist;
+    }
+}
 
 static void seq_snap(Stage *st, int16_t (*out)[8])
 {
@@ -4078,6 +4119,19 @@ static int seq_update(Game *g, Uint32 now)
             if (u->used && u->id && memcmp(g_seq_pre_buff[k], u->buff, sizeof u->buff) != 0)
                 fprintf(stderr, "SEQ %d buff slot %d %d %d %d %d %d\n", g_seq_i + 1, k, u->buff[0], u->buff[1], u->buff[2], u->buff[3], u->buff[4]);
         }
+        {
+            int32_t px[BATTLE_SLOTS][SEQ_NX];
+            seq_snapx(st, px);
+            for (int k = 0; k < BATTLE_SLOTS; k++)
+                if (memcmp(g_seq_pre_x[k], px[k], sizeof px[k]) != 0)
+                    fprintf(stderr, "SEQ %d x slot %d mhp %d mmp %d str %d def %d wis %d mgr %d agr %d moved %d acted %d charged %d persist %d\n",
+                            g_seq_i + 1, k, px[k][0], px[k][1], px[k][2], px[k][3], px[k][4], px[k][5], px[k][6], px[k][7], px[k][8],
+                            px[k][9], px[k][10]);
+            for (int k = 0; k < 80; k++)
+                if (g->inv[k].item != g_seq_inv_pre[k][0] || g->inv[k].count != g_seq_inv_pre[k][1])
+                    fprintf(stderr, "SEQ %d inv idx %d item %d>%d count %d>%d\n", g_seq_i + 1, k, g_seq_inv_pre[k][0], g->inv[k].item,
+                            g_seq_inv_pre[k][1], g->inv[k].count);
+        }
         fprintf(stderr, "SEQ %d rng %d %d %d\n", g_seq_i + 1, rx, ry, rz);
         g_seq_run = 0;
         g_seq_i++;
@@ -4121,8 +4175,20 @@ static int seq_update(Game *g, Uint32 now)
             u->state = 0;
         memset(u->buff, 0, sizeof u->buff);
         u->moved = u->acted = 0;
+        u->charged = u->persist = 0;
     }
     exp0_set = 1;
+    if (!g_seq_inv0_set) { /* V15: every step starts with the inventory of the first one */
+        for (int k = 0; k < 80; k++) {
+            g_seq_inv0[k][0] = g->inv[k].item;
+            g_seq_inv0[k][1] = g->inv[k].count;
+        }
+        g_seq_inv0_set = 1;
+    } else
+        for (int k = 0; k < 80; k++) {
+            g->inv[k].item = g_seq_inv0[k][0];
+            g->inv[k].count = g_seq_inv0[k][1];
+        }
     for (int i = 0; i < s->nset; i++) {
         Unit *u = &st->units[s->sl[i] % BATTLE_SLOTS];
         int v = s->val[i];
@@ -4133,6 +4199,14 @@ static int seq_update(Game *g, Uint32 now)
         else if (!strcmp(s->fld[i], "st")) u->state = (int16_t)v;
         else if (!strcmp(s->fld[i], "x")) u->x = v;
         else if (!strcmp(s->fld[i], "y")) u->y = v;
+        else if (!strcmp(s->fld[i], "mhp")) u->maxhp = (int16_t)v;
+        else if (!strcmp(s->fld[i], "mmp")) u->maxmp = (int16_t)v;
+        else if (!strcmp(s->fld[i], "bst")) u->buff[0] = (int16_t)v;
+        else if (!strcmp(s->fld[i], "bdf")) u->buff[1] = (int16_t)v;
+        else if (!strcmp(s->fld[i], "bwi")) u->buff[2] = (int16_t)v;
+        else if (!strcmp(s->fld[i], "bmg")) u->buff[3] = (int16_t)v;
+        else if (!strcmp(s->fld[i], "bag")) u->buff[4] = (int16_t)v;
+        else if (!strcmp(s->fld[i], "per")) u->persist = v;
     }
     for (int k = 0; k < MAX_UNITS; k++)
         if (st->units[k].used && st->units[k].is_char)
@@ -4160,15 +4234,15 @@ static int seq_update(Game *g, Uint32 now)
                     t[nt++] = x;
             } else
                 nt = spell_hit_list(f->map, st, au, s->action, s->tx, s->ty, t, MAX_TARGETS);
-            if (s->action > 0 && s->action < 1000 && magic_w(s->action, 0x16) > 0)
-                au->mp = (int16_t)(au->mp - magic_w(s->action, 0x16));
+            if (s->action > 0 && s->action < 1000)
+                au->mp = (int16_t)(au->mp - iabs_(magic_w(s->action, 0x16)));
             int hpb[MAX_TARGETS], stb[MAX_TARGETS];
             for (int i = 0; i < nt; i++) {
                 hpb[i] = t[i]->hp;
                 stb[i] = t[i]->state;
             }
             resolve_action_dash(f->map, au, s->action, t, nt, res, 0);
-            int e = au->mode == 0 ? exp_for_results(au, res, nt) : 0;
+            int e = au->mode == 0 && action_earns_exp(s->action) ? exp_for_results(au, res, nt) : 0;
             int lv0 = au->level, mx = au->maxhp;
             if (e > 0)
                 unit_gain_exp(au, e);
@@ -4179,11 +4253,29 @@ static int seq_update(Game *g, Uint32 now)
             for (int i = 0; i < nt; i++)
                 fprintf(stderr, "DRYB %d k %d slot %d %d %d %d %d %d\n", g_seq_i + 1, k, (int)(t[i] - st->units), t[i]->buff[0], t[i]->buff[1],
                         t[i]->buff[2], t[i]->buff[3], t[i]->buff[4]);
+            { /* V15: mp / max HP / max MP / base stats / flags / persist of the actor and every target */
+                int sl[MAX_TARGETS + 1], nsl = 0;
+                sl[nsl++] = (int)(au - st->units);
+                for (int i = 0; i < nt; i++)
+                    if ((int)(t[i] - st->units) != sl[0])
+                        sl[nsl++] = (int)(t[i] - st->units);
+                for (int i = 0; i < nsl; i++) {
+                    const Unit *q = &st->units[sl[i]];
+                    fprintf(stderr, "DRYU %d k %d slot %d mp %d mhp %d mmp %d str %d def %d wis %d mgr %d agr %d charged %d persist %d hp %d st %d\n", g_seq_i + 1, k,
+                            sl[i], q->mp, q->maxhp, q->maxmp, q->str, q->def, q->wis, q->mgr, q->agr, q->charged, q->persist, q->hp,
+                            q->state);
+                }
+            }
             memcpy(st->units, bak, sizeof bak);
         }
     }
     rng_set(s->rng[0], s->rng[1], s->rng[2]);
     seq_snap(st, g_seq_pre);
+    seq_snapx(st, g_seq_pre_x);
+    for (int k = 0; k < 80; k++) {
+        g_seq_inv_pre[k][0] = g->inv[k].item;
+        g_seq_inv_pre[k][1] = g->inv[k].count;
+    }
     for (int k = 0; k < BATTLE_SLOTS; k++)
         memcpy(g_seq_pre_buff[k], st->units[k].buff, sizeof g_seq_pre_buff[k]);
     Unit *u = &st->units[s->actor % BATTLE_SLOTS];
@@ -4191,6 +4283,30 @@ static int seq_update(Game *g, Uint32 now)
     g_trace_step = g_seq_i + 1;
     g_seq_run = 1;
     g_seq_idle = 0;
+    if (s->action >= 1000 && (!unit_at(st, s->tx, s->ty) || !item_target_ok(u, unit_at(st, s->tx, s->ty), s->action - 1000))) {
+        /* V15: the original refuses an enemy (or nobody) as the target of an item in its target mode; so does the port */
+        fprintf(stderr, "SEQ %d refused item target\n", g_seq_i + 1);
+        g_seq_run = 0;
+        g_seq_i++;
+        g_trace_step = 0;
+        return 1;
+    }
+    if (s->action > 0 && s->action < 1000) {
+        /* V15: a spell with nobody in its area gets the greyed "no target" cast popup in the original and is not cast (no MP, no turn used) */
+        Unit *tt[MAX_TARGETS];
+        int sf = u->facing;
+        if (!(s->tx == u->x && s->ty == u->y))
+            u->facing = (int16_t)dir_between(u->x, u->y, s->tx, s->ty);
+        int nt0 = spell_hit_list(f->map, st, u, s->action, s->tx, s->ty, tt, MAX_TARGETS);
+        u->facing = (int16_t)sf;
+        if (nt0 == 0) {
+            fprintf(stderr, "SEQ %d refused no target\n", g_seq_i + 1);
+            g_seq_run = 0;
+            g_seq_i++;
+            g_trace_step = 0;
+            return 1;
+        }
+    }
     if (s->action == 0) {
         enter_move(g, u);
         start_attack(g, u, s->tx, s->ty, now);
