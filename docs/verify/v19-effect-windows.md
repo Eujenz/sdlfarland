@@ -130,6 +130,8 @@ FS2, targeted spells (`-e` enemy, `-f` friend, `-l` line; V13 layout):
 
 ## 4. Remaining gaps (> 0.2 s) and what they are
 
+**Update V24 (`docs/verify/v24-effect-gaps.md`): FS2 s77 / c53 / c83 / s40 / s71 / s76, FS1 c89 closed (c78 within the original's own spread), FS1 c61 was a harness artefact (not a real difference). Still open there: FS2 c26, FS1 c19 / c31 / c38 / c47.**
+
 | step | d | note |
 |---|---|---|
 | FS1 c61 (猛打) | +4.0 | the original ends in 2.7 s: the screen-cut runner only goes on while 0x43460e (a sprite redraw test) is true, in the DOSBox run it ends after the pose. The port runs the whole 4 s cut. Environment dependent, not changed. |

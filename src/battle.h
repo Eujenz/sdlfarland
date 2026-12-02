@@ -35,6 +35,7 @@ typedef struct {
     int x, y;
     int dy;    /* extra screen offset (tile mode) */
     int a, b;  /* per-sprite data (star target offsets) */
+    int c;     /* V24: more per-sprite data (FS2 83 anim index) */
     ApdPlayer pl;
     Uint32 tplay; /* real time the anim started */
     int kmil;     /* playback speed in 1/1000 (0 = normal): V18, FS1 spell 29's angel descends slower than its APD delays */
@@ -130,6 +131,8 @@ typedef struct {
         int hit;        /* reaction already triggered (spell 80 impact) */
         const Apd *apd;
         int anim;
+        int kmil;       /* V24: playback speed in 1/1000 (0 = normal) */
+        Uint32 tplay;
         ApdPlayer pl;
     } fx[128];
     int nfx;
