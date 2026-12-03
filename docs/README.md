@@ -71,4 +71,5 @@
 - [verify/v24-effect-gaps.md](verify/v24-effect-gaps.md)：V24，關閉 V19 效果視窗的缺口。
 - [verify/v25-ui-audio-leftovers.md](verify/v25-ui-audio-leftovers.md)：V25，V22 與 V23 的遺留項目。
 - [verify/v26-fs1-victory-flows.md](verify/v26-fs1-victory-flows.md)：V26，FS1 真正勝利流程、事件 50 的 boss 鉤子與 GAMEOVER 路徑。
+- [verify/v27-finish.md](verify/v27-finish.md)：V27，收尾：音效遺留項、經驗值音效與尚未實測的原版比對項目。
 - [verify/fs2-losses.md](verify/fs2-losses.md)：FS2 自動戰鬥在第 3 輪後的敗北紀錄與逐項判定。
