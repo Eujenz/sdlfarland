@@ -18,6 +18,7 @@ void config_defaults(Config *c)
     c->game = 1;
     c->music = MUSIC_MIDI;
     c->window_scale = 2;
+    c->keep_aspect = 1; /* scale_filter 0 = sharp, border 0 = blur */
     c->sfx = 1;
     c->master_volume = 100;
     c->bgm_volume = 80;
@@ -30,6 +31,9 @@ void config_sanitize(Config *c)
     c->game = c->game == 2 ? 2 : 1;
     c->music = clampi(c->music, MUSIC_CD, MUSIC_OFF);
     c->window_scale = clampi(c->window_scale, 1, 4);
+    c->keep_aspect = !!c->keep_aspect;
+    c->scale_filter = clampi(c->scale_filter, 0, 2);
+    c->border = clampi(c->border, 0, 1);
     c->master_volume = clampi(c->master_volume, 0, 100);
     c->bgm_volume = clampi(c->bgm_volume, 0, 100);
     c->voice_volume = clampi(c->voice_volume, 0, 100);
@@ -104,6 +108,10 @@ int config_load(Config *c, const char *path)
         }
         else if (!strcmp(k, "fullscreen")) c->fullscreen = parse_bool(v);
         else if (!strcmp(k, "window_scale")) c->window_scale = atoi(v);
+        else if (!strcmp(k, "keep_aspect")) c->keep_aspect = parse_bool(v);
+        else if (!strcmp(k, "scale_filter"))
+            c->scale_filter = !SDL_strcasecmp(v, "nearest") ? 1 : !SDL_strcasecmp(v, "linear") ? 2 : 0;
+        else if (!strcmp(k, "border")) c->border = !SDL_strcasecmp(v, "black") ? 1 : 0;
         else if (!strcmp(k, "sfx")) c->sfx = parse_bool(v);
         else if (!strcmp(k, "master_volume")) c->master_volume = atoi(v);
         else if (!strcmp(k, "bgm_volume")) c->bgm_volume = atoi(v);
@@ -141,6 +149,9 @@ int config_save(const Config *c, const char *path)
     fprintf(f, "disable_palette_fx=%d\ndisable_effect_anim=%d\nsee_through=%d\nfont=%s\n", c->disable_palette_fx,
             c->disable_effect_anim, c->see_through, c->font);
     fprintf(f, "ui_font=%s\n", c->ui_font);
+    static const char *flt[3] = {"sharp", "nearest", "linear"};
+    fprintf(f, "keep_aspect=%d\nscale_filter=%s\nborder=%s\n", c->keep_aspect, flt[clampi(c->scale_filter, 0, 2)],
+            c->border ? "black" : "blur");
     return fclose(f) == 0 ? 0 : -1;
 }
 

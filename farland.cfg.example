@@ -28,6 +28,15 @@
 # 視窗放大倍率：1～4。
 #window_scale=2
 
+# 畫面比例：1＝保持 4:3（兩側／上下留邊，視窗模式拖曳大小會吸附回 4:3），0＝拉伸填滿。
+#keep_aspect=1
+
+# 放大方式：sharp（預設，像素均勻不糊）、nearest（最近點）、linear（平滑）。
+#scale_filter=sharp
+
+# 留邊樣式：blur（用畫面做暗化模糊背景）、black（純黑）。
+#border=blur
+
 # 音效：on 或 off。
 #sfx=on
 

@@ -15,6 +15,14 @@ void video_shutdown(void);
 void video_set_fullscreen(int on);
 int video_is_fullscreen(void);
 void video_set_scale(int scale);
+/* How the 640x480 frame is shown (farland.cfg keep_aspect / scale_filter / border). */
+enum { VIDEO_SHARP = 0, VIDEO_NEAREST = 1, VIDEO_LINEAR = 2 };
+enum { VIDEO_BORDER_BLUR = 0, VIDEO_BORDER_BLACK = 1 };
+void video_set_display(int keep_aspect, int filter, int border);
+void video_set_window_size(int w, int h); /* test aid (--window WxH): also turns the windowed 4:3 snap off */
+void video_resize_like_user(int w, int h); /* test aid */
+void video_window_size(int *w, int *h);   /* test aid */
+int video_save_window(const char *path);  /* test aid: save the composed window (bars, blur, scaling) as BMP */
 /* Pointer position in 640 x 480 game coordinates (accounts for window scaling / letterboxing) and the reverse warp
  * (SetCursorPos in the original). */
 void video_mouse_pos(int *x, int *y);

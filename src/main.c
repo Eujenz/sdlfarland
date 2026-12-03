@@ -2,7 +2,7 @@
 /* Farland Saga engine reimplementation — entry point.
  *
  *   farland <game_dir> [--fs2] [--cd file.cue]
- *           [--stage N [--units M]] [--shot out.bmp]
+ *           [--stage N [--units M]] [--shot out.bmp] [--window WxH --present-shot out.bmp]
  *           [--event N [--label begin] [--play] [--autoplay] [--autobattle]
  *                      [--shots DIR MS] [--max-ms MS]]
  *
@@ -45,7 +45,7 @@
 #endif
 
 static int g_quit;
-static const char *g_shot;
+static const char *g_shot, *g_pshot; /* --shot: the 640x480 back buffer; --present-shot: the composed window */
 /* test aid: --input FILE, a timed script of injected events (docs/system-ui.md "Reference driver workflow"):
  *   <ms> move X Y | down L|R X Y | up L|R X Y | click L|R X Y | key NAME | keydown NAME | keyup NAME (NAME = SDL key name, "_" for a space) | shot NAME | quit
  * ms counts from the start of the run loop; `shot NAME` writes <shots dir or .>/NAME.bmp */
@@ -249,6 +249,35 @@ static void ctl_frame(Game *g, SDL_Surface *scr, Uint32 now, int *quit)
             SDL_SaveBMP(scr, a1);
             printf("@ ok\n");
             fflush(stdout);
+        } else if (!strcmp(cmd, "winshot")) { /* the composed window (needs --window WxH) */
+            while (*rest == ' ')
+                rest++;
+            snprintf(a1, sizeof a1, "%s", rest);
+            a1[strcspn(a1, "\r\n")] = 0;
+            video_save_window(a1);
+            printf("@ ok\n");
+            fflush(stdout);
+        } else if (!strcmp(cmd, "window")) { /* window W H: resize (turns the 4:3 snap off) */
+            sscanf(rest, "%d %d", &x, &y);
+            video_set_window_size(x, y);
+            printf("@ ok\n");
+            fflush(stdout);
+        } else if (!strcmp(cmd, "resize") || !strcmp(cmd, "winsize")) { /* resize W H (a user-style resize, the snap applies) / winsize */
+            int ww, wh;
+            if (cmd[1] == 'e') {
+                sscanf(rest, "%d %d", &x, &y);
+                video_resize_like_user(x, y);
+                SDL_PumpEvents();
+            }
+            video_window_size(&ww, &wh);
+            printf("@ %d %d\n", ww, wh);
+            fflush(stdout);
+        } else if (!strcmp(cmd, "display")) { /* display KEEP FILTER BORDER (0/1, 0..2, 0/1) as the farland.cfg keys */
+            int f = 0, b = 0;
+            sscanf(rest, "%d %d %d", &n, &f, &b);
+            video_set_display(n, f, b);
+            printf("@ ok\n");
+            fflush(stdout);
         } else if (!strcmp(cmd, "textlog")) {
             sscanf(rest, "%d", &n);
             g_uilog_on = n;
@@ -342,6 +371,7 @@ static void update_cursor(Game *g, Uint32 now)
         cursor_set(CUR_BUSY);
 }
 
+static int g_win_w, g_win_h; /* --window WxH (test aid) */
 static int g_cur_bgm_device = -1;
 static int g_shift_start; /* Shift held at launch (0x4298e7 GetAsyncKeyState(VK_SHIFT)); consumed by the first title */
 
@@ -356,6 +386,7 @@ static void apply_cfg(const Config *c, void *ud)
     weather_set_disabled(c->disable_effect_anim);
     field_set_see(c->game == 2, c->see_through);
     video_set_fullscreen(c->fullscreen);
+    video_set_display(c->keep_aspect, c->scale_filter, c->border);
     video_set_scale(c->window_scale);
     if (c->music != g_cur_bgm_device) {
         g_cur_bgm_device = c->music;
@@ -779,6 +810,10 @@ static void run_event(int game_no, int event_no, const char *label, int autoplay
             } else {
                 SDL_SaveBMP(scr, path);
             }
+            if (g_pshot) { /* --present-shot with --shots: the composed window too, as ev_NNNN_win.bmp */
+                snprintf(path, sizeof(path), "%s/ev_%04d_win.bmp", shots_dir, shot_no - 1);
+                video_save_window(path);
+            }
             next_shot = now + (Uint32)shots_ms;
         }
         if (g.quit_request) {
@@ -880,6 +915,8 @@ static void show_image(const char *relpath, int hold_ms)
         video_present(b);
         if (g_shot && b == 256) {
             video_save(g_shot);
+            if (g_pshot)
+                video_save_window(g_pshot);
             g_quit = 1;
             return;
         }
@@ -952,6 +989,8 @@ static void run_stage_viewer(int map_no, int stage_no)
             continue;
         if (g_shot) {
             video_save(g_shot);
+            if (g_pshot)
+                video_save_window(g_pshot);
             break;
         }
     }
@@ -1077,7 +1116,11 @@ int main(int argc, char **argv)
             shots_ms = atoi(argv[++a]);
             continue;
         }
-        if (strcmp(argv[a], "--shot") == 0 && a + 1 < argc)
+        if (strcmp(argv[a], "--present-shot") == 0 && a + 1 < argc)
+            g_pshot = argv[++a];
+        else if (strcmp(argv[a], "--window") == 0 && a + 1 < argc)
+            sscanf(argv[++a], "%dx%d", &g_win_w, &g_win_h);
+        else if (strcmp(argv[a], "--shot") == 0 && a + 1 < argc)
             g_shot = argv[++a];
         else if (strcmp(argv[a], "--stage") == 0 && a + 1 < argc)
             stage = atoi(argv[++a]);
@@ -1153,6 +1196,8 @@ int main(int argc, char **argv)
     else
         audio_init();
     apply_cfg(&g_cfg, NULL);
+    if (g_win_w > 0 && g_win_h > 0)
+        video_set_window_size(g_win_w, g_win_h);
     SDL_PumpEvents();
     g_shift_start = (SDL_GetModState() & KMOD_SHIFT) != 0 || SDL_getenv("FS2_TEST_SHIFT") != NULL; /* test aid FS2_TEST_SHIFT */
 

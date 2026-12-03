@@ -135,6 +135,9 @@ Windows 上，MIDI 音樂用系統內建的播放功能，所以音色會因你�
   * `game_dir`、`game`、`cd_image`：遊戲資料夾、玩哪一代、光碟映像。
   * `music`：`cd`（光碟音樂）、`midi`、`off`。
   * `fullscreen`（1/0）、`window_scale`（視窗放大 1～4 倍）。
+  * `keep_aspect`：1（預設）保持 4:3，視窗比例不同時留邊；0 拉伸填滿整個視窗。視窗模式下拖曳改變大小時，視窗會自動吸附回 4:3（最大化和全螢幕不受影響）。
+  * `scale_filter`：放大方式。`sharp`（預設，先整數倍放大再平滑縮放，像素均勻不糊）、`nearest`（最近點，像素最銳利但可能不均勻）、`linear`（平滑，較模糊）。
+  * `border`：4:3 畫面外側留邊的樣子。`blur`（預設，用畫面本身做暗化模糊的背景）、`black`（純黑）。
   * `master_volume` / `bgm_volume` / `voice_volume` / `sfx_volume`（0～100）。
   * `swap_mouse`：左右鍵對調。
   * `font`：遊戲內文字用的字型檔；留空就自動找系統的微軟正黑體或細明體。
