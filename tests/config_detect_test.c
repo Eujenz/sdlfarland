@@ -31,6 +31,8 @@ static void touch(const char *rel)
     char p[1200];
     snprintf(p, sizeof p, "%s/%s", root, rel);
     FILE *f = fopen(p, "wb");
+    if (!f)
+        puts(p);
     if (f)
         fclose(f);
 }
@@ -92,6 +94,16 @@ int main(void)
         if (!getcwd(tmp, sizeof tmp))
             return 2;
         snprintf(root, sizeof root, "%s/out/detect_test", tmp);
+    }
+    {   /* start from an empty tree: leftovers must not hide a bug */
+        char cmd[2200];
+#ifdef _WIN32
+        snprintf(cmd, sizeof cmd, "rmdir /s /q \"%s\" >nul 2>&1", root);
+#else
+        snprintf(cmd, sizeof cmd, "rm -rf \"%s\"", root);
+#endif
+        (void)system(cmd);
+        MKDIR(root);
     }
     Config c;
 
@@ -163,7 +175,7 @@ int main(void)
     make_game("C", 1, 1);
     mkd("C/ISO");
     touch("C/ISO/FS2_Music.CUE");
-    touch("ISO/FS_Music.CUE");
+    touch("C/ISO/FS_Music.CUE");
     enter("C");
     config_defaults(&c);
     config_resolve(&c, 0, NULL, NULL);
@@ -200,8 +212,8 @@ int main(void)
 
     /* E: a CUE inside each game folder */
     make_game("E", 1, 1);
-    touch("/FS/Disc.cue");
-    touch("/FS2/Disc2.cue");
+    touch("E/FS/Disc.cue");
+    touch("E/FS2/Disc2.cue");
     enter("E");
     config_defaults(&c);
     config_resolve(&c, 0, NULL, NULL);
