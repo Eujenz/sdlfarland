@@ -854,17 +854,20 @@ static int fx_act_kind(int mid)
     return -1;
 }
 
-static void fx_activate(Field *f, Battle *b, Unit *u, int mid, int x, int y, Uint32 now)
+static void fx_activate(Field *f, Battle *b, Unit *u, int mid, int x, int y, int delay, Uint32 now)
 {
     int k = fx_act_kind(mid);
     if (k < 0 || farland_turbo)
         return;
     if (k == 3) {
+        /* V30 (DOSBox AVI of the original, FS1 c89, two different target layouts, window 5.98 both): the wave starts six times, 0.34 0.30 0.29 0.30 0.60 s
+         * apart, each with a lightning flash - at the entries with ripple delay 350 650 950 1250 1550 2150, whatever stands on them (the V24 rule "entry on a
+         * target's tile" gave the last start at 2450 and a window 0.3 s too long) */
         Unit *v = unit_at(&f->stage, x, y);
-        if (!v)
-            return;
-        sq_react(b, u, v, now);
-        magic_snd(b);
+        if (v)
+            sq_react(b, u, v, now);
+        if (delay == 350 || delay == 650 || delay == 950 || delay == 1250 || delay == 1550 || delay == 2150)
+            magic_snd(b);
         return;
     }
     if (k == 1) {
@@ -2078,6 +2081,17 @@ static int tail_exempt(int mid)
 {
     return tables_game() == 2 && (mid == 40 || (mid >= 71 && mid <= 76));
 }
+/* V30 (3 + 6 original runs per item, FS1 i1 / i3 3.03 - 3.15 s and FS2 2.97 - 2.99 s against the port's 3.12 / 3.05 s): an item's effect has no cast pose and ends
+ * about 0.07 s earlier than "wave + 130 ms", so the tail of an item is 60 ms.  The FS2 breaths 72 / 73 / 75 (original 2.40 / 2.27 / 2.09 s over 3 - 4 runs, port
+ * 2.50 / 2.38 / 2.18 s with the 140 ms pose pause) are 0.09 - 0.12 s long: their pause is 40 ms (FS2 71 / 76 / 40 are within 0.07 and keep 140); FS1 4 / 89 the same (7.05 - 7.11 / 5.98 against 7.23 / 6.13) */
+static Uint32 wave_tail_ms(int action)
+{
+    return action >= 1000 ? 60 : WAVE_TAIL_MS;
+}
+static Uint32 cast_pause_ms(int mid)
+{
+    return (tables_game() == 2 && (mid == 72 || mid == 73 || mid == 75)) || (tables_game() == 1 && (mid == 4 || mid == 89)) ? 40 : CAST_LOAD_PAUSE_MS;
+}
 static int wave_gate_open(Battle *b, Uint32 now)
 {
     if (farland_turbo)
@@ -2091,7 +2105,7 @@ static int wave_gate_open(Battle *b, Uint32 now)
         return 1;
     if (!b->act.wave_idle)
         b->act.wave_idle = now ? now : 1;
-    return now - b->act.wave_idle >= WAVE_TAIL_MS;
+    return now - b->act.wave_idle >= wave_tail_ms(b->act.action);
 }
 
 static void act_update(Game *g, Uint32 now)
@@ -2144,7 +2158,7 @@ static void act_update(Game *g, Uint32 now)
             if (pose && !farland_turbo) {
                 if (!b->act.load_t)
                     b->act.load_t = now ? now : 1;
-                if (now - b->act.load_t < CAST_LOAD_PAUSE_MS)
+                if (now - b->act.load_t < cast_pause_ms(mid_))
                     break;
             }
             b->act.load_done = 1;
@@ -2341,6 +2355,14 @@ static void act_update(Game *g, Uint32 now)
             char id[9];
             magic_anim_id(mid, id);
             Apd *e = id[0] ? apd_get(id) : NULL;
+            /* V30 (original, FS2 74 = BREATH_4: the APD ships without its BMP): a spell effect whose sprite sheet cannot be loaded has no effect entries at all
+             * (entry dump empty), its wave is never played (no MAGIC09 in the audio capture, no magic03 either) and the buffer is released within 0.6 s: the
+             * spell shows only the cast pose and the result */
+            for (int k = 0; e && k < e->nsheets; k++)
+                if (!e->sheets[k]) {
+                    e = NULL;
+                    b->act.cast_snd = 0;
+                }
             if (SDL_getenv("FARLAND_DEBUG")) {
                 fprintf(stderr, "  spell %d effect '%s' %s anims:", mid, id, e ? "" : "(none)");
                 for (int k = 0; e && k < e->nanims && k < 8; k++)
@@ -2568,7 +2590,7 @@ static void act_update(Game *g, Uint32 now)
                         b->fx[k].tplay = now;
                         apd_play(&b->fx[k].pl, b->fx[k].apd, b->fx[k].anim, APD_RUN, now);
                         if (!b->fx[k].screen)
-                            fx_activate(f, b, u, mid, b->fx[k].x, b->fx[k].y, now);
+                            fx_activate(f, b, u, mid, b->fx[k].x, b->fx[k].y, b->fx[k].delay, now);
                         if (tables_game() == 1 && mid == 9 && !farland_turbo)
                             phoenix_entry(b, k + 1, now);
                     }
@@ -2884,8 +2906,10 @@ static void act_update(Game *g, Uint32 now)
                 int d = abs(o->x - u->x) + abs(o->y - u->y);
                 int harness = b->auto_party || g->autoplay || SDL_getenv("FARLAND_TEST_SEQ") || SDL_getenv("FARLAND_TEST_PASS") ||
                               SDL_getenv("FARLAND_NO_BANNER") || g->fast;
-                if (d == 0 || (d == 1 && o->state == ST_HIDDEN)) {
-                    if (o->state == ST_HIDDEN) {
+                /* V30 (FS2 0x42016e read, live pickup run): the hidden-object reveal tests state 9 in FS2 (FS1 0x418e44: state 10) */
+                const int hid_st = tables_game() == 2 ? ST_9 : ST_HIDDEN;
+                if (d == 0 || (d == 1 && o->state == hid_st)) {
+                    if (o->state == hid_st) {
                         o->state = 0;
                         unit_refresh(o, now);
                         audio_play_sfx("WAVE/FIND.WAV"); /* 0x418e56 / FS2 0x420189 */

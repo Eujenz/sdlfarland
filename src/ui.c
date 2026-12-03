@@ -2593,9 +2593,9 @@ void ui_draw(UiScreen *s, Game *g, SDL_Surface *dst, Uint32 now)
     g_draw_depth++;
     s->now = now;
     refresh(s, g);
-    /* V29: the FS2 shop (dialog 150) leaves the scene behind it at full brightness (captured on the original: the shop interior 64 / 55 against 62 / 53
-     * in the plain scene; the port dimmed it to 40 %) */
-    if (s->kind != K_ROSTER && s->kind != K_UNIT && s->kind != K_SLOTS && !(s->kind == K_SHOP && s->fs2)) /* these are windows of their own, the battle stays visible */
+    /* V29 / V30: the shop (dialog 150) leaves the scene behind it at full brightness (captured on the original: FS2 shop interior 64 / 55 against 62 / 53
+     * in the plain scene; FS1 the strips left and right of the dialog are pixel-identical to the frame before it opens; the port dimmed it to 40 %) */
+    if (s->kind != K_ROSTER && s->kind != K_UNIT && s->kind != K_SLOTS && s->kind != K_SHOP) /* these are windows of their own, the battle stays visible */
         fill_alpha(dst, mkr(0, 0, dst->w, dst->h), 0x000000u, 150);
     switch (s->kind) {
     case K_SHOP: shop_draw(s, g, dst); break;
