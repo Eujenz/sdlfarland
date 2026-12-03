@@ -37,7 +37,7 @@ def _abs(p):
 
 
 def norm_record(rec):
-    out = {'length': False, 'frames_ms': [], 'avi': False, 'wav': False, 'watch': {}, 'tail_ms': 0}
+    out = {'length': False, 'frames_ms': [], 'avi': False, 'wav': False, 'watch': {}, 'tail_ms': 0, 'probe': None}
     for r in rec or []:
         if r == 'length':
             out['length'] = True
@@ -50,6 +50,9 @@ def norm_record(rec):
         elif isinstance(r, dict) and 'watch' in r:
             # {"watch": {"name": ["u32", "0x4512f4"], ...}}: extra guest words polled together with the guest clock; every change is kept
             out['watch'].update({k: (v[0], int(v[1], 16) if isinstance(v[1], str) else int(v[1])) for k, v in r['watch'].items()})
+        elif isinstance(r, dict) and 'probe' in r:
+            # {"probe": "restart"}: guest code probe (restartprobe.py) = call counter + status ring of the FS2 class-10 wave restart; adds its watch words
+            out['probe'] = r['probe']
         elif isinstance(r, dict) and 'tail_ms' in r:
             out['tail_ms'] = int(r['tail_ms'])      # keep polling this long after the effect window closed (palette restore, result phase)
     return out
@@ -57,6 +60,156 @@ def norm_record(rec):
 
 def worker_init():
     pass
+
+
+# --- V32 second-level snapshots ---------------------------------------------------------------------------------------------
+# A level-2 state is the DOSBox state saved right after CastRun.prepare(n): caster selected, dummies placed, sets written, in target mode / UI.
+# Measuring from it = load the state (0.6 s, in the SAME DOSBox process, no restart and no 838 MB image copy) + fire.  Built once per step next to
+# the level-1 snapshot (snaps/<name>/l2/<step>.sav + .json = the plan), and reused by every later run.
+def l2_paths(snapshot, step, conf=None):
+    """level-2 states belong to the DOSBox settings they were saved under (a state loaded under other cycles / mixer settings can kill the process)"""
+    import farm
+    import re
+    sig = re.sub(r'[^A-Za-z0-9]+', '_', json.dumps(conf or {}, sort_keys=True)).strip('_')
+    d = os.path.join(farm.SNAPS, snapshot, 'l2' + ('-' + sig if sig else ''))
+    return os.path.join(d, step + '.sav'), os.path.join(d, step + '.json')
+
+
+def l2conf(task):
+    """the DOSBox settings a level-2 state belongs to: the task's, but with the mixer mode left out (a state saved with sound loads into a fresh nosound process;
+    saving or reloading inside a nosound process kills it)"""
+    c = dict(task.get('conf') or {})
+    c.pop('nosound', None)
+    return c
+
+
+def l2_build(I, r, task, snapshot_dir):
+    """in a live instance: back to level 1, prepare the step, save the state, keep it"""
+    import farm
+    sav, js = l2_paths(task['snapshot'], task['step'], l2conf(task))
+    os.makedirs(os.path.dirname(sav), exist_ok=True)
+    shutil.copyfile(os.path.join(snapshot_dir, '1.sav'), os.path.join(I.savedir, '1.sav'))
+    if not I.load_state():
+        raise RuntimeError('level 1 load failed')
+    time.sleep(0.5)
+    n = next(i for i, s in enumerate(r.steps, 1) if s['name'] == task['step'])
+    pl = r.prepare(n)
+    if pl is None:
+        raise RuntimeError('prepare failed: %s' % r.log[-2:])
+    time.sleep(0.3)
+    if not I.save_state():
+        raise RuntimeError('level 2 save failed')
+    time.sleep(0.3)
+    shutil.copyfile(os.path.join(I.savedir, '1.sav'), sav)
+    pj = dict(pl)
+    pj['place'] = {str(k): list(v) for k, v in pl['place'].items()}
+    pj['tile'], pj['ttile'] = list(pl['tile']), list(pl['ttile'])
+    json.dump(pj, open(js, 'w'))
+    return pl
+
+
+def l2_plan(js):
+    pl = json.load(open(js))
+    pl['place'] = {int(k): tuple(v) for k, v in pl['place'].items()}
+    pl['tile'], pl['ttile'] = tuple(pl['tile']), tuple(pl['ttile'])
+    return pl
+
+
+def build_batch(tasks):
+    """build the level-2 states of the listed (snapshot, step) tasks in one DOSBox process per snapshot"""
+    import farm
+    import castrun
+    sys.path.insert(0, os.path.join(farm.REPO, 'tools', 'origtrace'))
+    import v15drive
+    ident = mp.current_process()._identity
+    tag = farm.TAGBASE + (ident[0] if ident else 0)
+    done = []
+    groups = {}
+    for t in tasks:
+        groups.setdefault((t['snapshot'], json.dumps(l2conf(t), sort_keys=True)), []).append(t)
+    for (snapname, _), grp in groups.items():
+        I = farm.Inst.from_snapshot(tag, snapname, conf_edits=l2conf(grp[0]))
+        try:
+            snapdir = os.path.join(farm.SNAPS, snapname)
+            snap = json.load(open(os.path.join(snapdir, 'snap.json')))
+            I.attach(writable=True, cache=snap.get('pt'), modew=v15drive.G[I.game]['modew'])
+            r = castrun.CastRun(I, _abs(grp[0]['steps']), _abs(grp[0]['layout']), park=snap.get('park'))
+            r.clk = snap.get('clock')
+            for t in grp:
+                try:
+                    l2_build(I, r, t, snapdir)
+                    done.append((t['id'], True))
+                except Exception as e:
+                    done.append((t['id'], repr(e)))
+        finally:
+            I.stop()
+    return done
+
+
+def execute_batch(tasks):
+    """one worker, many tasks: tasks of one snapshot share ONE DOSBox process; every task = copy the step's level-2 state over slot 1 + load it
+    (Alt+F9, ~0.6 s) + fire.  Length-only records (the extra recorders - avi / wav / frames - need the per-task path).  Returns a result per task."""
+    import farm
+    import castrun
+    sys.path.insert(0, os.path.join(farm.REPO, 'tools', 'origtrace'))
+    import v15drive
+    ident = mp.current_process()._identity
+    tag = farm.TAGBASE + (ident[0] if ident else 0)
+    out = []
+    groups = {}
+    for t in tasks:
+        groups.setdefault((t['snapshot'], json.dumps(t.get('conf') or {}, sort_keys=True)), []).append(t)
+    for (snapname, _), grp in groups.items():
+        I = None
+        t0 = time.time()
+        try:
+            I = farm.Inst.from_snapshot(tag, snapname, conf_edits=grp[0].get('conf'))
+            snapdir = os.path.join(farm.SNAPS, snapname)
+            snap = json.load(open(os.path.join(snapdir, 'snap.json')))
+            I.attach(writable=True, cache=snap.get('pt'), modew=v15drive.G[I.game]['modew'])
+            r = castrun.CastRun(I, _abs(grp[0]['steps']), _abs(grp[0]['layout']), park=snap.get('park'))
+            r.clk = snap.get('clock')
+            restore_s = round(time.time() - t0, 2)
+        except Exception as e:
+            import traceback
+            for t in grp:
+                out.append(dict(id=t['id'], snapshot=snapname, step=t['step'], rep=t['rep'], fast=t['fast'], tag=tag, ok=False, error=repr(e), tb=traceback.format_exc()[-600:]))
+            if I:
+                I.stop()
+            continue
+        for k, t in enumerate(grp):
+            res = dict(id=t['id'], snapshot=snapname, step=t['step'], rep=t['rep'], fast=t['fast'], tag=tag, restore_s=restore_s if k == 0 else 0.0, l2=True)
+            t1 = time.time()
+            try:
+                sav, js = l2_paths(snapname, t['step'], l2conf(t))
+                if not os.path.exists(js):
+                    l2_build(I, r, t, snapdir)
+                    res['l2_built'] = True
+                shutil.copyfile(sav, os.path.join(I.savedir, '1.sav'))
+                if not I.load_state():
+                    raise RuntimeError('level 2 load failed')
+                res['load_state_s'] = round(I.t.get('load_state', 0), 2)
+                if t['fast']:
+                    I.fast(True)
+                time.sleep(t.get('settle', 0.2))
+                rec = t['record']
+                n = next(i for i, s in enumerate(r.steps, 1) if s['name'] == t['step'])
+                o = r.run(n, extra_watch=rec['watch'], tail_ms=rec['tail_ms'], pl=l2_plan(js))
+                res.update({a: b for a, b in o.items() if a != 'rows'})
+                res['rows'] = o.get('rows', [])[:60]
+                if rec['watch']:
+                    res['wrows'] = o.get('wrows', [])
+                res['ok'] = bool(o.get('ok'))
+                res['run_s'] = round(time.time() - t1, 2)
+                if t['fast']:
+                    I.fast(False)
+            except Exception as e:
+                import traceback
+                res.update(ok=False, error=repr(e), tb=traceback.format_exc()[-600:])
+            res['wall_s'] = round(time.time() - t1, 2)
+            out.append(res)
+        I.stop()
+    return out
 
 
 def execute_task(task):
@@ -70,7 +223,8 @@ def execute_task(task):
     t0 = time.time()
     I = None
     try:
-        I = farm.Inst.from_snapshot(tag, task['snapshot'], conf_edits=task.get('conf'))
+        l2sav = l2_paths(task['snapshot'], task['step'], l2conf(task))[0] if task.get('l2fresh') else None
+        I = farm.Inst.from_snapshot(tag, task['snapshot'], conf_edits=task.get('conf'), state=l2sav)
         res['restore_s'] = round(time.time() - t0, 2)
         res['copy_img_s'] = round(I.t.get('copy_img', 0), 2)
         res['load_state_s'] = round(I.t.get('load_state', 0), 2)
@@ -92,12 +246,18 @@ def execute_task(task):
             I.desk.key('C+F6')
             res['wav_key_ms'] = [g_a, I.mem.phys_u32(r.clk)]      # guest clock before / after the key press (capture starts in between)
         n = next(i for i, s in enumerate(r.steps, 1) if s['name'] == task['step'])
+        if rec['probe']:
+            import restartprobe
+            for va, data in restartprobe.patch():
+                if not r._wr(va, data):
+                    raise RuntimeError('probe patch failed at %x' % va)
+            rec['watch'].update({k: (v[0], int(v[1], 16)) for k, v in restartprobe.WATCH.items()})
         t2 = time.time()
         hook = None
         frames = []
         if rec['frames_ms']:
             hook = FrameTrigger(I, rec['frames_ms'], frames, r.clk)
-        out = r.run(n, record_hook=hook, extra_watch=rec['watch'], tail_ms=rec['tail_ms'])
+        out = r.run(n, record_hook=hook, extra_watch=rec['watch'], tail_ms=rec['tail_ms'], pl=l2_plan(l2_paths(task['snapshot'], task['step'], l2conf(task))[1]) if l2sav else None)
         res['run_s'] = round(time.time() - t2, 2)
         res.update({k: v for k, v in out.items() if k != 'rows'})
         res['rows'] = out.get('rows', [])[:60]
@@ -199,7 +359,15 @@ def main():
     ap.add_argument('--conf', action='append', default=[], help='DOSBox conf override key=value (e.g. nosound=true), all runs')
     ap.add_argument('--repeat', type=int, default=0, help='override the repeat count')
     ap.add_argument('--dry', action='store_true')
+    ap.add_argument('--l2', action='store_true', help='V32: measure from level-2 states (caster selected, sets written) loaded into one live DOSBox per worker')
+    ap.add_argument('--l2fresh', action='store_true', help='V32: every task = a fresh DOSBox started straight from the level-2 state (no prepare; works with nosound)')
+    ap.add_argument('--cycles', help='shortcut for --conf cycles=... (e.g. "fixed 450000")')
+    ap.add_argument('--nosound', action='store_true', help='shortcut for --conf nosound=true (the mixer runs on emulated ticks)')
     a = ap.parse_args()
+    if a.cycles:
+        a.conf.append('cycles=' + a.cycles)
+    if a.nosound:
+        a.conf.append('nosound=true')
     import farm
     job = json.load(open(a.job))
     dfl = dict(repeat=1, fast=False, record=['length'])
@@ -230,8 +398,41 @@ def main():
     build_snapshots(job, farm.TAGBASE)
     t0 = time.time()
     results = []
+    if a.l2 or a.l2fresh:
+        for t in tasks:
+            t['l2fresh'] = bool(a.l2fresh)
+        simple = [t for t in tasks if not (t['record']['avi'] or t['record']['wav'] or t['record']['frames_ms'] or t['record']['probe'])]
+        rest = [t for t in tasks if t not in simple]
+        for t in rest:
+            t['l2fresh'] = False
+        miss = {}
+        for t in simple:
+            if not os.path.exists(l2_paths(t['snapshot'], t['step'], l2conf(t))[1]):
+                miss.setdefault((t['snapshot'], t['step']), t)
+        with cf.ProcessPoolExecutor(max_workers=workers, mp_context=ctx) as ex:
+            if miss:
+                tb = time.time()
+                ms = sorted(miss.values(), key=lambda t: (t['snapshot'], t['step']))
+                chunks = [ms[i::workers] for i in range(min(workers, len(ms)))]
+                bad = [x for f in [ex.submit(build_batch, c) for c in chunks] for x in f.result() if x[1] is not True]
+                print('built %d level-2 states in %.1f s%s' % (len(ms), time.time() - tb, ' (failed: %s)' % bad if bad else ''), flush=True)
+            t0 = time.time()
+            simple.sort(key=lambda t: (t['snapshot'], t['step'], t['rep']))
+            chunks = [simple[i * len(simple) // workers:(i + 1) * len(simple) // workers] for i in range(workers)]
+            futs = [ex.submit(execute_task, t) for t in simple] if a.l2fresh else [ex.submit(execute_batch, c) for c in chunks if c]
+            futs += [ex.submit(execute_task, t) for t in rest]
+            for f in cf.as_completed(futs):
+                v = f.result()
+                for r in (v if isinstance(v, list) else [v]):
+                    results.append(r)
+                    print('%-12s rep %d  %s  window %s ms  (restore %.1fs run %.1fs wall %.1fs)%s' % (
+                        r['id'], r['rep'], 'ok ' if r.get('ok') else 'ERR', r.get('window_ms'), r.get('restore_s', 0), r.get('run_s', 0), r.get('wall_s', 0),
+                        '' if r.get('ok') else ' ' + str(r.get('error'))), flush=True)
+        tasks_done = True
+    else:
+        tasks_done = False
     with cf.ProcessPoolExecutor(max_workers=workers, mp_context=ctx) as ex:
-        futs = [ex.submit(execute_task, t) for t in tasks]
+        futs = [] if tasks_done else [ex.submit(execute_task, t) for t in tasks]
         for f in cf.as_completed(futs):
             r = f.result()
             results.append(r)

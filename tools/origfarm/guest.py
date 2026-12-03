@@ -59,8 +59,10 @@ class Poller(threading.Thread):
     """watch = {name: ('u32'|'u16'|'i16', virtual address)}.  `rows` gets (host_s, guest_ms, {name: value}) whenever a value changes;
     the first row is the state at the start.  `clock_addr` physical (find_clock)."""
 
-    def __init__(self, mem, clock_addr, watch, sleep=0.0005):
+    def __init__(self, mem, clock_addr, watch, sleep=None):
         super().__init__(daemon=True)
+        if sleep is None:      # V32: ORIGFARM_POLL_MS = pause between polls (default 0.5 ms; a longer pause costs host CPU less, window ms stay exact to that pause)
+            sleep = float(__import__('os').environ.get('ORIGFARM_POLL_MS', '0.5')) / 1000.0
         self.mem, self.clk, self.watch, self.sleep = mem, clock_addr, watch, sleep
         self.rows = []
         self.stop_ev = threading.Event()

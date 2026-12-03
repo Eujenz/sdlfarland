@@ -257,7 +257,7 @@ class Inst:
         return d
 
     @classmethod
-    def from_snapshot(cls, tag, name, game=None, keep=False, load_delay=0.0, conf_edits=None):
+    def from_snapshot(cls, tag, name, game=None, keep=False, load_delay=0.0, conf_edits=None, state=None):
         d = os.path.join(SNAPS, name)
         meta = json.load(open(os.path.join(d, 'snap.json')))
         ce = dict(meta.get('conf') or {})          # settings the snapshot was made with (e.g. no CD) must be the same at the restore
@@ -265,7 +265,7 @@ class Inst:
         I = cls(tag, game or meta['game'], keep=keep, conf_edits=ce)
         t0 = time.time()
         I.prepare(img_src=os.path.join(d, 'c.img'))
-        shutil.copyfile(os.path.join(d, '1.sav'), os.path.join(I.savedir, '1.sav'))
+        shutil.copyfile(state or os.path.join(d, '1.sav'), os.path.join(I.savedir, '1.sav'))      # state: a level-2 state (run.py --l2fresh) of the same snapshot
         I.start()
         I.wait_booting()                # autoexec (imgmount, boot) must have run before the state replaces the machine
         time.sleep(load_delay)

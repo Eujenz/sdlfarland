@@ -10,6 +10,7 @@ A boot that stops with "Windows protection error" (about every second one) is de
 import argparse
 import json
 import os
+import struct
 import sys
 import time
 
@@ -69,8 +70,14 @@ def make(game, layout, steps, name, tag, tries, title=False, boot_wait=45, settl
         if not o:
             I.stop()
             continue
-        o.hook_install()
         sd = json.load(open(steps))
+        miss = [k for k in sd[0]['base'] if not struct.unpack_from('<H', o.unit(int(k)), 0)[0]]
+        if miss:        # V32: the game started its own battle instead of the injected layout (load key too early): party slots missing
+            print('attempt %d: layout not loaded (party slots %s empty), retry' % (attempts, miss), flush=True)
+            o.close()
+            I.stop()
+            continue
+        o.hook_install()
         grid = D.Grid(o, game)
         base = {int(k): tuple(v) for k, v in sd[0]['base'].items()}
         park = park_tiles(o, grid, base, len(sd[0]['pool']))

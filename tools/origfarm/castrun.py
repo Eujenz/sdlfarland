@@ -370,8 +370,9 @@ class CastRun:
             rel = next((r for r in rows if r[0] > b0[0] and not r[2]['buf']), None)
         return b0, rel
 
-    def run(self, n, record_hook=None, extra_watch=None, tail_ms=0):
-        pl = self.prepare(n)
+    def run(self, n, record_hook=None, extra_watch=None, tail_ms=0, pl=None):
+        """pl: a plan returned by prepare() earlier (V32 second-level snapshot: the state was saved right after prepare); None = prepare now"""
+        pl = pl or self.prepare(n)
         if pl is None:
             return dict(ok=False, error='prepare failed', log=self.log)
         clk = self._clock()
