@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
 /* V23: script WAVE loop (`WAVE "*name"`) against the audio mixer, offline (no device).  Checks what the original's DirectSound buffer does
  * (docs/verify/v23-audio-shadow-odds.md): a looping buffer plays on after its sample has ended, wraps seamlessly and goes silent as soon as it is
  * stopped; a one-shot ends with its sample.  Build (MSYS2 UCRT64):

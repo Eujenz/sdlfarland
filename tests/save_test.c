@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Build (from port/): PATH=/c/msys64/ucrt64/bin:$PATH gcc -std=c99 -Wall -Wextra -Isrc -DSDL_MAIN_HANDLED $(pkg-config --cflags sdl2) -o out/save_test.exe tests/save_test.c src/save.c src/res.c src/exe.c
  * Run: timeout 60 out/save_test.exe [gamedata_FS_dir]   (writes only below out/savetest/) */
 #include <stdio.h>

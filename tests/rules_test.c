@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Headless test of src/rules.c against docs/battle.md section 12 (STAGE001, map 01).
  *
  * Build (from the port directory, MSYS2 ucrt64 shell):

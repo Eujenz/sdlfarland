@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Headless AI test: prints every enemy plan of the first enemy phase of stage 1.
  * Build (from port/, MSYS2 UCRT64 shell, PATH=/c/msys64/ucrt64/bin:$PATH):
  *   gcc -std=c99 -Wall -Wextra -Isrc tests/ai_test.c src/ai.c src/rules.c src/stage.c src/tables.c src/map.c src/res.c src/video.c src/apd.c src/clock.c -o out/ai_test.exe $(pkg-config --cflags --libs sdl2)

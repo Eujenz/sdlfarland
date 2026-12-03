@@ -171,3 +171,4 @@ Windows 上，MIDI 音樂用系統內建的播放功能，所以音色會因你�
   * **貢獻程式**：歡迎送 Pull Request。程式碼的授權要能和 GPL-3.0-or-later 相容，請不要提交任何原版遊戲資料。
   * **建置、測試與開發筆記**：見 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)。提交前可在 MSYS2 UCRT64 執行 `bash tools/check_all.sh`，它會建置並跑一輪不開視窗的檢查。
   * **目錄**：`src/` 引擎原始碼、`tests/` 單元測試、`tools/` 比對與分析工具、`docs/` 格式與驗證文件、`win32/` Windows 打包。
+  * **`tools/` 是給開發者的驗證工具**：多數需要原版遊戲資料才能執行，部分還要求原版遊戲正在 DOSBox 中執行，才能逐項比對。一般玩家不需要使用這個目錄。

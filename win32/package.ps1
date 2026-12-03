@@ -130,6 +130,40 @@ $note = @'
    SDL2_ttf 為 zlib 授權；FreeType 為 FreeType License (FTL) 或 GPLv2；
    其餘為 MSYS2 (MinGW-w64) 的執行階段函式庫（zlib / BSD / MIT / LGPL 或
    GPL 例外授權），來源為 MSYS2 UCRT64 套件，授權以各上游專案為準。
+6. 第三方 DLL 的原始碼來源 / Source code of the bundled third-party DLLs:
+   上列 DLL 取自 MSYS2 UCRT64 套件庫。套件的建置腳本（PKGBUILD，其中的 source
+   欄位列出上游原始碼的下載位址）在 MSYS2 套件倉庫 https://github.com/msys2/MINGW-packages
+   ，以下列套件名稱搜尋。上游專案網址與授權依 pacman 套件資訊列出（建置時的版本）：
+   - libgcc_s_seh-1.dll、libstdc++-6.dll：mingw-w64-ucrt-x86_64-libgcc 16.2.0-7、
+     mingw-w64-ucrt-x86_64-libstdc++ 16.2.0-7；GPL-3.0-or-later WITH GCC-exception-3.1
+     （GCC 執行階段例外）；https://gcc.gnu.org
+   - libwinpthread-1.dll：mingw-w64-ucrt-x86_64-libwinpthread 14.0.0.r598.ge3d18511f-1；
+     MIT AND BSD-3-Clause；https://www.mingw-w64.org/
+   - libiconv-2.dll：mingw-w64-ucrt-x86_64-libiconv 1.19.1-1；LGPL-2.1-or-later；
+     https://www.gnu.org/software/libiconv/
+   - libintl-8.dll：mingw-w64-ucrt-x86_64-gettext-runtime 1.0-1；
+     GPL-3.0-or-later AND LGPL-2.1-or-later；https://www.gnu.org/software/gettext/
+   - libglib-2.0-0.dll：mingw-w64-ucrt-x86_64-glib2 2.90.2-1；LGPL-2.1-or-later；
+     https://gitlab.gnome.org/GNOME/glib
+   - libgraphite2.dll：mingw-w64-ucrt-x86_64-graphite2 1.3.15-1；LGPL-2.1-or-later；
+     https://github.com/silnrsi/graphite
+   - libharfbuzz-0.dll：mingw-w64-ucrt-x86_64-harfbuzz 15.2.0-1；MIT；
+     https://harfbuzz.github.io/
+   - libfreetype-6.dll：mingw-w64-ucrt-x86_64-freetype 2.15.0-1；GPL-2.0-or-later OR FTL；
+     https://www.freetype.org/
+   - libpng16-16.dll：mingw-w64-ucrt-x86_64-libpng 1.6.59-2；custom（libpng 授權）；
+     http://www.libpng.org/pub/png/libpng.html
+   - libpcre2-8-0.dll：mingw-w64-ucrt-x86_64-pcre2 10.49-2；BSD-3-Clause；https://pcre.org/
+   - libbrotlicommon.dll、libbrotlidec.dll：mingw-w64-ucrt-x86_64-brotli 1.2.1-1；MIT；
+     https://github.com/google/brotli
+   - libbz2-1.dll：mingw-w64-ucrt-x86_64-bzip2 1.0.8-4；custom；https://sourceware.org/bzip2/
+   - zlib1.dll：mingw-w64-ucrt-x86_64-zlib 1.4-2；Zlib；https://www.zlib.net/
+   - SDL2.dll：mingw-w64-ucrt-x86_64-sdl2-compat 2.32.74-5；Zlib；
+     https://github.com/libsdl-org/sdl2-compat
+   - SDL3.dll：mingw-w64-ucrt-x86_64-sdl3 3.4.20-1；Zlib；https://libsdl.org/
+   - SDL2_ttf.dll：mingw-w64-ucrt-x86_64-sdl2-ttf 2.24.0-2；Zlib；
+     https://github.com/libsdl-org/SDL_ttf
+   各上游原始碼可以從上面的網址取得。若要取得與發行包內相同版本的原始碼，請使用上列套件版本。
 '@
 $dllList = ($copied | Sort-Object | ForEach-Object { "     - $_" }) -join "`r`n"
 $note = $note.Replace('@@DLLS@@', $dllList)
