@@ -3,7 +3,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--or--later-blue?style=for-the-badge&logo=gnu&logoColor=white" alt="License: GPL-3.0-or-later"></a>
   <a href="https://github.com/Eujenz/sdlfarland/releases"><img src="https://img.shields.io/badge/release-v0.9.0%20pre--release-orange?style=for-the-badge&logo=github&logoColor=white" alt="Release: v0.9.0 pre-release"></a>
   <img src="https://img.shields.io/badge/language-C99-A8B9CC?style=for-the-badge&logo=c&logoColor=white" alt="Language: C99">
-  <img src="https://img.shields.io/badge/library-SDL2-1d4f91?style=for-the-badge" alt="Library: SDL2">
+  <img src="https://img.shields.io/badge/library-SDL2%20(sdl2--compat%20on%20SDL3)-1d4f91?style=for-the-badge" alt="Library: SDL2 (sdl2-compat on SDL3)">
   <a href="docs/DEVELOPMENT.md"><img src="https://img.shields.io/badge/build-CMake%20%2B%20Ninja-064F8C?style=for-the-badge&logo=cmake&logoColor=white" alt="Build: CMake + Ninja"></a>
   <img src="https://img.shields.io/badge/platform-Windows%2064--bit%20(tested)-0078D6?style=for-the-badge" alt="Platform: Windows 64-bit (tested)">
   <img src="https://img.shields.io/badge/Linux-%E6%9C%AA%E6%B8%AC%E8%A9%A6-lightgrey?style=for-the-badge&logo=linux&logoColor=white" alt="Linux: untested">
@@ -67,6 +67,8 @@ pacman -S mingw-w64-ucrt-x86_64-{gcc,cmake,ninja,SDL2,SDL2_ttf,SDL2_mixer,pkgcon
 cmake -S . -B build -G Ninja
 cmake --build build
 ```
+
+程式碼照 SDL2 的寫法寫，但 MSYS2 的 SDL2 套件其實是 SDL 官方的相容層 sdl2-compat：`SDL2.dll` 只負責轉接，啟動時會載入 `SDL3.dll`，實際工作由 SDL3 處理。所以執行時兩個 DLL 都要在，少了 `SDL3.dll` 會出現「Failed loading SDL3 library」。發行包已經附上兩者。
 
 想自己打包發行包：`powershell -NoProfile -ExecutionPolicy Bypass -File win32\package.ps1`
 （需要 `C:\msys64\ucrt64`，成品在 `dist\farland\` 和 `dist\farland-win64-<日期>.zip`）。
