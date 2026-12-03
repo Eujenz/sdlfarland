@@ -28,7 +28,7 @@ Which file is used: script op `0B` (LOAD_UNITS) selects `STAGEnnn.DAT` and `0A` 
 - Rows are ordered party first (1-9), then enemies, then chests (race 69, mode 7).
 - Coordinates are bounded by MAP header: for the 120 (map, stage) pairs found in scripts max(x), max(y) <= the second int
   at MAP+0x38 (e.g. map 01: 38 vs x 31,y 34; map 16: 68 vs 62,57). MAP header ints at +4..: width-like `a`, bound `b`, `c`
-  with b = a + c-ish (iso/staggered grid) - for the MAP teammate.
+  with b = a + c-ish (iso/staggered grid) (see [map.md](map.md)).
 - STAGE ids 1-57, 62, 64, 76-125 and 150-385, 902-916 exist in FS1; extra hundreds (`1nn`, `2nn`, `3nn`) are alternate
   encounters of the same map (e.g. 0A 2 with 0B 2 / 102 / 902), consistent with `battleNN` variants.
 - Party size per stage grows from 3 rows (stage 1) to 9.
