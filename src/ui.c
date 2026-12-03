@@ -480,8 +480,9 @@ static void who_draw(UiScreen *s, SDL_Surface *d)
         text_draw(d, r.x + 6, r.y + 2, (const uint8_t *)m->it[i].label, (int)strlen(m->it[i].label), &st);
     }
     /* group box "現在的持有品" */
-    /* V28 (dialog templates read from both exes): FS2's 152 has the group box 88 x 80 DU and the buttons at y 83 DU, FS1's 88 x 76 and 80 (about 2 px per DU) */
-    SDL_Rect gb = mkr(cx + 152, cy + 7, 176, s->fs2 ? 158 : 150);
+    /* V29 (FS2 dialog captured on the original): the group box is 143 px high (frame rows 150 .. 292), the buttons stay where FS1 has them (y 299, not 6 px
+     * lower as V28 guessed from the template) */
+    SDL_Rect gb = mkr(cx + 152, cy + 7, 176, s->fs2 ? 143 : 150);
     frame95(d, gb, 0x808080u, 0xFFFFFFu, 0xFFFFFFu, 0x808080u);
     {
         const char *hold = s->fs2 ? UI_CURRENT_HOLD_FS2 : UI_CURRENT_HOLD;
@@ -503,8 +504,8 @@ static void who_draw(UiScreen *s, SDL_Surface *d)
             }
     }
     g_push_size = 15;
-    push95(d, mkr(cx + 154, cy + (s->fs2 ? 162 : 156), 82, 26), s->fs2 ? UI_BOUGHT_FS2 : UI_BOUGHT, m->n > 0 && m->it[m->cur].enabled, 1); /* FS2 dialog 152: 買了 */
-    push95(d, mkr(cx + 244, cy + (s->fs2 ? 162 : 156), 82, 26), UI_NOT_BUY, 1, 0);
+    push95(d, mkr(cx + 154, cy + 156, 82, 26), s->fs2 ? UI_BOUGHT_FS2 : UI_BOUGHT, m->n > 0 && m->it[m->cur].enabled, 1); /* FS2 dialog 152: 買了 */
+    push95(d, mkr(cx + 244, cy + 156, 82, 26), UI_NOT_BUY, 1, 0);
     g_push_size = 12;
     g_plain = 0;
 }
@@ -710,12 +711,15 @@ static void qty_draw(UiScreen *s, Game *g, SDL_Surface *d)
             fillr_rgb(d, mkr(cx, sp[i]->y + 4, 1, 1), 0x000000u);
         }
     }
-    T(d, QTY_X + 20, QTY_Y + 66, RC_TEXT, g->game == 2 ? UI_HELD_GOLD_FS2 : UI_HELD_GOLD); /* FS2: 所持金額 */
+    /* V29: FS2 dialog 151 captured on the original: the labels and numbers sit 1 px higher (best-fit offsets of each text against the capture, e.g. the
+     * amount label 16.4 -> 6.7 % differing pixels); FS1 keeps the V25 positions */
+    int f2 = g->game == 2;
+    T(d, QTY_X + 20, QTY_Y + 66 - f2, RC_TEXT, f2 ? UI_HELD_GOLD_FS2 : UI_HELD_GOLD); /* FS2: 所持金額 */
     snprintf(b, sizeof b, "%d", g->gold);
-    Tr(d, QTY_X + 132, QTY_Y + 66, RC_TEXT, b);
-    T(d, QTY_X + 20, QTY_Y + 88, RC_TEXT, UI_AMOUNT);
+    Tr(d, QTY_X + 132 - 2 * f2, QTY_Y + 66 - f2, RC_TEXT, b);
+    T(d, QTY_X + 20 + f2, QTY_Y + 88 - f2, RC_TEXT, UI_AMOUNT);
     snprintf(b, sizeof b, "%d", q->n * q->price);
-    Tr(d, QTY_X + 132, QTY_Y + 88, RC_TEXT, b);
+    Tr(d, QTY_X + 132 - f2, QTY_Y + 88 - f2, RC_TEXT, b);
     g_push_size = 15;
     /* dialog 153 (sell) has its own button texts: FS1 賣了！ / 不賣, FS2 賣了 / 不賣！; dialog 151 (buy) 買了！ / 不買 in both */
     push95(d, qty_rect(2), q->mode ? (g->game == 2 ? UI_SOLD_FS2 : UI_SOLD) : UI_BOUGHT, q->max >= 1, 1);
@@ -802,10 +806,14 @@ static SDL_Rect sh_list(const UiScreen *s)
     return s->fs2 ? mkr(cx, cy + 41, 364, 205) : mkr(cx, cy + 50, 414, 252);
 }
 
+/* V29 (FS2 captured on the original, a list of 8 items): the list box has no scroll bar while every row fits, the selection bar then runs the
+ * full width of the box */
+static int shop_has_sbar(const UiScreen *s) { return !(s->fs2 && s->nitems <= 10); }
+
 static SDL_Rect shop_row_s(const UiScreen *s, int i)
 {
     SDL_Rect l = sh_list(s);
-    return mkr(l.x + 2, l.y + 2 + i * 20, l.w - 4 - 18, 20);
+    return mkr(l.x + 2, l.y + 2 + i * 20, l.w - 4 - (shop_has_sbar(s) ? 18 : 0), 20);
 }
 
 static SDL_Rect shop_buy_btn_s(const UiScreen *s)
@@ -1047,7 +1055,8 @@ static void shop_draw(UiScreen *s, Game *g, SDL_Surface *d)
             }
     }
     SDL_SetClipRect(d, &clip0);
-    sbar95(d, l.x + l.w - 2 - 18, l.y + 2, l.h - 4, s->nitems, shop_rows(s), s->top);
+    if (shop_has_sbar(s))
+        sbar95(d, l.x + l.w - 2 - 18, l.y + 2, l.h - 4, s->nitems, shop_rows(s), s->top);
     /* description box (sunken static) */
     SDL_Rect db = s->fs2 ? mkr(cx, cy + 252, 250, 93) : mkr(cx, cy + 310, 286, 94);
     fillr_rgb(d, db, 0xC0C0C0u);
@@ -1067,8 +1076,9 @@ static void shop_draw(UiScreen *s, Game *g, SDL_Surface *d)
         snprintf(b, sizeof b, "%d", g->gold);
         if (s->fs2) { /* static 65535 "所持金額" (24 x 8 DU: only the first three characters fit) and the right aligned amount 1080 */
             st.size = 13;
-            text_draw(d, cx + 259, cy + 254, (const uint8_t *)UI_HELD_GOLD_FS2, 6, &st);
-            text_draw(d, cx + 354 - (int)strlen(b) * 7, cy + 254, (const uint8_t *)b, (int)strlen(b), &st);
+            /* V29: shifted (+1, -1) / (+2, -1) against the capture of the original (best-fit offsets of both texts, 20.6 / 13.1 % -> 10.5 / 10.0 % differing pixels) */
+            text_draw(d, cx + 260, cy + 253, (const uint8_t *)UI_HELD_GOLD_FS2, 6, &st);
+            text_draw(d, cx + 356 - (int)strlen(b) * 7, cy + 253, (const uint8_t *)b, (int)strlen(b), &st);
         } else {
             st.size = 16; /* V22: measured on the original: 16 px label, the amount 2 px higher and 1 px to the right */
             text_draw(d, cx + 296, cy + 312, (const uint8_t *)UI_HELD_GOLD, (int)strlen(UI_HELD_GOLD), &st);
@@ -2583,7 +2593,9 @@ void ui_draw(UiScreen *s, Game *g, SDL_Surface *dst, Uint32 now)
     g_draw_depth++;
     s->now = now;
     refresh(s, g);
-    if (s->kind != K_ROSTER && s->kind != K_UNIT && s->kind != K_SLOTS) /* these are windows of their own, the battle stays visible */
+    /* V29: the FS2 shop (dialog 150) leaves the scene behind it at full brightness (captured on the original: the shop interior 64 / 55 against 62 / 53
+     * in the plain scene; the port dimmed it to 40 %) */
+    if (s->kind != K_ROSTER && s->kind != K_UNIT && s->kind != K_SLOTS && !(s->kind == K_SHOP && s->fs2)) /* these are windows of their own, the battle stays visible */
         fill_alpha(dst, mkr(0, 0, dst->w, dst->h), 0x000000u, 150);
     switch (s->kind) {
     case K_SHOP: shop_draw(s, g, dst); break;

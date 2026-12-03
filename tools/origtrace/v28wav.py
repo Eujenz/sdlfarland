@@ -13,7 +13,8 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import v28avi as V  # noqa: E402
 
-GAMEDATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', '..', '..', '..')
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+import fsroot  # noqa: E402
 
 
 def load_wave(path, rate):
@@ -52,7 +53,7 @@ def find(au, rate, wv, t0, t1):
 if __name__ == '__main__':
     avi, name, game, t0, t1 = sys.argv[1], sys.argv[2], sys.argv[3], float(sys.argv[4]), float(sys.argv[5])
     au, rate = V.audio(avi)
-    base = os.environ.get('FS_BASE', 'C:/Users/LeeWei/Documents/Farland Saga')
+    base = fsroot.base()
     wv = load_wave(os.path.join(base, 'gamedata', game, 'WAVE', name + '.WAV'), rate)
     t, r, g = find(au, rate, wv, t0, t1)
     print('%s start %.3f s corr %.2f gain %.2f length %.3f' % (name, t, r, g, len(wv) / rate))

@@ -672,7 +672,7 @@ static void tile_screen(const Field *f, int x, int y, int *sx, int *sy)
 }
 
 /* Screen palette effects (0x4087e6 / 0x43de63 on palette entries 0x20..0xd0), approximated as
- * overlays: [0] white flash, [1] darkening, [2] red and green halved. */
+ * overlays: [0] white flash, [1] darkening, [2] spell 9 hold: red lifted to (v + 192) / 2, green and blue halved. */
 static void pal_cur(const Battle *b, Uint32 now, int *c) /* c[4] */
 {
     int el = (int)(now - b->pal.t0);
@@ -729,9 +729,11 @@ static void pal_apply(const Battle *b, SDL_Surface *dst, Uint32 now)
                 g += (192 - g) * c[3] / 256;
                 bl += (192 - bl) * c[3] / 256;
             }
-            if (c[2]) {
-                r -= r * c[2] / 510;
+            if (c[2]) { /* V29: FS1 spell 9 held state read from the original's guest palette (PALETTEENTRY order: byte 0 is RED): red (v + 192) / 2, green and blue halved,
+                         * the AVI shows the red-orange field; the port halved red and green (blue field, mean brightness 45 against the original's 85 - 94) */
+                r += (192 - r) * c[2] / 510;
                 g -= g * c[2] / 510;
+                bl -= bl * c[2] / 510;
             }
             if (c[1]) {
                 r -= r * c[1] / 255;
@@ -938,6 +940,7 @@ static int sq_dim_spell(int mid)
     return 0;
 }
 
+#define CRACK77_MS 1610 /* V29: FS2 77: CRACK anim (1950 ms) cut short, see the stage -1 gate */
 static const int SQ_DX[4] = {0, 1, -1, 0}, SQ_DY[4] = {1, 0, 0, -1};
 
 static void sq_walk_start(Game *g, int mid, Uint32 now)
@@ -970,6 +973,7 @@ static void sq_walk_start(Game *g, int mid, Uint32 now)
         if (c)
             sp_play_dir(c, b->sq.apd, "CRACK", u->facing, APD_RUN, now);
         b->sq.stage = -1; /* waiting for the CRACK anim */
+        b->sq.st0 = now;
         return;
     }
     if (s)
@@ -1232,7 +1236,7 @@ static void sq_begin(Game *g, int mid, Uint32 now)
         SpSprite *s = sq_new(b, 0, 0, 940, sy);
         if (s)
             sp_play(s, e, "PHOENIX", APD_RUN | APD_LOOP, now);
-        pal_fade(b, now, 300, 0, 0, 255); /* 0x41d81f: red and green halved */
+        pal_fade(b, now, 300, 0, 0, 255); /* 0x41d81f: green and blue halved, red lifted (V29) */
         break;
     }
     case 19: { /* MERMAID: ACTION overlay at screen (320,240) after 500 ms, 99 stars (0x41bc94); start (0x41d9a6): the field dims to half, the targets react */
@@ -1656,7 +1660,9 @@ static void sq_update(Game *g, Uint32 now)
         s0->x = b->sq.wx;
         s0->y = b->sq.wy;
         if (b->sq.stage == -1) { /* FS2 77: the CRACK anim runs first (end gate 0x428167 stage 0), then the walk starts */
-            if (b->sq.ns > 1 && !b->sq.s[1].pl.finished)
+            /* V29: the original's window of this spell is 2.81 s (7 runs, 2.81 - 2.83; the port ran 3.17 s with the whole CRACK anim and a 0.4 s
+             * step): the walk starts 0.34 s before the CRACK anim has run out (ring -> digits gap 0.25 s in the AVI against 0.4 s) */
+            if (b->sq.ns > 1 && !b->sq.s[1].pl.finished && now - b->sq.st0 < CRACK77_MS)
                 break;
             if (b->sq.ns > 1)
                 b->sq.s[1].on = 0;
@@ -2065,6 +2071,13 @@ static int latency_exempt(int mid)
 {
     return tables_game() == 2 && (mid == 53 || mid == 77 || mid == 78 || mid == 83);
 }
+/* V29 (original re-recorded 4 times per step, spread <= 0.1 s): the FS2 breaths (40, 71 .. 76) were fitted to window recordings in V24, so their natural length
+ * already holds the sound-status lag; with the tail added the port ran 0.16 - 0.19 s long (s40 5.18 / 5.02, s71 4.25 / 4.04 - 4.15, s76 4.23 / 4.02 - 4.09, s72 2.48 /
+ * 2.40, s73 2.38 / 2.27) and the pose pause is real (AVI: 0.114 s between the closing cast question and the pose), so the tail is what goes */
+static int tail_exempt(int mid)
+{
+    return tables_game() == 2 && (mid == 40 || (mid >= 71 && mid <= 76));
+}
 static int wave_gate_open(Battle *b, Uint32 now)
 {
     if (farland_turbo)
@@ -2074,7 +2087,7 @@ static int wave_gate_open(Battle *b, Uint32 now)
         b->act.wave_idle = 0;
         return 0;
     }
-    if (!b->act.wave_seen || latency_exempt(b->act.action))
+    if (!b->act.wave_seen || latency_exempt(b->act.action) || tail_exempt(b->act.action))
         return 1;
     if (!b->act.wave_idle)
         b->act.wave_idle = now ? now : 1;

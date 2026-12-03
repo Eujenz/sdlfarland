@@ -147,7 +147,7 @@ def flow_roster_items(s):
     held_t = [t[5] for t in texts(s) if "持有" in t[5].replace(" ", "") and "個" in t[5]]
     m = [int("".join(ch for ch in h if ch.isdigit()) or 0) for h in held_t]
     gold0 = s.cur["gold"]
-    amount = [t[5] for t in texts(s) if t[0] in (296, 292, 290) and t[1] == 267]
+    amount = [t[5] for t in texts(s) if 288 <= t[0] <= 297 and t[1] in (266, 267)]   # V29: FS2 text moved 1 px up (best-fit against the capture of the original)
     s.check("RIT-sell-amount", price is None or (amount and amount[0].strip() == str(price)), "amount shown %s, price %s" % (amount, price), "the amount for one piece is the full price (docs/system-ui.md 5.3)")
     ok_b = [t for t in texts(s) if t[5].strip() == ok_txt]
     s.click(*text_center(ok_b[0]), settle=4)
