@@ -170,7 +170,7 @@ That is: a 30 ms first step, a hop up 16 px over two 4-frame sub-steps, then bac
 
 The variant letter selects a file for one character. Each file holds its own set of anims. Representative races (five): CHAR_00, CHAR_02, CHAR_06, CHAR_34, CHAR_51. The RACE.DAT mapping from `CHAR_xx` number to race name was not verified.
 
-Anim names have a facing prefix: `F.` or `B.` (apd.md), and some have `S.` (CHAR_51A, CHAR_51B) which is not known (guess: a side view).
+Anim names have a facing prefix: `F.` or `B.` (apd.md). `S.DEFENSE`, `S.DOWN_DAMAGE` and `S.STAND` exist in CHAR_51A, CHAR_52A and CHAR_54A (FS1 only) but are never selected: see section 5, item 5.
 
 ### 3.1 What each variant letter holds
 
@@ -266,7 +266,7 @@ Status as of 2026-12-03: 6 resolved, 1 open.
 2. RESOLVED: `ATTACKn` = weapon group (0 -> 1), 6 when charged; arc / line weapons play the same ATTACK<group>.
 3. RESOLVED: right-aligned, 16 px advance, units digit at x + 8 (`0x402dc8`).
 4. RESOLVED: `DOWN_DAMAGE` (state anim).
-5. OPEN: Meaning of the `S.` prefix in CHAR_51A and CHAR_51B.
+5. RESOLVED: the `S.` anims (`S.DEFENSE`, `S.DOWN_DAMAGE`, `S.STAND`) are in CHAR_51A, CHAR_52A and CHAR_54A (FS1 only; CHAR_51B has none, FS2 has none) and are unused data. The exe never builds them: the unit anim name is always the prefix from `0x437477` (`F.` for facing 0/1, `B.` for 2/3) plus a state name (`0x4361b8`..`0x43620d`: `STAND`/`COMPLETE`/`A/DAMAGE`/`S/DAMAGE`/`DOWN_DAMAGE`, and the hit table at `0x44dffc` for `DEFENSE`/`*_DAMAGE`). The only `S.` literal in FS.EXE is at `0x44d774`, used once at `0x417737` to build `S.TURN_<dir>` for the facing arrow under the mouse (SYSTEM.APD, already implemented in `src/bui.c`). No STAGE/EVENT/DATA file names an `S.` anim either. Race 51 (CHAR_51) is a common FS1 enemy from stage 1 on; it is drawn with `F.`/`B.` like every other unit, so the port (F./B. only) matches. No port change.
 6. RESOLVED: the sprite file is `sprite\char_%02d<letter>.apd` and the number is the unit's race index (STAGE word 1), not a RACE.DAT field, so race N uses `CHAR_NN` (`docs/engine-exe.md` M1 answers, Q2).
 7. RESOLVED: the 8 unused frames (`16d+8 .. 16d+15`) are not referenced by any anim (section 2.1 of this file).
 
