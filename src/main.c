@@ -1168,13 +1168,18 @@ int main(int argc, char **argv)
             size_t probe_n = 0;
             uint8_t *probe = res_load("BMP/TITLE.BMP", &probe_n);
             if (!probe) {
-                char msg[1400];
+                char msg[2048];
                 snprintf(msg, sizeof msg,
-                         "Game data not found in \"%s\" (no BMP/TITLE.BMP).\n\n"
-                         "Point farland.exe at your own copy of the original game folder "
-                         "(the one with FS.EXE or FS2.EXE and DATA), e.g. farland.exe \"D:\\Games\\TGL\\FS\", "
-                         "or set game_dir in farland.cfg.",
-                         game_dir);
+                         "\xE6\x89\xBE\xE4\xB8\x8D\xE5\x88\xB0\xE9\x81\x8A\xE6\x88\xB2\xE8\xB3\x87\xE6\x96\x99"
+                         "\xEF\xBC\x88\xE7\xBC\xBA\xE5\xB0\x91 BMP/TITLE.BMP\xEF\xBC\x89\xE3\x80\x82\xE8\xAB"
+                         "\x8B\xE6\x8A\x8A farland.exe \xE6\x8C\x87\xE5\x90\x91\xE4\xBD\xA0\xE8\x87\xAA\xE5"
+                         "\xB7\xB1\xE7\x9A\x84\xE5\x8E\x9F\xE7\x89\x88\xE9\x81\x8A\xE6\x88\xB2\xE8\xB3\x87\xE6"
+                         "\x96\x99\xE5\xA4\xBE\xEF\xBC\x88\xE5\x90\xAB FS.EXE \xE6\x88\x96 FS2.EXE \xE8\x88"
+                         "\x87 DATA \xE7\x9A\x84\xE9\x82\xA3\xE5\x80\x8B\xEF\xBC\x89\xEF\xBC\x8C\xE4\xBE\x8B"
+                         "\xE5\xA6\x82 farland.exe \"D:\\Games\\TGL\\FS\"\xEF\xBC\x8C\xE6\x88\x96\xE5\x9C\xA8"
+                         " farland.cfg \xE8\xA8\xAD\xE5\xAE\x9A game_dir\xE3\x80\x82\n\nPoint farland.exe a"
+                         "t your own copy of the original game folder (the one with FS.EXE or FS2.EXE and D"
+                         "ATA), e.g. farland.exe \"D:\\Games\\TGL\\FS\", or set game_dir in farland.cfg.");
                 fprintf(stderr, "%s\n", msg);
                 SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Farland Saga", msg, NULL);
                 SDL_Quit();
