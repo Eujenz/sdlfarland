@@ -5,7 +5,7 @@ description files (`*COM.DAT`), the save slots, and the plain-text files.
 Source data is read-only. Everything below was derived from the files themselves;
 the game executables were only grepped for file-name strings.
 
-Printer: `port\tools\dump_tables.py` (Python 3.12, stdlib). Run it with no arguments
+Dumper: `tools/dump_tables.py` (Python 3.12, stdlib). Run it with no arguments
 to dump both games. Use `--legend` for field tables, `--stats` for per-offset
 statistics, `--raw` for hex, and `--game FS2 --table ITEM` to narrow the output.
 
