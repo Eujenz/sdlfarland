@@ -26,7 +26,7 @@
 
 #define OUT_RATE   44100
 #define SECTOR     2352
-#define MAX_SFX    6
+#define MAX_SFX    12
 #define MAX_TRACKS 99
 
 typedef struct {
@@ -41,6 +41,7 @@ typedef struct {
     int       active;
     int       loop;    /* wraps to the start at the end (ambient loop) */
     int       serial;  /* script WAVE handle (audio_play_wave), 0 = none */
+    int       key;     /* BATTLEnn sound number (audio_play_battle_se): the exe has one buffer per number and restarts it, 0 = none */
 } Chan;
 
 static SDL_mutex *g_lock;
@@ -67,7 +68,8 @@ static int16_t g_cd_buf[SECTOR * 8 / 2];/* 8 sectors, interleaved stereo */
 static int   g_cd_buf_n, g_cd_buf_i;    /* in frames */
 
 /* MIDI */
-static int g_midi_playing, g_midi_loop;
+static volatile int g_midi_playing;
+static int g_midi_loop;
 
 static void sample_free(Sample *s)
 {
@@ -97,7 +99,58 @@ static void warn_missing_once(const char *relpath)
     fprintf(stderr, "audio: cannot load %s\n", relpath);
 }
 
+static Sample *sample_decode(const char *relpath);
+static void play_trace(const char *kind, const char *rel);
+
+/* The gameplay SFX (top-level WAVE/NAME.WAV, played again and again: every footstep and swing) are decoded once; each play gets its own copy
+ * (the callers change the rate and the channels free their sample).  Voice files in the stage folders are not cached. */
+#define SMP_CACHE 64
+static struct {
+    char path[64];
+    Sample *tmpl;
+} g_smp_cache[SMP_CACHE];
+static int g_smp_cache_n;
+
 static Sample *sample_load(const char *relpath)
+{
+    const char *sl = strchr(relpath, '/');
+    int top = sl && !strchr(sl + 1, '/') && !strchr(sl + 1, 92) && strlen(relpath) < sizeof(g_smp_cache[0].path);
+    if (top)
+        for (int i = 0; i < g_smp_cache_n; i++)
+            if (!SDL_strcasecmp(g_smp_cache[i].path, relpath)) {
+                const Sample *t = g_smp_cache[i].tmpl;
+                Sample *c = calloc(1, sizeof(*c));
+                if (!c)
+                    return NULL;
+                c->pcm = malloc((size_t)t->frames * 4 + 4);
+                if (!c->pcm) {
+                    free(c);
+                    return NULL;
+                }
+                memcpy(c->pcm, t->pcm, (size_t)t->frames * 4);
+                c->frames = t->frames;
+                c->rate = t->rate;
+                return c;
+            }
+    Sample *s = sample_decode(relpath);
+    if (s && top && s->frames < 400000 && g_smp_cache_n < SMP_CACHE) {
+        Sample *t = calloc(1, sizeof(*t));
+        if (t) {
+            t->pcm = malloc((size_t)s->frames * 4 + 4);
+            if (t->pcm) {
+                memcpy(t->pcm, s->pcm, (size_t)s->frames * 4);
+                t->frames = s->frames;
+                t->rate = s->rate;
+                snprintf(g_smp_cache[g_smp_cache_n].path, sizeof(g_smp_cache[0].path), "%s", relpath);
+                g_smp_cache[g_smp_cache_n++].tmpl = t;
+            } else
+                free(t);
+        }
+    }
+    return s;
+}
+
+static Sample *sample_decode(const char *relpath)
 {
     size_t sz;
     uint8_t *b = res_load(relpath, &sz);
@@ -169,6 +222,7 @@ static void chan_set(Chan *c, Sample *s)
     c->active = s != NULL;
     c->loop = 0;
     c->serial = 0;
+    c->key = 0;
 }
 
 /* Mix one channel into acc (int32 stereo). Linear-interpolating resampler. */
@@ -341,6 +395,9 @@ void audio_shutdown(void)
         chan_set(&g_sfx[k], NULL);
     chan_set(&g_amb, NULL);
     cd_close();
+    for (int i = 0; i < g_smp_cache_n; i++)
+        sample_free(g_smp_cache[i].tmpl);
+    g_smp_cache_n = 0;
     SDL_DestroyMutex(g_lock);
     g_lock = NULL;
     g_inited = g_offline = 0;
@@ -354,6 +411,7 @@ int audio_play_voice(const char *relpath)
     Sample *s = sample_load(relpath);
     if (!s)
         return -1;
+    play_trace("voice", relpath);
     SDL_LockMutex(g_lock);
     /* Deliberate deviation (owner decision): a new voice interrupts the playing one. The original (0x409df0) never stops the old buffer and the two overlap. */
     chan_set(&g_voice, s);
@@ -370,6 +428,7 @@ int audio_play_spell(const char *relpath)
     Sample *s = sample_load(relpath);
     if (!s)
         return -1;
+    play_trace("spell", relpath);
     SDL_LockMutex(g_lock);
     chan_set(&g_spell, s);
     SDL_UnlockMutex(g_lock);
@@ -406,6 +465,52 @@ int audio_voice_playing(void)
     return r;
 }
 
+/* FARLAND_AUDIO_TRACE=1: one stderr line per sound started ("audio: play <kind> <file>"), for the SE probe in tools/ (docs/audio.md) */
+static unsigned g_play_count;
+static void play_trace(const char *kind, const char *rel)
+{
+    static int on = -1;
+    g_play_count++;
+    if (on < 0)
+        on = SDL_getenv("FARLAND_AUDIO_TRACE") != NULL;
+    if (on)
+        fprintf(stderr, "audio: play %s %s\n", kind, rel ? rel : "-");
+}
+unsigned audio_play_count(void) { return g_play_count; }
+
+/* The "(n)" sound events of the APD scripts (FS.EXE 0x425613 / 0x423b2c): WAVE\BATTLEnn.WAV.  The exe keeps one DirectSound buffer per number
+ * (0x425764 finds or loads it) and starts it with 0x409da3: a buffer that is still playing is rewound, so five units taking a step at
+ * once are one footstep, and a second hit restarts the hit sound. */
+void audio_play_battle_se(int n)
+{
+    if (!g_inited || n < 1 || n > 99)
+        return;
+    char rel[40];
+    snprintf(rel, sizeof(rel), "WAVE/BATTLE%02d.WAV", n);
+    Sample *s = sample_load(rel);
+    if (!s)
+        return;
+    play_trace("battle", rel);
+    SDL_LockMutex(g_lock);
+    int k = -1;
+    for (int i = 0; i < MAX_SFX; i++)
+        if (g_sfx[i].active && g_sfx[i].key == n) {
+            k = i;
+            break;
+        }
+    for (int i = 0; i < MAX_SFX && k < 0; i++)
+        if (!g_sfx[i].active)
+            k = i;
+    for (int i = 0; i < MAX_SFX && k < 0; i++)
+        if (!g_sfx[i].loop)
+            k = i;
+    if (k < 0)
+        k = (int)(g_sfx_next++ % MAX_SFX);
+    chan_set(&g_sfx[k], s);
+    g_sfx[k].key = n;
+    SDL_UnlockMutex(g_lock);
+}
+
 int audio_play_sfx(const char *relpath)
 {
     if (!g_inited)
@@ -413,6 +518,7 @@ int audio_play_sfx(const char *relpath)
     Sample *s = sample_load(relpath);
     if (!s)
         return -1;
+    play_trace("sfx", relpath);
     SDL_LockMutex(g_lock);
     int k = -1;
     for (int i = 0; i < MAX_SFX; i++)
@@ -437,6 +543,7 @@ int audio_play_wave(const char *relpath, int loop, int voice)
     Sample *s = sample_load(relpath);
     if (!s)
         return -1;
+    play_trace(voice ? "voice" : "wave", relpath);
     SDL_LockMutex(g_lock);
     Chan *c;
     if (voice) {
@@ -562,6 +669,7 @@ int audio_play_sfx_rate(const char *relpath, int rate_delta)
         return -1;
     if (rate_delta && (int)s->rate > rate_delta)
         s->rate = (uint32_t)((int)s->rate - rate_delta);
+    play_trace("sfx", relpath);
     SDL_LockMutex(g_lock);
     int k = -1;
     for (int i = 0; i < MAX_SFX; i++)
@@ -693,145 +801,517 @@ int audio_set_cd_image(const char *cue_path)
     return 0;
 }
 
+static uint32_t be32(const uint8_t *p) { return (uint32_t)p[0] << 24 | p[1] << 16 | p[2] << 8 | p[3]; }
+
 /* ---------- MIDI ---------- */
 #ifdef USE_MCI
-static char g_midi_tmp[MAX_PATH];
-static Uint32 smf_duration_ms(const uint8_t *d, size_t sz);
-/* mciSendString("status ...") (and every other MCI call made while the sequencer wraps around a short looping song) blocks
- * the calling thread for 70-100 ms: asked from the main loop it stalled one frame per loop and the walking sprites
- * stuttered (item 3, measured with FARLAND_FRAMEMS=1). The loop restart / end check therefore runs on its own thread; the
- * song length (from the file) tells it when to look. All MCI use is under g_mci_mx (recursive). */
-static Uint32 g_midi_next_check, g_midi_song_ms;
-static SDL_mutex *g_mci_mx;
-static SDL_Thread *g_mci_thr;
-static volatile int g_mci_quit;
-static int mci_thread(void *arg);
+/* Windows MIDI back end: an own Standard MIDI File player on midiOut.  The earlier MCI "sequencer" device plays into the MIDI Mapper, and
+ * on a PC that has the new Windows MIDI Services (or no mapper at all) it reports success and makes no sound.  Here the output device is
+ * chosen by name ("Microsoft GS Wavetable Synth", else device 0, else the mapper) and opened explicitly, the notes are timed by a thread,
+ * volume and fades are CC7 (channel volume) like the exe's own SMF player (FS.EXE 0x42b415), and looping / the end of a song need no MCI
+ * round trip (which stalled the main loop for 70-100 ms). */
+typedef struct {
+    uint32_t ms;      /* due time since the start of the song */
+    uint32_t msg;     /* short message: status | d1 << 8 | d2 << 16; 0 for a SysEx */
+    uint32_t sx_off;  /* SysEx: offset in g_sx, length */
+    uint32_t sx_len;
+} MEv;
 
-static int mci(const char *cmd)
+static MEv *g_ev;
+static int g_nev;
+static uint8_t *g_sx;
+static uint32_t g_song_ms;
+static HMIDIOUT g_hmo;
+static int g_hmo_id = -2;
+static SDL_mutex *g_mm_mx; /* guards every midiOut call and the volume state */
+static SDL_Thread *g_mthr;
+static volatile int g_mquit;
+static uint8_t g_chvol[16] = {100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100}; /* CC7 the song asked for */
+static int g_chsent[16];
+static unsigned g_midi_sent;
+
+unsigned audio_midi_sent(void) { return g_midi_sent; }
+
+static float midi_scale(void) { return g_bgmv * g_master * g_fade; }
+
+static void mm_short(uint32_t msg)
 {
-    MCIERROR e = mciSendStringA(cmd, NULL, 0, NULL);
-    if (e) {
-        char msg[256];
-        mciGetErrorStringA(e, msg, sizeof(msg));
-        fprintf(stderr, "audio: MCI '%s': %s\n", cmd, msg);
-    }
-    return (int)e;
+    midiOutShortMsg(g_hmo, msg);
+    g_midi_sent++;
+}
+
+/* CC7 of one channel scaled by the BGM volume x master x fade */
+static void mm_send_vol(int ch, int force)
+{
+    int v = (int)(g_chvol[ch] * midi_scale() + 0.5f);
+    if (v > 127)
+        v = 127;
+    if (!force && g_chsent[ch] == v)
+        return;
+    g_chsent[ch] = v;
+    mm_short(0xB0u | (unsigned)ch | 7u << 8 | (unsigned)v << 16);
 }
 
 static void midi_apply_volume(void)
 {
-    DWORD w = (DWORD)(g_bgmv * g_master * g_fade * 65535.f);
-    midiOutSetVolume(NULL, (w & 0xFFFF) | (w << 16));
+    if (!g_mm_mx || !g_hmo)
+        return;
+    SDL_LockMutex(g_mm_mx);
+    for (int ch = 0; ch < 16; ch++)
+        mm_send_vol(ch, 0);
+    SDL_UnlockMutex(g_mm_mx);
+}
+
+static void mm_silence(void) /* all sound off, all notes off, sustain off on every channel */
+{
+    if (!g_hmo)
+        return;
+    for (int ch = 0; ch < 16; ch++) {
+        mm_short(0xB0u | (unsigned)ch | 64u << 8);
+        mm_short(0xB0u | (unsigned)ch | 123u << 8);
+        mm_short(0xB0u | (unsigned)ch | 120u << 8);
+    }
+}
+
+static void mm_sysex(const uint8_t *d, uint32_t n)
+{
+    MIDIHDR h;
+    uint8_t *buf = malloc(n);
+    if (!buf)
+        return;
+    memcpy(buf, d, n);
+    memset(&h, 0, sizeof(h));
+    h.lpData = (LPSTR)buf;
+    h.dwBufferLength = h.dwBytesRecorded = n;
+    if (midiOutPrepareHeader(g_hmo, &h, sizeof(h)) == MMSYSERR_NOERROR) {
+        if (midiOutLongMsg(g_hmo, &h, sizeof(h)) == MMSYSERR_NOERROR) {
+            g_midi_sent++;
+            for (int i = 0; i < 200 && !(h.dwFlags & MHDR_DONE); i++)
+                Sleep(1);
+        }
+        midiOutUnprepareHeader(g_hmo, &h, sizeof(h));
+    }
+    free(buf);
+}
+
+static int mev_cmp(const void *a, const void *b)
+{
+    const MEv *x = a, *y = b;
+    if (x->ms != y->ms)
+        return x->ms < y->ms ? -1 : 1;
+    return (x > y) - (x < y); /* qsort is not stable: the original order breaks ties (the array index) */
+}
+
+typedef struct {
+    uint32_t tick, seq;
+    uint32_t msg, sx_off, sx_len;
+} RawEv;
+
+static int raw_cmp(const void *a, const void *b)
+{
+    const RawEv *x = a, *y = b;
+    if (x->tick != y->tick)
+        return x->tick < y->tick ? -1 : 1;
+    return x->seq < y->seq ? -1 : x->seq > y->seq;
+}
+
+typedef struct {
+    MEv *ev;
+    int n;
+    uint8_t *sx;
+    uint32_t sxn, ms; /* SysEx bytes, length of the file in ms */
+} Smf;
+
+static void smf_free(Smf *f)
+{
+    free(f->ev);
+    free(f->sx);
+    memset(f, 0, sizeof(*f));
+}
+
+static uint32_t g_loop_ms; /* where the song proper starts on the timeline (after the GS set-up file) */
+static int g_loop_i;       /* first event of the song proper */
+
+static void song_free(void)
+{
+    free(g_ev);
+    free(g_sx);
+    g_ev = NULL;
+    g_sx = NULL;
+    g_nev = 0;
+}
+
+/* Parse an SMF (format 0 / 1) into one list of timed events.  Returns 0 on success. */
+static int smf_parse(const uint8_t *d, size_t sz, Smf *out)
+{
+    uint32_t song_ms;
+    if (sz < 14 || memcmp(d, "MThd", 4))
+        return -1;
+    int ntrk = (d[10] << 8) | d[11];
+    int div = (d[12] << 8) | d[13];
+    if (div <= 0 || (div & 0x8000))
+        return -1;
+    size_t cap = 4096, n = 0, sxcap = 4096, sxn = 0;
+    RawEv *raw = malloc(cap * sizeof(RawEv));
+    uint8_t *sx = malloc(sxcap);
+    uint32_t *tt = malloc(sizeof(uint32_t) * 2 * 4096);
+    int nt = 0;
+    uint32_t endtick = 0, seq = 0;
+    if (!raw || !sx || !tt) {
+        free(raw);
+        free(sx);
+        free(tt);
+        return -1;
+    }
+    size_t p = 8 + be32(d + 4);
+    for (int t = 0; t < ntrk && p + 8 <= sz; t++) {
+        uint32_t len = be32(d + p + 4);
+        const uint8_t *q = d + p + 8, *e = q + (p + 8 + len <= sz ? len : sz - p - 8);
+        uint32_t tick = 0;
+        int run = 0;
+        while (q < e) {
+            uint32_t dt = 0;
+            while (q < e) {
+                uint8_t b = *q++;
+                dt = dt << 7 | (b & 0x7f);
+                if (!(b & 0x80))
+                    break;
+            }
+            tick += dt;
+            if (q >= e)
+                break;
+            int st = *q;
+            if (st & 0x80)
+                q++;
+            else
+                st = run;
+            if (st == 0xFF) {
+                if (q >= e)
+                    break;
+                int ty = *q++;
+                uint32_t l = 0;
+                while (q < e) {
+                    uint8_t b = *q++;
+                    l = l << 7 | (b & 0x7f);
+                    if (!(b & 0x80))
+                        break;
+                }
+                if (ty == 0x51 && l == 3 && q + 3 <= e && nt < 4096) {
+                    tt[2 * nt] = tick;
+                    tt[2 * nt + 1] = (uint32_t)q[0] << 16 | q[1] << 8 | q[2];
+                    nt++;
+                }
+                q += l;
+                if (ty == 0x2F)
+                    break;
+            } else if (st == 0xF0 || st == 0xF7) {
+                uint32_t l = 0;
+                while (q < e) {
+                    uint8_t b = *q++;
+                    l = l << 7 | (b & 0x7f);
+                    if (!(b & 0x80))
+                        break;
+                }
+                if (q + l > e)
+                    l = (uint32_t)(e - q);
+                if (st == 0xF0 && l > 0) {
+                    uint32_t total = l + 1;
+                    if (sxn + total > sxcap) {
+                        sxcap = (sxn + total) * 2;
+                        sx = realloc(sx, sxcap);
+                    }
+                    if (n == cap) {
+                        cap *= 2;
+                        raw = realloc(raw, cap * sizeof(RawEv));
+                    }
+                    if (!sx || !raw)
+                        return -1;
+                    sx[sxn] = 0xF0;
+                    memcpy(sx + sxn + 1, q, l);
+                    raw[n++] = (RawEv){tick, seq++, 0, (uint32_t)sxn, total};
+                    sxn += total;
+                }
+                q += l;
+            } else if (st >= 0x80 && st < 0xF0) {
+                run = st;
+                int nd = ((st & 0xF0) == 0xC0 || (st & 0xF0) == 0xD0) ? 1 : 2;
+                if (q + nd > e)
+                    break;
+                uint32_t msg = (uint32_t)st | (uint32_t)q[0] << 8 | (nd == 2 ? (uint32_t)q[1] << 16 : 0);
+                q += nd;
+                if (n == cap) {
+                    cap *= 2;
+                    raw = realloc(raw, cap * sizeof(RawEv));
+                    if (!raw)
+                        return -1;
+                }
+                raw[n++] = (RawEv){tick, seq++, msg, 0, 0};
+            } else {
+                break; /* garbage: stop this track */
+            }
+        }
+        if (tick > endtick)
+            endtick = tick;
+        p += 8 + len;
+    }
+    qsort(raw, n, sizeof(RawEv), raw_cmp);
+    /* tempo map: sorted by tick (insertion sort, few entries) */
+    for (int i = 1; i < nt; i++) {
+        uint32_t a = tt[2 * i], b = tt[2 * i + 1];
+        int j = i - 1;
+        for (; j >= 0 && tt[2 * j] > a; j--) {
+            tt[2 * j + 2] = tt[2 * j];
+            tt[2 * j + 3] = tt[2 * j + 1];
+        }
+        tt[2 * j + 2] = a;
+        tt[2 * j + 3] = b;
+    }
+    MEv *ev = malloc((n + 1) * sizeof(MEv));
+    if (!ev) {
+        free(raw);
+        free(sx);
+        free(tt);
+        return -1;
+    }
+    double us = 0, cur = 500000;
+    uint32_t last = 0;
+    int ti = 0;
+    for (size_t i = 0; i < n; i++) {
+        while (ti < nt && tt[2 * ti] <= raw[i].tick) {
+            us += (double)(tt[2 * ti] - last) * cur / div;
+            last = tt[2 * ti];
+            cur = tt[2 * ti + 1];
+            ti++;
+        }
+        double at = us + (double)(raw[i].tick - last) * cur / div;
+        ev[i] = (MEv){(uint32_t)(at / 1000.0), raw[i].msg, raw[i].sx_off, raw[i].sx_len};
+    }
+    while (ti < nt && tt[2 * ti] < endtick) {
+        us += (double)(tt[2 * ti] - last) * cur / div;
+        last = tt[2 * ti];
+        cur = tt[2 * ti + 1];
+        ti++;
+    }
+    song_ms = (uint32_t)((us + (double)(endtick - last) * cur / div) / 1000.0);
+    if (n && ev[n - 1].ms > song_ms)
+        song_ms = ev[n - 1].ms;
+    free(raw);
+    free(tt);
+    (void)mev_cmp;
+    out->ev = ev;
+    out->n = (int)n;
+    out->sx = sx;
+    out->sxn = (uint32_t)sxn;
+    out->ms = song_ms;
+    return 0;
+}
+
+/* The exe plays two files per BGM (FS.EXE 0x41606e + the main loop 0x41b32a): midigmNN_gs.mid, a ~1 s Roland GS set-up file with no notes
+ * (GM / GS reset, reverb, chorus), and as soon as that has finished midigmNN.mid, the song, which loops.  Playing only the _GS file is what
+ * made the port silent.  Build one timeline: set-up events first, the song after them; a loop restarts at the song. */
+static int song_load(int bgm_no)
+{
+    char rel[64];
+    size_t sz = 0;
+    Smf gs = {0}, sg = {0};
+    snprintf(rel, sizeof(rel), "MIDI/BGM%02d_GS.MID", bgm_no);
+    uint8_t *d = res_load(rel, &sz);
+    if (d) {
+        if (smf_parse(d, sz, &gs) != 0)
+            fprintf(stderr, "audio: cannot parse %s\n", rel);
+        free(d);
+    }
+    snprintf(rel, sizeof(rel), "MIDI/BGM%02d.MID", bgm_no);
+    d = res_load(rel, &sz);
+    if (!d || smf_parse(d, sz, &sg) != 0) {
+        free(d);
+        smf_free(&gs);
+        fprintf(stderr, "audio: no MIDI song %s\n", rel);
+        return -1;
+    }
+    free(d);
+    MEv *ev = malloc(sizeof(MEv) * ((size_t)gs.n + (size_t)sg.n + 1));
+    uint8_t *sx = malloc((size_t)gs.sxn + sg.sxn + 1);
+    if (!ev || !sx) {
+        free(ev);
+        free(sx);
+        smf_free(&gs);
+        smf_free(&sg);
+        return -1;
+    }
+    memcpy(ev, gs.ev, sizeof(MEv) * (size_t)gs.n);
+    if (gs.sxn)
+        memcpy(sx, gs.sx, gs.sxn);
+    for (int i = 0; i < sg.n; i++) {
+        ev[gs.n + i] = sg.ev[i];
+        ev[gs.n + i].ms += gs.ms;
+        ev[gs.n + i].sx_off += gs.sxn;
+    }
+    if (sg.sxn)
+        memcpy(sx + gs.sxn, sg.sx, sg.sxn);
+    song_free();
+    g_ev = ev;
+    g_nev = gs.n + sg.n;
+    g_sx = sx;
+    g_loop_i = gs.n;
+    g_loop_ms = gs.ms;
+    g_song_ms = gs.ms + sg.ms;
+    smf_free(&gs);
+    smf_free(&sg);
+    return 0;
+}
+
+/* choose and open the output device: FARLAND_MIDI_DEVICE (number or name part), else "Microsoft GS Wavetable", else device 0, else the mapper */
+static int midi_open_device(void)
+{
+    if (g_hmo)
+        return 0;
+    UINT nd = midiOutGetNumDevs();
+    const char *want = SDL_getenv("FARLAND_MIDI_DEVICE");
+    int cand[66], nc = 0;
+    if (want && want[0]) {
+        char *end;
+        long v = strtol(want, &end, 10);
+        if (*end == 0 && v >= -1 && v < (long)nd)
+            cand[nc++] = (int)v;
+        else
+            for (UINT i = 0; i < nd; i++) {
+                MIDIOUTCAPSA c;
+                if (midiOutGetDevCapsA(i, &c, sizeof(c)) == MMSYSERR_NOERROR && SDL_strcasestr(c.szPname, want))
+                    cand[nc++] = (int)i;
+            }
+    }
+    for (UINT i = 0; i < nd && nc < 60; i++) {
+        MIDIOUTCAPSA c;
+        if (midiOutGetDevCapsA(i, &c, sizeof(c)) == MMSYSERR_NOERROR && SDL_strcasestr(c.szPname, "GS Wavetable"))
+            cand[nc++] = (int)i;
+    }
+    for (UINT i = 0; i < nd && nc < 60; i++)
+        cand[nc++] = (int)i;
+    cand[nc++] = (int)MIDI_MAPPER;
+    for (int k = 0; k < nc; k++) {
+        HMIDIOUT h = NULL;
+        MMRESULT r = midiOutOpen(&h, (UINT)cand[k], 0, 0, CALLBACK_NULL);
+        char name[64] = "mapper";
+        if (cand[k] >= 0) {
+            MIDIOUTCAPSA c;
+            if (midiOutGetDevCapsA((UINT)cand[k], &c, sizeof(c)) == MMSYSERR_NOERROR)
+                snprintf(name, sizeof(name), "%s", c.szPname);
+        }
+        if (r == MMSYSERR_NOERROR) {
+            g_hmo = h;
+            g_hmo_id = cand[k];
+            fprintf(stderr, "audio: MIDI out device %d \"%s\" (%u devices)\n", cand[k], name, nd);
+            return 0;
+        }
+        fprintf(stderr, "audio: midiOutOpen(%d \"%s\") failed: %u\n", cand[k], name, (unsigned)r);
+    }
+    return -1;
+}
+
+static int midi_thread(void *arg)
+{
+    int loop = (int)(intptr_t)arg, first = 1;
+    timeBeginPeriod(1);
+    do {
+        Uint64 fq = SDL_GetPerformanceFrequency();
+        Uint64 t0 = SDL_GetPerformanceCounter() - (first ? 0 : (Uint64)g_loop_ms * fq / 1000); /* a loop starts at the song proper */
+        int i = first ? 0 : g_loop_i;
+        first = 0;
+        SDL_LockMutex(g_mm_mx);
+        for (int ch = 0; ch < 16; ch++) {
+            g_chvol[ch] = 100;
+            mm_send_vol(ch, 1);
+        }
+        SDL_UnlockMutex(g_mm_mx);
+        while (!g_mquit) {
+            uint32_t now = (uint32_t)((SDL_GetPerformanceCounter() - t0) * 1000 / fq);
+            SDL_LockMutex(g_mm_mx);
+            while (i < g_nev && g_ev[i].ms <= now) {
+                const MEv *e = &g_ev[i++];
+                if (e->sx_len)
+                    mm_sysex(g_sx + e->sx_off, e->sx_len);
+                else if ((e->msg & 0xF0) == 0xB0 && ((e->msg >> 8) & 0x7F) == 7) {
+                    int ch = (int)(e->msg & 15);
+                    g_chvol[ch] = (uint8_t)((e->msg >> 16) & 0x7F);
+                    mm_send_vol(ch, 1);
+                } else
+                    mm_short(e->msg);
+            }
+            SDL_UnlockMutex(g_mm_mx);
+            if (i >= g_nev && now >= g_song_ms)
+                break;
+            uint32_t next = i < g_nev ? g_ev[i].ms : g_song_ms;
+            uint32_t wait = next > now ? next - now : 1;
+            SDL_Delay(wait > 15 ? 15 : wait);
+        }
+        if (!g_mquit) { /* the song ended: let the last notes ring out for a moment, then silence before the loop restarts */
+            SDL_LockMutex(g_mm_mx);
+            mm_silence();
+            SDL_UnlockMutex(g_mm_mx);
+        }
+    } while (loop && !g_mquit);
+    if (!g_mquit)
+        g_midi_playing = 0;
+    timeEndPeriod(1);
+    return 0;
 }
 
 static void midi_stop(void)
 {
-    if (!g_mci_mx)
-        g_mci_mx = SDL_CreateMutex();
-    SDL_LockMutex(g_mci_mx);
-    if (g_midi_playing) {
-        mciSendStringA("stop fsbgm", NULL, 0, NULL);
-        mciSendStringA("close fsbgm", NULL, 0, NULL);
-        g_midi_playing = 0;
+    if (!g_mm_mx)
+        g_mm_mx = SDL_CreateMutex();
+    if (g_mthr) {
+        g_mquit = 1;
+        SDL_WaitThread(g_mthr, NULL);
+        g_mthr = NULL;
+        g_mquit = 0;
     }
-    if (g_midi_tmp[0]) {
-        DeleteFileA(g_midi_tmp);
-        g_midi_tmp[0] = 0;
+    if (g_hmo) {
+        SDL_LockMutex(g_mm_mx);
+        mm_silence();
+        midiOutReset(g_hmo);
+        SDL_UnlockMutex(g_mm_mx);
     }
-    SDL_UnlockMutex(g_mci_mx);
+    g_midi_playing = 0;
 }
 
-static int midi_play_locked(int bgm_no, int loop);
 static int midi_play(int bgm_no, int loop)
 {
     midi_stop(); /* creates the mutex */
-    SDL_LockMutex(g_mci_mx);
-    int r = midi_play_locked(bgm_no, loop);
-    SDL_UnlockMutex(g_mci_mx);
-    if (r == 0 && !g_mci_thr)
-        g_mci_thr = SDL_CreateThread(mci_thread, "farland-midi", NULL);
-    return r;
-}
-
-static int midi_play_locked(int bgm_no, int loop)
-{
+    if (song_load(bgm_no) != 0)
+        return -1;
     char rel[64];
-    size_t sz = 0;
-    snprintf(rel, sizeof(rel), "MIDI/BGM%02d_GS.MID", bgm_no);
-    uint8_t *d = res_load(rel, &sz);
-    if (!d) {
-        snprintf(rel, sizeof(rel), "MIDI/BGM%02d.MID", bgm_no);
-        d = res_load(rel, &sz);
-    }
-    if (!d) {
-        fprintf(stderr, "audio: no MIDI for bgm %d\n", bgm_no);
+    snprintf(rel, sizeof(rel), "MIDI/BGM%02d.MID", bgm_no);
+    if (midi_open_device() != 0)
         return -1;
-    }
-    /* MCI needs a real file (the source may have been SZDD-compressed) */
-    char dir[MAX_PATH - 32];
-    GetTempPathA(sizeof(dir), dir);
-    snprintf(g_midi_tmp, sizeof(g_midi_tmp), "%sfarland_bgm_%lu.mid", dir, (unsigned long)GetCurrentProcessId());
-    FILE *f = fopen(g_midi_tmp, "wb");
-    int ok = f && fwrite(d, 1, sz, f) == sz;
-    if (f)
-        fclose(f);
-    Uint32 song_ms = smf_duration_ms(d, sz);
-    free(d);
-    if (!ok)
-        return -1;
-    char cmd[MAX_PATH + 64];
-    snprintf(cmd, sizeof(cmd), "open \"%s\" type sequencer alias fsbgm", g_midi_tmp);
-    if (mci(cmd))
-        return -1;
-    midi_apply_volume();
-    if (mci("play fsbgm from 0")) {
-        mciSendStringA("close fsbgm", NULL, 0, NULL);
-        return -1;
-    }
     g_midi_playing = 1;
     g_midi_loop = loop;
-    g_midi_song_ms = song_ms;
-    g_midi_next_check = SDL_GetTicks() + (song_ms ? song_ms + 250 : 2000);
-    fprintf(stderr, "audio: MIDI %s\n", rel);
+    g_mquit = 0;
+    unsigned before = g_midi_sent;
+    (void)before;
+    g_mthr = SDL_CreateThread(midi_thread, "farland-midi", (void *)(intptr_t)loop);
+    if (!g_mthr) {
+        g_midi_playing = 0;
+        return -1;
+    }
+    fprintf(stderr, "audio: MIDI %s (%d events, %u ms, device %d)\n", rel, g_nev, (unsigned)g_song_ms, g_hmo_id);
     return 0;
 }
 
 static void midi_shutdown(void)
 {
-    g_mci_quit = 1;
-    if (g_mci_thr) {
-        SDL_WaitThread(g_mci_thr, NULL);
-        g_mci_thr = NULL;
-    }
     midi_stop();
-}
-
-static int mci_thread(void *arg)
-{
-    (void)arg;
-    while (!g_mci_quit) {
-        SDL_Delay(100);
-        SDL_LockMutex(g_mci_mx);
-        Uint32 now = SDL_GetTicks();
-        if (g_midi_playing && (Sint32)(now - g_midi_next_check) >= 0) {
-            char r[64] = "";
-            g_midi_next_check = now + 1500;
-            if (mciSendStringA("status fsbgm mode", r, sizeof(r), NULL) == 0 && strcmp(r, "playing") != 0) {
-                if (g_midi_loop) {
-                    mciSendStringA("play fsbgm from 0", NULL, 0, NULL);
-                    if (g_midi_song_ms)
-                        g_midi_next_check = now + g_midi_song_ms + 250;
-                } else
-                    midi_stop();
-            }
-        }
-        SDL_UnlockMutex(g_mci_mx);
+    if (g_hmo) {
+        midiOutClose(g_hmo);
+        g_hmo = NULL;
     }
-    return 0;
+    song_free();
 }
 
 static void midi_tick(void) {}
 #elif defined(FARLAND_USE_MIXER)
+unsigned audio_midi_sent(void) { return 0; }
 static Mix_Music *g_mus;
 static uint8_t *g_mus_data;
 static int g_mix_open;
@@ -876,12 +1356,8 @@ static int midi_play(int bgm_no, int loop)
     }
     char rel[64];
     size_t sz = 0;
-    snprintf(rel, sizeof(rel), "MIDI/BGM%02d_GS.MID", bgm_no);
+    snprintf(rel, sizeof(rel), "MIDI/BGM%02d.MID", bgm_no); /* the song; midi\bgmNN_gs.mid is only the GS set-up file the exe plays first */
     uint8_t *d = res_load(rel, &sz);
-    if (!d) {
-        snprintf(rel, sizeof(rel), "MIDI/BGM%02d.MID", bgm_no);
-        d = res_load(rel, &sz);
-    }
     if (!d) {
         fprintf(stderr, "audio: no MIDI for bgm %d\n", bgm_no);
         return -1;
@@ -912,6 +1388,7 @@ static void midi_tick(void)
         midi_stop();
 }
 #else
+unsigned audio_midi_sent(void) { return 0; }
 static void midi_apply_volume(void) {}
 static void midi_stop(void) { g_midi_playing = 0; }
 static void midi_shutdown(void) {}
@@ -926,8 +1403,6 @@ static void midi_tick(void) {}
 
 /* ---------- turbo: silent MIDI with the real song length, on the virtual clock ---------- */
 static Uint32 g_vmidi_end, g_vmidi_len;
-
-static uint32_t be32(const uint8_t *p) { return (uint32_t)p[0] << 24 | p[1] << 16 | p[2] << 8 | p[3]; }
 
 /* Standard MIDI File duration in ms (tempo map aware); 0 if unparsable. */
 static Uint32 smf_duration_ms(const uint8_t *d, size_t sz)
@@ -1024,6 +1499,10 @@ static Uint32 smf_duration_ms(const uint8_t *d, size_t sz)
 
 static int vmidi_play(int bgm_no, int loop)
 {
+    /* Turbo keeps the virtual clock of the regression digests: the song lasts as long as the set-up file (midi/bgmNN_gs.mid, ~1 s) used to,
+     * the file this back end always played.  Real play (midi_play) now runs the whole song, as the CD back end does; the scene waits on
+     * "BGM playing" (scenes.c bgm_busy) are the only logic that sees the difference, and event 0 of FS2 ends a different script step at its
+     * time limit when turbo uses the real length (fs2_00 digest). */
     char rel[64];
     size_t sz = 0;
     snprintf(rel, sizeof(rel), "MIDI/BGM%02d_GS.MID", bgm_no);

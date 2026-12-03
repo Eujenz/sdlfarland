@@ -218,6 +218,8 @@ Reading the table:
 
 ## 4. Sound effects (`WAVE\*.WAV`, top level)
 
+**Superseded by `docs/audio.md`** (2026-12-03, traced from both exes): the guesses below are kept for history. In particular `SWING` is not played for a plain attack (only spell 65), the `BATTLEnn` waves are the `(n)` sound events of the APD scripts (attacks, falls, hit mark, footsteps), and `run.wav` is never played.
+
 Top level has 75 files (the stage folders were excluded). Likely use from name alone (all guesses unless marked):
 
 | file | guess |
@@ -262,7 +264,7 @@ The bitfield at `0x34` (learner mask) and the range/area fields are confirmed in
 
 Status as of 2026-12-03: 7 resolved, 0 open.
 
-1. IMPLEMENTED（未對原版確認）: the port plays `WAVE/SWING.WAV` for each attack action (`act_update` in `src/battle.c`, no separate bow sound); the spell-65 CAST1B pose plays it too (`cast_b_sound`). Whether the original uses it for bow shots was not traced.
+1. RESOLVED (`docs/audio.md`): the exe plays no wave for a plain attack; the sounds come from the `(n)` events of the ATTACKn anims. `SWING.WAV` is played only with the spell-65 CAST1B pose (`cast_b_sound`).
 2. RESOLVED: `ATTACKn` = weapon group (0 -> 1), 6 when charged; arc / line weapons play the same ATTACK<group>.
 3. RESOLVED: right-aligned, 16 px advance, units digit at x + 8 (`0x402dc8`).
 4. RESOLVED: `DOWN_DAMAGE` (state anim).

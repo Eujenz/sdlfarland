@@ -15,6 +15,7 @@
 - [engine-exe.md](engine-exe.md)：從 `FS.EXE` 還原的引擎結構（TGL 2001）。
 - [battle.md](battle.md)：FS1 戰鬥系統（從 `FS.EXE` 還原，里程碑 3 實作依據）。
 - [battle-fx.md](battle-fx.md)：FS1 戰鬥特效與彈出文字的資料調查。
+- [audio.md](audio.md)：音樂、音效、腳步聲的稽核（原版執行檔每個放音點、動畫腳本裡的 `(n)` 音效事件、MIDI 兩檔流程、與移植版對照）。
 - [system-ui.md](system-ui.md)：`FS.EXE` 的系統 UI：標題畫面、選單列、對話框、商店、片尾。
 - [script-semantics.md](script-semantics.md)：事件腳本的執行語意（`EVENTnn.DAT`）。
 - [scenes.md](scenes.md)：劇情圖片序列（腳本 op `0x34` STAFF_ROLL）。

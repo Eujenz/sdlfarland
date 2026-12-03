@@ -20,6 +20,7 @@
 #include "audio.h"
 #include "clock.h"
 #include "cursors.h"
+#include "apd.h"
 #include "field.h"
 #include "fs2.h"
 #include "game.h"
@@ -1190,6 +1191,7 @@ int main(int argc, char **argv)
         audio_init_offline(); /* silent; mixer position follows the virtual clock (audio_update) */
     else
         audio_init();
+    apd_sound_cb = audio_play_battle_se; /* the "(n)" sound events of the APD scripts: footsteps, attacks, falls, hit marks */
     apply_cfg(&g_cfg, NULL);
     if (g_win_w > 0 && g_win_h > 0)
         video_set_window_size(g_win_w, g_win_h);

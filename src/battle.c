@@ -860,10 +860,10 @@ static int fx_wave_idx1(int mid)
 }
 
 /* Spells whose own wave (MAGIC +0x2e) is never started: the post-effect switch (FS1 0x41d19e, FS2 0x424e1c) fires a plain "magic03" instead
- * (FS1 63, FS2 14 54 63 64; FS1 64 plays its stars first, kept), so the wave gate does not hold them (V19: FS2 14 / 54 / 63 end at once, 0.05 s). */
+ * (FS1 63 and FS2 14 54 63 64; FS1 62 SHOUT fires "gather" the same way, 0x41d262; FS1 64 plays its stars first, kept), so the wave gate does not hold them (V19: FS2 14 / 54 / 63 end at once, 0.05 s). */
 static int fx_ff_spell(int mid)
 {
-    return mid == 63 || (tables_game() == 2 && (mid == 14 || mid == 54 || mid == 64));
+    return mid == 63 || (tables_game() == 1 && mid == 62) || (tables_game() == 2 && (mid == 14 || mid == 54 || mid == 64));
 }
 
 static int fx_wave_deferred(int mid)
@@ -1208,6 +1208,8 @@ static void sq_begin(Game *g, int mid, Uint32 now)
     case 37:
     case 38: { /* VULTURE / OSTRICH (0x41bf41 / 0x41c045): flies in along a diagonal over 6 steps */
         int vul = mid == 37;
+        if (tables_game() == 1)
+            audio_play_sfx(vul ? "WAVE/WHISTLE.WAV" : "WAVE/HORSE.WAV"); /* 0x41db66 / 0x41dbd6, once, as the effect starts */
         b->sq.cnt = 6;
         b->sq.flip = (!vul && (u->facing == 1 || u->facing == 2)) ? APD_HFLIP : 0;
         int bx = sx, by = vul ? sy - 96 : sy;
@@ -2100,7 +2102,8 @@ static void act_update(Game *g, Uint32 now)
                 b->act.hit_t[0] = 300;
                 b->act.hit_tag[0] = 1;
             }
-            audio_play_sfx("WAVE/SWING.WAV");
+            /* no wave here: the exe has none for a plain attack.  The swing / hit / step sounds are the "(n)" events of the ATTACKn and RUNn anims
+             * (WAVE/BATTLEnn.WAV, played by apd.c), see docs/audio.md.  Cast pose of spell 65 plays swing.wav (cast_b_sound). */
             if (SDL_getenv("FARLAND_DEBUG")) {
                 int sx, sy;
                 field_unit_screen(f, u, &sx, &sy);
@@ -2354,9 +2357,17 @@ static void act_update(Game *g, Uint32 now)
                 FXT(b, now, "CLOCK effect clock starts (spell %d)", mid);
                 if (tables_game() == 2 && mid == 82)
                     summon_reveal(now);
+                if (tables_game() == 2 && !farland_turbo) { /* the post-effect switch 0x424e1c: caster races 16 / 15 voice their own spells */
+                    if (mid == 51 && u->race == 16)
+                        audio_play_sfx("WAVE/THREAT.WAV"); /* 0x424e6f */
+                    else if (mid == 20)
+                        audio_play_sfx("WAVE/ANGRY.WAV"); /* 0x424ebf */
+                    else if ((mid == 24 || mid == 40) && u->race == 15)
+                        audio_play_sfx("WAVE/CAT.WAV"); /* 0x424eee / 0x424f1d */
+                }
                 if (fx_ff_spell(mid)) {
-                    if (!farland_turbo)
-                        audio_play_sfx("WAVE/MAGIC03.WAV");
+                    if (!farland_turbo) /* FS1 62 SHOUT: "gather" (0x41d262, action 62) instead of its own MAGIC wave */
+                        audio_play_sfx(tables_game() == 1 && mid == 62 ? "WAVE/GATHER.WAV" : "WAVE/MAGIC03.WAV");
                 } else if (b->act.cast_snd > 0 && !(tables_game() == 1 && (mid == 29 || mid == 35)) && !(fx_wave_deferred(mid) && b->nfx > 0)) /* these two play it at their impact stage; deferred ones at the first entry */
                     magic_snd(b);
                 if (mid >= 83 && mid <= 88) { /* 0x41d72f: battle15 + white flash fading back (0x4087e6) */
@@ -2485,7 +2496,6 @@ static void act_update(Game *g, Uint32 now)
             } else {
                 if (r->target->is_char && b->act.action != 0)
                     unit_play(r->target, r->target->hp > 0 ? "MIDDLE_DAMAGE" : "DOWN_DAMAGE", APD_RUN, now);
-                audio_play_sfx("WAVE/BATTLE01.WAV");
                 add_num_pop(b, r->target, r->value, 0, now);
                 continue;
             }
@@ -2682,6 +2692,7 @@ static void act_update(Game *g, Uint32 now)
                     if (o->state == ST_HIDDEN) {
                         o->state = 0;
                         unit_refresh(o, now);
+                        audio_play_sfx("WAVE/FIND.WAV"); /* 0x418e56 */
                         set_msg(b, UI_FOUND, now, 1500);
                     }
                 }
@@ -2690,6 +2701,7 @@ static void act_update(Game *g, Uint32 now)
                  * nothing redrawn) until a key / click, with no timer (measured: > 12 s untouched, ended by any key). */
                 if (d == (tables_game() == 1 ? 0 : 1) && o->state == 0 && (o->loot_item > 0 || o->loot_gold > 0)) { /* FS2 not measured: unchanged */
                     char m[64];
+                    audio_play_sfx("WAVE/FIND.WAV"); /* 0x418d84: the loot is taken */
                     if (o->loot_gold > 0) {
                         g->gold += o->loot_gold;
                         snprintf(m, sizeof(m), UI_GOLD_FMT, o->loot_gold);

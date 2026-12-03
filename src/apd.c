@@ -61,7 +61,7 @@ static int src_find(const ApdSrc *sc, const char *nm, int nlen, const char **txt
 static int parse_plist(const char *p, ApdOp *out, int cap, int n, int *pending)
 {
     long prev = -1;
-    int range = 0;
+    int range = 0, snd = 0; /* snd: the "(n)" sound that goes with the next number (0x42f453 / 0x42e854) */
     while (*p) {
         if (*p == ',') {
             range = 0;
@@ -77,7 +77,8 @@ static int parse_plist(const char *p, ApdOp *out, int cap, int n, int *pending)
             int stp = from <= v ? 1 : -1;
             for (long k = from;; k += stp) {
                 if (n < cap) {
-                    out[n++] = (ApdOp){APD_OP_PATTERN, (int16_t)k, 0};
+                    /* the sound belongs to the last entry of the token: in "a-b" only b has it (0x42ea36) */
+                    out[n++] = (ApdOp){APD_OP_PATTERN, (int16_t)k, (int16_t)(k == v ? snd : 0)};
                     (*pending)++;
                 }
                 if (k == v)
@@ -85,7 +86,14 @@ static int parse_plist(const char *p, ApdOp *out, int cap, int n, int *pending)
             }
             prev = v;
             range = 0;
-        } else if (*p == '(') { /* "(n)" second parameter */
+            snd = 0;
+        } else if (*p == '(') { /* "(n)" = WAVE\BATTLEnn.WAV for the entry the next number makes; "(#n)" goes through a table the data never uses */
+            p++;
+            int ind = 0;
+            if (*p == '#')
+                ind = 1, p++;
+            int v = atoi(p);
+            snd = ind || v < 1 || v > 255 ? 0 : v;
             while (*p && *p != ')')
                 p++;
             if (*p)
@@ -202,7 +210,7 @@ static int compile_anim(ApdAnim *an, const ApdOp *ops, int nops)
             delay = o->a > 0 ? o->a : 200;
         } else if (o->op == APD_OP_PATTERN) {
             if (ne < cap_e)
-                an->entries[ne++] = (ApdEntry){(uint16_t)o->a, (uint16_t)delay};
+                an->entries[ne++] = (ApdEntry){(uint16_t)o->a, (uint16_t)delay, (uint8_t)o->b};
         } else { /* MOVE closes a step */
             if (ne == step_first && ns > 0) {
                 const ApdStep *prev = &an->steps[ns - 1];
@@ -540,6 +548,14 @@ void apd_draw_pattern_lvl(const Apd *a, int p, SDL_Surface *dst, int x, int y, i
 
 /* --- playback (FS.EXE 0x4346e0) ---------------------------------------- */
 
+void (*apd_sound_cb)(int n);
+
+static void apd_fire(const ApdPlayer *pl, const ApdEntry *e)
+{
+    if (e->snd && apd_sound_cb && !(pl->flags & APD_MUTE))
+        apd_sound_cb(e->snd);
+}
+
 void apd_play(ApdPlayer *pl, const Apd *a, int anim, int flags, Uint32 now)
 {
     memset(pl, 0, sizeof(*pl));
@@ -552,6 +568,7 @@ void apd_play(ApdPlayer *pl, const Apd *a, int anim, int flags, Uint32 now)
         return;
     }
     pl->anim = anim;
+    apd_fire(pl, &a->anims[anim].entries[a->anims[anim].steps[0].first]); /* the first tick of the sprite manager (0x423b2c) */
 }
 
 void apd_update(ApdPlayer *pl, Uint32 now)
@@ -568,6 +585,7 @@ void apd_update(ApdPlayer *pl, Uint32 now)
         if (pl->entry + 1 < st->count) {
             pl->entry++;
             pl->entry_start = t;
+            apd_fire(pl, en + 1);
             continue;
         }
         /* step finished */
@@ -578,6 +596,7 @@ void apd_update(ApdPlayer *pl, Uint32 now)
             pl->step++;
             pl->entry = 0;
             pl->entry_start = pl->step_start = t;
+            apd_fire(pl, &an->entries[an->steps[pl->step].first]);
             continue;
         }
         if (pl->flags & APD_LOOP) {
@@ -585,6 +604,7 @@ void apd_update(ApdPlayer *pl, Uint32 now)
             pl->entry_start = pl->step_start = t;
             if (!(pl->flags & APD_KEEP_OFFSET))
                 pl->cdx = pl->cdy = 0;
+            apd_fire(pl, &an->entries[an->steps[0].first]);
             continue;
         }
         /* stop on the last pattern; undo the offset commit so it stays put */

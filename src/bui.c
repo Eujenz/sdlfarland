@@ -169,7 +169,7 @@ void bui_unit_sprite(SDL_Surface *dst, const Unit *u, int x, int y)
     if (ai < 0)
         ai = apd_find_anim(u->apd, "STAND");
     if (ai >= 0) {
-        apd_play(&pl, u->apd, ai, flip ? APD_HFLIP : 0, 0);
+        apd_play(&pl, u->apd, ai, (flip ? APD_HFLIP : 0) | APD_MUTE, 0);
         /* the original animates the STAND loop with a per-sprite phase (each sprite starts when it is created); the capture
          * (compare/state8_roster.png) shows 雷龍 and 布萊伊 on the second frame and 拉魯福 on the first */
         Uint32 tt = u->id == 2 ? 0 : 200;
@@ -189,7 +189,7 @@ void bui_unit_panel(SDL_Surface *dst, const Unit *u, Uint32 now, int tile_screen
         if (ai < 0)
             ai = apd_find_anim(u->apd, "STAND");
         if (ai >= 0) {
-            apd_play(&pl, u->apd, ai, 0, 0);
+            apd_play(&pl, u->apd, ai, APD_MUTE, 0);
             apd_player_draw(&pl, 0, dst, px + 47, py + 73); /* V25: stand sprite 3 px left / 3 px lower than before (matched against the original) */
         }
     }

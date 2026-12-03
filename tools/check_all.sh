@@ -93,6 +93,20 @@ else
     summary+=("wave_test=SKIP(no FS2 WAVE data)")
 fi
 
+# 2c. every WAV of both games decodes with the loader of src/audio.c (PCM, 1-2 channels, 8/16 bit)
+if [ -d "$BASE/gamedata/FS/WAVE" ]; then
+    FS_BASE="$BASE" step wave_scan 120 "$PYTHON" tools/wave_scan.py
+else
+    summary+=("wave_scan=SKIP(no gamedata WAVE)")
+fi
+
+# 2d. battle sound probe: footsteps / attack sounds come from the APD "(n)" events (needs the fresh build3/farland.exe)
+if [ $built -eq 1 ] && [ -d "$BASE/gamedata/FS2/WAVE" ]; then
+    FS_BASE="$BASE" step se_probe 900 "$PYTHON" tools/se_probe.py --exe build3/farland.exe
+else
+    summary+=("se_probe=SKIP")
+fi
+
 # 3. smoke regression: first battle of every start event (needs a fresh build3/farland.exe)
 if [ $built -eq 1 ]; then
     step regress_smoke 1500 "$PYTHON" tools/regress.py --smoke --exe build3/farland.exe

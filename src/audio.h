@@ -45,6 +45,10 @@ int  audio_script_wave(const char *name, uint32_t now_ms);
 /* SFX: a few overlapping channels (oldest is stolen when full). */
 int  audio_play_sfx(const char *relpath);
 int  audio_play_sfx_rate(const char *relpath, int rate_delta); /* the sample plays rate_delta Hz slower (DirectSound SetFrequency) */
+/* The "(n)" sound events of the APD scripts: plays WAVE/BATTLEnn.WAV on the buffer of that number (a number that is still playing restarts). */
+void audio_play_battle_se(int n);
+/* Number of sounds started so far (voice, SFX, spell, script wave): a probe for tests; FARLAND_AUDIO_TRACE=1 also logs each one. */
+unsigned audio_play_count(void);
 /* Looping ambience (one channel; NULL stops it): FS2 map 21 plays WAVE/SPECTATE.WAV for as long as the map is loaded. */
 int  audio_play_loop(const char *relpath, int rate_delta); /* the sample plays rate_delta Hz slower (FS1 map 19: 2000) */
 
@@ -57,6 +61,8 @@ int  audio_cd_device(void); /* 1 = a CD image is loaded (the exe's MusicDevice 2
  * (falls back to BGMnn.MID). bgm_no < 0 stops. Returns 0 on success. */
 int  audio_play_bgm(int bgm_no, int loop);
 void audio_stop_bgm(void);
+/* MIDI messages sent to the synth so far by the Windows back end (0 elsewhere): a probe for tests. */
+unsigned audio_midi_sent(void);
 int  audio_bgm_playing(void);
 
 /* Volumes 0.0 .. 1.0 (master applies to everything incl. MIDI). */
