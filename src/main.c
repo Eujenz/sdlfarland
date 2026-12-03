@@ -1163,6 +1163,25 @@ int main(int argc, char **argv)
     } else {
         /* normal play: logo, title, then a new game from EVENT01 `begin`
          * (the load/new-game slot dialog replaces this step once ui.c lands) */
+        {
+            /* a wrong / empty game folder: say so plainly instead of sitting on a blank title screen */
+            size_t probe_n = 0;
+            uint8_t *probe = res_load("BMP/TITLE.BMP", &probe_n);
+            if (!probe) {
+                char msg[1400];
+                snprintf(msg, sizeof msg,
+                         "Game data not found in \"%s\" (no BMP/TITLE.BMP).\n\n"
+                         "Point farland.exe at your own copy of the original game folder "
+                         "(the one with FS.EXE or FS2.EXE and DATA), e.g. farland.exe \"D:\\Games\\TGL\\FS\", "
+                         "or set game_dir in farland.cfg.",
+                         game_dir);
+                fprintf(stderr, "%s\n", msg);
+                SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Farland Saga", msg, NULL);
+                SDL_Quit();
+                return 1;
+            }
+            free(probe);
+        }
         while (!g_quit) {
             show_image("BMP/TGLLOGO.BMP", 1500);
             if (!g_quit)
