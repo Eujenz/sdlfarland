@@ -21,8 +21,11 @@ ITEMS = [
     ("UI_GOLD_FMT", "獲得%dGold"),
     ("UI_LEVEL_UP", "升級！"),
     ("UI_MISS", "MISS"),
-    ("UI_FOUND", "發現了什麼！"),
-    ("UI_GOT_ITEM", "得到了"),
+    ("UI_FOUND", "發現了什麼！"),  # FS1 0x44d91c
+    ("UI_FOUND2", "發現什麼了！"),  # FS2 0x45ecf8
+    ("UI_GOT_ITEM", "獲得%s"),  # FS1 0x44d8e8 / FS2 0x45ecbc: the pickup message of an item (the item name)
+    ("UI_CANT_CARRY", "可是已經不能再拿下去了"),  # FS1 0x44d8f0
+    ("UI_CANT_CARRY2", "但是已經無法再持有了"),  # FS2 0x45eccc
     ("UI_NO_UNIT", "沒有可行動的角色"),
     ("UI_TURN_FMT", "第 %d 回合"),  # FS1 0x44da34
     ("UI_TURN_FMT2", "第 %d回合"),  # FS2 0x45ee48 (no space after the number)

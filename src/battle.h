@@ -102,6 +102,10 @@ typedef struct {
         char cast_b[8];
         int cast_snd;
         Uint32 fx_t0;       /* effect clock start */
+        Uint32 wave_idle;   /* V28: game ms since which the spell wave is no longer playing (0 = playing / not yet) */
+        int wave_seen;      /* V28: the spell wave has been audible during this action */
+        Uint32 load_t;      /* V28: game ms at which the cast-pose load pause started (0 = not yet) */
+        int load_done;      /* V28: the load pause is over */
         int levelup;        /* LEVEL_UP anim playing */
         int lvl_ms;         /* LEVEL_UP hold time = FS.EXE EXP meter duration (0x403226) */
         int lvl_over;       /* the pose is over, only the hold time remains */
@@ -186,6 +190,7 @@ typedef struct {
     char msg[96];
     Uint32 msg_until;
     int new_phase; /* begin_player_phase called at the end of an enemy phase (the turn banner follows), not from battle_start */
+    char msg_next[64]; /* a second modal message queued behind the running one (pickup: item taken, then "can't carry") */
     int banner; /* the modal wait of FS.EXE 0x43e614 at a player phase start: a key / click ends it (item 2) */
     int result; /* 1 won, -1 lost */
 } Battle;

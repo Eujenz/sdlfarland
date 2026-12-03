@@ -2,7 +2,7 @@
 
   python v19table.py <steps.json> <orig prefix> <port log> <only,list> [<label>]
 
-orig window = first record with buf != 0 -> first later record with buf == 0 (the end gate, same definition as v18post.py); port window = STAGE 3 -> STAGE 4
+orig window = first record with buf != 0 -> first later record with buf == 0 (the end gate, same definition as v18post.py); port window = STAGE 2 (V28: was STAGE 3; STAGE 2 holds the cast-pose load pause) -> STAGE 4
 (`FXT <ms> 0 STAGE n abs <ms>` lines, FARLAND_FXTRACE=1).  A spell whose steps carry no wave (buf stays 0) prints '-'.  Output: one line per step, in
 seconds, with the difference port - orig."""
 import json
@@ -45,7 +45,7 @@ def port_windows(plog, only):
         if m and int(m.group(1)) not in seen:
             seen.add(int(m.group(1)))
             a = cur or {}
-            out[int(m.group(1))] = (a[4] - a[3]) / 1000.0 if 3 in a and 4 in a else None
+            out[int(m.group(1))] = (a[4] - a.get(2, a[3])) / 1000.0 if 3 in a and 4 in a else None
             cur = None
     return out
 

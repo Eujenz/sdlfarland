@@ -115,6 +115,19 @@ static void set_msg(Battle *b, const char *m, Uint32 now, int ms)
     b->msg_until = now + (Uint32)ms;
 }
 
+/* end of a modal wait (key / click): a second message queued behind it (pickup "獲得X" -> "can't carry") starts its own wait */
+static void banner_end(Battle *b, Uint32 now)
+{
+    b->banner = 0;
+    b->msg_until = now;
+    if (b->msg_next[0]) {
+        snprintf(b->msg, sizeof(b->msg), "%s", b->msg_next);
+        b->msg_next[0] = 0;
+        b->msg_until = now + 0x3fffffffu;
+        b->banner = 1;
+    }
+}
+
 static void add_pop(Battle *b, Unit *u, const char *txt, uint32_t col, Uint32 now)
 {
     if (b->npops >= 24)
@@ -1185,7 +1198,12 @@ static void sq_begin(Game *g, int mid, Uint32 now)
                   * starfield for 5000 ms (every 20 ms z -= 20, a star that gets closer than z = 100 reappears at a random (x, y) in +-960 x +-720 with z += 300,
                   * screen position = centre + (x, y) * 100 / (z + 50), anim STARn with n = 4 - min((z - 100) / 50, 4)); stage 2 = the wave restarts, the targets react,
                   * the palette comes back (V24) */
-        pal_fade(b, now, 650, 0, 217, 0);
+        /* V28 (DOSBox AVI, frame comparison): the map goes fully BLACK while the unit sprites keep their colours (units live in the palette entries
+         * 0x90..0xd0, the map in 0x20..0x90, as in the facing phase); the earlier whole-surface 85 % fade left the map visible and dimmed the units */
+        if (palfx_on)
+            palfx_set_all(0x20, 0x70, palfx_op_scale(0, 0, 0), 0, now);
+        else
+            pal_fade(b, now, 650, 0, 217, 0);
         for (int i = 0; i < 80; i++) {
             SpSprite *t = sq_new(b, 1, 0, 320, 240);
             if (t) {
@@ -1736,6 +1754,8 @@ static void sq_update(Game *g, Uint32 now)
                     magic_snd(b);
                 sq_react(b, u, NULL, now);
                 pal_fade(b, now, 300, 0, 0, 0);
+                if (palfx_on)
+                    palfx_set_all(0x20, 0x70, palfx_op_master(), 0, now);
                 b->sq.stage = 2;
                 b->sq.done = 1; /* the end gate then waits for the restarted wave */
                 break;
@@ -2009,6 +2029,58 @@ static void exp_sound_update(Battle *b, Uint32 now)
     }
 }
 
+/* AddItem (FS1 0x436a43, FS2 0x43e6a1): equipment (ITEM class 0..2) goes into the first free of the unit's four pack words, everything
+ * else into the shared inventory (a stack of the same item, else a free slot).  0 = no room. */
+static int pickup_add_item(Game *g, Unit *u, int item)
+{
+    if (item_w(item, 0x2E) < 3) {
+        for (int k = 0; k < 4; k++)
+            if (u->pack[k] == 0) {
+                u->pack[k] = (int16_t)item;
+                return 1;
+            }
+        return 0;
+    }
+    int room = 0;
+    for (int k = 0; k < 80; k++)
+        if ((g->inv[k].item == item && g->inv[k].count > 0) || g->inv[k].count <= 0) {
+            room = 1;
+            break;
+        }
+    if (!room)
+        return 0;
+    game_inventory_add(g, item, 1);
+    return 1;
+}
+
+/* V28 (DOSBox AVI + 250 Hz poll of the original, FS1 c31 / c38 and the FS2 sweep): the end gate (0x420f97, FS2 0x4276xx) asks the sound buffer's
+ * status and releases the effect about 0.13 - 0.17 s AFTER the wave has stopped sounding (audio capture: MAGIC19 ends at 27.49 s, the gate at
+ * ~27.63 s; MAGIC23 48.36 s / 48.53 s) - the emulated DirectSound status lags the mixer.  The port's mixer flag flips when its last sample is
+ * handed to SDL, so the same lag is added; an effect whose wave never sounded has no gate. */
+#define WAVE_TAIL_MS 130
+#define CAST_LOAD_PAUSE_MS 140
+/* FS2 53 / 77 / 78 / 83 were fitted to their own window recordings in V24 (MARE sprite speed, CHICK walker, MISSILE pose, STARDUST fade): those constants already
+ * contain the load pause and the sound-status lag, so they are exempt from both (adding them overshoots by 0.3 - 0.7 s) */
+static int latency_exempt(int mid)
+{
+    return tables_game() == 2 && (mid == 53 || mid == 77 || mid == 78 || mid == 83);
+}
+static int wave_gate_open(Battle *b, Uint32 now)
+{
+    if (farland_turbo)
+        return 1; /* turbo runs compress the effect, not the wave: no gate there */
+    if (audio_spell_playing()) {
+        b->act.wave_seen = 1;
+        b->act.wave_idle = 0;
+        return 0;
+    }
+    if (!b->act.wave_seen || latency_exempt(b->act.action))
+        return 1;
+    if (!b->act.wave_idle)
+        b->act.wave_idle = now ? now : 1;
+    return now - b->act.wave_idle >= WAVE_TAIL_MS;
+}
+
 static void act_update(Game *g, Uint32 now)
 {
     exp_sound_update(&g->battle, now);
@@ -2049,6 +2121,21 @@ static void act_update(Game *g, Uint32 now)
         b->act.stage = 2;
         break;
     case 2: { /* start the action */
+        /* V28 (DOSBox AVI of the original, FS1 c31 / c38): from the moment the cast question is answered to the first frame of the cast pose the
+         * screen stands still for 0.13 - 0.16 s (c31: question closes 25.70 s, pose 25.83 s; c38: 44.67 s / 44.82 s) - the caster's CHAR_xxE
+         * sprite sheet and the wave are loaded then.  Spells without a pose (mask 0, FS2 14 31 54 63) and items have no such pause. */
+        if (!b->act.load_done) {
+            int mid_ = b->act.action;
+            int pose = mid_ > 0 && mid_ < 1000 && magic_w(mid_, 0x34) != 0 &&
+                       !(tables_game() == 2 && (mid_ == 14 || mid_ == 31 || mid_ == 54 || mid_ == 63)) && !latency_exempt(mid_);
+            if (pose && !farland_turbo) {
+                if (!b->act.load_t)
+                    b->act.load_t = now ? now : 1;
+                if (now - b->act.load_t < CAST_LOAD_PAUSE_MS)
+                    break;
+            }
+            b->act.load_done = 1;
+        }
         if (b->act.action < 0) {
             if (b->pending_face >= 0) {
                 u->facing = (int16_t)b->pending_face;
@@ -2147,6 +2234,8 @@ static void act_update(Game *g, Uint32 now)
         b->act.cast_phase = 0;
         b->act.modal = b->act.skip = 0;
         b->act.fx_t0 = 0;
+        b->act.wave_idle = 0;
+        b->act.wave_seen = 0;
         b->act.cast_snd = 0;
         b->act.hit_n = b->act.hit_i = 0;
         if (b->act.action == 0) {
@@ -2492,6 +2581,9 @@ static void act_update(Game *g, Uint32 now)
                 if (b->fx[0].started && b->fx[0].pl.anim >= 0 && !b->fx[0].pl.finished && apd_player_pattern(&b->fx[0].pl) == 4 && loud_t != b->act.t) {
                     loud_t = b->act.t;
                     audio_play_sfx("WAVE/LOUD.WAV");
+                    /* V28 (DOSBox AVI, mean brightness of the frames: 106 -> 76 in about 1.2 s, back to 106 at the end of the effect): the field darkens to about 70 %
+                     * while MARE rises; the end of the action restores it (pal_fade 300 ms) */
+                    pal_fade(b, now, 1200, 0, 72, 0);
                 }
             }
             if (b->act.fx_t0 && fxtrace_on()) { /* V19: per-entry start / end times (ms after the effect clock) */
@@ -2551,9 +2643,9 @@ static void act_update(Game *g, Uint32 now)
                 }
             }
             int min_ms = (b->nfx == 0 && !b->sq.kind) ? 0 : 500; /* V19: a spell without any effect entry (no APD id: FS1 66 70, items without an anim) ends at once in the original (mode 3 for 0.2 s) */
-            done = (b->act.fx_t0 && now - b->act.fx_t0 >= (Uint32)min_ms && !fx_busy(b) && !sq_busy(b) &&
-                    (farland_turbo || !audio_spell_playing())) || /* 0x420f97..0x420fbd: the effect ends only after its wave has stopped (turbo runs compress the effect, not the wave: no gate there) */
-                   now - b->act.t > (mid == 47 ? 16000u : 9000u);
+            int wg = wave_gate_open(b, now); /* every frame: the tail counts from the moment the wave stopped, whatever the entries do */
+            done = (b->act.fx_t0 && now - b->act.fx_t0 >= (Uint32)min_ms && !fx_busy(b) && !sq_busy(b) && wg) || /* 0x420f97..0x420fbd: the effect ends only after its wave has stopped (turbo runs compress the effect, not the wave: no gate there) */
+                   now - b->act.t > (mid == 47 ? 16000u : (mid == 19 && tables_game() == 1 ? 9250u : 9000u)); /* V28: FS1 19 = 9.34 .. 9.47 s in 8 original runs, window from the question (pause 0.14 s) */
         }
         if (!done && !farland_turbo && fxtrace_on() && b->act.fx_t0 && !fx_busy(b) && !sq_busy(b) && audio_spell_playing()) {
             static Uint32 held_act;
@@ -2777,31 +2869,51 @@ static void act_update(Game *g, Uint32 now)
                 if (!o->used || o->mode != 7)
                     continue;
                 int d = abs(o->x - u->x) + abs(o->y - u->y);
+                int harness = b->auto_party || g->autoplay || SDL_getenv("FARLAND_TEST_SEQ") || SDL_getenv("FARLAND_TEST_PASS") ||
+                              SDL_getenv("FARLAND_NO_BANNER") || g->fast;
                 if (d == 0 || (d == 1 && o->state == ST_HIDDEN)) {
                     if (o->state == ST_HIDDEN) {
                         o->state = 0;
                         unit_refresh(o, now);
-                        audio_play_sfx("WAVE/FIND.WAV"); /* 0x418e56 */
-                        set_msg(b, UI_FOUND, now, 1500);
+                        audio_play_sfx("WAVE/FIND.WAV"); /* 0x418e56 / FS2 0x420189 */
+                        /* the message goes through the same modal-wait function as the loot messages (FS1 0x43e614, FS2 0x44690e: the box,
+                         * then a wait for a key / click) */
+                        set_msg(b, tables_game() == 2 ? UI_FOUND2 : UI_FOUND, now, harness ? 1500 : 0x3fffffff);
+                        b->banner = !harness;
                     }
                 }
-                /* V26 (live original): the loot is taken only when the acting unit stands ON the object (distance 0); a unit that
-                 * killed the owner from the next tile leaves the chest where it is.  The exe then sits in a modal wait (mode 7, UI 0,
-                 * nothing redrawn) until a key / click, with no timer (measured: > 12 s untouched, ended by any key). */
-                if (d == (tables_game() == 1 ? 0 : 1) && o->state == 0 && (o->loot_item > 0 || o->loot_gold > 0)) { /* FS2 not measured: unchanged */
+                /* V26 (live original) + V28 (FS2 0x41fff1 read: the same code, distance 0 only; the `d == 1` of the earlier FS2 rule belongs to the
+                 * hidden-object reveal above): the loot is taken only when the acting unit stands ON the object; a unit that killed the owner
+                 * from the next tile leaves the chest where it is.  The exe then sits in a modal wait (mode 7, UI 0, nothing redrawn) until a
+                 * key / click, with no timer (measured: > 12 s untouched, ended by any key).
+                 * Order of the exe (FS1 0x418d84, FS2 0x420079): the `find` wave, then for an item the message "獲得%s", AddItem(acting unit, item) -
+                 * equipment (ITEM class 0..2) into the unit's own four pack words, anything else into the shared inventory - and when that
+                 * fails the object stays and a second message says so; for gold: gold += value, the message "獲得%dGold", the object is removed.
+                 * FS2 then runs the script label `get<item id>` of the episode (only EVENT99 has them). */
+                if ((d == 0 || (harness && tables_game() == 2 && d == 1)) && o->state == 0 && (o->loot_item > 0 || o->loot_gold > 0)) { /* harness runs (autobattle never walks onto a chest) keep the FS2 rule of before so that their economy is unchanged */
                     char m[64];
                     audio_play_sfx("WAVE/FIND.WAV"); /* 0x418d84: the loot is taken */
-                    if (o->loot_gold > 0) {
+                    int taken = 1;
+                    if (o->loot_gold > 0 && o->loot_item <= 0) {
                         g->gold += o->loot_gold;
                         snprintf(m, sizeof(m), UI_GOLD_FMT, o->loot_gold);
                     } else {
-                        snprintf(m, sizeof(m), "%s%s", UI_GOT_ITEM, item_name(o->loot_item));
+                        snprintf(m, sizeof(m), UI_GOT_ITEM, item_name(o->loot_item));
+                        taken = pickup_add_item(g, u, o->loot_item);
                     }
-                    int wait_key = !(b->auto_party || g->autoplay || SDL_getenv("FARLAND_TEST_SEQ") || SDL_getenv("FARLAND_TEST_PASS") ||
-                                     SDL_getenv("FARLAND_NO_BANNER") || g->fast);
-                    set_msg(b, m, now, wait_key && tables_game() == 1 ? 0x3fffffff : 1500);
-                    b->banner = wait_key && tables_game() == 1;
-                    o->used = 0;
+                    set_msg(b, m, now, harness ? 1500 : 0x3fffffff);
+                    b->banner = !harness;
+                    if (!taken)
+                        snprintf(b->msg_next, sizeof(b->msg_next), "%s", tables_game() == 2 ? UI_CANT_CARRY2 : UI_CANT_CARRY);
+                    else {
+                        o->used = 0;
+                        if (tables_game() == 2) {
+                            char lab[16];
+                            snprintf(lab, sizeof(lab), "get%03d", o->loot_item);
+                            if (o->loot_item > 0 && game_hook(g, lab))
+                                return;
+                        }
+                    }
                 }
             }
         }
@@ -4599,8 +4711,7 @@ void battle_key(Game *g, SDL_Keycode key, Uint32 now)
     if (b->state == BS_ACTING && b->act.stage == 7)
         b->act.skip = 1;
     if (b->banner) { /* 0x43e4cd: any key press ends the modal wait; the key is not handled further */
-        b->banner = 0;
-        b->msg_until = now;
+        banner_end(b, now);
         return;
     }
     if (b->auto_party || b->state == BS_ACTING || b->state == BS_ENEMY || b->state == BS_DONE)
@@ -4797,8 +4908,7 @@ void battle_mouse(Game *g, int x, int y, int button, Uint32 now)
     if (b->state == BS_ACTING && b->act.stage == 7 && (button == 1 || button == 3))
         b->act.skip = 1;
     if (b->banner && (button == 1 || button == 3)) { /* WM_LBUTTONDOWN / WM_RBUTTONDOWN end the modal wait */
-        b->banner = 0;
-        b->msg_until = now;
+        banner_end(b, now);
         return;
     }
     if (b->auto_party)

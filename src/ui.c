@@ -480,7 +480,8 @@ static void who_draw(UiScreen *s, SDL_Surface *d)
         text_draw(d, r.x + 6, r.y + 2, (const uint8_t *)m->it[i].label, (int)strlen(m->it[i].label), &st);
     }
     /* group box "現在的持有品" */
-    SDL_Rect gb = mkr(cx + 152, cy + 7, 176, 150);
+    /* V28 (dialog templates read from both exes): FS2's 152 has the group box 88 x 80 DU and the buttons at y 83 DU, FS1's 88 x 76 and 80 (about 2 px per DU) */
+    SDL_Rect gb = mkr(cx + 152, cy + 7, 176, s->fs2 ? 158 : 150);
     frame95(d, gb, 0x808080u, 0xFFFFFFu, 0xFFFFFFu, 0x808080u);
     {
         const char *hold = s->fs2 ? UI_CURRENT_HOLD_FS2 : UI_CURRENT_HOLD;
@@ -502,8 +503,8 @@ static void who_draw(UiScreen *s, SDL_Surface *d)
             }
     }
     g_push_size = 15;
-    push95(d, mkr(cx + 154, cy + 156, 82, 26), s->fs2 ? UI_BOUGHT_FS2 : UI_BOUGHT, m->n > 0 && m->it[m->cur].enabled, 1); /* FS2 dialog 152: 買了 */
-    push95(d, mkr(cx + 244, cy + 156, 82, 26), UI_NOT_BUY, 1, 0);
+    push95(d, mkr(cx + 154, cy + (s->fs2 ? 162 : 156), 82, 26), s->fs2 ? UI_BOUGHT_FS2 : UI_BOUGHT, m->n > 0 && m->it[m->cur].enabled, 1); /* FS2 dialog 152: 買了 */
+    push95(d, mkr(cx + 244, cy + (s->fs2 ? 162 : 156), 82, 26), UI_NOT_BUY, 1, 0);
     g_push_size = 12;
     g_plain = 0;
 }
