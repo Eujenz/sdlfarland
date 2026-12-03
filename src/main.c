@@ -642,6 +642,7 @@ static void run_event(int game_no, int event_no, const char *label, int autoplay
             SDL_PushEvent(&k);
         }
         while (SDL_PollEvent(&e)) {
+            video_map_event(&e);
             Uint32 tnow = SDL_GetTicks();
             if ((e.type == SDL_KEYDOWN || e.type == SDL_KEYUP) &&
                 (e.key.keysym.sym == SDLK_LSHIFT || e.key.keysym.sym == SDLK_RSHIFT))
@@ -872,6 +873,7 @@ static void pump(void)
     farland_clock_advance(FARLAND_TURBO_STEP_MS);
     SDL_Event e;
     while (SDL_PollEvent(&e)) {
+        video_map_event(&e);
         if (e.type == SDL_QUIT)
             g_quit = 1;
         if (e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_ESCAPE)
@@ -953,6 +955,7 @@ static void run_stage_viewer(int map_no, int stage_no)
     while (!g_quit) {
         SDL_Event e;
         while (SDL_PollEvent(&e)) {
+            video_map_event(&e);
             if (e.type == SDL_QUIT)
                 g_quit = 1;
             else if (e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_ESCAPE)

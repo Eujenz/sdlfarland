@@ -26,6 +26,7 @@ int video_save_window(const char *path);  /* test aid: save the composed window 
 /* Pointer position in 640 x 480 game coordinates (accounts for window scaling / letterboxing) and the reverse warp
  * (SetCursorPos in the original). */
 void video_mouse_pos(int *x, int *y);
+void video_map_event(SDL_Event *e); /* real mouse events: window -> game coordinates */
 void video_warp_mouse(int x, int y);
 void video_virtual_mouse(int x, int y); /* test aid: the pointer position follows injected mouse events */
 void video_pointer(int *x, int *y, int *warps); /* test aid: pointer position + number of warps so far */

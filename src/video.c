@@ -208,6 +208,42 @@ void video_mouse_pos(int *x, int *y)
     *y = clampi((int)((py - d.y) * SCREEN_H / d.h), 0, SCREEN_H - 1);
 }
 
+/* Real mouse events carry window coordinates; SDL_RenderSetLogicalSize used to convert them to 640x480 for us.
+ * Events injected by the test drivers and the FS2 hotkeys (SDL_PushEvent, windowID 0) are already in game
+ * coordinates and are left alone, exactly as SDL's own renderer watch did. */
+void video_map_event(SDL_Event *e)
+{
+    if (!g_renderer || !g_window)
+        return;
+    int *px, *py, *rx = NULL, *ry = NULL;
+    Uint32 wid;
+    if (e->type == SDL_MOUSEMOTION) {
+        wid = e->motion.windowID;
+        px = &e->motion.x;
+        py = &e->motion.y;
+        rx = &e->motion.xrel;
+        ry = &e->motion.yrel;
+    } else if (e->type == SDL_MOUSEBUTTONDOWN || e->type == SDL_MOUSEBUTTONUP) {
+        wid = e->button.windowID;
+        px = &e->button.x;
+        py = &e->button.y;
+    } else
+        return;
+    if (wid == 0 || wid != SDL_GetWindowID(g_window))
+        return;
+    SDL_Rect d;
+    int ow, oh, ww, wh;
+    layout(&d, &ow, &oh, &ww, &wh);
+    double sx = (double)ow / (ww > 0 ? ww : 1) * SCREEN_W / d.w, sy = (double)oh / (wh > 0 ? wh : 1) * SCREEN_H / d.h;
+    double fx = (double)*px * ow / (ww > 0 ? ww : 1), fy = (double)*py * oh / (wh > 0 ? wh : 1);
+    *px = clampi((int)((fx - d.x) * SCREEN_W / d.w), 0, SCREEN_W - 1);
+    *py = clampi((int)((fy - d.y) * SCREEN_H / d.h), 0, SCREEN_H - 1);
+    if (rx) {
+        *rx = (int)(*rx * sx);
+        *ry = (int)(*ry * sy);
+    }
+}
+
 void video_warp_mouse(int x, int y)
 {
     g_warp_n++;
