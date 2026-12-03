@@ -235,6 +235,26 @@ int main(void)
     show("F FS2 folder holding FS.EXE", &c);
     CHECK(c.game == 2 && ends(c.game_dir, "FS2"));
 
+    /* G: an FS2 install in a folder with any name, exe named FS.EXE: the FS2-only data file decides */
+    mkd("G");
+    mkd("G/Farland2");
+    mkd("G/Farland2/DATA");
+    touch("G/Farland2/FS.EXE");
+    touch("G/Farland2/DATA/STAFF.LST");
+    mkd("G/Farland1");
+    mkd("G/Farland1/DATA");
+    touch("G/Farland1/FS.EXE");
+    touch("G/Farland1/DATA/ENDING.TXT");
+    enter("G");
+    config_defaults(&c);
+    config_resolve(&c, 0, "Farland2", NULL);
+    show("G FS2 data in a folder named Farland2", &c);
+    CHECK(c.game == 2 && ends(c.game_dir, "Farland2"));
+    config_defaults(&c);
+    config_resolve(&c, 0, "Farland1", NULL);
+    show("G FS1 data in a folder named Farland1", &c);
+    CHECK(c.game == 1 && ends(c.game_dir, "Farland1"));
+
     /* music_explicit keeps the user's choice */
     config_defaults(&c);
     c.music_explicit = 1;

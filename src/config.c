@@ -205,8 +205,19 @@ static int game_dir_kind(const char *dir)
         if (is_file(p))
             kind = 2;
     }
-    if (kind == 1 && dir_named_fs2(dir))
-        kind = 2;
+    if (kind == 1) {
+        /* Both real installs ship their exe as FS.EXE, so look at the data: only FS2 has DATA/STAFF.LST and
+         * DATA/EVENT00.DAT (FS1 has DATA/ENDING.TXT instead). The folder name FS2 is the last resort. */
+        static const char *marks2[] = {"STAFF.LST", "staff.lst", "Staff.lst", "EVENT00.DAT", "event00.dat", "Event00.dat"};
+        for (int d = 0; d < 3 && kind == 1; d++)
+            for (int i = 0; i < 6 && kind == 1; i++) {
+                snprintf(p, sizeof p, "%s/%s/%s", dir, datas[d], marks2[i]);
+                if (is_file(p))
+                    kind = 2;
+            }
+        if (kind == 1 && dir_named_fs2(dir))
+            kind = 2;
+    }
     return kind;
 }
 

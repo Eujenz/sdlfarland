@@ -8,12 +8,12 @@
 #
 # 本引擎不含任何遊戲資料，請自備原版遊戲檔案。
 
-# 遊戲資料夾：含 FS.EXE（1 代）或 FS2.EXE（2 代）與 DATA 資料夾的那個資料夾。
+# 遊戲資料夾：含 FS.EXE 與 DATA 資料夾的那個資料夾（1、2 代都一樣）。
 # 留空＝自動偵測 farland.exe 旁邊或上一層名為 FS / FS2（或 TGL\FS）的資料夾。
 #game_dir=D:\Games\TGL\FS
 #game_dir=D:\Games\TGL\FS2
 
-# 玩哪一代：1 或 2。通常由 game_dir 自動判斷（資料夾內有 FS2.EXE 就是 2）。
+# 玩哪一代：1 或 2。通常由 game_dir 自動判斷（看 DATA 裡的資料是哪一代）。
 #game=1
 
 # 光碟映像（.cue），用來播放原版 CD 音軌音樂。沒有就留空（改用 MIDI）。
