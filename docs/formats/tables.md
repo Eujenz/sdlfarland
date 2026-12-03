@@ -186,10 +186,12 @@ All of these are **CRLF** text. Encodings are described per file.
 
 ## 4. Open questions
 
-1. ITEM equip mask (0x36) mapping to classes; ITEM 0x32 on consumables. (The modifier words 0x22..0x28 are resolved: AGR and 3 element affinities.)
-2. Whether the MAGIC power field is signed in every case, and whether MAGIC records 66..89 (or 66..83 in FS2) are monster abilities.
-3. (Resolved, see 3.4.) Remaining: nothing known for RACE.
-4. SAMPLE.DAT: whether the engine reads it at all, and what its u16 arrays are.
-5. FS2 GRPLIST.DAT: confirm that it is unused, or find the real FS2 graphic list.
-6. The `/M` and `/L` line markers in the story text.
-7. The lowercase `Save*.dat` slots: whether the engine itself uses those names.
+Status as of 2026-12-03: 4 resolved, 3 open.
+
+1. IMPLEMENTED（未對原版確認）: the port reads the equip mask `0x36` as the set of party ids allowed to equip (0 = anyone; bit `id-1`, `can_equip` in `src/ui.c`) and takes the icon cell from its lowest set bit (`w95_item_icon_cell` in `src/bui.c`). ITEM `0x32` is the weapon class (section 3.1), and for item types other than 0 and 1 the port uses `0x32 + 9` as the icon cell (`w95_item_icon_cell`); the consumable meaning of `0x32` is not characterised.
+2. RESOLVED: the MAGIC power sign gives the element direction and the strength is `abs()` of the first non-zero power word `+0x18` / `+0x1A` / `+0x1C` (`docs/battle.md` section 2.3; `resolve_magic_one` in `src/rules.c`). Records 67..70 are pseudo spells for item anims and 71..89 are monster abilities (`docs/formats/tables.md` section 3.3). OPEN（不影響遊戲）: record 66, and whether FS2 records 66..83 are monster abilities, are not characterised (the port reads records by index).
+3. RESOLVED: see 3.4. Remaining: nothing known for RACE.
+4. OPEN（不影響遊戲）: SAMPLE.DAT: whether the engine reads it at all, and what its u16 arrays are (the port never reads SAMPLE.DAT and both games run to the end).
+5. OPEN（不影響遊戲）: FS2 GRPLIST.DAT: confirm that it is unused, or find the real FS2 graphic list (the port loads GRPLIST only for FS1 scene numbers 0..11 in `scene_open`, `src/scenes.c`; FS2 scenes use 23..33 with `DATA/VSLLST.DAT`).
+6. RESOLVED: `/M` marks a line whose scroll position changes the background picture, and `/L` draws that line at font size x1.2 (`docs/system-ui.md` section 7.3 markup table; `src/credits.c`).
+7. RESOLVED: the engine saves to `save\saveNN.dat` (`docs/engine-exe.md` SAVE entry). Windows file names are case-insensitive, so `Save13.dat` is the same file as `SAVE13.DAT`; the port writes `SAVE%02d.DAT` and reuses an existing spelling (`slot_path` in `src/save.c`).

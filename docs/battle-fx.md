@@ -260,13 +260,15 @@ The bitfield at `0x34` (learner mask) and the range/area fields are confirmed in
 
 ## 5. Open questions
 
-1. Which sound plays for melee swings (`SWING.WAV`) and bow shots: needs the battle code path that calls the sound, not traced here.
+Status as of 2026-12-03: 6 resolved, 1 open.
+
+1. IMPLEMENTED（未對原版確認）: the port plays `WAVE/SWING.WAV` for each attack action (`act_update` in `src/battle.c`, no separate bow sound); the spell-65 CAST1B pose plays it too (`cast_b_sound`). Whether the original uses it for bow shots was not traced.
 2. RESOLVED: `ATTACKn` = weapon group (0 -> 1), 6 when charged; arc / line weapons play the same ATTACK<group>.
 3. RESOLVED: right-aligned, 16 px advance, units digit at x + 8 (`0x402dc8`).
 4. RESOLVED: `DOWN_DAMAGE` (state anim).
-5. Meaning of the `S.` prefix in CHAR_51A and CHAR_51B.
-6. Which RACE.DAT entries use each CHAR_xx sprite set.
-7. The 8 unused frames in each digit block (`16d+8 .. 16d+15`).
+5. OPEN: Meaning of the `S.` prefix in CHAR_51A and CHAR_51B.
+6. RESOLVED: the sprite file is `sprite\char_%02d<letter>.apd` and the number is the unit's race index (STAGE word 1), not a RACE.DAT field, so race N uses `CHAR_NN` (`docs/engine-exe.md` M1 answers, Q2).
+7. RESOLVED: the 8 unused frames (`16d+8 .. 16d+15`) are not referenced by any anim (section 2.1 of this file).
 
 ## 6. Reproducing
 

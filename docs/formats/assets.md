@@ -226,10 +226,12 @@ Both cue sheets use a single `FILE ... BINARY` entry with `MODE2/2352` track 1 a
 
 ## 8. Open questions
 
-1. MAP header fields 0x20..0x3C and the cell format: see `docs/formats/map.md`.
-2. APD fields at `0x04` and the pattern header fields: see `docs/formats/apd.md`.
-3. The `FACEnn` letter meanings and the `V_ccc_xx` scene codes.
-4. The `_GS` suffix: which files are meant for GS, given the mixed SysEx result.
-5. `BACK.LZH`: which version of the music it holds, and whether its members are used.
-6. Whether track N = `BGM(N-2)` holds on disc (count match only).
-7. Voice-line prefixes against stage numbers and the subfolder meanings in FS2.
+Status as of 2026-12-03: 3 resolved, 4 open.
+
+1. RESOLVED: the MAP header fields 0x20..0x3C are answered in `docs/formats/map.md` (Open questions, item 1).
+2. RESOLVED: the APD `+0x04` declared size is never read, and pattern-header words h0/h1 are ignored while h2 is the vertical lift (`docs/formats/apd.md` Open questions, items 2 and 4; `docs/engine-exe.md` M1 answers, Q4).
+3. RESOLVED: the expression letter selects the portrait file `BMP\FACE%02d<letter>.BMP` (letter minus 'a' is the expression index; `docs/script-semantics.md` section 1.2, `face_ensure` in `src/ui.c`). OPEN（不影響遊戲）: what each expression letter shows, and the meaning of the `V_ccc_xx` scene codes (the port loads pictures by the name the script gives).
+4. RESOLVED: the engine always requests `MIDI\BGMnn_GS.MID` (BGM path in `src/audio.c`; `docs/script-semantics.md` op 0x0E). OPEN（不影響遊戲）: which files were meant for GS, given the mixed SysEx result (the port always asks for the `_GS` name, so the SysEx difference does not change what is requested).
+5. OPEN: `BACK.LZH`: which version of the music it holds, and whether its members are used.
+6. IMPLEMENTED（未對原版確認）: the port plays track `bgm_no+2` from a CD image (the engine's rule in `docs/script-semantics.md` op 0x0E; `src/audio.h`). Whether track N = `BGM(N-2)` holds on disc is only a count match.
+7. OPEN（不影響遊戲）: Voice-line prefixes against stage numbers and the subfolder meanings in FS2 (the port plays the WAVE name the script gives; `docs/script-semantics.md` section 1.7).

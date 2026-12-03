@@ -147,8 +147,10 @@ FF 18 00                       wait for click (page end)
 - FS2 event15 `rush`: a `1F` with one argument (`ff 1f 00`) followed by a WAIT with no `ff` prefix (6 bytes skipped). The tolerant parser emits a `GARBAGE` node and resyncs on the next `ff <valid opcode>`.
 
 ## 8. Open questions for EXE analysis
-1. Semantics of SYS sub-commands, especially FS2's 4, 15, 5, 1, 16 (town-location flags, reward/message calls) and the FS2 sub table.
-2. 0x16 / 0x17 meaning, 0x36 and FS2 0x37/0x3A/0x3C/0x3F argument semantics, how 3B/3C/3D/3E draw.
-3. Whether the engine skips stray bytes between commands (event15 case) or just ends the step.
-4. What the voice player does when the WAV is absent; how `*` names resolve.
-5. How `FACE n L` ids >= 30 map to units (face file name vs unit portrait).
+
+Status as of 2026-12-03: 4 resolved, 1 open.
+1. RESOLVED: the SYS sub-commands are tabled in `docs/script-semantics.md` section 8 (FS1) and `docs/fs2.md` section 2 (FS2: 4 = town location enable, 15 = show/hide unit sprites, 5 = solo scene, 1 = free script sprites, 16 = party turns to face unit U).
+2. OPEN（不影響遊戲）: 0x17 meaning (never seen in the scripts, per the opcode notes above; the port ignores it). RESOLVED: 0x16 = add an item to the party (`game_inventory_add`, reached from `run` in `src/game.c`; `docs/script-semantics.md` section 1 table); 0x36 = FS2 town-map mode (`docs/fs2.md` section 3, `fs2_op` in `src/fs2.c`); 0x37 / 0x3A = set / test a `Flag[]` bit (`fs2_op`); 0x3C = RunEvent(ev, label); 0x3F = wait for the unit, then refresh it (`docs/fs2.md` section 3); 0x3B..0x3E draw as listed in `docs/fs2.md` section 3.
+3. IMPLEMENTED（未對原版確認）: the port's decoder (`decode_one` in `src/script.c`) emits a GARBAGE node and resyncs on the next `ff <valid opcode>`, so the stray bytes are skipped (`docs/formats/event.md` section 7); the original's behaviour was not traced.
+4. RESOLVED: a missing WAV is silent with no error, and a `*` prefix sets the loop flag (`docs/script-semantics.md` section 1.7; the port logs each missing file once and carries on, `warn_missing_once` in `src/audio.c`).
+5. RESOLVED: a FACE id >= 30 gets no portrait file (the bottom box tests `face < 30`, and no FACE files exist for ids >= 29), and its name is the unit's name (`docs/script-semantics.md` sections 1.2 and 1.8).
