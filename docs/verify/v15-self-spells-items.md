@@ -6,10 +6,10 @@ spell id, and (2) every item that can be used in battle, every distinct effect t
 
 ## 1. Method (v13's, extended)
 
-* Layout: the port-written battle saves (`FARLAND_STOP_AT_BATTLE=1`: FS2 event 14, 7 members at level 2-12; FS1 event 15, 9 members at level 14) become test
+- Layout: the port-written battle saves (`FARLAND_STOP_AT_BATTLE=1`: FS2 event 14, 7 members at level 2-12; FS1 event 15, 9 members at level 14) become test
   layouts with `tools/origtrace/v15scen.py <game> <save> <prefix>`: enemies removed, a pool of 6 enemy dummies (copies of the first enemy, HP 500, MGR 20), MaxMP
   99, the learned list of every caster = the self-centred spells it casts, inventory = every battle item x 9. Injected into the original as slot 30 (`serve.py`).
-* Original (`tools/origtrace/v15drive.py`; imports v13drive / v3drive / v3lib): the caster is selected with the cursor words + ENTER; dummies, party positions
+- Original (`tools/origtrace/v15drive.py`; imports v13drive / v3drive / v3lib): the caster is selected with the cursor words + ENTER; dummies, party positions
   and `sets` (hp / mp / state / max HP ...) are poked **after** the selection (a dead party unit poked at idle blocked the next selection; a poke can also fail
   silently, so every poke is read back and the PLAN line records the state the original really had); the RNG words are written; then
   * spell: the injected `WM_COMMAND` 5000 + id (state-trace.md 11) -> the cast question appears by itself (shapes 3 / 4; memory unreadable while it runs) ->
@@ -19,23 +19,23 @@ spell id, and (2) every item that can be used in battle, every distinct effect t
     mode untouched ("item ENTER refused"); the driver then uses the item on the user to get back to idle (FS1 ignores ESC there).
   * after the sequence (`settle`): every changed unit field (HP, MP, EXP, level, state, **max HP / MP, STR DEF WIS MGR AGR, moved / acted / charged flags,
     persist counter, buff words**) and the **inventory** (80 id / count pairs, FS1 `0x462c98`, FS2 `0x4752c0`) are written as `SEQ` lines.
-* Port (`v13port.py --game N`, battle.c `seq_update`): the PLAN lines become a `FARLAND_TEST_SEQ` file; `FARLAND_TEST_SEQ_K=80` replays the rules for the RNG
+- Port (`v13port.py --game N`, battle.c `seq_update`): the PLAN lines become a `FARLAND_TEST_SEQ` file; `FARLAND_TEST_SEQ_K=80` replays the rules for the RNG
   offsets 0..80 (`DRY`, `DRYB`, and new `DRYU` lines: MP, max HP / MP, base stats, charged, persist, HP and state of the actor and every target); the live run
   prints the new `SEQ n x slot ..` (flags, persist, base stats) and `SEQ n inv ..` lines and refuses what the original refuses (`SEQ n refused ..`).
   Test-aid fields added: `mhp mmp bst bdf bwi bmg bag per`; every step restores the inventory and `charged / persist` like the original driver.
-* Comparison (`tools/origtrace/v15cmp.py`): a step **matches** when some replay offset reproduces every compared field of the actor and of every target (a level-up
+- Comparison (`tools/origtrace/v15cmp.py`): a step **matches** when some replay offset reproduces every compared field of the actor and of every target (a level-up
   skips the random stat gains) and nobody else changes; flags and inventory come from the port's live run. `v15table.py` writes the tables below.
 
 ## 2. Coverage
 
-* **Spells**: every shape 3 / 4 / 5 spell id of the data - FS2: 4 9 12 14 19 26 28 29 31 39 53 54 63 78 82 83 (16); FS1: 4 9 12 19 28 29 31 35 38 47 58 61 63 64
+- **Spells**: every shape 3 / 4 / 5 spell id of the data - FS2: 4 9 12 14 19 26 28 29 31 39 53 54 63 78 82 83 (16); FS1: 4 9 12 19 28 29 31 35 38 47 58 61 63 64
   65 66 89 (17; 66 and 89 are monster abilities with garbled names). Per spell 2-3 steps: dummies at distance `min-1 / min / mid / max / max+1` (variant a), at tiles
   of different height and other directions (b: height differences of 1-4 and > 4 inside the ring), friend / both-side spells with every party member hurt (HP 10),
   and a dead party member (`-dead`).
-* **Items**: every consumable the popup can list - FS1 1-9 175-184 (19 ids), FS2 1-9 155 156 161 162 163 (14 ids) and the ids the exe still has cases for but the popup does
+- **Items**: every consumable the popup can list - FS1 1-9 175-184 (19 ids), FS2 1-9 155 156 161 162 163 (14 ids) and the ids the exe still has cases for but the popup does
   not list (FS2 157-160 and 164) - on: a hurt target, a full-HP target, a dead target, a target in each of the states 2 3 4 5 6 8 (items with a state code or a special
   case), the user itself or a friend on the next tile, and an enemy on the next tile (refused).
-* **Extra casts** (FS2): 26 four times more (EXP question), 19 once, 53 six times (the state ladder).
+- **Extra casts** (FS2): 26 four times more (EXP question), 19 once, 53 six times (the state ladder).
 
 ## 3. Results
 
@@ -43,7 +43,6 @@ Columns: `original` = changed units after the action and the caster's changes (`
 `port` = commonest outcome of the 81 replay offsets (unit, HP, MP, state); `offsets` = replay offsets that reproduce **every** compared field (random status
 rolls make this smaller than 81); `refused` = the original did not run the action (greyed "no target" popup, or an item target it does not accept) and the
 port refuses it too. Dummies are slots 10+, party members 0-8.
-
 
 ### 3.1 FS2 (130 steps: 38 spell steps, 81 item steps, 11 extra casts)
 
@@ -327,15 +326,15 @@ Both games read identically (same code, other addresses).
 
 ## 5. Other bugs found on the way (fixed)
 
-* **G1 battle item list** (FS2 0x41fa1a, FS1 0x418789): the original lists the ITEM ids 1.. in **id order** with a count > 0 (the first inventory slot holding the id)
+- **G1 battle item list** (FS2 0x41fa1a, FS1 0x418789): the original lists the ITEM ids 1.. in **id order** with a count > 0 (the first inventory slot holding the id)
   and, in FS2, `ITEM+0x30 != 0`; FS1 has no such filter and so also lists equipment in the pack (not used up: 0x436b89 consumes only `cat >= 3`). The port went
   over the inventory slots in slot order and filtered `cat >= 3` (FS2 164, `cat 3` but no animation, was listed). battle.c popup builder.
-* **G2 spell side filter**: side 0 needs `hostile(caster, unit)`, side 1 needs `!hostile` (the caster and mode-1 units count as not hostile), side 2 everyone (FS2
+- **G2 spell side filter**: side 0 needs `hostile(caster, unit)`, side 1 needs `!hostile` (the caster and mode-1 units count as not hostile), side 2 everyone (FS2
   0x401f1e..0x401f51). The port's `units_same_side` ignored the mode-1 rule, so enemy spells could hit mode-1 units and friend spells missed them. rules.c.
-* **G3 STR buff cap**: FS2 spell 3 caps the new buff at `str / 4` (`sar eax, 2`, 0x404e63); DEF / MGR / AGR (and every FS1 buff) cap at `stat / 2`. The port used `/ 2`
+- **G3 STR buff cap**: FS2 spell 3 caps the new buff at `str / 4` (`sar eax, 2`, 0x404e63); DEF / MGR / AGR (and every FS1 buff) cap at `stat / 2`. The port used `/ 2`
   for all (found by reading the exe, the original steps stay below the cap). rules.c.
-* **G4 no-target spells in the test replay** now print `SEQ n refused no target` like the original's greyed popup (the real UI already did that).
-* **G5 tools**: `v3lib.Orig.restore` refilled HP / MP from the *old* maximum (after a +5 max item the unit started the next step with HP above its maximum), and
+- **G4 no-target spells in the test replay** now print `SEQ n refused no target` like the original's greyed popup (the real UI already did that).
+- **G5 tools**: `v3lib.Orig.restore` refilled HP / MP from the *old* maximum (after a +5 max item the unit started the next step with HP above its maximum), and
   silent poke failures; `v15drive.py` refills from the layout and reads every poke back.
 
 Rules tests (tests/rules_test.c, 3566 -> 3588 checks): FS1 item 183 / 175 / 177 / 6-on-dead and the FS1 charge skill; FS2 items 6 7 155 157 161 163 2 (miss / well /
@@ -343,29 +342,29 @@ heal-first / value), spell 82, charge skills 14 54 63, the STR (`/4`) and DEF (`
 
 ## 6. Observations that are not divergences
 
-* Shape 3 has no height rule (only the shape-0 hit list tests the height difference): the ring is `min <= distance <= max` from the caster, height 1-4 and > 4 alike
+- Shape 3 has no height rule (only the shape-0 hit list tests the height difference): the ring is `min <= distance <= max` from the caster, height 1-4 and > 4 alike
   (variant b of every spell). Shape 4 reaches every unit on the map (FS2 28 silenced 13 units, the parked dummies and the caster included, with no target mode);
   shape 5 needs a tile (target mode), then hits the units on the facing axis within range, in front and behind (FS1 38: front and back dummies, the off-axis one not).
-* Side 2 spells include the caster only when the distance 0 is in range (shape 4 / range 0): FS2 28 and FS1 28 silence the caster too.
-* Skills (negative cost) that do nothing but set `charged` still pay MP and give the support EXP 7.
-* FS1 64 (犧牲) with nobody dead gets the "no target" popup; with a dead friend it revives it (HP 24) and the caster dies (HP 0, state 1).
-* A cast with nobody in the area is refused before any MP is paid; a refused item target uses nothing (inventory unchanged), an item on a full-HP unit is used up
+- Side 2 spells include the caster only when the distance 0 is in range (shape 4 / range 0): FS2 28 and FS1 28 silence the caster too.
+- Skills (negative cost) that do nothing but set `charged` still pay MP and give the support EXP 7.
+- FS1 64 (犧牲) with nobody dead gets the "no target" popup; with a dead friend it revives it (HP 24) and the caster dies (HP 0, state 1).
+- A cast with nobody in the area is refused before any MP is paid; a refused item target uses nothing (inventory unchanged), an item on a full-HP unit is used up
   (count -1) and earns no EXP (value 0).
-* The popup/key behaviour of the driver: after a status spell the units keep the status overlay sprite although the state word was restored; this did not change any result.
+- The popup/key behaviour of the driver: after a status spell the units keep the status overlay sprite although the state word was restored; this did not change any result.
 
 ## 7. Not explained / open
 
-* **F4** (resolved, see section 6): the `exp 0` rows of spells 19 / 47 (FS1) and 26 (FS2) in the tables above are the artefact, not original behaviour; the port now pays them EXP like every other spell.
-* FS2 state 11 (levitate), 163 / 183 on levitating units and the 157-160 / 164 "unlisted" items were tested only through the injected command, which the popup would not
+- **F4** (resolved, see section 6): the `exp 0` rows of spells 19 / 47 (FS1) and 26 (FS2) in the tables above are the artefact, not original behaviour; the port now pays them EXP like every other spell.
+- FS2 state 11 (levitate), 163 / 183 on levitating units and the 157-160 / 164 "unlisted" items were tested only through the injected command, which the popup would not
   offer. Equipment used as an item in FS1 (the list shows it; the target range 1..1 of a sword would exclude the user) was **not** run.
-* Item area / range beyond 0..1 and items on mode-7 objects were not tested.
+- Item area / range beyond 0..1 and items on mode-7 objects were not tested.
 
 ## 8. Files
 
 `tools/origtrace/v15scen.py` (layout + steps), `v15drive.py` (original), `v15extra.py` (extra probe steps), `v15cmp.py` (strict comparison), `v15table.py` (these tables);
 port side `v13port.py --game N` (added), `src/battle.c` seq aids. Run (instance numbers must be unique per concurrent agent; private copy under out/origtrace/instNN):
 
-```
+```bash
 python tools/origtrace/v15scen.py 2 out/v15/sv/fs2_ev14.DAT out/v15/l2      # sv: FARLAND_STOP_AT_BATTLE=1 --fs2 --event 14 --autoplay --autobattle (FS1: event 15)
 python tools/origtrace/v15extra.py out/v15/l2_steps.json out/v15/l2x_steps.json "c26-x1=c26-a:" ...        # optional extra casts
 python tools/origtrace/serve.py --inst 77 --game 2 --save out/v15/inj2/SAVE30.DAT --slot 30                # inj2/SAVE30.DAT = l2_SAVE30.DAT
@@ -374,6 +373,7 @@ python tools/origtrace/v13port.py --steps out/v15/l2x_steps.json --olog out/v15/
        --data out/v15/fs2data --exe build3/farland.exe --out out/v15/p2 --game 2 --only 1,2,...     # at most 128 steps per replay file
 python tools/origtrace/v15cmp.py out/v15/o2.log out/v15/p2.log out/v15/p2_steps.json out/v15/l2_SAVE30.DAT --json out/v15/rows2.json
 ```
+
 All evidence (logs, saves, screenshots) stays under `out/v15/` (git-ignored, local only). `FS_BASE` must point at the folder holding `gamedata/` and
 `Win95 on DOSBox/` when the repo is a nested worktree.
 
@@ -381,7 +381,7 @@ All evidence (logs, saves, screenshots) stays under `out/v15/` (git-ignored, loc
 
 Build (MSYS2 UCRT64, `cmake -S . -B build3 -G Ninja`) ok. `tools/check_all.sh`: build, rules_test (3588 checks, 0 failed), ai_test, regress smoke all PASS (a worktree
 nested under `port/.claude/worktrees` needs `../extracted` next to it for the two default data paths; with the explicit data dir both pass anyway).
-`tools/regress.py --full`: **68 / 68 ok**, a second run of the same build identical. Digests against the base commit 3a5d733 (built separately): **46 of 68 changed**
+`tools/regress.py --full`: **68 / 68 ok**, a second run of the same build identical. Digests against the base commit `3a5d733` (built separately): **46 of 68 changed**
 (40 FS1 runs, FS2 11-16); lost = 0 everywhere, the won counts are equal except fs1_05 (5 -> 6), fs1_17 (5 -> 4), fs1_27 (19 -> 20) and fs1_29 (21 -> 20) (battles reached
 at the time limit), the per-battle turn counts differ. Cause: skills now cost MP (the autobattle AI uses fewer of them: F1), item and spell
 side filters (G1 G2, F6). No run lost a battle, none stalled or crashed. `python tools/uiflow/run_all.py`: 462 check cells passed, 0 failed.

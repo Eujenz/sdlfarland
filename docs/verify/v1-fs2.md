@@ -1,7 +1,7 @@
 # V1 (FS2, events 0-17): original vs port by state trace
 
 Date 2026-12-01. Method: `docs/state-trace.md` (original in DOSBox on a hidden desktop, guest memory read at 30 Hz; port
-`--trace`), compared with `tools/origtrace/diff.py`. Port = master eb9cae2 + the test-only hooks listed in section 6.
+`--trace`), compared with `tools/origtrace/diff.py`. Port = master `eb9cae2` + the test-only hooks listed in section 6.
 Nothing in `src/` that changes gameplay was touched.
 
 ## 1. How the events were reached
@@ -9,18 +9,18 @@ Nothing in `src/` that changes gameplay was touched.
 A full new-game play-through of the original is too long and it exits to the desktop after many injected town picks, so the
 original was driven from **saves written by the port** and from the exe's own script interpreter:
 
-* **Hub saves** (`FS2_TEST_SAVE_EACH`): one port run, `--event 0 --autoplay --autobattle --turbo`, writes a save at the first
+- **Hub saves** (`FS2_TEST_SAVE_EACH`): one port run, `--event 0 --autoplay --autobattle --turbo`, writes a save at the first
   hub visit of every (episode, Flag[2]) state (49 saves) and a **battle-start save** (slot 30) at every battle start (32 saves).
   The original loads a copy of each (injected before boot as `SAVE05.DAT`); the port loads the same file with `--load 5`.
-* **Hub segments** (`a*` below): from a hub save both sides pick town locations by the same rule (the original through the
+- **Hub segments** (`a*` below): from a hub save both sides pick town locations by the same rule (the original through the
   injected `FF 3C ev "label"` script), play the story pages and stop at the first battle's **second player phase** (original:
   `F10` + Alt+Y presses end the turn; port: `FS2_TEST_ENDTURN=1`), or at the hub of the next episode.
-* **Battle segments** (`b*`): from a battle-start save: first stable player phase, end turn once (enemy phase), second player
+- **Battle segments** (`b*`): from a battle-start save: first stable player phase, end turn once (enemy phase), second player
   phase, then **victory is forced**: the port runs `RunEvent(event, "complete")` exactly as its battle-end does; the original gets
   the same call injected (`FF 3C ev "complete"` into the script pointer). This is what reaches the post-battle story.
-* `--adv 300 --skip-waits` for the hub segments (page dwell 0.3 s, WAIT deadlines zeroed): their **timing deltas are meaningless**
+- `--adv 300 --skip-waits` for the hub segments (page dwell 0.3 s, WAIT deadlines zeroed): their **timing deltas are meaningless**
   (the diff's TIMING section is ignored in this report; BGM / palette timing too).
-* The original runs the story with Win32 modal boxes the sampler cannot read (script pointer invalid while a nested message loop
+- The original runs the story with Win32 modal boxes the sampler cannot read (script pointer invalid while a nested message loop
   runs): SYS 8 confirm (Alt+Y), shop item lists (Alt+R then Alt+Y), the reward **EXP split box** `分配經驗值` (Alt+B, Tab, Tab,
   Space) are answered blind (`Driver.fail`, `run_orig.py`).
 
@@ -81,6 +81,7 @@ Judgement: **port bug** (something the port should change), **RNG noise**, **too
 Counts are aligned pages (a page counts once per difference line).
 
 ### C1. Party sprite variant (APD file) differs (port bug, high confidence) - 1998 unit-page differences in 38 segments
+
 At the same page the original and the port use different sprite files for the party, and the difference flips direction inside one
 scene. Example `b07` (event 5 `complete`): pc 7813 original unit 1 `B.SET` APD [35 anims, 60 patterns], port `B.STAND` [25, 30];
 pc 8753 reversed (original [25, 30] `B.COMPLETE`, port [35, 60] `B.SET`). Units 2 ([26,48] vs [26,30]), 3 ([31,49] vs [25,30]),
@@ -91,6 +92,7 @@ original (or earlier), so the port shows the other file for stretches of 3-30 pa
 where the original keeps the `B` one.
 
 ### C2. Camera / scroll differs, units drawn elsewhere (port bug candidate, needs a visual check) - 141 camera lines, 799 px lines
+
 The world positions are equal but `cam` differs, so the on-screen position of the whole scene differs by the camera offset. Original `cam`
 stays [0,0] while the port scrolls; example (a09, event 9 `outfield`, 64 pages pc 2427..9643): original unit 2 on screen (384,336), port
 (96,64), port cam [288,272]. Others: ev3 `goodnight` pc 1713..2267 (port cam [288,216]), ev4 `harbor` pc 7827..7964 and `rest` pc
@@ -102,6 +104,7 @@ they show the party near the screen centre where the port's are in a corner or o
 of the same page says otherwise.
 
 ### C3. Stale battle turn counter after loading a hub save (port bug, verified) - every hub segment that reaches a battle
+
 `battle.c:3050 b->turn = g->resume_turn; /* 0 for a new battle */` but `game_load` sets `resume_turn = s.turn` also for hub saves, and the
 port writes the turn of the **previous** battle into hub saves (`game_save`: `battle.turn - 1`). After loading such a save the next battle
 starts with that turn number: a04 (event 4) the port's first player phase is turn 9 (V1_15 follows a 10-turn battle), a03 11, a06 6 (original: 0 in all of them,
@@ -109,6 +112,7 @@ starts with that turn number: a04 (event 4) the port's first player phase is tur
 turn display start wrong. `diff.py --turn-norm` aligns the snapshots anyway.
 
 ### C4. Reward EXP is not the original's split dialog (port bug, medium confidence) - party level / exp / hp after the rewards
+
 Original SYS 9 opens the Win32 dialog `分配經驗值` (a pool of EXP per party member, buttons 均衡分配(B) / 公平分配(E) / 決定); the
 port gives the amount to **every** unit (`fs2.c` case 9, `unit_gain_exp(u, a[1])`). After the same hub save the port's party is stronger:
 a03r (event 3 pages 2508..8816, 62 pages) unit 1 level 6 / exp 581 / maxhp 41 (original) vs 8 / 736 / 44 (port), unit 2 level 6 / exp 581
@@ -116,11 +120,13 @@ vs 9 / 826; a12 (event 12) unit 1 level 32 vs 38, a17 (event 17) 50 vs 65 (hp 16
 unit 1 `hp 0` at those pages (a03r) - not explained (a dead record the port heals?).
 
 ### C5. Port keeps guest unit 11 (race 62) alive and visible after the first battle (port bug candidate) - 119 pages
+
 Event 1 `complete` pc 13455.. (10 pages) and every event 2 page of a02 (109 pages): port unit table has id 11 (race 62, hp 59, `B.SET`,
 `vis 1`, tile 14,23, next to the party), the original has none. It is the guest of the first battle. The port's table keeps it
 across the hub; whether it is drawn was not checked.
 
 ### C6. Party members 3-7 visible in the port while the original hides / has not loaded them (port bug candidate) - 421 pages
+
 `visible 0 != 1, sprite none in orig / present in port` for units 3..7 and some NPCs: ev5 `roof` pc 9272..11008 (unit 3, 22 pages), ev5
 `boathouse` (unit 3, 29 pages), ev8 `complete` (3, 4, 5), ev13 `happen` (2, 3, 4 hidden in the original: 5 pages), ev15 `inn` / `comp_1a` / `comp_b1`
 / `comp_1b` / `comp_2a` / `comp_2b` (units 3-7), ev17 `complete` / `comp_sorn` (unit 2), ev17 `guild` / `weapon` / `church` (unit 8#7..9, 30 pages),
@@ -128,43 +134,48 @@ ev12 `vipor` (unit 22), ev3 `sala_attack` (unit 14). Same family at the battle s
 not on the duel map in the original, present in the port.
 
 ### C7. Script sprites that stay in the original and are not in the port's table (tool limit, partly real)
+
 `script sprite N missing in port` (174 pages in 13 segments): ev1 `gohome` F.SWORD at 14,21 (29 pages, a01; the sword lying on the cafe floor, known
 "F.SMOKE / F.SWORD are not kept in the port's unit table"), ev3 `next` / `sala2` (sprites 13, 14), ev5 `begin` / `boathouse` (13, 19, 100),
 ev7 `happen` (10, 13), ev7 `roof_fall` sprites 1000..1005 (12 pages), ev10 `client` (10), ev13 `guild` (10, 13), ev15 `comp_b1` (100). The port draws
 effect sprites outside the unit table, so this is a tool limit unless a screenshot shows the object missing.
 
 ### C8. Forced-victory artifacts (tool limit)
-* `unit 8 extra in port` (2757 page lines, 24 battle segments, never in hub segments except a15): after the forced `complete` the original removes
+
+- `unit 8 extra in port` (2757 page lines, 24 battle segments, never in hub segments except a15): after the forced `complete` the original removes
   the (living) enemies at the start of the script, the port keeps them (its SYS 12 only frees dead units). With a real win they are dead.
   Possible semantic difference (SYS 12 / `complete` frees all id-8 units regardless of HP) but no gameplay effect.
-* The original lands in mode 7 when the injected script ends (no caller for the END); `win` runs stop there. The port continues into the next hub or
+- The original lands in mode 7 when the injected script ends (no caller for the END); `win` runs stop there. The port continues into the next hub or
   battle, hence the "port-only pages" of b12, b28-b30 (55 / 24 / 50 / 40 pages) and orig-only pages in b10r, b18, b23 where the port stopped at
   the hub first (the stops are not symmetric, see section 5).
-* b06 (event 4 `complete`): the original's script ends after 1 page (branch on unit state), the port plays 9 pages.
+- b06 (event 4 `complete`): the original's script ends after 1 page (branch on unit state), the port plays 9 pages.
 
 ### C9. Enemy and party stat noise (RNG noise)
+
 `unit 8..: hp / maxhp / mp` differ by a few points at spawn in 18 segments (enemy stats are rolled per spawn; e.g. b07 `complete` unit 8 maxhp 67 vs 63);
 party MP differs by 3-5 after the first turn in the old-harness battle segments (b03, b05: the original regenerates MP in the enemy phase,
 the port's turn was not ended: harness artifact).
 
 ### C10. Smaller port-vs-original items
-* ev1 `gohome` unit 10 (cafe NPC) faces 0 in the original, 3 in the port, pc 3684..4338 (9 pages) - **known, confirmed**.
-* ev1 `gohome` unit 14 visible in the original, hidden in the port, pc 6368..6493 (3 pages) - **known, confirmed**.
-* ev0 unit 2 hidden in the original until `ANIM 2 "f.event05"` (`vis 0`, pattern 0xffff), visible in the port - **known**, see section 4a.
-* ev1 page split: orig `我不是叔叔．．．咦？` vs the port's page that joins the previous SAY line - **known** (reader joins touching lines only).
-* ev3 `morning` pc 7935..8816 (14 pages) unit 3 facing 1 in the original, 2 in the port.
-* ev4 `request` unit 1 anim `B.SET` / `F.SET` in the original vs `F.RESTORE` in the port (flip 1 vs 0), 4 pages; ev4 `backdoor` unit 20 x 13 vs 11 (1 page);
+
+- ev1 `gohome` unit 10 (cafe NPC) faces 0 in the original, 3 in the port, pc 3684..4338 (9 pages) - **known, confirmed**.
+- ev1 `gohome` unit 14 visible in the original, hidden in the port, pc 6368..6493 (3 pages) - **known, confirmed**.
+- ev0 unit 2 hidden in the original until `ANIM 2 "f.event05"` (`vis 0`, pattern 0xffff), visible in the port - **known**, see section 4a.
+- ev1 page split: orig `我不是叔叔．．．咦？` vs the port's page that joins the previous SAY line - **known** (reader joins touching lines only).
+- ev3 `morning` pc 7935..8816 (14 pages) unit 3 facing 1 in the original, 2 in the port.
+- ev4 `request` unit 1 anim `B.SET` / `F.SET` in the original vs `F.RESTORE` in the port (flip 1 vs 0), 4 pages; ev4 `backdoor` unit 20 x 13 vs 11 (1 page);
   ev4 `goodnight` unit 12 facing 3 vs 0 (1 page).
-* ev8 `complete` unit 1 anim `F.SET` vs `F.LOOK` (1 page), ev15 `begin` same (3 pages).
-* ev11 `outfield`: unit 4 y 37 vs 29 / 23 (2 pages, a dead unit lying elsewhere), anim `B.DEAD` vs `B.DOWN_DAMAGE`, unit 8 flip 1 vs 0 (2 pages);
+- ev8 `complete` unit 1 anim `F.SET` vs `F.LOOK` (1 page), ev15 `begin` same (3 pages).
+- ev11 `outfield`: unit 4 y 37 vs 29 / 23 (2 pages, a dead unit lying elsewhere), anim `B.DEAD` vs `B.DOWN_DAMAGE`, unit 8 flip 1 vs 0 (2 pages);
   ev11 `retail` units 8..8#6 anim `F.HIDE` (orig) vs none (port), unit 24 visible in the port (7 pages); ev11/ev13/ev15/ev17 `F.HIDE` vs `B.HIDE`
   (36 pages): the port starts a hide animation with the other variant.
-* ev14 `complete` pc 1456..2172 unit 2 anim `B.SET` vs `B.DOWN_DAMAGE` (9 pages), unit 22 faces 0 vs 1 and is visible in the port only (13 pages).
-* ev15 `comp_2b` unit 10 facing 3 vs 0 (7 pages).
-* ev7 `roar` pc 4249: units 1-5 not yet loaded in the original (`sprite [0,0]`), visible in the port (1 page).
-* One-poll glitches of the reader (ignored): `label '' vs 'happen'`, `map -1`, `bgm 0`, `gold 0`, `vars 0` at the first page after a map load (b12 pc 5031).
+- ev14 `complete` pc 1456..2172 unit 2 anim `B.SET` vs `B.DOWN_DAMAGE` (9 pages), unit 22 faces 0 vs 1 and is visible in the port only (13 pages).
+- ev15 `comp_2b` unit 10 facing 3 vs 0 (7 pages).
+- ev7 `roar` pc 4249: units 1-5 not yet loaded in the original (`sprite [0,0]`), visible in the port (1 page).
+- One-poll glitches of the reader (ignored): `label '' vs 'happen'`, `map -1`, `bgm 0`, `gold 0`, `vars 0` at the first page after a map load (b12 pc 5031).
 
 ### C11. Enemy AI: event 11 battle after a hub-save load (open, possibly C3 / C4)
+
 a11 (event 11 `outfield`, 5 units id 24, modes 4 and 6): in the original's first enemy phase three of them walk 3 tiles toward the party
 (21,24 -> 21,27; 23,26 -> 22,29; 24,23 -> 21,25), in the port **none moves** and the phase lasts 0.6 s (same HP, same tiles). The same battle from its
 battle-start save (b16) is "identical (0 actions)": both sides idle. So the trigger depends on something that differs on the hub path (stale
@@ -172,11 +183,12 @@ turn 2 in the port, C3; party level / position, C4). The other 29 identical enem
 agent's attention (V4).
 
 ### C12. BGM, palette (tool limit / small)
-* BGM value `-1` (stop / fade) appears 22 times in the original with no port counterpart and 11 times in the port only; values 1 / 2 / 8 / 9
+
+- BGM value `-1` (stop / fade) appears 22 times in the original with no port counterpart and 11 times in the port only; values 1 / 2 / 8 / 9
   occasionally start in one side only (e.g. a02 ev2 port `bgm 8` at 9.2 s). Times are not comparable (fast segments).
-* Battle palette: the original raises the unit class (0xd0-0xef) to **119 %** during the player phase (pulse every ~1 s, from the first
+- Battle palette: the original raises the unit class (0xd0-0xef) to **119 %** during the player phase (pulse every ~1 s, from the first
   player phase on: a01 / s03 / 22 segments) - the port stays at 100 %. Cosmetic, probably the unit-highlight cycling; not investigated.
-* The port's fades are applied to all classes at once (known, `docs/state-trace.md`).
+- The port's fades are applied to all classes at once (known, `docs/state-trace.md`).
 
 ## 4a. Event 0 / known differences
 
@@ -186,36 +198,35 @@ Segment `e0n`: **new game -> opening -> hub -> inn / guild / inn / guild -> `wel
 tiles / facings / hp / mp / level / exp / sprite file / anim name of the 8 units (battle 1 snapshot: orig 1 / port 3, compared 1, 0
 differing), enemy phase **identical (6 actions)**. Differences (all already known or listed in section 4):
 
-* **Known, confirmed**: ev0 unit 2 (Karen) hidden in the original (`vis 0`, no anim) at pc 629..759 until `ANIM 2 "f.event05"`, visible with
+- **Known, confirmed**: ev0 unit 2 (Karen) hidden in the original (`vis 0`, no anim) at pc 629..759 until `ANIM 2 "f.event05"`, visible with
   `B.SET` [16,33] in the port (3 pages) - plus, new, her pose / flip / screen position at pc 1090..1221 (3 pages: original flip 1 at (352,240),
   port flip 0 at (408,202), i.e. the other side of the knock-down animation); ev1 `gohome` unit 10 facing 0 vs 3 (pc 3684..4338, 9 pages);
   unit 14 visible vs hidden (pc 6368..6493, 3 pages); the page split `我不是叔叔`; the opening length: first BGM change after it (`bgm -> 1`)
   original 173.8 s, port 126.0 s (the port's opening is 120 s virtual), and the port-only `bgm -> -1` at 120 s.
-* **New**: script sprites F.SMOKE (pc 1090..1221) and F.SWORD (pc 1387, and again ev1 `gohome` pc 7201..9027, 29 pages) exist in the original's
+- **New**: script sprites F.SMOKE (pc 1090..1221) and F.SWORD (pc 1387, and again ev1 `gohome` pc 7201..9027, 29 pages) exist in the original's
   unit table only (C7); unit 2's sprite file after the opening: orig `B.SET` [26,48] vs port `F.EVENT06` / `F.EVENT08` [16,33] (ev0 pc 1993..2222, ev1 pc
   9329..10816, 14 pages, C1); reader glitch at ev0 pc 1169 (`bgm 0`, `gold 0`, `map 0`, `vars a:0` for one page).
-* BGM times after the opening differ by +10..16 s (original later) in the hub scenes; dwell times differ (the original runs at `--adv 300`).
-* Unit 1 / 15 flagged hidden at ev0 pc 1857 in the earlier proof did **not** recur.
-
+- BGM times after the opening differ by +10..16 s (original later) in the hub scenes; dwell times differ (the original runs at `--adv 300`).
+- Unit 1 / 15 flagged hidden at ev0 pc 1857 in the earlier proof did **not** recur.
 
 ## 5. Unreachable parts, tool limits, what was not covered
 
-* **Post-battle flows past the injected `complete`**: the original stops in mode 7 when the injected script ends. The story *after* a `complete`
+- **Post-battle flows past the injected `complete`**: the original stops in mode 7 when the injected script ends. The story *after* a `complete`
   (night, inn `goodnight`, next episode `begin`) was therefore reached only through a hub save written after the battle (segments `a02`,
   `a03r`, `a04`, `a05`, ...). Episode 16's begin pages and the story between VB_29 and VB_30 are not covered (3 pages of event 16).
-* **Episode 6 hub** (V1_22..V1_25, guild / weapon / store / cemetery pages before the battle) and the episode 7 hub before `happen` were not run
+- **Episode 6 hub** (V1_22..V1_25, guild / weapon / store / cemetery pages before the battle) and the episode 7 hub before `happen` were not run
   (queue pruning for the time cap); episode 6 is covered by the battle segment b10r only (20 pages). Episode 14 has no hub (begin -> battle).
-* **Scripted loss** (event 3 `duel`, VB_04, the port's chain ends it as "battle lost after 3 turns"): the start and enemy phase were checked
+- **Scripted loss** (event 3 `duel`, VB_04, the port's chain ends it as "battle lost after 3 turns"): the start and enemy phase were checked
   (b04b); the loss itself was not (V2).
-* **Mouse-only states**: battle selection, shop purchases, the town hover, popup menus. The original's shop item lists and the EXP split box are
+- **Mouse-only states**: battle selection, shop purchases, the town hover, popup menus. The original's shop item lists and the EXP split box are
   closed blind; their contents are not compared.
-* **Stop asymmetry** in the `win` segments: the port stops 0.5 s into the next hub, the original 2 s after the script mode ends (mode 7 or hub);
+- **Stop asymmetry** in the `win` segments: the port stops 0.5 s into the next hub, the original 2 s after the script mode ends (mode 7 or hub);
   when they differ the longer side shows "only in port / only in original" pages (b10r 36, b18 60, b23 60, b12 55, b28 24, b29 50, b30 40).
-* **Timing** (page time, BGM time, palette time) is not evaluated: the hub segments run with `--adv 300 --skip-waits`; known earlier results (opening
+- **Timing** (page time, BGM time, palette time) is not evaluated: the hub segments run with `--adv 300 --skip-waits`; known earlier results (opening
   170 s vs 120 s, cafe page 24 s) stand.
-* The original is hit by random boot failures ("could not locate the game in guest memory"), 3 of 53 runs; the original reached the desktop
+- The original is hit by random boot failures ("could not locate the game in guest memory"), 3 of 53 runs; the original reached the desktop
   after injected picks only in the very first harness (which could not answer the SYS 8 box: the "exit" was the unanswered confirm box, see section 6).
-* Hub segments make up to 12 injected town picks (a11) without a crash. The "quit to desktop after many picks" of the earlier proof run did not
+- Hub segments make up to 12 injected town picks (a11) without a crash. The "quit to desktop after many picks" of the earlier proof run did not
   recur once the modal boxes were answered, so that was probably the unanswered SYS 8 box too (not proven).
 
 ## 6. Tools and reproduction
@@ -228,7 +239,7 @@ the next player phase and quit at the next battle).
 back to the episode for loaded battle saves; `sampler.py` failure callback; `diff.py` `--turn-norm`, enemy moves merged per unit; `v1sum_fs2.py`,
 `v1table.py`, `v1events.py` (this report's tables).
 
-```
+```bash
 # 1. saves (one port run, ~15 min): FS2_TEST_SAVE_EACH=1 FS2_TEST_SAVE_DIR=<copy of gamedata/FS2> SDL_VIDEODRIVER=offscreen \
 #      farland <copy> --fs2 --event 0 --play --autoplay --autobattle --turbo --trace chain.jsonl --max-ms 90000000
 # 2. hub segment: original from SAVE05.DAT (a copy of V1_nn.DAT)
@@ -241,16 +252,16 @@ FS2_TEST_ENDTURN=1 FS2_TEST_WIN=1 FS2_TEST_STOP_HUB=1 farland <copy> --fs2 --loa
 python tools/origtrace/diff.py o.jsonl p.jsonl --turn-norm
 ```
 
-## 7. Fix pass (2026-12-01, master e2b2066 + this branch): status per cause, re-measured against the original
+## 7. Fix pass (2026-12-01, master `e2b2066` + this branch): status per cause, re-measured against the original
 
-The sweep of sections 2-6 ran on eb9cae2. Master e2b2066 already contained the scene fixes 3c0f164 / ca80bbb / 396dd66 / cac83ec / 3aa22b6, so every
+The sweep of sections 2-6 ran on `eb9cae2`. Master `e2b2066` already contained the scene fixes `3c0f164` / `ca80bbb` / `396dd66` / `cac83ec` / `3aa22b6`, so every
 cause was **re-checked on the current build first**: new hub saves written by the port (`FS2_TEST_SAVE_EACH`, event 0 chain + event 4 chain), the original
-loading them (`run_orig.py --until seg:M`), old build (e2b2066) and fixed build both diffed against the same original trace (`diff.py --turn-norm`).
+loading them (`run_orig.py --until seg:M`), old build (`e2b2066`) and fixed build both diffed against the same original trace (`diff.py --turn-norm`).
 Segments run: a01 (V1_01, events 1), a02 (V1_04: ev1 -> 2), a05 (ev5), a09 (ev9), a11 (ev11), a15 (ev15), a17 (ev17).
 
 | cause | status | evidence |
 |---|---|---|
-| C1 party sprite variant | **fixed already in e2b2066** (3c0f164 / 396dd66 / cac83ec); one residual, open | a01: 55 differing pages -> 6 (timing only); a09: no variant differences left (old build too); a05 / a15 / a17 clean. Residual: ev11 `outfield` after a hub visit (a11, pc 9026..11130, 5 pages): the original shows the party as `..A` (`[25,30]` ...) after `LOAD_MAP 74; LOAD_UNITS 74`, the port `..V`. The exe frees the rows on leaving the town (0x43feb6) and LOAD_UNITS keeps the party races, so the first load picks the letter; why it is `a` there (a mode word other than 4 at that moment) was not isolated. Not changed. |
+| C1 party sprite variant | **fixed already in `e2b2066`** (`3c0f164` / `396dd66` / `cac83ec`); one residual, open | a01: 55 differing pages -> 6 (timing only); a09: no variant differences left (old build too); a05 / a15 / a17 clean. Residual: ev11 `outfield` after a hub visit (a11, pc 9026..11130, 5 pages): the original shows the party as `..A` (`[25,30]` ...) after `LOAD_MAP 74; LOAD_UNITS 74`, the port `..V`. The exe frees the rows on leaving the town (0x43feb6) and LOAD_UNITS keeps the party races, so the first load picks the letter; why it is `a` there (a mode word other than 4 at that moment) was not isolated. Not changed. |
 | C2 camera | **fixed** (`LOAD_MAP` resets the scroll to 0,0, exe 0x41bbee; the port kept the previous scene's scroll) | a05 `macdogal` pc 5950..7239 `cam [0,0]!=[512,480]` (old) gone; a17 `macdogal` `cam [0,0]!=[516,238]` gone; the captures of the original show cam 0,0 with the party near the screen centre. Not visible in a09 on the old build because that save's previous scene had scroll 0. Remaining: enemy-phase camera follow in the battle (a05 enemy-end `[224,432]` vs `[0,448]`, a15 `[512,208]` vs `[352,256]`, a11 start `[0,208]` vs `[176,200]`) - battle code, not touched. |
 | C3 stale turn | **fixed** (`game_load`: hub save -> `resume_turn` 0) | a11: enemy phase of the first turn "identical (8 actions)" (before: original 3 moves, port 0); the other segments' first player phase is turn 0. The event 11 enemy-AI difference (C11) was this. |
 | C4 reward EXP | **fixed**: SYS 9 opens the EXP split dialog (docs/fs2.md section 7); default = balanced split, autoplay takes it | exe disassembly 0x414e4a (init presses 均衡分配 itself; sort-and-level rule, 公平, bar drag, 決定 adds, level-up loop 0x4136b8). Verified in the port: pool 200 over exp 135 / 160 -> +113 / +87, both level 3. Not compared against the original's dialog (modal Win32 box, blind answers only). |
@@ -262,11 +273,11 @@ Segments run: a01 (V1_01, events 1), a02 (V1_04: ev1 -> 2), a05 (ev5), a09 (ev9)
 
 Remaining diffs of the re-run segments are the known tool limits (stop asymmetry, enemy HP rolls, timing, first-poll map -1 glitch).
 
-### Soak vs master c1b58c9 (offscreen, `--turbo --max-ms 3600000`, data copies, timeout 1500, 4 parallel; won / lost per start event 0..17)
+### Soak vs master `c1b58c9` (offscreen, `--turbo --max-ms 3600000`, data copies, timeout 1500, 4 parallel; won / lost per start event 0..17)
 
 | start | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | total |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| master c1b58c9 | 3/1 | 3/1 | 2/1 | 1/1 | 8/0 | 1/1 | 6/0 | 7/0 | 12/0 | 10/0 | 12/0 | 13/0 | 11/0 | 11/0 | 9/0 | 0/1 | 2/0 | 1/0 | 112 / 6 |
+| master `c1b58c9` | 3/1 | 3/1 | 2/1 | 1/1 | 8/0 | 1/1 | 6/0 | 7/0 | 12/0 | 10/0 | 12/0 | 13/0 | 11/0 | 11/0 | 9/0 | 0/1 | 2/0 | 1/0 | 112 / 6 |
 | this branch | 3/1 | 3/1 | 2/1 | 1/1 | 8/0 | 1/1 | 6/0 | 7/0 | 11/0 | 10/0 | 12/0 | 13/0 | 12/0 | 11/0 | 9/0 | 0/1 | 2/0 | 1/0 | 112 / 6 |
 
 No crashes (rc 0 everywhere), no new losses or stalemates; the six losses are the same in both (event 3 solo duel on starts 0-3, and the event 5 / 15 ones already on master). Starts 8 / 12 differ by one won battle (virtual time budget).
@@ -274,12 +285,12 @@ No crashes (rc 0 everywhere), no new losses or stalemates; the six losses are th
 
 ## 8. Remaining-differences pass (2026-12-02)
 
-* **Event 11 `outfield` party letter (`..A` vs `..V`): driver artefact, port correct.** The town click handler calls 0x43cf45(0), which runs 0x43feb6 (frees every unit sprite and the race-row cache 0x475194) before RunEvent; entering the town (OP36 -> 0x43cf45(1)) reloads all units in mode 9 (letter `a`). The injected pick of `run_orig.py` skips the click handler, so the hub's `a` rows survive into `outfield` (no CLEAR_SCENE before its LOAD_UNITS). A real click frees them and LOAD_UNITS loads `v` like the port. A real difference found in the same trace: FIELD_UI (op 0x30, FS2 0x412823) sets mode word 1 and reloads all units, so rows are `a` with battle poses (COMPLETE / DEAD), no SET pose; the port now does that for FS2 (the a11 sprite diffs after FIELD_UI are gone).
-* **Camera, enemy phase (item 2).** FS2 end of the enemy phase centres on the first slot whose state is not in {1,3,4,5,8,9} (0x4229b6..0x422a48); FS1 on slot 0 (0x41b4f0); battle start (op 1D 0x4121d7) on the first slot whose state is not 9; an FS2 `AUTOSAVE; END` battle start centres on that unit as well (a11 `[0,208]`, was the scene's `[176,200]`; FS1 keeps the script camera, V1 D6). While an enemy walks the camera follows it every step (original: 8 px per step along the path, jump to the next unit's tile at the start of its step); the port jumped once per unit. Implemented in `battle.c` (`camera_unit`, follow in `BS_ACTING`). FS1 not re-traced (same code shape). The a11 enemy-end sample is mid-pan in the original (sampling).
-* a11 still shows the unit-8 state-9 records (`state 0 hp 1` in the original, `9 / 0` in the port); **not isolated** (fifth pass, no new a11 trace: the hub saves and the old a11 original trace are gone from `out/`, a new
+- **Event 11 `outfield` party letter (`..A` vs `..V`): driver artefact, port correct.** The town click handler calls 0x43cf45(0), which runs 0x43feb6 (frees every unit sprite and the race-row cache 0x475194) before RunEvent; entering the town (OP36 -> 0x43cf45(1)) reloads all units in mode 9 (letter `a`). The injected pick of `run_orig.py` skips the click handler, so the hub's `a` rows survive into `outfield` (no CLEAR_SCENE before its LOAD_UNITS). A real click frees them and LOAD_UNITS loads `v` like the port. A real difference found in the same trace: FIELD_UI (op 0x30, FS2 0x412823) sets mode word 1 and reloads all units, so rows are `a` with battle poses (COMPLETE / DEAD), no SET pose; the port now does that for FS2 (the a11 sprite diffs after FIELD_UI are gone).
+- **Camera, enemy phase (item 2).** FS2 end of the enemy phase centres on the first slot whose state is not in {1,3,4,5,8,9} (0x4229b6..0x422a48); FS1 on slot 0 (0x41b4f0); battle start (op 1D 0x4121d7) on the first slot whose state is not 9; an FS2 `AUTOSAVE; END` battle start centres on that unit as well (a11 `[0,208]`, was the scene's `[176,200]`; FS1 keeps the script camera, V1 D6). While an enemy walks the camera follows it every step (original: 8 px per step along the path, jump to the next unit's tile at the start of its step); the port jumped once per unit. Implemented in `battle.c` (`camera_unit`, follow in `BS_ACTING`). FS1 not re-traced (same code shape). The a11 enemy-end sample is mid-pan in the original (sampling).
+- a11 still shows the unit-8 state-9 records (`state 0 hp 1` in the original, `9 / 0` in the port); **not isolated** (fifth pass, no new a11 trace: the hub saves and the old a11 original trace are gone from `out/`, a new
   hub-save chain costs ~15 min of port time plus an original run). What is established: STAGE056 (EVENT11 `outfield` battle) has five id-8 records with state 9 (slots 15 16 18 19 22; 17 20 21 are state 0), mode 7, level 1; the exe's battle-start
   refill (op 1D, 0x41208c..0x41212b) skips state-9 records (`cmp [+0x10], 9`), and so does the port (`refill_units`); SYS 40 / 48 (`state 0 unless 9` / `hp := max, state 0`) and SYS 46 (`hp 1 / state 0` on the hook target, 0x4147b9 / 0x4147c4) are the only
   paths that turn a state-9 record into `state 0` (hp 1 is SYS 46's value): the most likely cause is an original-side `SYS 46` on an id-8 hook target (the `beat` / `after` hook target is `[0x4810a4]`, id-8 targets are skipped by the loop 0x403d8a, but a SYS 40 / 48 in
   `complete` or a town visit reaches them). No gameplay effect found; left as is.
 
-* **Update 2026-12-03 (V21, `docs/verify/v21-fs2-story.md`)**: the a11 unit-8 state-9 records are explained: op 1D / `AUTOSAVE; END` (FS2 0x4120bb) turns every `hp == 0` or `state == 1` record into hp 1 / state 0, state-9 stubs with max hp 0 included; fixed in `game.c` `refill_units`.
+- **Update 2026-12-03 (V21, `docs/verify/v21-fs2-story.md`)**: the a11 unit-8 state-9 records are explained: op 1D / `AUTOSAVE; END` (FS2 0x4120bb) turns every `hp == 0` or `state == 1` record into hp 1 / state 0, state-9 stubs with max hp 0 included; fixed in `game.c` `refill_units`.

@@ -6,29 +6,29 @@ problem of section 6 is solved by injecting the popup's `WM_COMMAND` (docs/state
 
 ## 1. Method and tools
 
-* Saves: port-written battle saves (`FARLAND_STOP_AT_BATTLE=1`, FS1 event 15 = all 9 party members at level 14-15, FS2 event 9 = 7 members),
+- Saves: port-written battle saves (`FARLAND_STOP_AT_BATTLE=1`, FS1 event 15 = all 9 party members at level 14-15, FS2 event 9 = 7 members),
   turned into a test layout by `tools/origtrace/v3scen.py`: enemy placement removed, one dummy wolf per step at a chosen distance from the
   actor, casters get exactly the spells under test (MaxMP 99), inventory slot 0 = item 1. The same file is injected into the original
   (as `SAVE30.DAT`, `serve.py --save`) and loaded by the port (`--load 30`). Both sides execute the same step list (`*_steps.json` / `*_seq.txt`):
   restore HP / MP / state / buffs / flags / EXP, optional sets (`slot:hp=n`, ...), write RNG, run one action.
-* Port: test aid `FARLAND_TEST_SEQ=<file>` (src/battle.c `seq_update`), optional `FARLAND_TEST_SEQ_K=K` = replay of the rules alone for RNG
+- Port: test aid `FARLAND_TEST_SEQ=<file>` (src/battle.c `seq_update`), optional `FARLAND_TEST_SEQ_K=K` = replay of the rules alone for RNG
   offsets 0..K (prints `DRY` lines), `rng_set / rng_get` (src/rules.c), `step` key in the trace (src/trace.c).
-* Original: `tools/origtrace/v3drive.py` (served instance, hidden desktop): weapon = cursor words (FS1 `0x45d008/c`, FS2 `0x46f200/4`; found
+- Original: `tools/origtrace/v3drive.py` (served instance, hidden desktop): weapon = cursor words (FS1 `0x45d008/c`, FS2 `0x46f200/4`; found
   with `a2_match.py` the other way round) := actor tile + real ENTER, cursor := target + real ENTER; spell / item = F8 popup keys
   (`DOWN DOWN RIGHT DOWN*i ENTER`, target ENTER, `C`). Results are printed as the same `SEQ` lines as the port; `v3cmp.py` compares them,
   `v3anim.py` compares the traces per step, `v3rng.py` counts RNG calls.
-* Findings about driving the original: **the guest memory reads as zeros while any popup menu / modal dialog runs** (also writes fail): only
+- Findings about driving the original: **the guest memory reads as zeros while any popup menu / modal dialog runs** (also writes fail): only
   blind keys then; `Esc` does not leave the move / attack mode (ui 1); F8 never re-selects the unit it selected last (with only that unit
   left it opens the end-turn question instead); an ENTER can take > 1 s when the host is busy (poll the ui word).
 
 ## 2. RNG (V4 / V5 sync result)
 
-* Generator = Wichmann-Hill words at **FS1 `0x44efb8`, FS2 `0x4605f4`** (three i32, contiguous), same algorithm as `rng()` in rules.c; both are
+- Generator = Wichmann-Hill words at **FS1 `0x44efb8`, FS2 `0x4605f4`** (three i32, contiguous), same algorithm as `rng()` in rules.c; both are
   readable and writable from the host. Port: `rng_set / rng_get`.
-* **A full sync is not possible**: the original draws random numbers continuously while the battle UI is idle (measured 60-150 calls per second
+- **A full sync is not possible**: the original draws random numbers continuously while the battle UI is idle (measured 60-150 calls per second
   on FS1 event 15, a map without weather; between two steps of the driver 5000-6500 calls had passed). A poke made a few ms before the key
   press is therefore 10-30 calls before the damage roll. The port cannot reproduce that background draw count.
-* Workaround used for V5: for each step the port replays the rules for the offsets k = 0..80 of the poked state; a step "matches" when some k
+- Workaround used for V5: for each step the port replays the rules for the offsets k = 0..80 of the poked state; a step "matches" when some k
   gives the original's HP / state of every target and the actor's EXP / level. This tests the formulas exactly and the random events (miss,
   crit) only statistically. V4 (enemy phase moves) cannot use this (many rolls over a phase); only deterministic parts can be compared.
 
@@ -142,17 +142,19 @@ the cursor words on a valid tile; the self-centred spells and the item path work
 chain); weapons of the caster units 3-7 are refused by the port (range > 1, the scenario puts the dummy at distance 1).
 
 ### Anim comparison (v3anim.py, 30 Hz trace, original vs port)
-* Caster: `F.STAND -> F.CAST1A -> F.CAST1B -> F.STAND` with the same CAST1A length (0.25-1.0 s per spell, within 0.1 s); CAST1B in the port is shorter /
+
+- Caster: `F.STAND -> F.CAST1A -> F.CAST1B -> F.STAND` with the same CAST1A length (0.25-1.0 s per spell, within 0.1 s); CAST1B in the port is shorter /
   longer by the effect (not compared per spell). Level-up display follows in the port at the same place.
-* Targets: the original shows **F./B.MIDDLE_DAMAGE for every damaged spell target and holds it until the sequence ends** (11.9-13.7 s for the area
+- Targets: the original shows **F./B.MIDDLE_DAMAGE for every damaged spell target and holds it until the sequence ends** (11.9-13.7 s for the area
   spells 65 / 29 / 35); the port showed `UP_DAMAGE` for 4 s, then `S/DAMAGE` (the sleep-state idle pose) and went back to stand early.
   Fixed: `sq_react` (0x4216c8) plays MIDDLE_DAMAGE, the stage-4 refresh skips damaged targets (battle.c). After the fix the hold is 13.4 s vs 13.7 s (29).
   The frozen / petrified state poses (state 5 `A/DAMAGE`, 4 via 0x4366a8) are kept for the state refresh.
-* Facing: the caster keeps its facing (cast toward the cursor like the weapon case, 0x401440 sets it), no difference seen.
-* Not compared: sprite offsets and the palette grade of 29 / 35 (shine / ripple) beyond the anim names, the FS1 leap-anim attacks (CHAR APD `JUMP`
+- Facing: the caster keeps its facing (cast toward the cursor like the weapon case, 0x401440 sets it), no difference seen.
+- Not compared: sprite offsets and the palette grade of 29 / 35 (shine / ripple) beyond the anim names, the FS1 leap-anim attacks (CHAR APD `JUMP`
   weapon animations): the layout has no unit with such a weapon in range; `docs/battle-fx.md` and the existing sweeps stay the reference.
 
 ### Port fixes from this session (exe addresses)
+
 | # | difference | exe | fix |
 |---|---|---|---|
 | S1 | spells 23 and 24 (silence / sleep, shapes 1 / 0) **never damage**: hit -> status + message, miss -> "miss", then the action ends | FS1 0x404e2c / 0x404ff0 jump to 0x404e61 / 0x40501b -> 0x40732c (the damage tail 0x4062a1 is not reached); FS2 0x405188 / 0x405367 -> 0x407a92 | `pure` in `resolve_magic_one`: the previous session's D2 change had made them deal `wis + 1 - mgr` |
@@ -169,7 +171,7 @@ FS2 start events 4 / 8 / 9 / 14: 8 / 12 / 16 / 9 won, 0 lost. The FS2 ev 9 chain
 10): harness aid S8 (turn >= 16, every 8 turns, the killer is placed next to its boss) fixes it. A "stalemate after 60 turns" is counted as a lost battle by the harness (b->result -1), as before.
 Not verified: FS2 event 16 battle with the boss now drawing (shot checked, battle outcome not soaked).
 
-FS2 status gating note (regression reported against master 82bb219): the D3 sign table and the damage tail were checked against FS2's FS.EXE (same
+FS2 status gating note (regression reported against master `82bb219`): the D3 sign table and the damage tail were checked against FS2's FS.EXE (same
 9 + 3 structure: 0x405073, 0x40532d, 0x40550c, 0x40578f, 0x405dc6, 0x406176, 0x406343, 0x406507, 0x40674b, 0x406932), so they stay shared; the FS2 losses
 were S1 (the pure statuses 23 / 24 damaging) + the harness deadlock S6. FS2 start events 9 and 14: see section 8.
 
@@ -206,7 +208,6 @@ This also explains autobattle losses / stalemates of unknown cause after the her
 
 Open (V4): FS2 enemies of ev 5 / 12 diverge at turn 3-4 once HP results differ (RNG); stationary enemies that turn toward the nearest hostile
 in the original (FS1 ev 10: 2 of 24 per turn) are not reproduced (the leftover value is stack garbage); FS1 ev 5 turn 5 and later drift the same way.
-
 
 ## 9. FS2 spells with a target (2026-12-02, item 5: partly explained, not solved)
 

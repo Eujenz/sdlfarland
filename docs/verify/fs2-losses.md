@@ -1,12 +1,14 @@
 # FS2 autobattle losses after battle round 3 (start events 5 and 15)
 
+This record covers the FS2 autobattle losses that appeared after the `units_hostile` fix (`c1b58c9`), the verdict for each, and the harness changes made in response. The regression losses at the end were found later.
+
 Soaks: `--fs2 --event N --autoplay --autobattle --turbo --max-ms 3600000`, data copy under out/, `FARLAND_DEBUG=1`.
-Master 0a6ea79 lost both (GAME OVER); master 3088b95 did not.
+Master `0a6ea79` lost both (GAME OVER); master `3088b95` did not.
 
 ## Why they did not lose before
 
 `units_hostile` (exe 0x4373f6 / FS2 0x43f113) tested the unit state where the exe tests the mode word. Once party slot 0 died
-the whole enemy phase went idle, so a battle that was going badly "stabilised" by itself. With the fix (c1b58c9) the enemies keep
+the whole enemy phase went idle, so a battle that was going badly "stabilised" by itself. With the fix (`c1b58c9`) the enemies keep
 attacking, which is the original behaviour. The two losses below are battles that were really lost; they were hidden before.
 
 ## Lost battles
@@ -20,7 +22,9 @@ Not (a): the enemy damage was printed per blow (temporary debug, not kept): `bas
 level-scaled) against party def 127 (healer) / 143 (hero) / 183 (unit 2) at level 32, i.e. 4-70 per blow, times the 115-125 % facing/height
 factor. These are the formulas verified against the original in V3 (sections 3 and 7 of `v3-v5-battle.md`, weapons 7/9 + 6 spells +
 status exact) and the enemy phases of FS2 ev 5 / 12 agree with the original for three phases (section 8). The enemy phase of these
-two battles was not recorded in the original (no new DOSBox session): the verdict rests on that earlier verification. Not (b): both are plain
+two battles was not recorded in the original (no new DOSBox session): the verdict rests on that earlier verification.
+
+Not (b): both are plain
 "all party units dead" defeats (`defeat:` lines: every deployed unit hp 0 state 1; the units in state 9 are the scripted absentees), no
 scripted defeat branch is involved (V2 found only EVENT02 beat01/02).
 
@@ -51,7 +55,7 @@ FS1 start events 1-50 (`--max-ms 1800000`, timeout 900): 0 lost, 0 stalemates, 3
 rules_test: 3555 checks, 0 failed.
 
 Intermediate runs: the first harness version (levels + futile blows + support) fixed start 5 and 15 but moved FS2 ev 8 / 12 / 13 into a
-60-turn stalemate (item 5) and ev 16 into a loss on turn 17 (items 4 and 6); master 0a6ea79 itself ran ev 13 / 16 to the time limit.
+60-turn stalemate (item 5) and ev 16 into a loss on turn 17 (items 4 and 6); master `0a6ea79` itself ran ev 13 / 16 to the time limit.
 
 ## Not verified
 
@@ -60,7 +64,7 @@ and enemy-phase comparisons, not by a fresh trace. The FS2 ev 16 boss fight is n
 the original gives a party of that level a similar mauling from spell 82 (hit chance, range 9, 96-123 damage per unit) was not traced
 (FS2 spells other than 4 could not be driven in the original, v3-v5-battle.md section 7).
 
-# Regression losses after master b46245e: fs1_04 and fs2_11 (`tools/regress.py --full`)
+## Regression losses after master `b46245e`: fs1_04 and fs2_11 (`tools/regress.py --full`)
 
 | run | battle | what happened | verdict |
 |---|---|---|---|

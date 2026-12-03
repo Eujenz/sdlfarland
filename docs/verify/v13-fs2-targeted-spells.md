@@ -6,17 +6,17 @@ matches** (HP / state / buff of every unit, the caster's EXP, level and MP). Two
 
 ## 1. Method
 
-* Layout: the port-written battle save of FS2 event 14 (`FARLAND_STOP_AT_BATTLE=1`, 7 party members, levels 2-12) is turned into a test layout by
+- Layout: the port-written battle save of FS2 event 14 (`FARLAND_STOP_AT_BATTLE=1`, 7 party members, levels 2-12) is turned into a test layout by
   `tools/origtrace/v13scen.py`: the event's enemies are removed, a pool of four enemy dummies (copies of the first enemy, HP 300, MGR 20; slots 10-13)
   and MaxMP 99 for the party. The same file is injected into the original (`serve.py --save`, slot 30) and loaded by the port (`--load 30`).
-* Original (`tools/origtrace/v13drive.py`, hidden-desktop DOSBox instance of `serve.py`): per step the driver restores every unit (HP / MP / state /
+- Original (`tools/origtrace/v13drive.py`, hidden-desktop DOSBox instance of `serve.py`): per step the driver restores every unit (HP / MP / state /
   buffs / level / base stats / EXP from the layout file), selects the caster (cursor words := caster tile + real ENTER), injects the popup's
   `WM_COMMAND` (5000 + spell, state-trace.md 11) and waits for UI 3 ("specify the cast location"). It then reads the spell's **range map**
   (`[0x46290c]`, 21 x 21 dwords) and the map cells from guest memory, chooses the target tile (enemy dummy next to a legal tile, or an existing party
   member for friend spells), moves the dummy / extras there by memory pokes, writes the RNG words, presses a real ENTER on the poked cursor and the
   `C` of the "cast here?" popup, and reads every changed unit field plus the buff words (unit +0x4c..0x55) when the sequence is over
   (`settle`: UI 0 and readable memory for 6.5 s).
-* Port (`tools/origtrace/v13port.py`): the driver's `PLAN` lines (caster, tile, every unit position, sets, RNG triple) become a `FARLAND_TEST_SEQ`
+- Port (`tools/origtrace/v13port.py`): the driver's `PLAN` lines (caster, tile, every unit position, sets, RNG triple) become a `FARLAND_TEST_SEQ`
   file; `FARLAND_TEST_SEQ_K=80` replays the rules for the RNG offsets 0..80 (`DRY` / `DRYB` lines, src/battle.c `seq_update`). The original burns
   random numbers in its idle loop, so the poked state is 10-30 draws before the roll (v3-v5 section 2); a step **matches** when at least one of the
   81 offsets reproduces the original's numbers. `tools/origtrace/v13cmp.py` is the strict comparison (it also checks the actor's EXP gain when the
@@ -24,6 +24,7 @@ matches** (HP / state / buff of every unit, the caster's EXP, level and MP). Two
   `v13stat.py` compares the status hit rates; `v13table.py` writes the table below.
 
 ### What was needed to drive FS2 target mode (the open item of v3-v5 section 9)
+
 1. **ENTER on a tile is accepted only when 0x4013f8 accepts it**: the tile's range-map word +2 is 1 (enemy side) / 2 (friend side) **and the map cell
    has `attr0 == 0 and attr1 == 0`**. The cell is `[0x46f1a8] + dword[[0x46f120] + (word[[0x46f1ac] + (y * (w + h - 1) + x) * 2] - 1) * 4]`
    (0x41af39 / 0x41aef6): the earlier probe read the table without the middle index word and so looked at the wrong cells (it picked sea tiles of the
@@ -176,17 +177,17 @@ lines for the five buff words.
 
 ## 5. Observations that are not divergences
 
-* The area radius of shape 1 follows `(caster level - learn level) < 10 / < 20 / else` = 0 / 1 / 2 exactly (steps 1-3, the extras at distance 1 / 2).
-* Line spells (71-77) hit only up to the first blocked cell (`attr0 != 0` stops the line, a dummy standing behind it is not hit) - the port agrees.
-* A dead looted enemy turns into a pickup object (mode 7) about 13 s after the kill (trace: HP 0 / state 1 at once, state 0 / mode 7 at the end of the
+- The area radius of shape 1 follows `(caster level - learn level) < 10 / < 20 / else` = 0 / 1 / 2 exactly (steps 1-3, the extras at distance 1 / 2).
+- Line spells (71-77) hit only up to the first blocked cell (`attr0 != 0` stops the line, a dummy standing behind it is not hit) - the port agrees.
+- A dead looted enemy turns into a pickup object (mode 7) about 13 s after the kill (trace: HP 0 / state 1 at once, state 0 / mode 7 at the end of the
   sequence); battle.c already does this.
-* Every heal in the run reached the target's max HP (the units were set to 10 HP; 40 / 32 / 22 gave +29 / +47 / +17 = full), so the heal amount `wis_total`
+- Every heal in the run reached the target's max HP (the units were set to 10 HP; 40 / 32 / 22 gave +29 / +47 / +17 = full), so the heal amount `wis_total`
   itself was only bounded from below, in both builds.
-* The level-up in step 3 (lv 5 -> 12 through 13 EXP) draws random stat gains per RNG offset; the port's gains are one valid draw, not compared.
+- The level-up in step 3 (lv 5 -> 12 through 13 EXP) draws random stat gains per RNG offset; the port's gains are one valid draw, not compared.
 
 ## 6. Not explained / open
 
-* Nothing in the 85 steps is unexplained. Open: (a) what state 11 does besides the pose (movement over water / height?) - 0x43e8bd and the
+- Nothing in the 85 steps is unexplained. Open: (a) what state 11 does besides the pose (movement over water / height?) - 0x43e8bd and the
   `race 99` checks at 0x4011aa..0x402a64 (units of race word 99 are put into state 11 on their own when they act?) are not analysed;
   (b) the self-centred shapes 3 / 4 of FS2 (the cast-here popup) and FS2 items were not part of this run; (c) the rare late cast popup (> 30 s)
   and the "no target after a kill" artefact are properties of the driving, not of the game.
@@ -197,7 +198,7 @@ lines for the five buff words.
 `v13table.py`, `v13scan.py` (tries ENTER on every range-map tile and prints the cell bytes: the acceptance rule of section 1), `v13keys.py` /
 `v13probe.py` (debug aids). Run (instance 31, own private copy under out/origtrace/inst31):
 
-```
+```bash
 python tools/origtrace/v13scen.py out/v13/sv14/SAVE30.DAT out/v13/l14        # sv14: FARLAND_STOP_AT_BATTLE=1 --fs2 --event 14 --autoplay --autobattle
 python tools/origtrace/serve.py --inst 31 --game 2 --save out/v13/inj/SAVE30.DAT --slot 30      # inj/SAVE30.DAT = l14_SAVE30.DAT
 python tools/origtrace/v13drive.py --inst 31 --steps out/v13/l14_steps.json --out out/v13/o14   # ~20 s per step, real time
@@ -205,11 +206,12 @@ python tools/origtrace/v13port.py --steps out/v13/l14_steps.json --olog out/v13/
        --layout out/v13/l14_SAVE30.DAT --data out/v13/fs2data --exe build3/farland.exe --out out/v13/p14
 python tools/origtrace/v13cmp.py out/v13/o14.log out/v13/p14.log out/v13/p14_steps.json
 ```
+
 `fs2data` = directory junctions to gamedata/FS2 plus a private SAVE folder (the port never writes into the game data).
 
 ## 8. Gates (this change)
 
 Build (MSYS2 UCRT64, `cmake -S . -B build3 -G Ninja`) ok; rules_test 3566 checks, 0 failed; `tools/regress.py --full` 68 / 68 ok; uiflow 177 / 0.
-`regress.py --full` digests against master b7f6e31: fs1_10, fs1_21, fs1_28, fs2_11 and fs2_14 changed (fs2_14's last battle W8 -> W7; every other
+`regress.py --full` digests against master `b7f6e31`: fs1_10, fs1_21, fs1_28, fs2_11 and fs2_14 changed (fs2_14's last battle W8 -> W7; every other
 battle sequence identical): the party now earns support EXP for buffs / cures / missed status spells in both games (E1) and FS2's levitate no longer
 kills allies (E2), so the autobattle levels and trajectories differ; a second run of the new build is identical to the first.
