@@ -27,6 +27,8 @@ int video_save_window(const char *path);  /* test aid: save the composed window 
  * (SetCursorPos in the original). */
 void video_mouse_pos(int *x, int *y);
 void video_map_event(SDL_Event *e); /* real mouse events: window -> game coordinates */
+void video_layout_rect(SDL_Rect *dst, int w, int h, int keep); /* the frame inside a w x h output (keep = 4:3 with bars) */
+int  video_map_event_with(SDL_Event *e, Uint32 wid, const SDL_Rect *d, int ow, int oh, int ww, int wh); /* pure part, for tests */
 void video_warp_mouse(int x, int y);
 void video_virtual_mouse(int x, int y); /* test aid: the pointer position follows injected mouse events */
 void video_pointer(int *x, int *y, int *warps); /* test aid: pointer position + number of warps so far */

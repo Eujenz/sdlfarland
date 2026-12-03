@@ -68,6 +68,8 @@ def main():
           "FS1 attack sounds from the ATTACKn anims")
     check(c[("sfx", "SWING.WAV")] == 0, "FS1 no SWING.WAV for plain attacks")
     check(c[("sfx", "BATTLE01.WAV")] == 0, "FS1 no BATTLE01 per damage number")
+    mt = c[("buffer", "METER.WAV")]
+    check(mt >= 5, "FS1 EXP meter: METER.WAV restarted once per 20 ms tick (x%d, >= 5)" % mt)
 
     rc, c = run(a.exe, os.path.join(base, "FS2"), ["--fs2", "--event", "2"], "FS2 event 2")
     bat = lambda n: c[("battle", "BATTLE%02d.WAV" % n)]  # noqa: E731
@@ -75,6 +77,8 @@ def main():
     check(bat(1) >= 10, "FS2 footsteps: BATTLE01 x%d (>= 10)" % bat(1))
     check(bat(18) >= 1, "FS2 hit mark: BATTLE18 x%d" % bat(18))
     check(c[("sfx", "SWING.WAV")] == 0, "FS2 no SWING.WAV for plain attacks")
+    mt = c[("buffer", "METER.WAV")]
+    check(mt >= 5, "FS2 EXP meter: METER.WAV restarted once per 20 ms tick (x%d, >= 5)" % mt)
     print("se_probe: %s" % ("PASS" if not fail else "FAIL (%d)" % fail))
     return 1 if fail else 0
 

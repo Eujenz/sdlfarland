@@ -445,7 +445,7 @@ void weather_update(Uint32 now, int battle)
             W.twin_f = (W.twin_f + 1) % 7;
         }
         if (battle && W.m && s_event >= 40 && s_event <= 49 && !palfx_busy() && wrand(200) == 0) { /* 0x41a787: current EVENT 40..49 only */
-            audio_play_sfx_rate("WAVE/magic04.WAV", 0);
+            audio_play_sfx_att("WAVE/magic04.WAV", 0);
             pic_flash(now);
         }
         return;
@@ -466,7 +466,7 @@ void weather_update(Uint32 now, int battle)
             W.l16_until = now + 1u; /* one layer build = this frame only */
             if (SDL_getenv("FARLAND_TRACE_WX")) /* test aid */
                 fprintf(stderr, "weather: bolt %d at %d,%d t=%u\n", i, x, W.l16_y, (unsigned)now);
-            audio_play_sfx_rate("WAVE/magic04.WAV", LD[i]);
+            audio_play_sfx_att("WAVE/magic04.WAV", LD[i]);
             if (i < 2)
                 pic_flash(now);
         }

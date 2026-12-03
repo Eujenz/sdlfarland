@@ -82,6 +82,12 @@ if [[ "${summary[*]}" != *"detect_test_build=FAIL"* ]]; then
     step detect_test 60 ./out/config_detect_test.exe
 fi
 
+# 2a2. real mouse events: window -> 640x480 mapping (bars, high-DPI ratio, border clamp, injected events untouched); no game data needed
+step video_map_test_build 300 "$GCC" -std=c99 -Wall -Isrc -include clock.h -o out/video_map_test.exe tests/video_map_test.c src/video.c src/res.c src/clock.c     $("$PKGCONFIG" --cflags --libs sdl2)
+if [[ "${summary[*]}" != *"video_map_test_build=FAIL"* ]]; then
+    step video_map_test 60 ./out/video_map_test.exe
+fi
+
 # 2b. WAVE loop / slot release test (needs the FS2 WAVE folder of the data root; skipped without it)
 if [ -d "$BASE/gamedata/FS2/WAVE" ]; then
     step wave_test_build 300 "$GCC" -std=c99 -O1 -Wall -Isrc -include clock.h -o out/wave_loop_test.exe tests/wave_loop_test.c \

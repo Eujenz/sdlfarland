@@ -155,6 +155,28 @@ void video_pointer(int *x, int *y, int *warps)
     *warps = g_warp_n;
 }
 
+/* The frame's rectangle inside an output of w x h pixels: the whole output, or with `keep` the largest 4:3 rectangle centred in it (bars). */
+void video_layout_rect(SDL_Rect *dst, int w, int h, int keep)
+{
+    if (!keep) {
+        *dst = (SDL_Rect){0, 0, w, h};
+    } else if ((long)w * SCREEN_H <= (long)h * SCREEN_W) {
+        dst->w = w;
+        dst->h = w * SCREEN_H / SCREEN_W;
+    } else {
+        dst->h = h;
+        dst->w = h * SCREEN_W / SCREEN_H;
+    }
+    if (keep) {
+        dst->x = (w - dst->w) / 2;
+        dst->y = (h - dst->h) / 2;
+    }
+    if (dst->w < 1)
+        dst->w = 1;
+    if (dst->h < 1)
+        dst->h = 1;
+}
+
 /* destination rectangle of the frame in renderer output pixels (high-DPI aware), plus the output / window sizes */
 static void layout(SDL_Rect *dst, int *ow, int *oh, int *ww, int *wh)
 {
@@ -167,23 +189,7 @@ static void layout(SDL_Rect *dst, int *ow, int *oh, int *ww, int *wh)
     }
     *ow = w;
     *oh = h;
-    if (!g_keep) {
-        *dst = (SDL_Rect){0, 0, w, h};
-    } else if ((long)w * SCREEN_H <= (long)h * SCREEN_W) {
-        dst->w = w;
-        dst->h = w * SCREEN_H / SCREEN_W;
-    } else {
-        dst->h = h;
-        dst->w = h * SCREEN_W / SCREEN_H;
-    }
-    if (g_keep) {
-        dst->x = (w - dst->w) / 2;
-        dst->y = (h - dst->h) / 2;
-    }
-    if (dst->w < 1)
-        dst->w = 1;
-    if (dst->h < 1)
-        dst->h = 1;
+    video_layout_rect(dst, w, h, g_keep);
 }
 
 static int clampi(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
@@ -211,37 +217,46 @@ void video_mouse_pos(int *x, int *y)
 /* Real mouse events carry window coordinates; SDL_RenderSetLogicalSize used to convert them to 640x480 for us.
  * Events injected by the test drivers and the FS2 hotkeys (SDL_PushEvent, windowID 0) are already in game
  * coordinates and are left alone, exactly as SDL's own renderer watch did. */
-void video_map_event(SDL_Event *e)
+/* Pure part of video_map_event (tests/video_map_test.c): `e` is a mouse event that belongs to window `wid`; its window coordinates become game
+ * coordinates for a frame at `d` inside an output of ow x oh pixels, shown in a window of ww x wh points (ow / ww = the high-DPI ratio).
+ * windowID 0 (events pushed by the test drivers and the hotkeys) or another window: untouched. Returns 1 when the event was mapped. */
+int video_map_event_with(SDL_Event *e, Uint32 wid, const SDL_Rect *d, int ow, int oh, int ww, int wh)
 {
-    if (!g_renderer || !g_window)
-        return;
     int *px, *py, *rx = NULL, *ry = NULL;
-    Uint32 wid;
+    Uint32 evid;
     if (e->type == SDL_MOUSEMOTION) {
-        wid = e->motion.windowID;
+        evid = e->motion.windowID;
         px = &e->motion.x;
         py = &e->motion.y;
         rx = &e->motion.xrel;
         ry = &e->motion.yrel;
     } else if (e->type == SDL_MOUSEBUTTONDOWN || e->type == SDL_MOUSEBUTTONUP) {
-        wid = e->button.windowID;
+        evid = e->button.windowID;
         px = &e->button.x;
         py = &e->button.y;
     } else
-        return;
-    if (wid == 0 || wid != SDL_GetWindowID(g_window))
-        return;
-    SDL_Rect d;
-    int ow, oh, ww, wh;
-    layout(&d, &ow, &oh, &ww, &wh);
-    double sx = (double)ow / (ww > 0 ? ww : 1) * SCREEN_W / d.w, sy = (double)oh / (wh > 0 ? wh : 1) * SCREEN_H / d.h;
+        return 0;
+    if (evid == 0 || evid != wid)
+        return 0;
+    double sx = (double)ow / (ww > 0 ? ww : 1) * SCREEN_W / d->w, sy = (double)oh / (wh > 0 ? wh : 1) * SCREEN_H / d->h;
     double fx = (double)*px * ow / (ww > 0 ? ww : 1), fy = (double)*py * oh / (wh > 0 ? wh : 1);
-    *px = clampi((int)((fx - d.x) * SCREEN_W / d.w), 0, SCREEN_W - 1);
-    *py = clampi((int)((fy - d.y) * SCREEN_H / d.h), 0, SCREEN_H - 1);
+    *px = clampi((int)((fx - d->x) * SCREEN_W / d->w), 0, SCREEN_W - 1); /* clicks in the border land on the frame edge */
+    *py = clampi((int)((fy - d->y) * SCREEN_H / d->h), 0, SCREEN_H - 1);
     if (rx) {
         *rx = (int)(*rx * sx);
         *ry = (int)(*ry * sy);
     }
+    return 1;
+}
+
+void video_map_event(SDL_Event *e)
+{
+    if (!g_renderer || !g_window)
+        return;
+    SDL_Rect d;
+    int ow, oh, ww, wh;
+    layout(&d, &ow, &oh, &ww, &wh);
+    video_map_event_with(e, SDL_GetWindowID(g_window), &d, ow, oh, ww, wh);
 }
 
 void video_warp_mouse(int x, int y)

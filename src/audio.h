@@ -31,6 +31,7 @@ int  audio_play_voice(const char *relpath);
 int  audio_voice_playing(void);
 /* the spell effect's own wave buffer (battle): an effect lasts until it has finished (V17) */
 int  audio_play_spell(const char *relpath);
+int  audio_play_spell_att(const char *relpath, int att_cdb); /* the same after SetVolume(-att_cdb) (FS1 spell 19 patterns 1 / 12 / 24: 1200) */
 int  audio_spell_playing(void);
 void audio_stop_spell(void);
 
@@ -44,13 +45,14 @@ int  audio_script_wave(const char *name, uint32_t now_ms);
 
 /* SFX: a few overlapping channels (oldest is stolen when full). */
 int  audio_play_sfx(const char *relpath);
-int  audio_play_sfx_rate(const char *relpath, int rate_delta); /* the sample plays rate_delta Hz slower (DirectSound SetFrequency) */
+int  audio_play_buffer(const char *relpath, int key, int att_cdb); /* a preloaded buffer started by handle: restarts if still playing */
+int  audio_play_sfx_att(const char *relpath, int att_cdb); /* PlayWave's volume argument: quieter by att_cdb / 100 dB (DirectSound SetVolume) */
 /* The "(n)" sound events of the APD scripts: plays WAVE/BATTLEnn.WAV on the buffer of that number (a number that is still playing restarts). */
 void audio_play_battle_se(int n);
 /* Number of sounds started so far (voice, SFX, spell, script wave): a probe for tests; FARLAND_AUDIO_TRACE=1 also logs each one. */
 unsigned audio_play_count(void);
 /* Looping ambience (one channel; NULL stops it): FS2 map 21 plays WAVE/SPECTATE.WAV for as long as the map is loaded. */
-int  audio_play_loop(const char *relpath, int rate_delta); /* the sample plays rate_delta Hz slower (FS1 map 19: 2000) */
+int  audio_play_loop(const char *relpath, int att_cdb); /* quieter by att_cdb / 100 dB (FS1 map 19: 2000 = -20 dB, GetVolume - 2000 at 0x4198b1) */
 
 /* CD image: parse CUE and stream the BIN from disk. NULL clears it.
  * Returns 0 on success. */

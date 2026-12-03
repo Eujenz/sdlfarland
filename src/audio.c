@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "audio.h"
+#include <math.h>
 #include "res.h"
 
 #include <SDL.h>
@@ -41,6 +42,7 @@ typedef struct {
     int       active;
     int       loop;    /* wraps to the start at the end (ambient loop) */
     int       serial;  /* script WAVE handle (audio_play_wave), 0 = none */
+    float     vol;     /* DirectSound SetVolume of this buffer (1 = 0 dB; PlayWave's 2nd argument is centi-dB, FS.EXE 0x409fd8 -> vtable +0x3c) */
     int       key;     /* BATTLEnn sound number (audio_play_battle_se): the exe has one buffer per number and restarts it, 0 = none */
 } Chan;
 
@@ -223,6 +225,7 @@ static void chan_set(Chan *c, Sample *s)
     c->loop = 0;
     c->serial = 0;
     c->key = 0;
+    c->vol = 1.f;
 }
 
 /* Mix one channel into acc (int32 stereo). Linear-interpolating resampler. */
@@ -232,7 +235,7 @@ static void chan_mix(Chan *c, int32_t *acc, int frames, float gain)
         return;
     const Sample *s = c->smp;
     uint64_t step = ((uint64_t)s->rate << 32) / OUT_RATE;
-    int g = (int)(gain * 256);
+    int g = (int)(gain * (c->vol > 0.f ? c->vol : 1.f) * 256);
     for (int i = 0; i < frames; i++) {
         uint32_t idx = (uint32_t)(c->pos >> 32);
         if (idx >= s->frames && c->loop && s->frames) {
@@ -421,7 +424,8 @@ int audio_play_voice(const char *relpath)
 
 /* The spell effect's wave (MAGICnn.WAV): own buffer, replayed from the start by every call; audio_spell_playing() is the
  * "status & DSBSTATUS_PLAYING" test of the effect's end gate (FS.EXE 0x420fa1, FS2 0x428b11). */
-int audio_play_spell(const char *relpath)
+static float vol_from_att(int att_cdb);
+int audio_play_spell_att(const char *relpath, int att_cdb)
 {
     if (!g_inited)
         return -1;
@@ -431,8 +435,14 @@ int audio_play_spell(const char *relpath)
     play_trace("spell", relpath);
     SDL_LockMutex(g_lock);
     chan_set(&g_spell, s);
+    g_spell.vol = vol_from_att(att_cdb);
     SDL_UnlockMutex(g_lock);
     return 0;
+}
+
+int audio_play_spell(const char *relpath)
+{
+    return audio_play_spell_att(relpath, 0);
 }
 
 int audio_spell_playing(void)
@@ -509,6 +519,39 @@ void audio_play_battle_se(int n)
     chan_set(&g_sfx[k], s);
     g_sfx[k].key = n;
     SDL_UnlockMutex(g_lock);
+}
+
+/* A preloaded buffer played BY HANDLE (FS.EXE 0x409da3(buffer, 0): a buffer that is still playing is stopped, rewound and started again) at SetVolume
+ * -att_cdb. `key` (>= 100) names the buffer: the EXP meter's "meter" and "levelup". */
+static float vol_from_att(int att_cdb);
+int audio_play_buffer(const char *relpath, int key, int att_cdb)
+{
+    if (!g_inited)
+        return -1;
+    Sample *s = sample_load(relpath);
+    if (!s)
+        return -1;
+    play_trace("buffer", relpath);
+    SDL_LockMutex(g_lock);
+    int k = -1;
+    for (int i = 0; i < MAX_SFX; i++)
+        if (g_sfx[i].active && g_sfx[i].key == key) {
+            k = i;
+            break;
+        }
+    for (int i = 0; i < MAX_SFX && k < 0; i++)
+        if (!g_sfx[i].active)
+            k = i;
+    for (int i = 0; i < MAX_SFX && k < 0; i++)
+        if (!g_sfx[i].loop)
+            k = i;
+    if (k < 0)
+        k = (int)(g_sfx_next++ % MAX_SFX);
+    chan_set(&g_sfx[k], s);
+    g_sfx[k].key = key;
+    g_sfx[k].vol = vol_from_att(att_cdb);
+    SDL_UnlockMutex(g_lock);
+    return 0;
 }
 
 int audio_play_sfx(const char *relpath)
@@ -660,15 +703,17 @@ int audio_script_wave(const char *name, uint32_t now_ms)
     return sl;
 }
 
-int audio_play_sfx_rate(const char *relpath, int rate_delta)
+/* PlayWave(name, vol, loop): the second argument is the buffer's volume in 1/100 dB (0x409fd8 = SetVolume, vtable +0x3c); `att_cdb` is the attenuation
+ * as a positive number (the exe passes -1400 for the map-19 thunder etc.). */
+static float vol_from_att(int att_cdb) { return att_cdb > 0 ? powf(10.f, -(float)att_cdb / 2000.f) : 1.f; }
+
+int audio_play_sfx_att(const char *relpath, int att_cdb)
 {
     if (!g_inited)
         return -1;
     Sample *s = sample_load(relpath);
     if (!s)
         return -1;
-    if (rate_delta && (int)s->rate > rate_delta)
-        s->rate = (uint32_t)((int)s->rate - rate_delta);
     play_trace("sfx", relpath);
     SDL_LockMutex(g_lock);
     int k = -1;
@@ -680,23 +725,23 @@ int audio_play_sfx_rate(const char *relpath, int rate_delta)
     if (k < 0)
         k = (int)(g_sfx_next++ % MAX_SFX);
     chan_set(&g_sfx[k], s);
+    g_sfx[k].vol = vol_from_att(att_cdb);
     SDL_UnlockMutex(g_lock);
     return 0;
 }
 
 /* Looping ambience on its own channel (a new one replaces the old; NULL stops). */
-int audio_play_loop(const char *relpath, int rate_delta)
+int audio_play_loop(const char *relpath, int att_cdb)
 {
     if (!g_inited)
         return -1;
     Sample *s = relpath ? sample_load(relpath) : NULL;
     if (relpath && !s)
         return -1;
-    if (s && rate_delta && (int)s->rate > rate_delta)
-        s->rate = (uint32_t)((int)s->rate - rate_delta); /* DirectSound SetFrequency(rate - delta) */
     SDL_LockMutex(g_lock);
     chan_set(&g_amb, s);
     g_amb.loop = s != NULL;
+    g_amb.vol = vol_from_att(att_cdb);
     SDL_UnlockMutex(g_lock);
     return 0;
 }

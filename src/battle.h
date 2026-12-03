@@ -173,7 +173,7 @@ typedef struct {
     struct {
         Uint32 t0;
         int ms;
-        int from[3], to[3]; /* [0] white, [1] black, [2] red+green halved */
+        int from[4], to[4]; /* [0] white, [1] black, [2] red+green halved, [3] blend toward grey 192 (0..256, FS1 spell 9: (v + 192) / 2 = 128) */
     } pal;
     /* EXP dialog (0x403d9e): shown while the meter runs */
     struct {
@@ -181,6 +181,7 @@ typedef struct {
         Uint32 t0;
         int ms;
         Unit *u;
+        int rem, tick, cum, lvl_snd; /* sound ticks of the meter (state 7 of 0x402f51): pool left, 20 ms ticks done, points moved, level-up sound played */
     } exp;
     char msg[96];
     Uint32 msg_until;

@@ -64,30 +64,30 @@ create a buffer, no play; used for the spell wave `[0x45de54]` and the APD buffe
 | equipment panel / consumable panel | `0x43997e` (`0x4393fa`), `0x43ad40` (`0x43a58a`) | `register` | ok | unchanged |
 | SYS sub-commands (weather / map effects) | `0x40fc58` (freq -1400), `0x410613` (`0x40fb30`) | `magic04` | ok (`weather.c`) | unchanged |
 | map background anim | `0x41a7e5` (`0x419766`); `0x419882` fall, `0x4199a8` magic04 preloads | `magic04`, `fall` | ok (`weather.c`, `game.c`) | unchanged |
-| EXP meter: level threshold | preload `0x40385b` (`0x402f51`), `LevelUp` `0x437bc8` | `levelup` | ok (`battle.c`) | unchanged |
-| EXP meter preload | `0x40383e` | `meter` | n/a (loaded only) | unchanged |
+| EXP meter: level threshold | preload `0x40385b` (`0x402f51`), played **by handle** at `0x4033b8` when the EXP crosses the next level; `LevelUp` `0x437bc8` | `levelup` | played once when the meter *started* | **fixed**: at the threshold tick (section 7) |
+| EXP meter: every 20 ms tick | preload `0x40383e` (volume -800), played **by handle** at `0x40352f` | `meter` | **missing** (was only loaded) | **fixed**: restarted once per tick (section 7) |
 | click on an empty tile (no unit dialog) | `0x417a07` (`0x41622e`) | `meter` | ok | unchanged |
 | pick up loot (distance 0) | `0x418d84` (`0x418cf1`) | `find` | **missing** | ok (`battle.c` pickups) |
 | hidden object found (distance 1) | `0x418e56` | `find` | **missing** | ok |
 | save a game | `0x417b13` | `find` | ok (`ui.c`) | unchanged |
-| cheat code "welcome to farlandsaga" and cheat-flag keys | `0x41612c`, `0x417d11`, `0x417d52`, `0x417e60` | `levelup` | not implemented (no cheat codes in the port) | unchanged |
+| cheat code "welcome to farlandsaga" and cheat-flag keys | `0x41612c`, `0x417d11`, `0x417d52`, `0x417e60` | `levelup` | not implemented | **not applicable**: the port has no cheat codes (no keyboard cheat, no cheat flag), so these call sites have nothing to hook; the owner's cheat list is not part of the remake |
 | spell wave (MAGIC.DAT `+0x2e`) | `0x41b8e7` (`0x41b6c0`, load) played at the effect clock start | `magicNN` (own buffer `[0x45de54]`) | ok (`audio_play_spell`, gate `audio_spell_playing`) | unchanged |
 | spell 62 SHOUT | `0x41d262` (action 62) | `gather` (instead of its own wave, no wave gate) | **missing** (played MAGIC20) | ok (`fx_ff_spell`) |
 | spell 63 | `0x41d283` | `magic03` (no wave gate) | ok | unchanged |
-| spell 64 | `0x41d2a4` | `magic03`, after the stars are set up | plays its own MAGIC07 | open (see 4) |
+| spell 64 | `0x41d2a4` | `magic03`, after the stars are set up | plays its own MAGIC07 | **fixed**: in `fx_ff_spell` with 63 (magic03 at the effect clock, no wave gate) |
 | spells 22-25 (cast pose B) | `0x41d660` (`0x41d5b3`) | `magic07` | ok (`cast_b_sound`) | unchanged |
 | spell 65 (cast pose B) | `0x41d6a4` | `swing` | ok | unchanged (the only SWING) |
 | spells 83-88 effect start | `0x41d770` | `battle15` | ok | unchanged |
 | spell 37 VULTURE | `0x41db66` | `whistle` | **missing** | ok |
 | spell 38 OSTRICH | `0x41dbd6` (arg2 = 1) | `horse` | **missing** | ok |
 | spell 61 | `0x41df65` | `fault` | ok | unchanged |
-| spell 77 BOWLING | `0x41dfc3` (loop) | `bowl` | plays once | open (see 4) |
+| spell 77 BOWLING | `0x41dfc3` (loop) | `bowl` | plays once | **fixed**: a looping buffer that is never stopped (section 4) |
 | spell 60 | `0x41e137` | `battle08` | ok | unchanged |
 | spell 19 at pattern 35 | `0x41eab9` | `magic07` | ok | unchanged |
 | spells 29 / 58 end | `0x41ee3b`, `0x420c73` | `magic13` | ok | unchanged |
 | spell 62 crash stage | `0x41f240` | `battle13` | ok | unchanged |
-| a stage of 30 / 35 | `0x41ff5b` | `magic09` | not found in the port | open (see 4) |
-| bowling "stop" | `0x420fd2` (`PlayWave(NULL)`) | (no-op in the exe) | n/a | n/a |
+| spell 9 PHOENIX, entry 0 | `0x41ff5b` (activation switch `0x41fc94`, case 4 = `0x41feb2`) | `magic09` | missing | **fixed** (section 4) |
+| bowling "stop" | `0x420fd2` (`PlayWave(NULL)`) | (no-op in the exe) | n/a | n/a (kept: nothing stops the loop) |
 | **plain attack, hit, knock-down, footstep, hit mark, cast pose** | APD `(n)` events, `0x423b2c` | `BATTLEnn` | **SWING per attack, BATTLE01 per number, no footsteps** | ok (`apd.c`) |
 
 ### 3.2 FS2 (`FS.EXE` of FS2)
@@ -108,23 +108,36 @@ create a buffer, no play; used for the spell wave `[0x45de54]` and the APD buffe
 | spells 24 / 40, caster race 15 | `0x424eee`, `0x424f1d` | `cat` | **missing** | ok |
 | spell 26 T_DRAGON | `0x42534f` (`0x42529e`) | `angry` | ok | unchanged |
 | spell runner `0x42529e` | `0x425397` magic07, `0x4253ef` swing (no SWING.WAV in FS2: silent), `0x4256fc` angry, `0x425b47` battle08, `0x4280dc` magic13 | as FS1 / `T_DRAGON` | ok (earlier traces, `docs/battle-fx.md` 7.x) | unchanged |
-| a stage of the spell runner | `0x427b70` | `loud` | missing, spell not identified | open (see 4) |
+| spell 53 MARE, stage 0 of the end gate | `0x427b70` (`0x4278c9`, jump table `0x428e73`, byte table `0x428ea3`, index = spell - 12) | `loud` | missing | **fixed**: once per cast when the MARE sprite shows pattern 4 (section 4) |
 | spell 78 MISSILE | `0x428406`, `0x428469`, `0x4284ca` | `missile` | ok | unchanged |
-| cheat / debug keys | `0x41d2d6`, `0x41ebca`..`0x41f0a6`, `0x4135b8`..`0x4145ec` | `levelup`, `meter`, `find`, `myturn` | not implemented | unchanged |
+| cheat / debug keys | `0x41d2d6`, `0x41ebca`..`0x41f0a6`, `0x4135b8`..`0x4145ec` | `levelup`, `meter`, `find`, `myturn` | not implemented | **not applicable** (no cheat codes in the port) |
 | scene | `0x456213` | `magic20` | ok (`scenes.c`) | unchanged |
 | plain attack, hit, fall, footstep, hit mark | APD `(n)` events | `BATTLEnn` | **none** | ok |
 
-## 4. Open / not verified
+## 4. Former open items (closed)
 
-* Spell 64 (FS1): the exe plays `magic03` in the setup switch; the port keeps the spell's own MAGIC07 and its wave gate (changing it would
-  change how long the star effect runs; not measured).
-* Spell 77 BOWLING: `PlayWave("bowl", 0, loop=1)` loops and the only "stop" (`0x420fd2`) is a no-op, so the original keeps the loop until the
-  buffer is replaced; the port plays it once. `magic09` (`0x41ff5b`) belongs to a stage of spell 30 or 35; not mapped.
-* FS2 `loud` (`0x427b70`, a stage of the spell runner) is not in the port; the spell was not identified.
+* **Spell 64 (FS1)**: the post-effect switch fires `magic03` through `PlayWave` (not the spell's own buffer: MAGIC07 is loaded at `0x41b8e7`
+  but never started), so the wave gate does not hold the effect. The port now treats it like 63 (`fx_ff_spell`): `magic03` at the effect clock,
+  no gate; the effect lasts as long as its 100 stars (`sq_busy`).
+* **Spell 77 BOWLING (FS1)**: `PlayWave("bowl", 0, loop = 1)` (`0x41dfc3`). `PlayWave` (`0x409df0`) stores the new buffer in the one "current" pointer
+  `[0x451848]` and sets a 1 s timer (`0x409e86`) that releases the buffer only when it **has stopped**; a looping buffer never stops. The only "stop"
+  (`0x420fd2`) is `PlayWave(NULL)`, which returns at once (`0x409e12`). The next `PlayWave` overwrites the pointer without stopping the old buffer.
+  Nothing else releases a sound buffer in a battle (`0x40a1bc` is only called for the EXP buffers, the spell buffer `[0x45de54]` at the end of a spell
+  - not the bowl buffer -, the weather ambience and the APD buffers) and the DirectSound object is released only when the exe quits (`0x421ea7`).
+  So in the original the loop runs **until the process ends**, and every cast adds one more loop. The port plays `BOWL.WAV` with `audio_play_wave(.., loop)`
+  and never stops it, the same (FS2 has no `bowl`: nothing played).
+* **`magic09` (FS1 `0x41ff5b`) = spell 9 PHOENIX**, not 30 / 35: the byte table `0x421304` (index spell - 1) sends 9 to case 4 of the activation switch.
+  The exe's entry 0 is the flying PHOENIX sprite (1 ms delay, `0x41b9c9`), entries 1..50 are the 10 x 5 F.EFFECT sprites (the port's entries 0..49).
+  Entry 0 activation: palette range `0x20..0xd0` to `(v + 192) / 2` in 4 ms and `PlayWave("magic09")`; entries 1..29 restart the spell wave
+  (`409da3`); the last entry (50) sets `(v' + 192) / 2` again at once and fades back to the normal palette in 16 ms (`0x4087e6`). Port: `phoenix_entry`
+  and the new palette layer `pal.to[3]` in `battle.c`.
+* **FS2 `loud` (`0x427b70`) = spell 53 MARE**: the same byte table `0x428ea3` (index spell - 12) sends 53 to case 5 = `0x4278c9`; stage 0 holds
+  while the MARE sprite (entry 0) runs; when its pattern number is 4 and the flag `[0x470118]` is clear, `loud` is played once and the flag is set; it is cleared
+  when the sprite ends. Port: once per cast at pattern 4 of entry 0.
+* **Cheat codes**: not applicable (the port has none).
 * The sprite manager fires an event when the sprite's global entry index reaches it; the port fires it when the entry becomes current. The
   two agree except that the exe counts entries across the sprite's whole anim list (our anims are played one at a time).
-* Timing of the sounds against the original was not measured with a capture (the original driver can run the exe invisibly; only the call
-  sites and the compiler were read).
+* Timing of the sounds against the original was measured only for the spell-wave gate (V17 / V19 / V24); the call sites and the compiler were read.
 
 ## 5. Volumes, voices, formats
 
@@ -148,3 +161,27 @@ create a buffer, no play; used for the spell wave `[0x45de54]` and the APD buffe
   pid) it proves that sound reaches the mixer: BGM03 through the new player peaks at about -20 dBFS in the game process's meter, a CD track
   (`--cd` / CUE) at about -14 dBFS; the old path (the `_GS` file) gave nothing.
 * `FARLAND_MIDI_DEVICE=<n | name part>` chooses the MIDI output device.
+
+## 7. Buffers played by handle: EXP meter and the volume argument (owner report: the EXP sound is gone)
+
+`PlayWave(name, vol, loop)`: the **second argument is the buffer volume** in 1/100 dB (`0x409fd8` calls `IDirectSoundBuffer::SetVolume`, vtable `+0x3c`);
+an older note called it a frequency delta. Consequences, all fixed: the map-19 thunder (`0x419d1e`: `GetVolume + table[0x44d5ec]`), the map-19 `fall`
+ambience (`GetVolume - 2000`, `0x4198b1`) and SYS 4 `magic04` (-1400, `0x40fc58`) are **quieter**, not lower-pitched (`audio_play_sfx_att`,
+`audio_play_loop`); FS1 spell 19 (MERMAID) sets the wave volume to -1200 at patterns 1 / 12 / 24 and to 0 at 6 / 17 / 43 before restarting it
+(`0x41ea3f` / `0x41ea75`; the port restarted only at 1 / 12 / 24 before, which is part of the short fade tail of c19).
+
+**EXP meter** (FS1 `0x402f51` state 7, code `0x403226`; FS2 `0x40313d`, `0x403ac2` / `0x403adf`): when the meter starts the exe loads `meter` and `levelup`
+as buffers (`0x40a14b`, FS2 `0x40e43a`) and keeps the handles (`[0x450978]` / `[0x4509b0]`, FS2 `[0x4628d0]` / `[0x462908]`); `meter` gets SetVolume -800. Every 20 ms:
+
+1. step = max(1, pool / 100); pool -= step; if the pool is still >= 0 the unit's EXP grows by step and the dialog is redrawn;
+2. if the EXP reached the next level (`>= (level + gained) * 100`): the level-up display and `409da3(levelup, 0)` (`0x4033b8`; FS2 `0x403643`);
+3. at the end of the tick `409da3(meter, 0)` (`0x40352f`, FS2 `0x4037b3`): a buffer that is still playing is stopped, rewound and played again.
+
+Nothing loops and nothing is stopped; when the pool is negative the state releases both buffers (`0x403293`). So the sound is a restart of `METER.WAV`
+(3.7 KB, about 0.17 s) **every 20 ms for the whole meter**, and `LEVELUP.WAV` once, at the tick where the level is crossed (not at the start).
+Before 7a06b10 the port played `BATTLE01.WAV` per damage number (invented) and `levelup` at the start; `meter` was never played.
+Port: `exp_sound_update` (`battle.c`, `audio_play_buffer`: key 100 / 101, restarts the same buffer, meter at -8 dB). `tools/se_probe.py` checks METER restarts in both games.
+
+Other buffers the exe loads and plays by handle (all `LoadWave` call sites, `0x40a14b` FS1 / `0x40e43a` FS2): `meter`, `levelup` (above), `fall` and `magic04`
+(map weather, already in `weather.c`), the spell wave `[0x45de54]` (`audio_play_spell`) and the APD battle buffers (`audio_play_battle_se`). No other
+"loaded only" sound remains.

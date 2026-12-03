@@ -660,10 +660,10 @@ static void tile_screen(const Field *f, int x, int y, int *sx, int *sy)
 
 /* Screen palette effects (0x4087e6 / 0x43de63 on palette entries 0x20..0xd0), approximated as
  * overlays: [0] white flash, [1] darkening, [2] red and green halved. */
-static void pal_cur(const Battle *b, Uint32 now, int *c)
+static void pal_cur(const Battle *b, Uint32 now, int *c) /* c[4] */
 {
     int el = (int)(now - b->pal.t0);
-    for (int k = 0; k < 3; k++) {
+    for (int k = 0; k < 4; k++) {
         if (b->pal.ms <= 0 || el >= b->pal.ms)
             c[k] = b->pal.to[k];
         else if (el <= 0)
@@ -675,7 +675,7 @@ static void pal_cur(const Battle *b, Uint32 now, int *c)
 
 static void pal_fade(Battle *b, Uint32 now, int ms, int w, int k, int rg)
 {
-    int c[3];
+    int c[4];
     pal_cur(b, now, c);
     memcpy(b->pal.from, c, sizeof(c));
     b->pal.t0 = now;
@@ -683,13 +683,26 @@ static void pal_fade(Battle *b, Uint32 now, int ms, int w, int k, int rg)
     b->pal.to[0] = w;
     b->pal.to[1] = k;
     b->pal.to[2] = rg;
+    b->pal.to[3] = 0;
+}
+
+/* Blend every colour toward grey 192 by mix / 256 over ms (the other layers keep their targets): FS1 spell 9, (v + 192) / 2 at mix 128. */
+static void pal_fade_mix(Battle *b, Uint32 now, int ms, int mix)
+{
+    int c[4];
+    pal_cur(b, now, c);
+    memcpy(b->pal.from, c, sizeof(c));
+    b->pal.t0 = now;
+    b->pal.ms = ms;
+    memcpy(b->pal.to, c, sizeof(c));
+    b->pal.to[3] = mix;
 }
 
 static void pal_apply(const Battle *b, SDL_Surface *dst, Uint32 now)
 {
-    int c[3];
+    int c[4];
     pal_cur(b, now, c);
-    if (!c[0] && !c[1] && !c[2])
+    if (!c[0] && !c[1] && !c[2] && !c[3])
         return;
     if (SDL_MUSTLOCK(dst))
         SDL_LockSurface(dst);
@@ -698,6 +711,11 @@ static void pal_apply(const Battle *b, SDL_Surface *dst, Uint32 now)
         for (int x = 0; x < dst->w; x++) {
             Uint32 v = p[x];
             int r = (v >> 16) & 255, g = (v >> 8) & 255, bl = v & 255;
+            if (c[3]) {
+                r += (192 - r) * c[3] / 256;
+                g += (192 - g) * c[3] / 256;
+                bl += (192 - bl) * c[3] / 256;
+            }
             if (c[2]) {
                 r -= r * c[2] / 510;
                 g -= g * c[2] / 510;
@@ -860,10 +878,28 @@ static int fx_wave_idx1(int mid)
 }
 
 /* Spells whose own wave (MAGIC +0x2e) is never started: the post-effect switch (FS1 0x41d19e, FS2 0x424e1c) fires a plain "magic03" instead
- * (FS1 63 and FS2 14 54 63 64; FS1 62 SHOUT fires "gather" the same way, 0x41d262; FS1 64 plays its stars first, kept), so the wave gate does not hold them (V19: FS2 14 / 54 / 63 end at once, 0.05 s). */
+ * (FS1 63 64 and FS2 14 54 63 64; FS1 62 SHOUT fires "gather" the same way, 0x41d262; FS1 64 0x41d2a4: MAGIC07 is loaded but never started), so the wave gate does not hold them (V19: FS2 14 / 54 / 63 end at once, 0.05 s). */
 static int fx_ff_spell(int mid)
 {
-    return mid == 63 || (tables_game() == 1 && mid == 62) || (tables_game() == 2 && (mid == 14 || mid == 54 || mid == 64));
+    return mid == 63 || (tables_game() == 1 && (mid == 62 || mid == 64)) || (tables_game() == 2 && (mid == 14 || mid == 54 || mid == 64));
+}
+
+/* FS1 spell 9 PHOENIX, entry activation (0x41fc94 case 4 = 0x41feb2; the exe's entry 0 is the flying PHOENIX sprite with a 1 ms delay, the 50 F.EFFECT
+ * entries are its entries 1..50, so `e` is the port entry + 1): entry 0 plays "magic09" (PlayWave, not the spell's own buffer) and fades the palette
+ * range 0x20..0xd0 to (v + 192) / 2 in 4 ms; entries 1..29 restart the spell wave; the last entry sets (v/2 + 96 + 192) / 2 at once and fades back to
+ * the normal palette in 16 ms. */
+static void phoenix_entry(Battle *b, int e, Uint32 now)
+{
+    if (e == 0) {
+        audio_play_sfx("WAVE/MAGIC09.WAV");
+        pal_fade_mix(b, now, 4, 128);
+    } else if (e < 30) {
+        magic_snd(b);
+    }
+    if (e > 0 && e == b->nfx) {
+        pal_fade_mix(b, now, 0, 192);
+        pal_fade_mix(b, now, 16, 0);
+    }
 }
 
 static int fx_wave_deferred(int mid)
@@ -1276,7 +1312,13 @@ static void sq_begin(Game *g, int mid, Uint32 now)
     }
     case 60:
     case 77:
-        audio_play_sfx(mid == 77 ? "WAVE/BOWL.WAV" : "WAVE/BATTLE08.WAV");
+        if (mid == 60)
+            audio_play_sfx("WAVE/BATTLE08.WAV");
+        else if (tables_game() == 1 && !farland_turbo)
+            /* FS1 0x41dfc3: PlayWave("bowl", 0, loop = 1). The only "stop" (0x420fd2) is PlayWave(NULL) = a no-op, nothing releases the buffer
+             * (the 1 s timer 0x409e86 only releases a buffer that has stopped, and the next PlayWave overwrites the pointer 0x451848), so the loop
+             * runs until the process ends. Every cast starts one more loop. FS2 has no "bowl". */
+            audio_play_wave("WAVE/BOWL.WAV", 1, 0);
         sq_walk_start(g, mid, now);
         break;
     case 62: { /* SHOUT (0x41c9b8): effect sprites along the line from the caster */
@@ -1434,9 +1476,14 @@ static void sq_update(Game *g, Uint32 now)
             sp_play(s0, e, "ACTION", APD_RUN, now);
         }
         int idx = s0->on && s0->pl.anim >= 0 ? apd_player_pattern(&s0->pl) : -1; /* 0x432c70 = the current PATTERN number (traced) */
-        if (idx >= 0 && idx != b->sq.cnt - 100 && !farland_turbo && (idx == 1 || idx == 12 || idx == 24)) {
-            b->sq.cnt = idx + 100; /* remember the last index that restarted the wave */
-            magic_snd(b);
+        if (idx >= 0 && idx != b->sq.cnt - 100) {
+            b->sq.cnt = idx + 100; /* 0x45de50: the last pattern seen, every change is compared */
+            if (!farland_turbo && b->act.cast_snd > 0 && (idx == 1 || idx == 12 || idx == 24 || idx == 6 || idx == 17 || idx == 43)) {
+                /* 0x41ea3f: patterns 1 / 12 / 24 set the wave buffer's volume to -12 dB, 6 / 17 / 43 (0x41ea75) to 0 dB, then the wave restarts */
+                char path[32];
+                snprintf(path, sizeof(path), "WAVE/MAGIC%02d.WAV", b->act.cast_snd);
+                audio_play_spell_att(path, (idx == 1 || idx == 12 || idx == 24) ? 1200 : 0);
+            }
         }
         if (s0->on && b->sq.stage == 1 && idx >= 35) {
             b->sq.stage = 2;
@@ -1936,8 +1983,35 @@ static void sq_update(Game *g, Uint32 now)
 
 static int sq_busy(const Battle *b) { return b->sq.kind && !b->sq.done; }
 
+/* EXP meter sounds (FS1 state 7 of 0x402f51, code 0x403226; FS2 0x40313d the same): the "meter" and "levelup" buffers are preloaded at the start
+ * (0x40383e / 0x40385b, FS2 0x403ac2 / 0x403adf; meter at volume -800 = -8 dB) and played BY HANDLE. Every 20 ms tick: step = max(1, pool / 100) leaves the
+ * pool; when the pool is still >= 0 the unit's EXP grows, and if it reached the next level threshold "levelup" is played (0x4033b8), then at the end
+ * of the tick the meter buffer is played again (0x40352f, 409da3(buf, 0): a buffer that is still playing is stopped, rewound and restarted) once per tick. Nothing loops and
+ * nothing is stopped: the last tick leaves the pool at 0 and the buffers are released (0x403293). */
+static void exp_sound_update(Battle *b, Uint32 now)
+{
+    if (!b->exp.on || b->exp.ms <= 0)
+        return;
+    int due = (int)((Sint32)(now - b->exp.t0) / 20);
+    if (due > 400)
+        due = 400;
+    while (b->exp.tick < due && b->exp.rem > 0) {
+        b->exp.tick++;
+        int d = b->exp.rem / 100;
+        b->exp.rem -= d < 1 ? 1 : d;
+        b->exp.cum += d < 1 ? 1 : d;
+        if (b->exp.lvl > 0 && !b->exp.lvl_snd && b->exp.cum >= 100 - b->exp.from) {
+            b->exp.lvl_snd = 1;
+            audio_play_buffer("WAVE/LEVELUP.WAV", 101, 0);
+        }
+        if (b->exp.tick >= due) /* the 20 ms ticks of one frame restart the same buffer: only the last start is heard */
+            audio_play_buffer("WAVE/METER.WAV", 100, 800);
+    }
+}
+
 static void act_update(Game *g, Uint32 now)
 {
+    exp_sound_update(&g->battle, now);
     Battle *b = &g->battle;
     Field *f = &g->field;
     Unit *u = b->act.u;
@@ -2357,6 +2431,8 @@ static void act_update(Game *g, Uint32 now)
                 FXT(b, now, "CLOCK effect clock starts (spell %d)", mid);
                 if (tables_game() == 2 && mid == 82)
                     summon_reveal(now);
+                if (tables_game() == 1 && mid == 9 && !farland_turbo)
+                    phoenix_entry(b, 0, now);
                 if (tables_game() == 2 && !farland_turbo) { /* the post-effect switch 0x424e1c: caster races 16 / 15 voice their own spells */
                     if (mid == 51 && u->race == 16)
                         audio_play_sfx("WAVE/THREAT.WAV"); /* 0x424e6f */
@@ -2391,6 +2467,8 @@ static void act_update(Game *g, Uint32 now)
                         apd_play(&b->fx[k].pl, b->fx[k].apd, b->fx[k].anim, APD_RUN, now);
                         if (!b->fx[k].screen)
                             fx_activate(f, b, u, mid, b->fx[k].x, b->fx[k].y, now);
+                        if (tables_game() == 1 && mid == 9 && !farland_turbo)
+                            phoenix_entry(b, k + 1, now);
                     }
             if (b->act.fx_t0 && fx_wave_idx1(mid) && !farland_turbo) /* FS1 0x41e58d / FS2 0x425f9c: an entry's anim shows pattern 1 -> the wave (re)starts */
                 for (int k = 0; k < b->nfx; k++)
@@ -2407,6 +2485,15 @@ static void act_update(Game *g, Uint32 now)
                         }
                         b->fx[k].hit = on1 ? 2 : 1;
                     }
+            if (b->act.fx_t0 && tables_game() == 2 && mid == 53 && !farland_turbo && b->nfx > 0) {
+                /* FS2 0x427b36 (stage 0 of the 53 end gate): while the MARE sprite (entry 0) shows pattern 4 and the flag 0x470118 is clear, "loud" plays
+                 * once; the flag is cleared when the sprite ends (stage -2), so one "loud" per cast */
+                static Uint32 loud_t;
+                if (b->fx[0].started && b->fx[0].pl.anim >= 0 && !b->fx[0].pl.finished && apd_player_pattern(&b->fx[0].pl) == 4 && loud_t != b->act.t) {
+                    loud_t = b->act.t;
+                    audio_play_sfx("WAVE/LOUD.WAV");
+                }
+            }
             if (b->act.fx_t0 && fxtrace_on()) { /* V19: per-entry start / end times (ms after the effect clock) */
                 static unsigned char seen[128];
                 static Uint32 seen_t;
@@ -2591,10 +2678,12 @@ static void act_update(Game *g, Uint32 now)
                 b->exp.lvl = gained_lv > 0 ? u->level : 0;
                 b->exp.t0 = now;
                 b->exp.ms = exp_meter_ms(e);
+                b->exp.rem = e;
+                b->exp.tick = b->exp.cum = b->exp.lvl_snd = 0;
                 if (gained_lv > 0) {
                     if (SDL_getenv("FARLAND_DEBUG"))
                         fprintf(stderr, "level up: unit %d now level %d (act #%d)\n", u->id, u->level, g_act_seq);
-                    audio_play_sfx("WAVE/levelup.WAV");
+                    /* the "levelup" sound is not played here: the meter plays it when the points cross the threshold (exp_sound_update) */
                     /* variant C: LEVEL_UP, front view only (FS.EXE 0x402f51 state 7) */
                     unit_set_variant(f, u, 'C', now);
                     if (u->variant == 'C' && bat_play(u, "LEVEL_UP", APD_RUN, 0, now)) {

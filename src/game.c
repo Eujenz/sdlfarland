@@ -388,7 +388,7 @@ static void sys_op(Game *g, const Inst *in, Uint32 now)
     }
     case 4: /* 0x40fc2f: map 0x20..0x90 dims to 60 % over 16 * 128 ms, WAVE magic04 */
         fs1_grade_range(0x20, 0x70, 60, 16, now);
-        audio_play_sfx("WAVE/magic04.WAV");
+        audio_play_sfx_att("WAVE/magic04.WAV", 1400); /* PlayWave(name, -1400): -14 dB */
         break;
     case 8: /* 0x40fda3: UI palette 0x10..0x20 back to the master colours at once */
         palfx_set_all(0x10, 0x10, palfx_op_master(), 0, now);

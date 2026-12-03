@@ -353,3 +353,5 @@ LEVEL_UP / EXP display time: the exe has **no** `LEVEL_UP` string (FS.EXE and FS
 - The pose itself (variant C) is the port's embellishment, the original shows only the meter.
 
 Test aids (battle.c, `auto_best_spell`): `FARLAND_ONLY_SPELL=<id>` casts only that spell, `FARLAND_PREFER_SPELL=<id>` ranks it first when usable; the spell is offered to every autobattle caster (known or not, MP ignored). Combine with `FARLAND_ATKSHOTS=<dir>` (a frame every 100 ms during the cast) and `FARLAND_DEBUG=1`.
+
+V27 additions (`docs/verify/v27-finish.md`, `docs/audio.md` sections 4 and 7): FS1 9 PHOENIX entry 0 plays `magic09` and lifts the palette to `(v + 192) / 2` (4 ms), entries 1..29 restart the wave, the last entry (exe index 50) flashes `(v' + 192) / 2` and fades back in 16 ms; FS1 64 plays `magic03` at the clock (no wave gate); FS1 77 loops `bowl` for ever; FS2 53 plays `loud` once at pattern 4 of the MARE sprite; FS1 19 sets the wave volume per pattern (1 / 12 / 24: -12 dB, 6 / 17 / 43: 0 dB, all restart it).
