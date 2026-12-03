@@ -260,7 +260,7 @@ The bitfield at `0x34` (learner mask) and the range/area fields are confirmed in
 
 ## 5. Open questions
 
-Status as of 2026-12-03: 6 resolved, 1 open.
+Status as of 2026-12-03: 7 resolved, 0 open.
 
 1. IMPLEMENTED（未對原版確認）: the port plays `WAVE/SWING.WAV` for each attack action (`act_update` in `src/battle.c`, no separate bow sound); the spell-65 CAST1B pose plays it too (`cast_b_sound`). Whether the original uses it for bow shots was not traced.
 2. RESOLVED: `ATTACKn` = weapon group (0 -> 1), 6 when charged; arc / line weapons play the same ATTACK<group>.

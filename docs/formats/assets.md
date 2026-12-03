@@ -226,7 +226,7 @@ Both cue sheets use a single `FILE ... BINARY` entry with `MODE2/2352` track 1 a
 
 ## 8. Open questions
 
-Status as of 2026-12-03: 3 resolved, 4 open.
+Status as of 2026-12-03: 4 resolved, 3 open.
 
 1. RESOLVED: the MAP header fields 0x20..0x3C are answered in `docs/formats/map.md` (Open questions, item 1).
 2. RESOLVED: the APD `+0x04` declared size is never read, and pattern-header words h0/h1 are ignored while h2 is the vertical lift (`docs/formats/apd.md` Open questions, items 2 and 4; `docs/engine-exe.md` M1 answers, Q4).
