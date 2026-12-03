@@ -1,22 +1,16 @@
 # UI flow suite (tools/uiflow): scripted "human" flows + per-frame invariants
 
-Goal: catch automatically the kind of bug the owner finds by hand.  The soaks (`--autoplay` / `--autobattle`) bypass the human
-input path, and the original-vs-port traces sample stable states.  This suite plays the **mouse / keyboard path** (click a unit,
-click a tile, right-click popup, F-keys, dialogs, roster, save / load screens, drag) on the manual-kit saves and checks the
-state, the pixels and the timing of every frame.  It runs headless (`SDL_VIDEODRIVER=offscreen`, virtual clock, ~1 minute for
-everything, deterministic).
+Goal: catch automatically the kind of bug the owner finds by hand. The soaks (`--autoplay` / `--autobattle`) bypass the human input path, and the original-vs-port traces sample stable states. This suite plays the **mouse / keyboard path** (click a unit, click a tile, right-click popup, F-keys, dialogs, roster, save / load screens, drag) on the manual-kit saves and checks the state, the pixels and the timing of every frame. It runs headless (`SDL_VIDEODRIVER=offscreen`, virtual clock, ~1 minute for everything, deterministic).
 
-    python tools/uiflow/run_all.py                    # all flows, FS1 + FS2, prints a pass / fail table, screenshots of failures
-    python tools/uiflow/run_all.py --flow popup_items --game 1
-    python tools/uiflow/run_all.py --list             # flows
-    python tools/uiflow/run_all.py --build            # cmake + ninja first
-    python tools/uiflow/run_all.py --keep             # keep out/uiflow/<session>/ (save copies, stderr, ctl.log with UIFLOW_LOG=1)
+```bash
+python tools/uiflow/run_all.py                    # all flows, FS1 + FS2, prints a pass / fail table, screenshots of failures
+python tools/uiflow/run_all.py --flow popup_items --game 1
+python tools/uiflow/run_all.py --list             # flows
+python tools/uiflow/run_all.py --build            # cmake + ninja first
+python tools/uiflow/run_all.py --keep             # keep out/uiflow/<session>/ (save copies, stderr, ctl.log with UIFLOW_LOG=1)
+```
 
-Needs `build/farland.exe` (`FARLAND_EXE=...` for another binary), Python 3.12 + Pillow + numpy, the game data (`gamedata/FS`,
-`gamedata/FS2`: found by walking up from the repo, or `FARLAND_GAMEDATA`) and the kit saves (`manual_verify/saves/fs1|fs2`, or
-`FARLAND_KIT`).  The kit saves are **copied** per session into `out/uiflow/<session>/saves` and handed to the engine with
-`FARLAND_SAVE_DIR`; nothing under `gamedata/`, `manual_verify/` or `extracted/` is written.  Failure screenshots:
-`out/uiflow/fail/<check>__<session>.png`; machine-readable result: `out/uiflow/results.json`.  Exit code 1 when a check fails.
+Needs `build/farland.exe` (`FARLAND_EXE=...` for another binary), Python 3.12 + Pillow + numpy, the game data (`gamedata/FS`, `gamedata/FS2`: found by walking up from the repo, or `FARLAND_GAMEDATA`) and the kit saves (`manual_verify/saves/fs1|fs2`, or `FARLAND_KIT`). The kit saves are **copied** per session into `out/uiflow/<session>/saves` and handed to the engine with `FARLAND_SAVE_DIR`; nothing under `gamedata/`, `manual_verify/` or `extracted/` is written. Failure screenshots: `out/uiflow/fail/<check>__<session>.png`; machine-readable result: `out/uiflow/results.json`. Exit code 1 when a check fails.
 
 ## 1. Layout
 
@@ -33,23 +27,27 @@ Needs `build/farland.exe` (`FARLAND_EXE=...` for another binary), Python 3.12 + 
 | `src/save.c` | `FARLAND_SAVE_DIR` now also applies to *loading* (it already applied to saving) |
 
 ### The `--ctl` protocol
+
 `farland <game dir> [--fs2] --load N --turbo --ctl`: one command per stdin line, replies on stdout start with `@ `.
 
-    run N emit        run N frames, one JSON state record per frame (trace schema + "p"), then "@ done"
-    state             one record now
-    click|down|up L|R X Y   move X Y   key|keydown|keyup NAME      queue input (consumed by the next frame, exactly as SDL events)
-    shot PATH         save the screen as BMP          textlog 0|1   record text / control rectangles (p.texts, p.rects)
-    tile X Y          screen centre of a tile ("@ T sx sy")
-    set SLOT FIELD V  test hook: hp mp st x y f moved acted (then the idle pose is refreshed)    quit
-    dclick L|R X Y    double click (the second press has clicks = 2)       cam X Y   put the view at scroll X Y (clamped like the exe)
+```text
+run N emit        run N frames, one JSON state record per frame (trace schema + "p"), then "@ done"
+state             one record now
+click|down|up L|R X Y   move X Y   key|keydown|keyup NAME      queue input (consumed by the next frame, exactly as SDL events)
+shot PATH         save the screen as BMP          textlog 0|1   record text / control rectangles (p.texts, p.rects)
+tile X Y          screen centre of a tile ("@ T sx sy")
+set SLOT FIELD V  test hook: hp mp st x y f moved acted (then the idle pose is refreshed)    quit
+dclick L|R X Y    double click (the second press has clicks = 2)       cam X Y   put the view at scroll X Y (clamped like the exe)
+```
 
-Time is the virtual clock (`--turbo`: one frame = 16 ms), so a flow is reproducible to the frame.  `--input FILE` (timed script) still works.
+Time is the virtual clock (`--turbo`: one frame = 16 ms), so a flow is reproducible to the frame. `--input FILE` (timed script) still works.
 
 ## 2. Reading the results
-`PASS`: the check ran and held in every session of that game.  `FAIL`: failed at least once (message + screenshot under the table).
-`n/a`: no flow reached the situation (it is **not** a pass).  Checks are named `AREA-what`; `INV-*` are the always-on monitors.
+
+`PASS`: the check ran and held in every session of that game. `FAIL`: failed at least once (message + screenshot under the table). `n/a`: no flow reached the situation (it is **not** a pass). Checks are named `AREA-what`; `INV-*` are the always-on monitors.
 
 ## 3. Invariants (monitors.py, every frame of every flow)
+
 | id | invariant | owner bug it targets |
 |---|---|---|
 | `INV-visible` | idle player phase: every alive unit with a sprite has vis=1, an animation and a pattern (not stale / hidden) | units invisible after loading a save |
@@ -62,24 +60,20 @@ Time is the virtual clock (`--turbo`: one frame = 16 ms), so a flow is reproduci
 | `INV-text-box` | with `textlog`: every UI text line lies inside the smallest window / bevel control that holds its middle line | 身份 text wrap, roster text overflow |
 | `INV-turn-banner` | 2 frames after a phase starts (player phase incl. after a load, enemy phase) the battle message is non-empty (`msg` / `msgleft`) | no turn banner |
 
-Pixel checks inside flows: `DLG-buttons-vs-original` (the two buttons' bevel + focus ring against `out/dosref/compare/state9_confirm.png`),
-`PIX-f8-popup-*` (F8 popup of unit 2 against `f8_popup_at_pointer_original.png`), `PIX-roster-*` (roster sprites / stats against
-`state8_roster.png`), `INV-walk-pixels` (a screenshot per frame near the walker: the picture must change nearly every frame).
+Pixel checks inside flows: `DLG-buttons-vs-original` (the two buttons' bevel + focus ring against `out/dosref/compare/state9_confirm.png`), `PIX-f8-popup-*` (F8 popup of unit 2 against `f8_popup_at_pointer_original.png`), `PIX-roster-*` (roster sprites / stats against `state8_roster.png`), `INV-walk-pixels` (a screenshot per frame near the walker: the picture must change nearly every frame).
+
 The reference captures are looked up under `out/dosref/compare` (found from the repo root); a missing capture skips that check.
 
 ## 4. Flows (flows.py / extra_flows.py) -- (game, save slot)
-`popup_items` (FS1 0, 6; FS2 2, 5): right-click a unit, click **every** item and sub-menu item, each must run its own command (action, spell, item,
-roster, map, end turn, objective, load, save, options), greyed items stay inert, hover opens sub-menus.  `popup_f8_keys`, `popup_pixels`.
-`endturn_dialog_f10_first` / `_popup_first` (the first dialog of a fresh game shows a stale `dlg_pressed`): default button state / pixels, 否, Esc, Y.
-`move_attack`, `move_face_wait` (select, move, attack by clicks; move + facing + walk with a screenshot per frame), `cancel_undo` (right-click levels, wait + facing),
-`item_after_move` (item before moving; item after moving + facing), `cast_spell` (spell > range > confirm popup > 不施魔法 > again > 施魔法), `roster` / `roster_pixels`
-(F2 + tabs + text boxes), `enemy_identity` (click enemies, text vs dialog, Esc / Enter close), `fkeys_and_map` (F1 F2 F3 F5 F8 F10, whole-map click jump, drag scroll),
-`enemy_phase` (3 rounds: human attack, F10 + Y, whole enemy phase: walks / hits / targets / banner), `dead_units` (kill a 1 HP enemy by clicks; a dead party unit next to an
-enemy through enemy phases), `save_load` (F5 save screen row + button writes the file; F1 load screen restores it), `kit_flags` (do the kit saves load with the unit
-flags the checklist describes).
+
+- `popup_items` (FS1 0, 6; FS2 2, 5): right-click a unit, click **every** item and sub-menu item, each must run its own command (action, spell, item, roster, map, end turn, objective, load, save, options), greyed items stay inert, hover opens sub-menus.
+- `popup_f8_keys`, `popup_pixels`.
+- `endturn_dialog_f10_first` / `_popup_first` (the first dialog of a fresh game shows a stale `dlg_pressed`): default button state / pixels, 否, Esc, Y.
+- `move_attack`, `move_face_wait` (select, move, attack by clicks; move + facing + walk with a screenshot per frame), `cancel_undo` (right-click levels, wait + facing), `item_after_move` (item before moving; item after moving + facing), `cast_spell` (spell > range > confirm popup > 不施魔法 > again > 施魔法), `roster` / `roster_pixels` (F2 + tabs + text boxes), `enemy_identity` (click enemies, text vs dialog, Esc / Enter close), `fkeys_and_map` (F1 F2 F3 F5 F8 F10, whole-map click jump, drag scroll), `enemy_phase` (3 rounds: human attack, F10 + Y, whole enemy phase: walks / hits / targets / banner), `dead_units` (kill a 1 HP enemy by clicks; a dead party unit next to an enemy through enemy phases), `save_load` (F5 save screen row + button writes the file; F1 load screen restores it), `kit_flags` (do the kit saves load with the unit flags the checklist describes).
 
 ## 5. Results on master 1cb1f7f (+ the uncommitted fixes of the other agents are NOT included)
-`python tools/uiflow/run_all.py`: 158 check cells pass, 15 fail, 0 flow errors, ~60 s.  Failing checks:
+
+`python tools/uiflow/run_all.py`: 158 check cells pass, 15 fail, 0 flow errors, ~60 s. Failing checks:
 
 | check | FS1 | FS2 | meaning |
 |---|---|---|---|
@@ -91,25 +85,20 @@ flags the checklist describes).
 | `PIX-roster-sprites` | FAIL | n/a | roster sprites face the viewer, the original shows them from the back / side (39% of the box differs) |
 | `KIT-flags` | FAIL | FAIL | kit saves load with every party unit moved = acted = 1 (FS1 3, 4; FS2 3, 5, 6; also FS2 2 and FS1 2, 7, 9) although the checklist needs the units ready (see docs/manual-remaining.md) |
 
-Owner bugs and what the suite says on master: default button pressed **detected**; no turn banner **detected**; walk tick not smooth **detected (FS1)**; item after move + facing
-**detected**; roster sprite facing **detected**; popup commands (fixed in 2532d3d) **detected on a mutated build** that reverts that fix (`POP-dispatch`: roster item did nothing);
-dead unit pose / dead target, units invisible after load, red tiles while walking, intermittent HP, 身份 wrap, roster text overflow: **not reproduced** on master by these
-flows (the checks pass, so they are fixed, or only occur in situations the flows do not reach; `INV-hp` was validated with a mutation that skips the HP change of odd hits,
-`INV-text-box` fired on a 1 px overflow before its containment rule was refined).
+Owner bugs and what the suite says on master: default button pressed **detected**; no turn banner **detected**; walk tick not smooth **detected (FS1)**; item after move + facing **detected**; roster sprite facing **detected**; popup commands (fixed in 2532d3d) **detected on a mutated build** that reverts that fix (`POP-dispatch`: roster item did nothing); dead unit pose / dead target, units invisible after load, red tiles while walking, intermittent HP, 身份 wrap, roster text overflow: **not reproduced** on master by these flows (the checks pass, so they are fixed, or only occur in situations the flows do not reach; `INV-hp` was validated with a mutation that skips the HP change of odd hits, `INV-text-box` fired on a 1 px overflow before its containment rule was refined).
 
 ## 6. Limits / known quirks
-* Not automated: sound / music and the *look* of animations (timing, fade, palette and pixels at fixed points are checked).  Cursor ids, pointer warps, the FS2 town hub, the FS1 shop,
-  the roster's menus and the dash attack are covered since 2026-12-02 (section 7).  See docs/manual-remaining.md.
-* The first click after a modal screen closed is sometimes not seen by the battle; `open_popup` retries once (not a flow failure).
-* Failure screenshots of monitor checks are taken when the current frame batch ends (a few frames later).
-* Original-side recording (tools/origtrace) was **not** run for this suite: the original is keyboard-only and a DOSBox run costs minutes.  Original reference values used instead:
-  APD step times (docs/script-semantics.md: run 160 / 300 ms), the existing captures (`out/dosref/compare/*.png`).  For a state-timeline comparison of the same flow use
-  `tools/origtrace` (docs/state-trace.md section 11: injected WM_COMMAND for popup commands, cursor-word pokes) and diff against `farland --trace` of the same `--ctl` flow.
-* Add a flow: write `def flow_x(s)` in `flows.py` using `helpers`, call `s.check(id, ok, msg, desc)`, list it in `FLOWS` with its (game, slot) pairs.  Add a monitor: a class with
-  `feed(sess, frame)` / `finish(sess)` in `monitors.py`, register it in `default_monitors()`.
+
+- Not automated: sound / music and the *look* of animations (timing, fade, palette and pixels at fixed points are checked). Cursor ids, pointer warps, the FS2 town hub, the FS1 shop, the roster's menus and the dash attack are covered since 2026-12-02 (section 7). See docs/manual-remaining.md.
+- The first click after a modal screen closed is sometimes not seen by the battle; `open_popup` retries once (not a flow failure).
+- Failure screenshots of monitor checks are taken when the current frame batch ends (a few frames later).
+- Original-side recording (tools/origtrace) was **not** run for this suite: the original is keyboard-only and a DOSBox run costs minutes. Original reference values used instead: APD step times (docs/script-semantics.md: run 160 / 300 ms), the existing captures (`out/dosref/compare/*.png`). For a state-timeline comparison of the same flow use `tools/origtrace` (docs/state-trace.md section 11: injected WM_COMMAND for popup commands, cursor-word pokes) and diff against `farland --trace` of the same `--ctl` flow.
+- Add a flow: write `def flow_x(s)` in `flows.py` using `helpers`, call `s.check(id, ok, msg, desc)`, list it in `FLOWS` with its (game, slot) pairs. Add a monitor: a class with `feed(sess, frame)` / `finish(sess)` in `monitors.py`, register it in `default_monitors()`.
 
 ## 7. Manual-checklist flows (2026-12-02): `tools/uiflow/manual_*.py`
+
 The owner's manual verification checklist (34 items + 8 re-checks) is mostly answered by these flows; the per-item disposition is docs/manual-remaining.md.
+
 | module | flows |
 |---|---|
 | `manual_flows.py` | `identity_button` (pointer warp, button press / release), `cursor_shapes` (cursor ids, drag follows the pointer) |
@@ -120,6 +109,7 @@ The owner's manual verification checklist (34 items + 8 re-checks) is mostly ans
 | `manual_roster.py` | `roster_equip`, `roster_items`, `roster_skills` (ITEM.DAT price / 2, resource-dialog button texts) |
 | `manual_town.py` | `town_hub` (hotspots read from the original exe), `town_shops` |
 | `manual_boss.py` | `boss_view` |
-New probe fields: `p.cid` (current cursor id), `p.ptr` ([x, y, number of warps]), `p.world` (map size), rectangle order in `p.rects`.  A flow can set `flow.kit_port = True`
-(run on the kit data copy) or `flow.env = {...}` (extra environment, e.g. `FARLAND_DEBUG=1`, whose `attack: ... dash N` log line `dash_attack` reads).
+
+New probe fields: `p.cid` (current cursor id), `p.ptr` ([x, y, number of warps]), `p.world` (map size), rectangle order in `p.rects`. A flow can set `flow.kit_port = True` (run on the kit data copy) or `flow.env = {...}` (extra environment, e.g. `FARLAND_DEBUG=1`, whose `attack: ... dash N` log line `dash_attack` reads).
+
 Run: `python tools/uiflow/run_all.py` (427 check cells at the time of writing, ~75 s).

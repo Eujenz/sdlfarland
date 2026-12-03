@@ -3,6 +3,7 @@
 Little-endian. Verified by parsing and rendering all 64 (FS) + 76 (FS2) maps: 140/140 parse with exact record lengths, no missing sheets. Tool: `tools/render_map.py`.
 
 ## Layout
+
 | off | size | field | conf |
 |---|---|---|---|
 | 0x00 | 4 | magic `"FM2\0"` | confirmed |
@@ -22,7 +23,8 @@ Little-endian. Verified by parsing and rendering all 64 (FS) + 76 (FS2) maps: 14
 N = W*H + (W-1)*(H-1)  (confirmed on all 140 files; first offset == 0x40+16n+4N). Nothing follows the last record.
 
 ## Cell record
-```
+
+```text
 i16 height   signed, mostly even, about -58..70, 0 for most cells   (likely terrain elevation; NOT baked into part offsets)
 u8  attr0    0/1  (1 on water cells in ST01)                         (unknown; guess water/blocked flag)
 u8  attr1    0/1  (1 on void/edge-decoration cells)                  (unknown; guess impassable flag)
@@ -38,7 +40,7 @@ Record length = 6 + 14*nParts (checked everywhere). Parts are listed back-to-fro
 
 ## Geometry (confirmed visually, ST01/ST02/ST16)
 Tile art is 64x32 iso diamonds (2:1) on a **half-tile lattice**. Cells are stored as rows of an anti-diagonal scan over lattice points (i,j), 0<=i<2W-1, 0<=j<2H-1, i+j even:
-```
+```text
 for s in 0,2,4,...,(2W-2)+(2H-2):                 # file order
   for i in max(0, s-(2H-2)) .. min(s, 2W-2):  j = s-i  -> next cell
 screen anchor = (16*(i-j), 8*(i+j));  sprite top-left = anchor + (ox,oy)
@@ -50,7 +52,7 @@ Caveat: orientation. I draw each row left to right with x=(i-j); a mirror image 
 ## Sheets / palette
 Sheets are 8-bit BMPs (mostly 640x464 tile atlases). Transparent colour is a **palette index that varies per sheet** (252 blue in many, 249 red, 4 navy in others). It is not stored in the map; render_map picks the most common index at the corners of the referenced rects. Other `MAP\*.BMP` (RAIN, SNOW, 640x480 pictures) are not referenced by FM2 (backgrounds/weather; stage scripts).
 
-## FS2\MAP\LAY.LST
+## `FS2\MAP\LAY.LST`
 Shift-JIS text, 9 lines: 進入禁止 (no entry), 空 (sky), 道 (road), 平地 (flat), 草原 (grass), 茂み (thicket), 荒れ地 (wasteland), 浅瀬 (shallows), 床 (floor); ends with 0x1A. Almost surely terrain-class names matching the `terrain` byte (values seen 0..7). Mapping unconfirmed: value 0 coincides with void/water cells, which fits "no entry" at index 0, but value 1 (most common, ordinary ground) would then be "sky", which is odd.
 
 ## Open questions (EXE answers in `engine-exe.md` "M1 answers")

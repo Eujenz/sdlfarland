@@ -23,17 +23,18 @@ Which file is used: script op `0B` (LOAD_UNITS) selects `STAGEnnn.DAT` and `0A` 
 | 12 | 0x18 | equip2 | ITEM index (accessory; 138/139 on party; **chest = contents item**, up to 185) | L |
 | 13 | 0x1a | equip3 | exe: second accessory. Data: 0 in 96%, else up to 3280 (500, 2000, 240, 980, 1250...), too large for an item index: looks like gold/reward on some enemies | G (conflict) |
 
-Observations
-* Rows are ordered party first (1-9), then enemies, then chests (race 69, mode 7).
-* Coordinates are bounded by MAP header: for the 120 (map, stage) pairs found in scripts max(x), max(y) <= the second int
+## Observations
+
+- Rows are ordered party first (1-9), then enemies, then chests (race 69, mode 7).
+- Coordinates are bounded by MAP header: for the 120 (map, stage) pairs found in scripts max(x), max(y) <= the second int
   at MAP+0x38 (e.g. map 01: 38 vs x 31,y 34; map 16: 68 vs 62,57). MAP header ints at +4..: width-like `a`, bound `b`, `c`
   with b = a + c-ish (iso/staggered grid) - for the MAP teammate.
-* STAGE ids 1-57, 62, 64, 76-125 and 150-385, 902-916 exist in FS1; extra hundreds (`1nn`, `2nn`, `3nn`) are alternate
+- STAGE ids 1-57, 62, 64, 76-125 and 150-385, 902-916 exist in FS1; extra hundreds (`1nn`, `2nn`, `3nn`) are alternate
   encounters of the same map (e.g. 0A 2 with 0B 2 / 102 / 902), consistent with `battleNN` variants.
-* Party size per stage grows from 3 rows (stage 1) to 9.
+- Party size per stage grows from 3 rows (stage 1) to 9.
 
-Answers (EXE; see `engine-exe.md` "M1 answers"):
-* word 3 is the **facing code**, not a team: 0 = +y (F.), 1 = +x (F. + hflip), 2 = -x (B. + hflip), 3 = -y (B.), 4 = none.
-* x,y are engine tile coordinates `(a,b)`, valid iff `|x-y|<=W-1 && W-1<=x+y<=W+2H-3`; screen = `(32(x-y)+OX, 16(x+y)+OY-8h)`.
-* word 1 (race) = sprite number (`char_%02dA.apd`); state 10 without mode 7 = invisible placeholder; race 68 = no sprite. Word 13 still unresolved.
+## Answers (EXE; see `engine-exe.md` "M1 answers")
+- word 3 is the **facing code**, not a team: 0 = +y (F.), 1 = +x (F. + hflip), 2 = -x (B. + hflip), 3 = -y (B.), 4 = none.
+- x,y are engine tile coordinates `(a,b)`, valid iff `|x-y|<=W-1 && W-1<=x+y<=W+2H-3`; screen = `(32(x-y)+OX, 16(x+y)+OY-8h)`.
+- word 1 (race) = sprite number (`char_%02dA.apd`); state 10 without mode 7 = invisible placeholder; race 68 = no sprite. Word 13 still unresolved.
 

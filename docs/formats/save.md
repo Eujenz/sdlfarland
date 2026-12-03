@@ -5,14 +5,14 @@ Reverse-engineered from `SaveGame` 0x43c409, `LoadGame` 0x43c590 and the slot di
 
 ## Files
 
-* Path: `<exe dir>\save\save%02d.dat` (format string table 0x44f0cc, index 0x13; NT is case-insensitive,
+- Path: `<exe dir>\save\save%02d.dat` (format string table 0x44f0cc, index 0x13; NT is case-insensitive,
   the shipped files are `SAVE00.DAT`..`SAVE29.DAT`, `Save13.dat`, `Save14.dat`, `Save30.dat`, `Save31.dat`).
   The shipped files are **all 0 bytes** (templates; 32 files, slots 00-31). Empty/missing = unused slot.
-* Size: **0x194 + 50 * 0x7c = 6604 bytes**, no checksum, no compression, little endian.
-* Slots: 0..29 manual (the save dialog offers only these 30), 30 = autosave by script op 0x35
+- Size: **0x194 + 50 * 0x7c = 6604 bytes**, no checksum, no compression, little endian.
+- Slots: 0..29 manual (the save dialog offers only these 30), 30 = autosave by script op 0x35
   (call at 0x40dc2c, `push 0x1e`), 31 = per-turn autosave (0x41b5a1, `push 0x1f`, done at the start of a
   player phase, then the turn counter 0x45cf90 is incremented). The load dialog lists all 32.
-* Save: a slot < 0 opens the dialog (mode "save"); CreateFileA(CREATE_ALWAYS) retried via a message box;
+- Save: a slot < 0 opens the dialog (mode "save"); CreateFileA(CREATE_ALWAYS) retried via a message box;
   writes header then units. Load: dialog result -2 = "new game" (clears units, gold = 200, runs label
   `begin` of EVENT 1), -1 = cancel; failure to read file -> retry message box.
 

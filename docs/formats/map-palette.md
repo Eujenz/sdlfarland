@@ -6,9 +6,9 @@ palette per image, so it has to reproduce which colours the shared palette holds
 
 ## Relocation (FS1 0x43dd17, FS2 0x445ee2) and the palette write (FS1 0x408264, FS2 0x40886e)
 
-* `relocate(bmp, dst, src, cnt)`: copies the image's own palette entries `[src, src+cnt)` to `[dst, dst+cnt)` and adds `dst - src` to every pixel index in `[src, src+cnt)`. Map images: `(0x20, 0xa, 0x70)`, so image indices 0x0a..0x79 become 0x20..0x8f. Pixel indices below 0x0a and from 0x7a up are NOT changed.
-* `apply(bmp, start, cnt)`: writes the (relocated) entries `[start, start+cnt)` of the image's palette into the master palette (entries 0x0a..0xf5 only; 0..9 and 0xf6.. are fixed system colours). Map sheets call `apply(bmp, 0x20, 0x70)`.
-* Who applies: only some loaders do. Other images are relocated and drawn with whatever the master palette holds.
+- `relocate(bmp, dst, src, cnt)`: copies the image's own palette entries `[src, src+cnt)` to `[dst, dst+cnt)` and adds `dst - src` to every pixel index in `[src, src+cnt)`. Map images: `(0x20, 0xa, 0x70)`, so image indices 0x0a..0x79 become 0x20..0x8f. Pixel indices below 0x0a and from 0x7a up are NOT changed.
+- `apply(bmp, start, cnt)`: writes the (relocated) entries `[start, start+cnt)` of the image's palette into the master palette (entries 0x0a..0xf5 only; 0..9 and 0xf6.. are fixed system colours). Map sheets call `apply(bmp, 0x20, 0x70)`.
+- Who applies: only some loaders do. Other images are relocated and drawn with whatever the master palette holds.
 
 | image | relocated to | writes the master palette? | where |
 |---|---|---|---|
@@ -27,10 +27,10 @@ Consequences for the map images:
 
 ## Port implementation
 
-* `src/map.c`: `map_load` reads all sheet BMPs and the background BMP first, takes the palette of the last sheet (the background's when there are no sheets) as the shared palette, and rewrites the palette entries `0x0a..0x8f` of every sheet and of the background with it (`map_shared_palette_fix`) before converting to ARGB and before `palsurf_init` (so the FS1 / FS2 grading machine, `palfx.c`, sees the shared colours).
-* `src/weather.c`: every weather image (`wimg_load`) goes through the same fix at load time (the originals never write their palette), and the torch sheet of the twin torches (FS1 maps 30..32) is a copy of the already fixed background.
-* Things that deliberately keep their own palette: the characters / units / SYSTEM sheets (`apd.c`), the PICTURE op, UI (they live in the 0x90.. / 0xd0.. / 0x10.. ranges), and the storm lightning sheet `St35C`, whose palette is loaded explicitly by the flash (`0x408df0` with its own entries).
-* Objects (script-spawned sprites, id 1000..3999): `apd_use_map_palette` (`src/apd.c`, called from `unit_regrade` in `src/field.c` before every draw and shadow colour lookup) rewrites entries 0x0a..0x8f of every sheet of the sprite with the map's shared palette (`map_shared_palette_apply`); the sheet's own palette is kept and restored when a map without shared palette is loaded; the rewrite is redone whenever a new map is loaded (generation counter), and the FS2 grading machine (`PALSPEC_MAP`) then acts on the shared colours. Generic units (id >= 4000, `PALSPEC_UNITD`), characters / faces (< 1000 and every battle unit, `PALSPEC_CHAR`) keep their own palettes. `FARLAND_OBJPAL_TRACE=1` prints, per object sprite and map, how many palette entries and sheet pixels change (`OBJPAL map N name ...`).
+- `src/map.c`: `map_load` reads all sheet BMPs and the background BMP first, takes the palette of the last sheet (the background's when there are no sheets) as the shared palette, and rewrites the palette entries `0x0a..0x8f` of every sheet and of the background with it (`map_shared_palette_fix`) before converting to ARGB and before `palsurf_init` (so the FS1 / FS2 grading machine, `palfx.c`, sees the shared colours).
+- `src/weather.c`: every weather image (`wimg_load`) goes through the same fix at load time (the originals never write their palette), and the torch sheet of the twin torches (FS1 maps 30..32) is a copy of the already fixed background.
+- Things that deliberately keep their own palette: the characters / units / SYSTEM sheets (`apd.c`), the PICTURE op, UI (they live in the 0x90.. / 0xd0.. / 0x10.. ranges), and the storm lightning sheet `St35C`, whose palette is loaded explicitly by the flash (`0x408df0` with its own entries).
+- Objects (script-spawned sprites, id 1000..3999): `apd_use_map_palette` (`src/apd.c`, called from `unit_regrade` in `src/field.c` before every draw and shadow colour lookup) rewrites entries 0x0a..0x8f of every sheet of the sprite with the map's shared palette (`map_shared_palette_apply`); the sheet's own palette is kept and restored when a map without shared palette is loaded; the rewrite is redone whenever a new map is loaded (generation counter), and the FS2 grading machine (`PALSPEC_MAP`) then acts on the shared colours. Generic units (id >= 4000, `PALSPEC_UNITD`), characters / faces (< 1000 and every battle unit, `PALSPEC_CHAR`) keep their own palettes. `FARLAND_OBJPAL_TRACE=1` prints, per object sprite and map, how many palette entries and sheet pixels change (`OBJPAL map N name ...`).
 
 ## Objects: confirmation in the executables
 

@@ -9,6 +9,7 @@ Per-event table removed (regenerate with `python tools/soak.py --report-only`). 
 ## Failing events
 
 None.
+
 ## Screenshots (20 s autoplay, `--shots out/soak/shotNN 5000`)
 
 Screenshot table removed: events 01-30, 50 and 99 produced 3-5 shots each, events 31-49 one each, under `out/soak/shotNN`.

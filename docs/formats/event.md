@@ -9,19 +9,19 @@ Files: FS1 has 51 (`EVENT01..50`, `EVENT99`), FS2 has 20 (`event00..17`, `98`, `
 
 ## 1. Container [C]
 
-```
+```text
 header : repeat { label ASCII, NUL, u32 LE absolute file offset }   until the next byte is 0xFF
 body   : repeat { 0xFF, opcode, args... }                            (the 0xFF that ends the header is the first
                                                                       command prefix; first label offset == header size)
 ```
-* Labels are looked up case-insensitively. Several labels may share an offset or appear twice (`complete` twice in one
+- Labels are looked up case-insensitively. Several labels may share an offset or appear twice (`complete` twice in one
   file); order is arbitrary (EVENT99 starts with `gameover`, `init`, `begin`).
-* A block ends with opcode `0xFF` (bytes `ff ff`) or `0x24`; the interpreter simply continues to the next command if a
+- A block ends with opcode `0xFF` (bytes `ff ff`) or `0x24`; the interpreter simply continues to the next command if a
   block has no terminator, so labels are entry points into one linear stream.
-* **Number** `I`: one byte = signed int8 (so `0xFF` = -1, `0xFE` = -2), or `0x80` followed by int32 LE (used for values
+- **Number** `I`: one byte = signed int8 (so `0xFF` = -1, `0xFE` = -2), or `0x80` followed by int32 LE (used for values
   outside 0..99, e.g. `80 e8 03 00 00` = 1000). **String** `S`: bytes up to NUL.
-* Because -1 is a plain `ff` byte, **splitting a file on 0xFF is wrong**; parse sequentially with the per-opcode grammar.
-* "walk", "door", "open", "close", "begin", "restart" are not keywords: they are string arguments (animation names,
+- Because -1 is a plain `ff` byte, **splitting a file on 0xFF is wrong**; parse sequentially with the per-opcode grammar.
+- "walk", "door", "open", "close", "begin", "restart" are not keywords: they are string arguments (animation names,
   WAVE names, goto labels).
 
 ## 2. Entry labels (names are looked up by the engine) [C for exe-called ones]
@@ -105,46 +105,46 @@ Pre-dialogue idiom (confirmed by exe + data): `0E bgm; 0A map; 0B units; 30; 02 
 0 differing command boundaries). FS2 has 57 sub-commands and a **different numbering/shape table** (e.g. FS1 sub 4 takes 0
 args, FS2 sub 4 takes 2 args and is the common "location n enable/disable" call: `00 04 n 1`); parse_event uses a lookahead
 boundary rule for SYS so it works for both. Data-side facts:
-* FS1 frequent: sub 5 (`U I`, x54, sprite speed), 11 (x44, redraw), 35/36/37 (no args, visual effects), 6 (x17), 24 (`U`, x29),
+- FS1 frequent: sub 5 (`U I`, x54, sprite speed), 11 (x44, redraw), 35/36/37 (no args, visual effects), 6 (x17), 24 (`U`, x29),
   45 (`I`, x21), 33 (`I`, x19).
-* FS2 frequent: 4 (`I I` x197), 15 (`I I` x123), 5 (`I` x102), 1 (x71), 16 (x67), 2 (`I I` x60), 11 (x45), 12, 24.
-* Strings: FS1 sub 51 `S`; FS2 sub 8 `S` ("+" + Big5 system text), sub 51, 26 (`I S`).
-* Money/reward pattern (FS1 EVENT19): `SYS 46(sic) 20000` then `SYS <string "獲得20,000GOLD">`.
-* FS2 `SYS 0x63` (22x) has no counterpart in exe table of 57; likely a mis-assigned numeric (needs EXE).
+- FS2 frequent: 4 (`I I` x197), 15 (`I I` x123), 5 (`I` x102), 1 (x71), 16 (x67), 2 (`I I` x60), 11 (x45), 12, 24.
+- Strings: FS1 sub 51 `S`; FS2 sub 8 `S` ("+" + Big5 system text), sub 51, 26 (`I S`).
+- Money/reward pattern (FS1 EVENT19): `SYS 46(sic) 20000` then `SYS <string "獲得20,000GOLD">`.
+- FS2 `SYS 0x63` (22x) has no counterpart in exe table of 57; likely a mis-assigned numeric (needs EXE).
 Semantic names are not assigned (exe analysis says "scripted visual effects, flashes, shakes, weather").
 
 ## 5. Dialogue [C]
 Typical page:
-```
+```text
 FF 04 <face> <letter>\0        portrait at top  (or FF 05 for bottom); face id also = unit id for ids >= 30
 FF 10 "stage01\1-048"\0        voice  -> WAVE\stage01\1-048.WAV
 FF 06 "line 1"\0               one or more lines
 FF 06 "line 2"\0
 FF 18 00                       wait for click (page end)
 ```
-* Portrait file `BMP\FACE%02d%c.BMP` = decimal face id + **uppercase** expression letter (`a`..`j`). 3772 of 4117 occurrences
+- Portrait file `BMP\FACE%02d%c.BMP` = decimal face id + **uppercase** expression letter (`a`..`j`). 3772 of 4117 occurrences
   exist as files; the rest use letter `*` (no portrait, text only, FS2 shows name via op 3D) and a few ids 90/99.
-* `FACE n` with n = 0 clears the box. Speaker identity is implied by the face id; there is no name field in FS1.
-* Voice file names are `stageNN\N-MMM` (chapter-based numbering, runs across several EVENT files), FS2 adds
+- `FACE n` with n = 0 clears the box. Speaker identity is implied by the face id; there is no name field in FS1.
+- Voice file names are `stageNN\N-MMM` (chapter-based numbering, runs across several EVENT files), FS2 adds
   `stage02\shop\07`, `stage01\hotel\01`, `stage02alice\hamster\03`. Same opcode (0x10) also plays sfx (`door`, `howl`, `levelup`, `myturn`).
   `WAVE\` has per-stage subfolders. Voice is optional (lines without voice use an empty or missing WAV; 16 distinct names missing: all `*sfx` loop names and a few typos).
-* Text: Big5 (cp950) **with Shift-JIS fragments**: 1097 of 6184 lines end with `A1 76 81 76` (Big5 」 then SJIS 」),
+- Text: Big5 (cp950) **with Shift-JIS fragments**: 1097 of 6184 lines end with `A1 76 81 76` (Big5 」 then SJIS 」),
   11 lines contain a truncated 2-byte lead. `decode_text` falls back to cp932 per character. One line in EVENT06 starts with
   `ff ff` (see anomalies). Control codes `[Snn]` font size (16 default; 12,14,16,20,24,32,48 seen; 0 -> 16) and `[Cnn]`
   colour index (C30, C205). `[32]`, `[24]`, `[16]` (no letter) appear 3 times and are ignored by the engine (typos).
   Several SAY commands between two waits are successive lines of one page.
 
 ## 6. Cross-file facts
-* `LOAD_MAP`(0A) / `LOAD_UNITS`(0B) pairs verified: every STAGEnnn.DAT unit x/y lies inside the paired MAP header
+- `LOAD_MAP`(0A) / `LOAD_UNITS`(0B) pairs verified: every STAGEnnn.DAT unit x/y lies inside the paired MAP header
   (second int after magic at +0x38 is an upper bound; max x/y <= that value in all 120 pairs). Scenes in the `5x`..`9x`
   range reuse maps for story cutscenes; battle stage data 0B differs from map id 0A (e.g. 0A 88 + 0B 2..29).
-* EVENT99 `stage2/stage12/stage16` set 0A=2/12/16 and 0B=902/912/916: STAGE9xx.DAT are special battles.
+- EVENT99 `stage2/stage12/stage16` set 0A=2/12/16 and 0B=902/912/916: STAGE9xx.DAT are special battles.
 
 ## 7. Anomalies (data defects, tolerated)
-* EVENT06 label `S8` points into the middle of a SAY string (never used by the engine).
-* EVENT06 has `FF 06 FF FF B6 E2 A1 76 00` (text starting with two 0xFF bytes).
-* FS2 event07 block `roof_fall` has stray bytes `3a 00` after a GOTO, before END.
-* FS2 event15 `rush`: a `1F` with one argument (`ff 1f 00`) followed by a WAIT with no `ff` prefix (6 bytes skipped). The tolerant parser emits a `GARBAGE` node and resyncs on the next `ff <valid opcode>`.
+- EVENT06 label `S8` points into the middle of a SAY string (never used by the engine).
+- EVENT06 has `FF 06 FF FF B6 E2 A1 76 00` (text starting with two 0xFF bytes).
+- FS2 event07 block `roof_fall` has stray bytes `3a 00` after a GOTO, before END.
+- FS2 event15 `rush`: a `1F` with one argument (`ff 1f 00`) followed by a WAIT with no `ff` prefix (6 bytes skipped). The tolerant parser emits a `GARBAGE` node and resyncs on the next `ff <valid opcode>`.
 
 ## 8. Open questions for EXE analysis
 1. Semantics of SYS sub-commands, especially FS2's 4, 15, 5, 1, 16 (town-location flags, reward/message calls) and the FS2 sub table.

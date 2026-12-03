@@ -11,7 +11,7 @@
 
 ## 建置（Windows / MSYS2 UCRT64）
 
-```
+```bash
 pacman -S mingw-w64-ucrt-x86_64-{gcc,cmake,ninja,SDL2,SDL2_ttf,SDL2_mixer,pkgconf}
 cmake -S . -B build -G Ninja
 cmake --build build
@@ -19,7 +19,7 @@ cmake --build build
 
 ### Linux / macOS
 
-```
+```bash
 # Debian/Ubuntu
 sudo apt install cmake ninja-build pkg-config libsdl2-dev libsdl2-ttf-dev libsdl2-mixer-dev
 # macOS
@@ -42,7 +42,7 @@ CD 音軌（`--cd *.CUE`）由內建混音器直接讀 BIN，與後端無關。�
 
 ## 執行
 
-```
+```text
 farland.exe <原版安裝資料夾，例如 TGL/FS> [--cd FS_Music.CUE] [--fs2]
 ```
 
@@ -58,7 +58,7 @@ farland.exe <原版安裝資料夾，例如 TGL/FS> [--cd FS_Music.CUE] [--fs2]
 
 ### 測試用參數
 
-```
+```text
 --event N [--label begin]   直接播放某話劇情
 --play                      劇情→戰鬥→結束劇情→下一話 連續進行
 --autoplay --autobattle     自動翻頁、自動代打（測試用）
@@ -99,7 +99,7 @@ farland.exe <原版安裝資料夾，例如 TGL/FS> [--cd FS_Music.CUE] [--fs2]
 
 #### 一鍵回歸：`tools/regress.py`
 
-```
+```bash
 python tools/regress.py --smoke     # 每個起始事件（FS1 1–50、FS2 0–17）打到第一場戰鬥：約 15–20 秒
 python tools/regress.py --full      # 完整 soak（FS1 每話 30 分鐘、FS2 60 分鐘虛擬時間）：約 15–35 秒
 python tools/regress.py --verify-nodraw [--vfull] --events fs1:1,fs2:0   # 同一事件「繪圖」與「--nodraw」各跑一次，逐幀比對 --trace 與勝敗序列

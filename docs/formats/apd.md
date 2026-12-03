@@ -3,7 +3,7 @@
 Little-endian. All 618 files parse (FS: 288 `3DPA` + 18 `2DPA`; FS2: 311 `3DPA` + 1 `2DPA`). Tool: `tools/dump_apd.py` (frame contact sheets + composited pattern sheets). Checked visually: CHAR_00A frames and CHARM sparkle patterns.
 
 ## Layout (sequential; counts come from the header, not the file size)
-```
+```text
 0x00 char[4]  "3DPA" | "2DPA"
 0x04 u32      declared size   (unreliable; stale tail data may follow the real end)
 0x08 u16 nBmp        number of sheet names (1 or 2)
@@ -19,7 +19,7 @@ script text          length = sum of anim lengths
 All confirmed by consistent offsets in every file. The buffers are raw memory dumps: bytes after a NUL in names/script are garbage (e.g. `F.DEAD\0DAMAGE`), and CHARM.APD has ~15 KB stale leftovers after the real end.
 
 ## Frame (20 bytes) - confirmed
-```
+```text
 u8  sheet      index into name list (Char_xxA + xxD = 2 sheets: normal/alternate)
 u8  key        transparent palette index for this frame (0xFF or 0xF9 seen)
 u16 x,y,w,h    rect in the sheet (width/height, not right/bottom)
@@ -28,7 +28,7 @@ i16 ox,oy      anchor: draw rect top-left at (pos.x+ox, pos.y+oy); ~(-w/2, -h) =
 ```
 
 ## Pattern - composition confirmed, header fields guesses
-```
+```text
 u16 h0       0 mostly
 i16 h1       small signed (0,8,16,-8)  likely extra y/z offset of the whole pattern (guess; not applied in my dump)
 u16 h2       0x20 / 0x14 / 0x18 / 0     unknown
@@ -38,7 +38,7 @@ u16 frames[256 (3DPA) | 32 (2DPA)]   first `count` are used
 A pattern is a set of frames drawn together at the same origin using each frame's (ox,oy): multi-part effects (CHARM pattern 0 = 6 sparkles) or one frame for characters. "3D" vs "2D" only changes the slot capacity (256 vs 32); nothing else differs structurally.
 
 ## Anim (36 bytes) + script
-```
+```text
 char name[32]   "F.STAND","B.STAND","F.RUN1","F.DEAD","F.S/DAMAGE","F.LEVEL_UP","F.EFFECT",...  (F/B = front/back facing, likely)
 u16 start, u16 len   byte range into the concatenated script text
 ```
