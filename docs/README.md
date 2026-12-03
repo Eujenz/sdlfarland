@@ -1,0 +1,73 @@
+# 文件索引
+
+本目錄收錄神奇傳說（Farland Saga）移植專案的設計筆記、資料格式、手動驗證清單、測試報告與驗證紀錄。
+玩家與建置說明請見根目錄的 [README.md](../README.md)。
+
+## 開發與路線
+
+- [DEVELOPMENT.md](DEVELOPMENT.md)：給開發者與測試者的說明。
+- [ROADMAP.md](ROADMAP.md)：移植路線圖與待辦的驗證項目。
+- [ui-flows.md](ui-flows.md)：UI 流程測試套件（`tools/uiflow`）與逐幀不變量。
+- [state-trace.md](state-trace.md)：以狀態追蹤比對原版與移植版的方法（`tools/origtrace`、`farland --trace`）。
+
+## 設計與原版逆向
+
+- [engine-exe.md](engine-exe.md)：從 `FS.EXE` 還原的引擎結構（TGL 2001）。
+- [battle.md](battle.md)：FS1 戰鬥系統（從 `FS.EXE` 還原，里程碑 3 實作依據）。
+- [battle-fx.md](battle-fx.md)：FS1 戰鬥特效與彈出文字的資料調查。
+- [system-ui.md](system-ui.md)：`FS.EXE` 的系統 UI：標題畫面、選單列、對話框、商店、片尾。
+- [script-semantics.md](script-semantics.md)：事件腳本的執行語意（`EVENTnn.DAT`）。
+- [scenes.md](scenes.md)：劇情圖片序列（腳本 op `0x34` STAFF_ROLL）。
+- [fs2.md](fs2.md)：FS2 執行期：SYS 表、FS2 指令與城鎮樞紐。
+- [defeat-occupancy.md](defeat-occupancy.md)：陣亡單位的狀態、佔位與移除（FS1 與 FS2 比較）。
+
+## 資料格式（formats/）
+
+- [formats/assets.md](formats/assets.md)：FS 與 FS2 的資產清單。
+- [formats/tables.md](formats/tables.md)：FS 與 FS2 的記錄式資料表。
+- [formats/map.md](formats/map.md)：FM2 地圖格式（`MAP\STAGExx.MAP`）。
+- [formats/map-palette.md](formats/map-palette.md)：地圖調色盤模型（FS1 與 FS2）。
+- [formats/stage.md](formats/stage.md)：`STAGEnnn.DAT` 單位配置格式。
+- [formats/event.md](formats/event.md)：`EVENT*.DAT` 事件腳本格式。
+- [formats/apd.md](formats/apd.md)：APD 動畫格式（`SPRITE\*.APD`）。
+- [formats/save.md](formats/save.md)：存檔格式（FS1 版 `FS.EXE`）。
+
+## 手動驗證
+
+- [manual-kit.md](manual-kit.md)：手動驗證工具包（滑鼠專用場景，原版與移植版並排）。
+- [manual-checklist-next.md](manual-checklist-next.md)：下一版驗證清單（只剩 7 項需要人眼確認）。
+- [manual-remaining.md](manual-remaining.md)：手動清單中哪些已自動化、哪些仍需人工確認。
+
+## 測試報告
+
+- [campaign-report.md](campaign-report.md)：FS1 事件 1–50 的 `--campaign` 報告。
+- [soak-report.md](soak-report.md)：事件 soak 測試報告。
+- [fs2-soak-report.md](fs2-soak-report.md)：FS2 事件 0–17 的 soak 測試報告。
+- [fs2-verify-report.md](fs2-verify-report.md)：FS2 事件 0–17 的驗證 soak（2026-11-30 重跑）。
+
+## 驗證紀錄（verify/）
+
+逐項比對紀錄與證據說明見 [verify/README.md](verify/README.md)。
+
+- [verify/v1-fs1-01-25.md](verify/v1-fs1-01-25.md)：V1，FS1 事件 1–25，原版與移植版比對。
+- [verify/v1-fs1-26-50.md](verify/v1-fs1-26-50.md)：V1，FS1 事件 26–50，原版與移植版比對。
+- [verify/v1-fs2.md](verify/v1-fs2.md)：V1，FS2 事件 0–17，狀態追蹤比對。
+- [verify/v2-scripted-defeats.md](verify/v2-scripted-defeats.md)：V2，腳本式戰敗與無法獲勝的戰鬥。
+- [verify/v3-v5-battle.md](verify/v3-v5-battle.md)：V3 / V4 / V5，戰鬥行動、敵方 AI 與數值。
+- [verify/v6-v11.md](verify/v6-v11.md)：V6–V11，腳本效果、系統畫面、FS2 城鎮、劇情與音效時機。
+- [verify/v12-owner-slot2.md](verify/v12-owner-slot2.md)：V12，FS1 第 2 格存檔的 8 項差異。
+- [verify/v13-fs2-targeted-spells.md](verify/v13-fs2-targeted-spells.md)：V13，FS2 指定目標法術。
+- [verify/v14-staffroll-seethrough.md](verify/v14-staffroll-seethrough.md)：V14，FS2 工作人員名單場景與透視選項。
+- [verify/v15-self-spells-items.md](verify/v15-self-spells-items.md)：V15，自身範圍法術與戰鬥道具。
+- [verify/v16-levitate-shadow.md](verify/v16-levitate-shadow.md)：V16，FS2 浮空與陰影。
+- [verify/v17-credits-voice.md](verify/v17-credits-voice.md)：V17，工作人員名單與聲音、音樂等待。
+- [verify/v18-fs1-anim-equip.md](verify/v18-fs1-anim-equip.md)：V18，FS1 跳躍步驟、法術 29 / 35 調色盤特效、裝備當道具使用。
+- [verify/v19-effect-windows.md](verify/v19-effect-windows.md)：V19，法術與道具的效果視窗。
+- [verify/v20-fs1-26-50.md](verify/v20-fs1-26-50.md)：V20，FS1 事件 26–50（隱藏章節）。
+- [verify/v21-fs2-story.md](verify/v21-fs2-story.md)：V21，FS2 全篇劇情。
+- [verify/v22-mouse-ui.md](verify/v22-mouse-ui.md)：V22，滑鼠專用 UI。
+- [verify/v23-audio-shadow-odds.md](verify/v23-audio-shadow-odds.md)：V23，WAVE 循環、陰影，以及命中、失誤與致命機率。
+- [verify/v24-effect-gaps.md](verify/v24-effect-gaps.md)：V24，關閉 V19 效果視窗的缺口。
+- [verify/v25-ui-audio-leftovers.md](verify/v25-ui-audio-leftovers.md)：V25，V22 與 V23 的遺留項目。
+- [verify/v26-fs1-victory-flows.md](verify/v26-fs1-victory-flows.md)：V26，FS1 真正勝利流程、事件 50 的 boss 鉤子與 GAMEOVER 路徑。
+- [verify/fs2-losses.md](verify/fs2-losses.md)：FS2 自動戰鬥在第 3 輪後的敗北紀錄與逐項判定。
