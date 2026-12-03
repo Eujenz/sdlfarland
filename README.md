@@ -1,4 +1,15 @@
 # 神奇傳說（Farland Saga）引擎重製版
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--or--later-blue?style=for-the-badge&logo=gnu&logoColor=white" alt="License: GPL-3.0-or-later"></a>
+  <a href="https://github.com/Eujenz/sdlfarland/releases"><img src="https://img.shields.io/badge/release-v0.9.0%20pre--release-orange?style=for-the-badge&logo=github&logoColor=white" alt="Release: v0.9.0 pre-release"></a>
+  <img src="https://img.shields.io/badge/language-C99-A8B9CC?style=for-the-badge&logo=c&logoColor=white" alt="Language: C99">
+  <img src="https://img.shields.io/badge/library-SDL2-1d4f91?style=for-the-badge" alt="Library: SDL2">
+  <a href="docs/DEVELOPMENT.md"><img src="https://img.shields.io/badge/build-CMake%20%2B%20Ninja-064F8C?style=for-the-badge&logo=cmake&logoColor=white" alt="Build: CMake + Ninja"></a>
+  <img src="https://img.shields.io/badge/platform-Windows%2064--bit%20(tested)-0078D6?style=for-the-badge" alt="Platform: Windows 64-bit (tested)">
+  <img src="https://img.shields.io/badge/Linux-%E6%9C%AA%E6%B8%AC%E8%A9%A6-lightgrey?style=for-the-badge&logo=linux&logoColor=white" alt="Linux: untested">
+  <img src="https://img.shields.io/badge/macOS-%E6%9C%AA%E6%B8%AC%E8%A9%A6-lightgrey?style=for-the-badge&logo=apple&logoColor=white" alt="macOS: untested">
+  <a href="docs/ROADMAP.md"><img src="https://img.shields.io/badge/tests-3632%20rules%20%C2%B7%2068%20regress%20%C2%B7%20478%20UI-brightgreen?style=for-the-badge" alt="Tests: 3632 rules, 68 regress, 478 UI"></a>
+</p>
 
 這是一套讓你在新版 Windows 上重玩《神奇傳說》（*Farland Saga*，TGL，2001）第 1 代和第 2 代的免費引擎。
 它不附任何遊戲內容，你要用自己手上的原版遊戲檔案來玩。做法參考 [SDLPAL](https://github.com/sdlpal/sdlpal)。
