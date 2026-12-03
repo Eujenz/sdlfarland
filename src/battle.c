@@ -671,12 +671,30 @@ static void tile_screen(const Field *f, int x, int y, int *sx, int *sy)
     *sy = wy - f->scroll_y;
 }
 
+/* V18 test aid FARLAND_FXTRACE=1: one line per palette-effect step of spells 29 / 35 (ms since the action began and since the sequence began),
+ * compared with the original's guest palette array (tools/origtrace/v18pal.py) */
+static int fxtrace_on(void)
+{
+    static int on = -1;
+    if (on < 0)
+        on = SDL_getenv("FARLAND_FXTRACE") != NULL;
+    return on;
+}
+#define FXT(b, now, ...)                                                                                  \
+    do {                                                                                                  \
+        if (fxtrace_on()) {                                                                               \
+            fprintf(stderr, "FXT %u %u ", (unsigned)((now) - (b)->act.t), (unsigned)((now) - (b)->sq.t0)); \
+            fprintf(stderr, __VA_ARGS__);                                                                 \
+            fputc(10, stderr);                                                                            \
+        }                                                                                                 \
+    } while (0)
+
 /* Screen palette effects (0x4087e6 / 0x43de63 on palette entries 0x20..0xd0), approximated as
  * overlays: [0] white flash, [1] darkening, [2] spell 9 hold: red lifted to (v + 192) / 2, green and blue halved. */
-static void pal_cur(const Battle *b, Uint32 now, int *c) /* c[4] */
+static void pal_cur(const Battle *b, Uint32 now, int *c) /* c[4]: white, dark, hold, red bump */
 {
     int el = (int)(now - b->pal.t0);
-    for (int k = 0; k < 4; k++) {
+    for (int k = 0; k < 3; k++) {
         if (b->pal.ms <= 0 || el >= b->pal.ms)
             c[k] = b->pal.to[k];
         else if (el <= 0)
@@ -684,12 +702,15 @@ static void pal_cur(const Battle *b, Uint32 now, int *c) /* c[4] */
         else
             c[k] = b->pal.from[k] + (b->pal.to[k] - b->pal.from[k]) * el / b->pal.ms;
     }
+    int e3 = (int)(now - b->pal.t3);
+    c[3] = b->pal.ms3 <= 0 || e3 >= b->pal.ms3 ? 0 : e3 <= 0 ? b->pal.lvl3 : b->pal.lvl3 * (b->pal.ms3 - e3) / b->pal.ms3;
 }
 
 static void pal_fade(Battle *b, Uint32 now, int ms, int w, int k, int rg)
 {
     int c[4];
     pal_cur(b, now, c);
+    FXT(b, now, "PAL fade ms %d white %d dark %d hold %d abs %u", ms, w, k, rg, (unsigned)now);
     memcpy(b->pal.from, c, sizeof(c));
     b->pal.t0 = now;
     b->pal.ms = ms;
@@ -699,16 +720,13 @@ static void pal_fade(Battle *b, Uint32 now, int ms, int w, int k, int rg)
     b->pal.to[3] = 0;
 }
 
-/* Blend every colour toward grey 192 by mix / 256 over ms (the other layers keep their targets): FS1 spell 9, (v + 192) / 2 at mix 128. */
-static void pal_fade_mix(Battle *b, Uint32 now, int ms, int mix)
+/* FS1 spell 9 end bump: the red channel lifted once more, (r + 192) / 2 at lvl 128, falling back to nothing over ms (separate from the fade above) */
+static void pal_bump(Battle *b, Uint32 now, int lvl, int ms)
 {
-    int c[4];
-    pal_cur(b, now, c);
-    memcpy(b->pal.from, c, sizeof(c));
-    b->pal.t0 = now;
-    b->pal.ms = ms;
-    memcpy(b->pal.to, c, sizeof(c));
-    b->pal.to[3] = mix;
+    FXT(b, now, "PAL bump lvl %d ms %d abs %u", lvl, ms, (unsigned)now);
+    b->pal.t3 = now;
+    b->pal.lvl3 = lvl;
+    b->pal.ms3 = ms;
 }
 
 static void pal_apply(const Battle *b, SDL_Surface *dst, Uint32 now)
@@ -724,17 +742,14 @@ static void pal_apply(const Battle *b, SDL_Surface *dst, Uint32 now)
         for (int x = 0; x < dst->w; x++) {
             Uint32 v = p[x];
             int r = (v >> 16) & 255, g = (v >> 8) & 255, bl = v & 255;
-            if (c[3]) {
-                r += (192 - r) * c[3] / 256;
-                g += (192 - g) * c[3] / 256;
-                bl += (192 - bl) * c[3] / 256;
-            }
             if (c[2]) { /* V29: FS1 spell 9 held state read from the original's guest palette (PALETTEENTRY order: byte 0 is RED): red (v + 192) / 2, green and blue halved,
                          * the AVI shows the red-orange field; the port halved red and green (blue field, mean brightness 45 against the original's 85 - 94) */
                 r += (192 - r) * c[2] / 510;
                 g -= g * c[2] / 510;
                 bl -= bl * c[2] / 510;
             }
+            if (c[3]) /* V31: the end bump of spell 9 lifts red only (the original's palette: 0x60 -> 0x90 on red, green and blue stay halved) */
+                r += (192 - r) * c[3] / 256;
             if (c[1]) {
                 r -= r * c[1] / 255;
                 g -= g * c[1] / 255;
@@ -903,20 +918,20 @@ static int fx_ff_spell(int mid)
 }
 
 /* FS1 spell 9 PHOENIX, entry activation (0x41fc94 case 4 = 0x41feb2; the exe's entry 0 is the flying PHOENIX sprite with a 1 ms delay, the 50 F.EFFECT
- * entries are its entries 1..50, so `e` is the port entry + 1): entry 0 plays "magic09" (PlayWave, not the spell's own buffer) and fades the palette
- * range 0x20..0xd0 to (v + 192) / 2 in 4 ms; entries 1..29 restart the spell wave; the last entry sets (v/2 + 96 + 192) / 2 at once and fades back to
- * the normal palette in 16 ms. */
+ * entries are its entries 1..50, so `e` is the port entry + 1): entry 0 plays "magic09" (PlayWave, not the spell's own buffer) and starts the palette
+ * hold (case 9 below: white flash, 0.52 s decay to the hold colour); entries 1..29 restart the spell wave; the last entry lifts red once more and
+ * the guest palette is restored in one step.  V31 (guest clock + AVI, 4 runs): the picture falls back to normal linearly over 2.0 s from that moment,
+ * the extra red lift decays in about 0.6 s of it. */
 static void phoenix_entry(Battle *b, int e, Uint32 now)
 {
     if (e == 0) {
         audio_play_sfx("WAVE/MAGIC09.WAV");
-        pal_fade_mix(b, now, 4, 128);
     } else if (e < 30) {
         magic_snd(b);
     }
     if (e > 0 && e == b->nfx) {
-        pal_fade_mix(b, now, 0, 192);
-        pal_fade_mix(b, now, 16, 0);
+        pal_fade(b, now, 2000, 0, 0, 0);
+        pal_bump(b, now, 128, 600);
     }
 }
 
@@ -1009,23 +1024,6 @@ static SDL_Surface *fx_bg(int which)
     return cache[which];
 }
 
-/* V18 test aid FARLAND_FXTRACE=1: one line per palette-effect step of spells 29 / 35 (ms since the action began and since the sequence began),
- * compared with the original's guest palette array (tools/origtrace/v18pal.py) */
-static int fxtrace_on(void)
-{
-    static int on = -1;
-    if (on < 0)
-        on = SDL_getenv("FARLAND_FXTRACE") != NULL;
-    return on;
-}
-#define FXT(b, now, ...)                                                                                  \
-    do {                                                                                                  \
-        if (fxtrace_on()) {                                                                               \
-            fprintf(stderr, "FXT %u %u ", (unsigned)((now) - (b)->act.t), (unsigned)((now) - (b)->sq.t0)); \
-            fprintf(stderr, __VA_ARGS__);                                                                 \
-            fputc(10, stderr);                                                                            \
-        }                                                                                                 \
-    } while (0)
 
 /* 29 MEICIA (0x41ee83): every 10 ms the 64 palette entries 0x20..0x5f (BMP entries 0x36..0x75 after the
  * 0x43dd17 shift of 0x16) rotate by one; k = number of rotations so far */
@@ -1125,6 +1123,8 @@ static void magic_snd(const Battle *b)
     if (b->act.cast_snd > 0) {
         char path[32];
         snprintf(path, sizeof(path), "WAVE/MAGIC%02d.WAV", b->act.cast_snd);
+        if (fxtrace_on())
+            fprintf(stderr, "FXT %u 0 WAVE start %s abs %u\n", (unsigned)(SDL_GetTicks() - b->act.t), path, (unsigned)SDL_GetTicks());
         audio_play_spell(path);
     }
 }
@@ -1239,7 +1239,9 @@ static void sq_begin(Game *g, int mid, Uint32 now)
         SpSprite *s = sq_new(b, 0, 0, 940, sy);
         if (s)
             sp_play(s, e, "PHOENIX", APD_RUN | APD_LOOP, now);
-        pal_fade(b, now, 300, 0, 0, 255); /* 0x41d81f: green and blue halved, red lifted (V29) */
+        /* 0x41d81f: green and blue halved, red lifted (V29); V31: the first picture is all white, then it falls to the hold colour in 0.52 s (AVI, 4 runs) */
+        pal_fade(b, now, 0, 255, 0, 255);
+        pal_fade(b, now, 520, 0, 0, 255);
         break;
     }
     case 19: { /* MERMAID: ACTION overlay at screen (320,240) after 500 ms, 99 stars (0x41bc94); start (0x41d9a6): the field dims to half, the targets react */
@@ -2090,6 +2092,8 @@ static Uint32 wave_tail_ms(int action)
 }
 static Uint32 cast_pause_ms(int mid)
 {
+    if (tables_game() == 1 && mid == 9) /* V31: 14 original runs, palette start 2.79 - 2.86 s (mean 2.82) after the buffer, the port had 2.85 */
+        return 110;
     return (tables_game() == 2 && (mid == 72 || mid == 73 || mid == 75)) || (tables_game() == 1 && (mid == 4 || mid == 89)) ? 40 : CAST_LOAD_PAUSE_MS;
 }
 static int wave_gate_open(Battle *b, Uint32 now)
@@ -5714,21 +5718,26 @@ void battle_draw(Game *g, SDL_Surface *dst, Uint32 now)
     }
     if (b->msg[0] && (Sint32)(b->msg_until - now) > 0 && !b->dlg)
         bui_message(dst, b->msg);
-    /* debug aid: FARLAND_ATKSHOTS=<dir> saves a frame every 100 ms while an attack / cast plays */
+    /* debug aid: FARLAND_ATKSHOTS=<dir> saves a frame every 100 ms (FARLAND_ATKSHOTS_MS) while an attack / cast plays */
     {
         const char *dir = SDL_getenv("FARLAND_ATKSHOTS");
         static int acting_prev, seq, k;
         static Uint32 last;
+        static int every = -1;
+        if (every < 0) {
+            const char *e = SDL_getenv("FARLAND_ATKSHOTS_MS"); /* frame interval, default 100 ms */
+            every = e && atoi(e) > 0 ? atoi(e) : 100;
+        }
         int act = b->state == BS_ACTING && b->act.action >= 0 && b->act.stage >= 3 && b->act.stage <= 5;
         if (dir && act) {
             if (!acting_prev) {
                 seq = g_act_seq;
                 k = 0;
-                last = now - 100;
+                last = now - every;
             }
-            if (now - last >= 100) {
+            if (now - last >= (Uint32)every) {
                 char path[256];
-                snprintf(path, sizeof(path), "%s/a%03d_%02d.bmp", dir, seq, k++);
+                snprintf(path, sizeof(path), "%s/a%03d_%02d_%u.bmp", dir, seq, k++, (unsigned)now); /* + game ms for frame timing */
                 SDL_SaveBMP(dst, path);
                 last = now;
             }

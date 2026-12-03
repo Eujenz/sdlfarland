@@ -44,6 +44,7 @@ python tools/origfarm/compare.py tools/origfarm/jobs_v28v29.json --exe build3/fa
 - `record`：`length` = 效果視窗（法術波形緩衝區設定到釋放）以**客體毫秒**計；`{"frames_ms": [...]}` = 效果開始後指定客體時間按 DOSBox 截圖鍵（盡力而為：按鍵到擷取約晚 40 ms，PNG 寫檔會卡住模擬器，要逐幀請用 `avi`）；`avi` = DOSBox 自己的影音擷取（`v28avi.py` / `v28wav.py` 可再分析）。
 - 其他選項：`--workers N`、`--only id,id`、`--repeat K`、`--conf nosound=true`、`--fast`（見第 4 節，不建議）、`--no-db`、`--dry`。
 - 資料庫 `out/origdb/<id>.json`：每次量測的視窗（ms）、原版當時真正用的計畫（施法者、目標格、假人位置、HP / 狀態設定）、快轉旗標、是否在「有別的 DOSBox 同時在跑」下量的；`media/` 放截圖與 AVI。
+- V31 增補（`docs/verify/v31-original-measurements.md`）：`record` 另有 `{"watch": {名稱: ["u32", 位址]}}`（和客體毫秒一起高頻輪詢任意客體字，每次變化記一筆，結果裡的 `wrows`）、`{"tail_ms": N}`（效果視窗關閉後繼續輪詢）、`"wav"`（DOSBox 純音效擷取 Ctrl+F6，結果記錄按鍵前後的客體毫秒）；步驟種類新增 `s`（2 代有目標法術，`v13scen.py` 的 `t2` 佈局，用快照 `fs2-t2`）。**`avi` 會擾動客體時間**：2 代 s73 的載入段多約 0.25 s、視窗多 0.1 - 0.2 s（`wav` 與純記憶體輪詢不會）；1 代法術 9 則看不出差別。要量時序先用 `watch`（必要時加 `wav`），`avi` 只用來看畫面。
 - `compare.py` 用資料庫的計畫重建 `v13port.py` 需要的 PLAN 行，在移植版即時模式（`--turbo 0`）重播，輸出 STAGE 2 -> 4 的視窗並與原版 min / 中位數 / max 比較（容許 `--tol` 0.05 s）。移植版的步驟分成 `--jobs`（預設 8）個行程同時跑。
 
 其他小工具：`serve.py`（從快照起一個實例並留著，給舊的 `origtrace` 驅動程式用，`--stop` 只殺自己的 pid）、`bench.py`（`restore` 可靠度、`scale` 並行擴展、`boot` 冷開機計時）、`guest.py`（客體時鐘搜尋與變化輪詢）、`castrun.py`（單步驟執行：`v15drive.py` 的每步邏輯拆成 prepare + fire）。

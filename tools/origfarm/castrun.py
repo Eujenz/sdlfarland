@@ -46,10 +46,10 @@ class CastRun:
                 struct.pack_into('<h', b, 0x34, st0['pool_mgr'])
             o.exp0[k] = struct.unpack_from('<h', b, 0x2c)[0]
             o.base0[k] = bytes(b[4:6]) + bytes(b[0x24:0x26]) + bytes(b[0x28:0x2a]) + bytes(b[0x2e:0x38])
-        self.inv0 = [(it, 9) for it in st0['inv']] + [(0, 0)] * (80 - len(st0['inv']))
+        self.inv0 = [(it, 9) for it in st0.get('inv', [])] + [(0, 0)] * (80 - len(st0.get('inv', [])))
         self.base = {int(k): tuple(v) for k, v in st0['base'].items()}
         self.pool = st0['pool']
-        self.grid = D.Grid(o, self.game)
+        self.grid = V.Grid(o) if self.steps[0]['kind'] == 's' else D.Grid(o, self.game)       # 's' = FS2 targeted spell steps (v13scen.py)
         self.park = [tuple(p) for p in park] if park else park_tiles(o, self.grid, self.base, len(self.pool))
         self.log = []
 
@@ -132,6 +132,8 @@ class CastRun:
         sets poked, RNG words not yet.  Returns the plan dict or None."""
         o, game, st = self.o, self.game, self.steps[n - 1]
         game_g = D.G[game]
+        if st['kind'] == 's':
+            return self._prepare_s(n)
         if not self.ready():
             self.L('step %d: not idle' % n)
             return None
@@ -203,6 +205,72 @@ class CastRun:
             ttile = place.get(pool[0], (ax, ay)) if st['shape'] == 5 else (ax, ay)
         return dict(actor=ai, tile=tile, place=place, sets=sets, ttile=ttile, ax=ax, ay=ay)
 
+    def _prepare_s(self, n):
+        """FS2 targeted spell (v13scen.py kinds e / f / l; v13drive.py main per step): units restored, caster selected, the cast command injected, the
+        range map read and the target tile + extras chosen and occupied.  Stops in target mode (UI 3) with the RNG words not yet written."""
+        o, st = self.o, self.steps[n - 1]
+        if not self.ready():
+            self.L('step %d: not idle' % n)
+            return None
+        self._reset_units()
+        time.sleep(0.3)
+        ai = st['actor']
+        ax, ay = self.base[ai]
+        pool, party_slots = self.pool, sorted(self.base)
+        for _try in range(3):
+            o.cursor(ax, ay)
+            o.keys('ENTER')
+            wait_ui(o, 1, 12.0)
+            if o.ui() == 1:
+                break
+            time.sleep(1.0)
+        if o.ui() != 1:
+            self.L('step %d: unit not selected (ui %d)' % (n, o.ui()))
+            return None
+        o.post_cmd(5000 + st['id'], 3)
+        time.sleep(1.5)
+        if not (o.m.u16(V.MODEW) and o.ui() == 3):
+            self.L('step %d: no target mode (ui %d)' % (n, o.ui()))
+            return None
+        rm = V.range_map(o)
+        occ = V.units_at(o)
+        main_slot = pool[st.get('pool_main', 0)]
+        ex_slots = [x for x in pool if x != main_slot][:st['nex']]
+        involved = {main_slot, *ex_slots, ai}
+        occ_wo = {k: v for k, v in occ.items() if k not in (main_slot, *ex_slots)}
+        tile, extras = V.choose(o, self.grid, st, rm, ax, ay, occ_wo, involved, party_slots)
+        if tile is None:
+            self.L('step %d: no tile' % n)
+            return None
+        place = {main_slot: tile}
+        for sl, p in zip(ex_slots, extras):
+            place[sl] = p
+        if st['tkind'] != 'f':
+            for sl, (x, y) in place.items():
+                o.uw(sl, 8, x, '<i')
+                o.uw(sl, 0xc, y, '<i')
+        sets = []
+        for s_ in st['sets']:
+            who, rest = s_.split(':')
+            sets.append('%d:%s' % (ai if who == 'C' else main_slot if who == 'T' else ex_slots[0] if ex_slots else main_slot, rest))
+        D.apply_sets(o, sets)
+        return dict(actor=ai, tile=tile, place=place, sets=sets, ttile=tile, ax=ax, ay=ay)
+
+    def _start_s(self, n, pl, info, timeout=60.0):
+        """cursor onto the target tile + ENTER; the cast question (a popup: the mode word reads 0) is answered with C"""
+        o, st = self.o, self.steps[n - 1]
+        o.cursor(*pl['tile'])
+        o.rng_set(*st['rng'])
+        o.keys('ENTER')
+        t1 = time.time()
+        while time.time() - t1 < timeout and o.m.u16(V.MODEW) and o.ui() == 3:
+            time.sleep(0.05)
+        if not o.m.u16(V.MODEW):
+            info['popup'] = True
+            o.keys('C')
+        elif o.ui() == 3:
+            info['refused'] = 'enter refused'
+
     # --- the measured part ---------------------------------------------------------------------------------------------
     def fire(self, n, pl, poller, timeout=150.0):
         """inject the command and answer the dialogs until the effect has started; returns when the animation is over
@@ -212,7 +280,9 @@ class CastRun:
         o.rng_set(*st['rng'])
         t_fire = time.perf_counter()
         info = dict(refused=False)
-        if st['kind'] == 'c':
+        if st['kind'] == 's':
+            self._start_s(n, pl, info)
+        elif st['kind'] == 'c':
             o.post_cmd(5000 + st['id'], 3)
             ttile = pl['ttile']
             t_start = time.time()
@@ -300,19 +370,20 @@ class CastRun:
             rel = next((r for r in rows if r[0] > b0[0] and not r[2]['buf']), None)
         return b0, rel
 
-    def run(self, n, record_hook=None):
+    def run(self, n, record_hook=None, extra_watch=None, tail_ms=0):
         pl = self.prepare(n)
         if pl is None:
             return dict(ok=False, error='prepare failed', log=self.log)
         clk = self._clock()
         watch = dict(buf=('u32', BUF[self.game]), mode=('u16', V.MODEW), ui=('u16', self.o.a['ui']))
+        watch.update(extra_watch or {})
         p = guest.Poller(self.o.m, clk, watch)
         if record_hook:
             p.hook = record_hook
         p.start()
         g_fire = p.now_ms()
         info = self.fire(n, pl, p)
-        time.sleep(0.05)
+        time.sleep(0.05 + tail_ms / 1000.0)
         p.stop()
         b0, rel = self.window(p)
         res = dict(ok=True, step=n, name=self.steps[n - 1]['name'], plan=dict(actor=pl['actor'], tx=pl['tile'][0], ty=pl['tile'][1],
@@ -325,6 +396,8 @@ class CastRun:
         else:
             res['window_ms'] = None
         res['rows'] = [(round(r[0], 4), r[1], r[2]['buf'], r[2]['mode'], r[2]['ui']) for r in p.rows][:400]
+        if extra_watch:      # every change of every watched word with its guest ms: [guest_ms, {name: value}]
+            res['wrows'] = [(r[1], r[2]) for r in p.rows]
         res['log'] = self.log
         return res
 

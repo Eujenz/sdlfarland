@@ -75,5 +75,6 @@
 - [verify/v28-original-measurements.md](verify/v28-original-measurements.md)：V28，實際重跑原版：效果長度（8 次錄製的散佈）、DOSBox 影音擷取（AVI 含音效）、撿寶規則、效果逐幀比對。
 - [verify/v29-original-measurements.md](verify/v29-original-measurements.md)：V29，2 代商店（新遊戲 + 改 `begin` 標籤的路徑）逐像素比對、2 代 77 逐幀與長度、效果長度再量測、1 代法術 9 調色盤、經驗值條音訊；撿寶仍未驗證。
 - [verify/v30-original-measurements.md](verify/v30-original-measurements.md)：V30，2 代撿寶即時驗證（距離 0、訊息、等鍵、背包 / 隨身格、滿載）、法術 74（缺 BMP，無效果無聲音）與 75、效果長度殘差（1 代 c4 / c89、道具、2 代 s72 / s73 / s75）、1 代商店不變暗。
+- [verify/v31-original-measurements.md](verify/v31-original-measurements.md)：V31，用量測農場重量原版：1 代法術 9 閃光與衰減（客體時鐘 + 調色盤輪詢 + AVI 逐幀，已修）、2 代 s73 施法姿勢 / 效果分段（與移植版一致；V30 的 1.93 s 是 AVI 擾動與音訊延遲的假象）；`avi` 會擾動客體時間。
 - [verify/origfarm.md](verify/origfarm.md)：原版量測農場（`tools/origfarm`）：存檔快照取代開機、並行實例、客體時間量測、宣告式工作檔、原版參考資料庫與免模擬器比對；各槓桿實測加速倍率與限制。
 - [verify/fs2-losses.md](verify/fs2-losses.md)：FS2 自動戰鬥在第 3 輪後的敗北紀錄與逐項判定。

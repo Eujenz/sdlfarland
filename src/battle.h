@@ -177,7 +177,9 @@ typedef struct {
     struct {
         Uint32 t0;
         int ms;
-        int from[4], to[4]; /* [0] white, [1] black, [2] red+green halved, [3] blend toward grey 192 (0..256, FS1 spell 9: (v + 192) / 2 = 128) */
+        int from[4], to[4]; /* [0] white, [1] black, [2] FS1 spell 9 hold (red (v + 192) / 2, green and blue halved); [3] unused (the red bump below) */
+        Uint32 t3; /* V31: FS1 spell 9 end bump, its own timeline: red lifted once more, (r + 192) * lvl3 / 256 weight, decaying linearly to 0 over ms3 */
+        int ms3, lvl3;
     } pal;
     /* EXP dialog (0x403d9e): shown while the meter runs */
     struct {

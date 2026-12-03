@@ -37,14 +37,21 @@ def _abs(p):
 
 
 def norm_record(rec):
-    out = {'length': False, 'frames_ms': [], 'avi': False}
+    out = {'length': False, 'frames_ms': [], 'avi': False, 'wav': False, 'watch': {}, 'tail_ms': 0}
     for r in rec or []:
         if r == 'length':
             out['length'] = True
         elif r == 'avi':
             out['avi'] = True
+        elif r == 'wav':
+            out['wav'] = True       # DOSBox's sound-only capture (Ctrl+F6): no video encoding, so the guest timing is not disturbed like with 'avi'
         elif isinstance(r, dict) and 'frames_ms' in r:
             out['frames_ms'] = list(r['frames_ms'])
+        elif isinstance(r, dict) and 'watch' in r:
+            # {"watch": {"name": ["u32", "0x4512f4"], ...}}: extra guest words polled together with the guest clock; every change is kept
+            out['watch'].update({k: (v[0], int(v[1], 16) if isinstance(v[1], str) else int(v[1])) for k, v in r['watch'].items()})
+        elif isinstance(r, dict) and 'tail_ms' in r:
+            out['tail_ms'] = int(r['tail_ms'])      # keep polling this long after the effect window closed (palette restore, result phase)
     return out
 
 
@@ -80,24 +87,35 @@ def execute_task(task):
         r = castrun.CastRun(I, _abs(task['steps']), _abs(task['layout']), park=snap.get('park'))
         r.clk = snap.get('clock')
         res['attach_s'] = round(time.time() - t1, 2)
+        if rec['wav']:
+            g_a = I.mem.phys_u32(r.clk)
+            I.desk.key('C+F6')
+            res['wav_key_ms'] = [g_a, I.mem.phys_u32(r.clk)]      # guest clock before / after the key press (capture starts in between)
         n = next(i for i, s in enumerate(r.steps, 1) if s['name'] == task['step'])
         t2 = time.time()
         hook = None
         frames = []
         if rec['frames_ms']:
             hook = FrameTrigger(I, rec['frames_ms'], frames, r.clk)
-        out = r.run(n, record_hook=hook)
+        out = r.run(n, record_hook=hook, extra_watch=rec['watch'], tail_ms=rec['tail_ms'])
         res['run_s'] = round(time.time() - t2, 2)
         res.update({k: v for k, v in out.items() if k != 'rows'})
         res['rows'] = out.get('rows', [])[:60]
+        if rec['watch']:
+            res['wrows'] = out.get('wrows', [])
         if frames:
             res['frames'] = frames
+        if rec['wav']:
+            res['wav_stop_ms'] = I.mem.phys_u32(r.clk)
+            I.desk.key('C+F6')
+            time.sleep(1.0)
+            res['wav'] = sorted(os.listdir(I.capture))
         if rec['avi']:
             I.desk.key('C+A+F5')
             time.sleep(1.5)
             res['avi'] = sorted(os.listdir(I.capture))
         res['kept'] = []
-        if rec['frames_ms'] or rec['avi']:
+        if rec['frames_ms'] or rec['avi'] or rec['wav']:
             dst = os.path.join(farm.DB, 'media', task['id'], 'r%d' % task['rep'])
             os.makedirs(dst, exist_ok=True)
             for f in os.listdir(I.capture):
