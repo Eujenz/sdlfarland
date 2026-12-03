@@ -81,6 +81,11 @@ else()
     target_compile_options(farland PRIVATE -Wall -Wextra)
 endif()
 
+# Game folder / CUE auto-detection test (tools/check_all.sh runs it): ninja -C build config_detect_test
+add_executable(config_detect_test EXCLUDE_FROM_ALL tests/config_detect_test.c src/config.c)
+target_include_directories(config_detect_test PRIVATE src)
+target_link_libraries(config_detect_test PRIVATE PkgConfig::SDL2)
+
 # Story-scene frame dumper (docs/scenes.md): ninja -C build scenesdump
 add_executable(scenesdump EXCLUDE_FROM_ALL tests/scenes_demo.c src/scenes.c src/credits.c src/text.c src/res.c src/video.c
     src/apd.c src/audio.c src/clock.c tests/scenes_stub.c)

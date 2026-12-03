@@ -76,6 +76,12 @@ if [[ "${summary[*]}" != *"ai_test_build=FAIL"* ]]; then
     step ai_test 120 ./out/ai_test.exe "$BASE/extracted/TGL/FS"
 fi
 
+# 2a. game folder / CUE auto-detection (temp trees below out/detect_test, no game data needed)
+step detect_test_build 300 "$GCC" -std=gnu99 -Wall -Wextra -Isrc -o out/config_detect_test.exe tests/config_detect_test.c src/config.c     $("$PKGCONFIG" --cflags --libs sdl2)
+if [[ "${summary[*]}" != *"detect_test_build=FAIL"* ]]; then
+    step detect_test 60 ./out/config_detect_test.exe
+fi
+
 # 2b. WAVE loop / slot release test (needs the FS2 WAVE folder of the data root; skipped without it)
 if [ -d "$BASE/gamedata/FS2/WAVE" ]; then
     step wave_test_build 300 "$GCC" -std=c99 -O1 -Wall -Isrc -include clock.h -o out/wave_loop_test.exe tests/wave_loop_test.c \

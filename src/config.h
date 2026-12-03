@@ -39,6 +39,13 @@ int  config_save(const Config *c, const char *path);
  * Returns 1 if game_dir is usable afterwards. Sets music=CD when an image is found and the
  * file did not choose a device. */
 int  config_autodetect(Config *c);
+/* Command line + saved settings -> final game_dir / game / cd_image. cli_game: 2 for --fs2 else 0;
+ * cli_dir / cli_cue: NULL when not given. A valid game folder decides the game by its EXE (FS2.EXE = 2,
+ * FS.EXE = 1); with no folder the requested game (--fs2, then saved `game`, then 1) picks the folder, and
+ * a saved folder or CUE of the other game is re-detected. Returns 1 if game_dir is usable. */
+int  config_resolve(Config *c, int cli_game, const char *cli_dir, const char *cli_cue);
+/* Test hook: use `base` (with trailing slash) instead of SDL_GetBasePath() when searching; NULL = off. */
+void config_set_base_override(const char *base);
 /* Clamp every field into range. */
 void config_sanitize(Config *c);
 

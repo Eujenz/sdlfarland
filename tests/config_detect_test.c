@@ -1,0 +1,235 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Game folder / CUE auto-detection (config_resolve). Builds temp trees with dummy FS.EXE / FS2.EXE and
+ * checks which folder, game and CUE are picked. Writes only below out/detect_test/.
+ * Build (from port/): PATH=/c/msys64/ucrt64/bin:$PATH gcc -std=c99 -Wall -Wextra -Isrc -o out/config_detect_test.exe tests/config_detect_test.c src/config.c $(pkg-config --cflags --libs sdl2)
+ * Run: timeout 60 out/config_detect_test.exe */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#ifdef _WIN32
+#include <direct.h>
+#include <io.h>
+#define getcwd _getcwd
+#define MKDIR(p) _mkdir(p)
+#define CHDIR(p) _chdir(p)
+#else
+#include <sys/stat.h>
+#include <unistd.h>
+#define MKDIR(p) mkdir(p, 0777)
+#define CHDIR(p) chdir(p)
+#endif
+
+#include "config.h"
+
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+
+static char root[1024];
+
+static void touch(const char *rel)
+{
+    char p[1200];
+    snprintf(p, sizeof p, "%s/%s", root, rel);
+    FILE *f = fopen(p, "wb");
+    if (f)
+        fclose(f);
+}
+
+static void mkd(const char *rel)
+{
+    char p[1200];
+    snprintf(p, sizeof p, "%s/%s", root, rel);
+    MKDIR(p);
+}
+
+/* <base>/FS (FS.EXE + DATA) and/or <base>/FS2 (FS2.EXE + DATA) */
+static void make_game(const char *base, int g1, int g2)
+{
+    char p[512];
+    mkd(base);
+    if (g1) {
+        snprintf(p, sizeof p, "%s/FS", base); mkd(p);
+        snprintf(p, sizeof p, "%s/FS/DATA", base); mkd(p);
+        snprintf(p, sizeof p, "%s/FS/FS.EXE", base); touch(p);
+    }
+    if (g2) {
+        snprintf(p, sizeof p, "%s/FS2", base); mkd(p);
+        snprintf(p, sizeof p, "%s/FS2/DATA", base); mkd(p);
+        snprintf(p, sizeof p, "%s/FS2/FS2.EXE", base); touch(p);
+    }
+}
+
+/* run in <root>/<where> as cwd and exe folder */
+static void enter(const char *where)
+{
+    static char b[1100];
+    snprintf(b, sizeof b, "%s/%s", root, where);
+    if (CHDIR(b) != 0)
+        puts("chdir failed");
+    strcat(b, "/");
+    config_set_base_override(b);
+}
+
+static int ends(const char *s, const char *tail)
+{
+    size_t a = strlen(s), b = strlen(tail);
+    return a >= b && strcmp(s + a - b, tail) == 0;
+}
+
+static void show(const char *tag, const Config *c)
+{
+    printf("%-34s game=%d dir=%s cd=%s\n", tag, c->game, c->game_dir, c->cd_image[0] ? c->cd_image : "-");
+}
+
+int main(void)
+{
+    snprintf(root, sizeof root, "out/detect_test");
+    MKDIR("out");
+    MKDIR(root);
+    /* make root absolute so chdir does not break relative paths */
+    {
+        char tmp[900];
+        if (!getcwd(tmp, sizeof tmp))
+            return 2;
+        snprintf(root, sizeof root, "%s/out/detect_test", tmp);
+    }
+    Config c;
+
+    /* A: FS and FS2 side by side, no CUE */
+    make_game("A", 1, 1);
+    enter("A");
+    config_defaults(&c);
+    config_resolve(&c, 0, NULL, NULL);
+    show("A default", &c);
+    CHECK(c.game == 1 && ends(c.game_dir, "FS") && !ends(c.game_dir, "FS2"));
+    CHECK(c.cd_image[0] == 0 && c.music == MUSIC_MIDI);
+
+    config_defaults(&c);
+    config_resolve(&c, 2, NULL, NULL);
+    show("A --fs2", &c);
+    CHECK(c.game == 2 && ends(c.game_dir, "FS2"));
+
+    config_defaults(&c);
+    c.game = 2; /* cfg game=2 */
+    config_resolve(&c, 0, NULL, NULL);
+    show("A cfg game=2", &c);
+    CHECK(c.game == 2 && ends(c.game_dir, "FS2"));
+
+    config_defaults(&c);
+    config_resolve(&c, 0, "FS2", NULL);
+    show("A explicit FS2 dir", &c);
+    CHECK(c.game == 2 && ends(c.game_dir, "FS2"));
+
+    config_defaults(&c);
+    config_resolve(&c, 0, "FS", NULL);
+    show("A explicit FS dir", &c);
+    CHECK(c.game == 1 && ends(c.game_dir, "FS"));
+
+    config_defaults(&c);
+    config_resolve(&c, 2, "FS", NULL); /* the folder wins over --fs2 */
+    show("A --fs2 + explicit FS dir", &c);
+    CHECK(c.game == 1 && ends(c.game_dir, "FS"));
+
+    /* stale cfg: game_dir=FS game=1 then --fs2 */
+    config_defaults(&c);
+    snprintf(c.game_dir, sizeof c.game_dir, "FS");
+    config_resolve(&c, 2, NULL, NULL);
+    show("A stale cfg FS + --fs2", &c);
+    CHECK(c.game == 2 && ends(c.game_dir, "FS2"));
+
+    config_defaults(&c);
+    snprintf(c.game_dir, sizeof c.game_dir, "FS2");
+    c.game = 2;
+    config_resolve(&c, 0, NULL, NULL);
+    show("A cfg FS2 kept", &c);
+    CHECK(c.game == 2 && ends(c.game_dir, "FS2"));
+
+    config_defaults(&c);
+    snprintf(c.game_dir, sizeof c.game_dir, "FS2");
+    c.game = 1; /* saved folder is FS2 but game says 1 */
+    config_resolve(&c, 0, NULL, NULL);
+    show("A cfg FS2 but game=1", &c);
+    CHECK(c.game == 1 && ends(c.game_dir, "FS") && !ends(c.game_dir, "FS2"));
+
+    /* B: only FS present, --fs2 cannot be honoured */
+    make_game("B", 1, 0);
+    enter("B");
+    config_defaults(&c);
+    config_resolve(&c, 2, NULL, NULL);
+    show("B only FS, --fs2", &c);
+    CHECK(c.game == 1 && ends(c.game_dir, "FS"));
+
+    /* C: shared ISO folder with both CUEs next to FS and FS2 */
+    make_game("C", 1, 1);
+    mkd("C/ISO");
+    touch("C/ISO/FS2_Music.CUE");
+    touch("ISO/FS_Music.CUE");
+    enter("C");
+    config_defaults(&c);
+    config_resolve(&c, 0, NULL, NULL);
+    show("C ISO game 1", &c);
+    CHECK(c.game == 1 && strstr(c.cd_image, "FS_Music") && !strstr(c.cd_image, "FS2_") && c.music == MUSIC_CD);
+    config_defaults(&c);
+    config_resolve(&c, 2, NULL, NULL);
+    show("C ISO game 2", &c);
+    CHECK(c.game == 2 && strstr(c.cd_image, "FS2_Music"));
+
+    /* stale cd_image from the other game */
+    config_defaults(&c);
+    snprintf(c.game_dir, sizeof c.game_dir, "FS");
+    snprintf(c.cd_image, sizeof c.cd_image, "ISO/FS_Music.CUE");
+    config_resolve(&c, 2, NULL, NULL);
+    show("C stale cd + --fs2", &c);
+    CHECK(c.game == 2 && ends(c.game_dir, "FS2") && strstr(c.cd_image, "FS2_Music"));
+    config_defaults(&c);
+    snprintf(c.cd_image, sizeof c.cd_image, "ISO/FS_Music.CUE");
+    config_resolve(&c, 2, NULL, "ISO/FS_Music.CUE"); /* explicit --cd is kept as given */
+    show("C explicit --cd kept", &c);
+    CHECK(c.game == 2 && strstr(c.cd_image, "FS_Music") && !strstr(c.cd_image, "FS2_"));
+
+    /* D: a wrong-game CUE in the game folder must not beat the right one in ISO */
+    make_game("D", 1, 1);
+    mkd("D/ISO");
+    touch("D/FS/FS2_Other.cue");
+    touch("D/ISO/FS_Music.cue");
+    enter("D");
+    config_defaults(&c);
+    config_resolve(&c, 0, NULL, NULL);
+    show("D wrong cue in folder", &c);
+    CHECK(c.game == 1 && strstr(c.cd_image, "ISO/FS_Music"));
+
+    /* E: a CUE inside each game folder */
+    make_game("E", 1, 1);
+    touch("/FS/Disc.cue");
+    touch("/FS2/Disc2.cue");
+    enter("E");
+    config_defaults(&c);
+    config_resolve(&c, 0, NULL, NULL);
+    show("E cue in FS", &c);
+    CHECK(c.game == 1 && strstr(c.cd_image, "/FS/Disc.cue"));
+    config_defaults(&c);
+    config_resolve(&c, 2, NULL, NULL);
+    show("E cue in FS2", &c);
+    CHECK(c.game == 2 && strstr(c.cd_image, "/FS2/Disc2.cue"));
+
+    /* F: the real FS2 install keeps its exe name FS.EXE; the folder name FS2 decides */
+    mkd("F");
+    mkd("F/FS2");
+    mkd("F/FS2/DATA");
+    touch("F/FS2/FS.EXE");
+    enter("F");
+    config_defaults(&c);
+    config_resolve(&c, 0, "FS2", NULL);
+    show("F FS2 folder holding FS.EXE", &c);
+    CHECK(c.game == 2 && ends(c.game_dir, "FS2"));
+
+    /* music_explicit keeps the user's choice */
+    config_defaults(&c);
+    c.music_explicit = 1;
+    c.music = MUSIC_OFF;
+    config_resolve(&c, 0, NULL, NULL);
+    CHECK(c.music == MUSIC_OFF);
+
+    printf(fails ? "config_detect_test: %d FAILED\n" : "config_detect_test: ALL PASS\n", fails);
+    return fails ? 1 : 0;
+}

@@ -91,9 +91,9 @@ cmake -S . -B build -G Ninja && cmake --build build
 
 要讓引擎找到你的遊戲資料，三種方式挑一種：
 
-  * **自動找**：把遊戲資料夾放在 `farland.exe` 旁邊或上一層，資料夾取名 `FS`、`FS2`（或 `TGL\FS`、`TGL\FS2`），然後直接雙擊 `farland.exe`。光碟映像放在遊戲資料夾裡、`ISO` 子資料夾或上一層，也會自動找到。
+  * **自動找**：把遊戲資料夾放在 `farland.exe` 旁邊或上一層，資料夾取名 `FS`、`FS2`（或 `TGL\FS`、`TGL\FS2`），然後直接雙擊 `farland.exe`。`FS` 和 `FS2` 可以並排放：雙擊玩 1 代，`farland.exe --fs2` 玩 2 代。光碟映像（CUE/BIN）放在各自的遊戲資料夾裡，或兩代共用一個 `ISO` 資料夾（在遊戲資料夾裡、`ISO` 子資料夾或上一層都會找到），程式依檔名挑對的那一個：2 代挑名稱含 `FS2` 的（例如 `FS2_Music.CUE`），1 代挑不含 `FS2` 的（例如 `FS_Music.CUE`）。
   * **設定檔**：把 [farland.cfg.example](farland.cfg.example) 複製成 `farland.cfg`（和 `farland.exe` 放同一個資料夾），刪掉 `game_dir=` 前面的 `#`，後面填上遊戲資料夾的路徑。
-  * **命令列**：`farland.exe "D:\Games\TGL\FS"`。要玩 2 代，就指向有 `FS2.EXE` 的資料夾（或加 `--fs2`）。要聽光碟音樂，加 `--cd "D:\...\FS_Music.CUE"`。命令列的設定比設定檔優先。
+  * **命令列**：`farland.exe "D:\Games\TGL\FS"`。直接指向遊戲資料夾就夠了，程式看資料夾裡是 `FS.EXE` 還是 `FS2.EXE` 自動決定玩哪一代（不必再加 `--fs2`；資料夾是 1 代時 `--fs2` 會被忽略）。沒指定資料夾時，`--fs2` 會去找 2 代的資料夾。要聽光碟音樂，加 `--cd "D:\...\FS_Music.CUE"`。命令列的設定比設定檔優先，所以設定檔裡存的是 1 代、這次加了 `--fs2`，就會改找 2 代的資料夾和光碟映像。
 
 遊戲中按 **F11** 可以開選項畫面，調音量、音樂來源、視窗大小、全螢幕等，改完會自動存進 `farland.cfg`。
 

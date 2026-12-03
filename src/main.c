@@ -1134,17 +1134,9 @@ int main(int argc, char **argv)
     /* settings: farland.cfg next to the exe, auto-detected game dir and CD
      * image; command-line arguments override */
     config_load(&g_cfg, config_default_path());
-    if (game_dir)
-        snprintf(g_cfg.game_dir, sizeof(g_cfg.game_dir), "%s", game_dir);
-    if (game_no == 2)
-        g_cfg.game = 2;
     if (g_see_flag)
         g_cfg.see_through = 1;
-    if (cue) {
-        snprintf(g_cfg.cd_image, sizeof(g_cfg.cd_image), "%s", cue);
-        g_cfg.music = MUSIC_CD;
-    }
-    config_autodetect(&g_cfg);
+    config_resolve(&g_cfg, game_no == 2 ? 2 : 0, game_dir, cue);
     game_no = g_cfg.game;
     weather_set_game(game_no);
     game_dir = g_cfg.game_dir[0] ? g_cfg.game_dir : ".";

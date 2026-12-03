@@ -169,7 +169,19 @@ static int is_file(const char *p)
     return stat(p, &st) == 0 && (st.st_mode & S_IFREG);
 }
 
-/* Returns 1 (FS.EXE), 2 (FS2.EXE) or 0 when `dir` is not a game folder. */
+/* True when the last path component of `dir` is "FS2" (the real FS2 install ships its exe as FS.EXE). */
+static int dir_named_fs2(const char *dir)
+{
+    size_t n = strlen(dir);
+    while (n > 0 && (dir[n - 1] == '/' || dir[n - 1] == 0x5c))
+        n--;
+    size_t s = n;
+    while (s > 0 && dir[s - 1] != '/' && dir[s - 1] != 0x5c)
+        s--;
+    return n - s == 3 && !SDL_strncasecmp(dir + s, "FS2", 3);
+}
+
+/* Returns 1 (FS.EXE), 2 (FS2.EXE, or FS.EXE inside a folder named FS2) or 0 when `dir` is not a game folder. */
 static int game_dir_kind(const char *dir)
 {
     static const char *exes1[] = {"FS.EXE", "fs.exe", "Fs.exe"};
@@ -193,68 +205,152 @@ static int game_dir_kind(const char *dir)
         if (is_file(p))
             kind = 2;
     }
+    if (kind == 1 && dir_named_fs2(dir))
+        kind = 2;
     return kind;
 }
 
-static int find_cue_in(const char *dir, char *out, size_t n)
+static const char *g_base_override; /* test hook: replaces SDL_GetBasePath() in detection */
+
+void config_set_base_override(const char *base) { g_base_override = base; }
+
+/* How well a CUE file name fits `game`: 2 = matches (FS2 / FS_), 1 = neutral (no "FS" in the name),
+ * 0 = belongs to the other game. Only the file name counts, not the folders above it. */
+static int cue_fit(const char *name, int game)
+{
+    const char *s = strrchr(name, '/');
+    const char *b = strrchr(name, 0x5c); /* backslash */
+    if (b && (!s || b > s))
+        s = b;
+    name = s ? s + 1 : name;
+    int has_fs2 = 0, has_fs = 0;
+    for (const char *p = name; *p; p++) {
+        if (!SDL_strncasecmp(p, "FS2", 3))
+            has_fs2 = 1;
+        if (!SDL_strncasecmp(p, "FS", 2))
+            has_fs = 1;
+    }
+    if (game == 2)
+        return has_fs2 ? 2 : has_fs ? 0 : 1;
+    return has_fs2 ? 0 : has_fs ? 2 : 1;
+}
+
+/* Picks a .cue in `dir`. need = 2: only a name that matches `game`; need = 0: any .cue
+ * (best fitting one first). */
+static int find_cue_in(const char *dir, int game, int need, char *out, size_t n)
 {
     DIR *d = opendir(dir);
     if (!d)
         return 0;
     struct dirent *e;
-    int ok = 0;
-    while (!ok && (e = readdir(d))) {
+    int best = -1;
+    char name[512] = "";
+    while ((e = readdir(d))) {
         size_t l = strlen(e->d_name);
         if (l > 4 && !SDL_strcasecmp(e->d_name + l - 4, ".cue")) {
-            snprintf(out, n, "%s/%s", dir, e->d_name);
-            ok = 1;
+            int f = cue_fit(e->d_name, game);
+            if (f > best && f >= (need ? need : 0)) {
+                best = f;
+                snprintf(name, sizeof name, "%s", e->d_name);
+            }
         }
     }
     closedir(d);
-    return ok;
+    if (best < 0)
+        return 0;
+    snprintf(out, n, "%s/%s", dir, name);
+    return 1;
 }
 
-int config_autodetect(Config *c)
+/* Searches the usual places for a game folder. want 1/2 = only that game, 0 = any.
+ * Returns the kind found (0 = none) and fills c->game_dir. */
+static int detect_dir(Config *c, int want)
 {
-    if (!c->game_dir[0] || !game_dir_kind(c->game_dir)) {
-        static const char *rel[] = {".", "./FS", "../FS", "TGL/FS", "./fs", "../fs", "TGL/fs", "./Fs", "../Fs",
-                                    "./tgl/fs", "./FS2", "../FS2", "TGL/FS2", "./fs2", "../fs2"};
-        char *base = SDL_GetBasePath();
-        c->game_dir[0] = 0;
-        for (int pass = 0; pass < 2 && !c->game_dir[0]; pass++) {
-            for (size_t i = 0; i < sizeof rel / sizeof rel[0] && !c->game_dir[0]; i++) {
-                char p[500];
-                if (pass == 0)
-                    snprintf(p, sizeof p, "%s", rel[i]);
-                else if (base)
-                    snprintf(p, sizeof p, "%s%s", base, rel[i]);
-                else
-                    break;
-                int k = game_dir_kind(p);
-                if (k) {
-                    snprintf(c->game_dir, sizeof c->game_dir, "%s", p);
-                    if (k == 2)
-                        c->game = 2;
-                }
+    static const char *rel[] = {".", "./FS", "../FS", "TGL/FS", "./fs", "../fs", "TGL/fs", "./Fs", "../Fs",
+                                "./tgl/fs", "./FS2", "../FS2", "TGL/FS2", "./fs2", "../fs2"};
+    char *sdl_base = g_base_override ? NULL : SDL_GetBasePath();
+    const char *base = g_base_override ? g_base_override : sdl_base;
+    int found = 0;
+    for (int pass = 0; pass < 2 && !found; pass++) {
+        for (size_t i = 0; i < sizeof rel / sizeof rel[0] && !found; i++) {
+            char p[500];
+            if (pass == 0)
+                snprintf(p, sizeof p, "%s", rel[i]);
+            else if (base)
+                snprintf(p, sizeof p, "%s%s", base, rel[i]);
+            else
+                break;
+            int k = game_dir_kind(p);
+            if (k && (!want || k == want)) {
+                snprintf(c->game_dir, sizeof c->game_dir, "%s", p);
+                found = k;
             }
         }
-        if (base)
-            SDL_free(base);
     }
-    if (!c->cd_image[0] || !is_file(c->cd_image)) {
-        c->cd_image[0] = 0;
-        if (c->game_dir[0]) {
-            char d[1100];
-            const char *sub[] = {"", "/ISO", "/iso", "/../ISO", "/../iso", "/.."};
-            for (int i = 0; i < 6 && !c->cd_image[0]; i++) {
-                snprintf(d, sizeof d, "%s%s", c->game_dir, sub[i]);
-                find_cue_in(d, c->cd_image, sizeof c->cd_image);
-            }
+    if (sdl_base)
+        SDL_free(sdl_base);
+    return found;
+}
+
+static void find_cue(Config *c)
+{
+    const char *sub[] = {"", "/ISO", "/iso", "/../ISO", "/../iso", "/.."};
+    char d[1100];
+    c->cd_image[0] = 0;
+    if (!c->game_dir[0])
+        return;
+    for (int need = 2; need >= 0 && !c->cd_image[0]; need -= 2)
+        for (int i = 0; i < 6 && !c->cd_image[0]; i++) {
+            snprintf(d, sizeof d, "%s%s", c->game_dir, sub[i]);
+            find_cue_in(d, c->game, need, c->cd_image, sizeof c->cd_image);
         }
+}
+
+/* c->game is the requested game. A valid game_dir decides the game by its kind. */
+static int autodetect(Config *c, int cd_explicit)
+{
+    int k = c->game_dir[0] ? game_dir_kind(c->game_dir) : 0;
+    if (!k) {
+        c->game_dir[0] = 0;
+        k = detect_dir(c, c->game);
+        if (!k)
+            k = detect_dir(c, 0);
+    }
+    if (k)
+        c->game = k;
+    if (!cd_explicit && c->cd_image[0] && is_file(c->cd_image) && cue_fit(c->cd_image, c->game) == 0)
+        c->cd_image[0] = 0; /* stale: the saved image belongs to the other game */
+    if (!c->cd_image[0] || !is_file(c->cd_image)) {
+        find_cue(c);
         if (c->cd_image[0] && !c->music_explicit)
             c->music = MUSIC_CD;
     }
     if (!c->cd_image[0] && c->music == MUSIC_CD)
         c->music = MUSIC_MIDI;
     return c->game_dir[0] != 0;
+}
+
+int config_autodetect(Config *c) { return autodetect(c, 0); }
+
+int config_resolve(Config *c, int cli_game, const char *cli_dir, const char *cli_cue)
+{
+    int want = cli_game == 2 ? 2 : c->game; /* --fs2 beats the saved game, which beats the default 1 */
+    if (cli_dir) {
+        snprintf(c->game_dir, sizeof c->game_dir, "%s", cli_dir);
+        int k = game_dir_kind(c->game_dir);
+        if (k && cli_game == 2 && k == 1)
+            fprintf(stderr, "farland: --fs2 ignored, %s holds Farland Saga 1\n", c->game_dir);
+        if (k)
+            want = k;
+    } else if (c->game_dir[0]) {
+        int k = game_dir_kind(c->game_dir);
+        if (k != want) /* stale saved folder: look for the requested game instead */
+            c->game_dir[0] = 0;
+    }
+    c->game = want;
+    if (cli_cue) {
+        snprintf(c->cd_image, sizeof c->cd_image, "%s", cli_cue);
+        c->music = MUSIC_CD;
+    }
+    return autodetect(c, cli_cue != NULL);
 }
