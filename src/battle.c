@@ -1306,8 +1306,9 @@ static void sq_begin(Game *g, int mid, Uint32 now)
         pal_fade(b, now, 300, 0, 255, 0);
         sq_new(b, 1, 0, 320, 240);
         break;
-    case 35: /* QUAKE: field fades out, (ripple), then the rocks fall while the screen shakes (0x42046b) */
-        pal_fade(b, now, 300, 0, 204, 0);
+    case 35: /* QUAKE: field fades out, (ripple), then the rocks fall while the screen shakes (0x42046b); V33 (farm, FS1 palette words with the guest clock, 3 runs): the ripple
+              * counter starts 1024 ms after the effect clock (the fade-out is the speed 8 blocking fade, 128 steps of 8 ms), not after 300 ms */
+        pal_fade(b, now, 1024, 0, 204, 0);
         break;
     case 58: { /* BLOSSM (0x41c427 setup): F.EFFECT on the targets (default path), 40 petals bouncing
                 * around the screen, MOON.BMP background */
@@ -1712,13 +1713,14 @@ static void sq_update(Game *g, Uint32 now)
     case 1078: { /* FS2 78 MISSILE end gate (0x428311): stage 0 = the caster's A + B pose plays (traced 1.34 s); stage 1 = the UP anims (0.52 s; the exe also shows
                   * pairs at the pose's patterns 4 / 7 / 11, not reproduced); stage 2 = DOWN missiles at 300 ms * k, each lands on its anim's pattern 0 (target reacts, the wave restarts) */
         int nt = b->act.ntargets;
-        if (b->sq.stage == 0 && (u->anim.anim < 0 || u->anim.finished)) { /* the pose is over: the 6 UP missiles fly (traced: stage 1 lasts 0.52 s, one UP anim) */
+        if (b->sq.stage == 0) { /* the 6 UP missiles fly (traced: stage 1 lasts 0.52 s, one UP anim); V33: they do not wait for the B pose (farm, below) */
             for (int i = 0; i < 6; i++)
                 sp_play(&b->sq.s[i], e, "UP_MISSILE2", APD_RUN, now);
             if (!farland_turbo)
                 audio_play_sfx("WAVE/MISSILE.WAV");
             b->sq.stage = 1;
             b->sq.st0 = now;
+            FXT(b, now, "78 UP start");
         }
         if (b->sq.stage == 1) {
             int busy = 0;
@@ -1729,18 +1731,23 @@ static void sq_update(Game *g, Uint32 now)
                     b->sq.s[i].on = 0;
                 b->sq.stage = 2;
                 b->sq.st0 = now;
+                FXT(b, now, "78 UP end");
             }
         }
         if (b->sq.stage == 2) {
             int all = 1;
             for (int k = 0; k < nt; k++) {
                 SpSprite *t = &b->sq.s[6 + k];
-                if (!t->on && (int)(now - b->sq.st0) >= 300 * (k + 1))
+                if (!t->on && (int)(now - b->sq.st0) >= 300 * (k + 1)) {
                     sp_play(t, e, "DOWN_MISSILE2", APD_RUN, now);
+                    FXT(b, now, "78 DOWN %d start", k);
+                }
+
                 if (!t->on || !t->pl.finished)
                     all = 0;
                 if (t->on && !b->sq.hit_done[k] && (t->pl.finished || apd_player_pattern(&t->pl) == 0)) {
                     b->sq.hit_done[k] = 1;
+                    FXT(b, now, "78 DOWN %d hit (pattern %d, finished %d)", k, apd_player_pattern(&t->pl), t->pl.finished);
                     sq_react(b, u, b->act.targets[k], now);
                     magic_snd(b);
                 }
@@ -1882,7 +1889,7 @@ static void sq_update(Game *g, Uint32 now)
         break;
     }
     case 35:
-        if (b->sq.stage == 0 && ms >= 300) { /* 0x420806: fade done, the ripple surface replaces the field */
+        if (b->sq.stage == 0 && ms >= 1024) { /* 0x420806: fade done, the ripple surface replaces the field */
             b->sq.stage = 2;
             b->sq.st0 = now;
             b->sq.pt = now;
@@ -2004,8 +2011,9 @@ static void sq_update(Game *g, Uint32 now)
         break;
     }
     /* V19: the field's palette comes back with blocking fades of 128 * 4 ms each at the end of these sequences; the original's wave buffer
-     * is released only after them (FS1 29 / 35: +0.5 s, traced against the original's effect windows) */
-    if (b->sq.done && !b->sq.tail_on && tables_game() == 1 && (mid == 29 || mid == 35)) {
+     * is released only after them (FS1 29: +0.5 s, traced against the original's effect windows; 35: V33 measured the release exactly 4000 ms after the end of the
+     * ripple, so the restoring fade is inside the shake's 4000 ms deadline and there is no extra tail) */
+    if (b->sq.done && !b->sq.tail_on && tables_game() == 1 && mid == 29) {
         b->sq.tail_on = 1;
         b->sq.tail_t0 = now;
         b->sq.done = 0;
@@ -2068,7 +2076,7 @@ static int pickup_add_item(Game *g, Unit *u, int item)
  * status and releases the effect about 0.13 - 0.17 s AFTER the wave has stopped sounding (audio capture: MAGIC19 ends at 27.49 s, the gate at
  * ~27.63 s; MAGIC23 48.36 s / 48.53 s) - the emulated DirectSound status lags the mixer.  The port's mixer flag flips when its last sample is
  * handed to SDL, so the same lag is added; an effect whose wave never sounded has no gate. */
-#define WAVE_TAIL_MS 130
+#define WAVE_TAIL_MS 160
 #define CAST_LOAD_PAUSE_MS 140
 /* FS2 53 / 77 / 78 / 83 were fitted to their own window recordings in V24 (MARE sprite speed, CHICK walker, MISSILE pose, STARDUST fade): those constants already
  * contain the load pause and the sound-status lag, so they are exempt from both (adding them overshoots by 0.3 - 0.7 s) */
@@ -2088,10 +2096,16 @@ static int tail_exempt(int mid)
  * 2.50 / 2.38 / 2.18 s with the 140 ms pose pause) are 0.09 - 0.12 s long: their pause is 40 ms (FS2 71 / 76 / 40 are within 0.07 and keep 140); FS1 4 / 89 the same (7.05 - 7.11 / 5.98 against 7.23 / 6.13) */
 static Uint32 wave_tail_ms(int action)
 {
-    return action >= 1000 ? 60 : WAVE_TAIL_MS;
+    if (tables_game() == 1 && action == 9) /* V33: FS1 9 restarts its wave ~20 times in 0.4 s; 5 + 4 original runs end 6.71 - 6.81 s, the status lag after the last restart is about 0.11 s */
+        return 110;
+    if (action >= 1000) /* V33: FS1 items i1 / i3 pooled DB medians 3.087 / 3.113 s (15 runs each, 1 and 4 workers) against 3.034 with 60 ms; FS2 items 3.002 / 3.002 keep 60 */
+        return tables_game() == 1 ? 90 : 60;
+    return WAVE_TAIL_MS;
 }
 static Uint32 cast_pause_ms(int mid)
 {
+    if (tables_game() == 1 && mid == 35) /* V33: the guest's effect clock starts 445 ms after the wave buffer was set (palette words + guest clock, 3 runs: 445 / 445 / 446); the port's 550 ms ran the whole ripple 0.1 s late */
+        return 35;
     if (tables_game() == 1 && mid == 9) /* V31: 14 original runs, palette start 2.79 - 2.86 s (mean 2.82) after the buffer, the port had 2.85 */
         return 110;
     return (tables_game() == 2 && (mid == 72 || mid == 73 || mid == 75)) || (tables_game() == 1 && (mid == 4 || mid == 89)) ? 40 : CAST_LOAD_PAUSE_MS;
@@ -2399,9 +2413,9 @@ static void act_update(Game *g, Uint32 now)
                      * target sprites are shown (delay 1 ms), the targets react and the wave restarts; stage -3 waits for them: MARE (23 steps of 50 ms) + F.EFFECT */
                     fx_add(b, e, apd_find_anim(e, "MARE"), 1, b->act.tx, b->act.ty, 0);
                     if (b->nfx > 0)
-                        b->fx[b->nfx - 1].kmil = 1150 * 1000 / 1480; /* traced: stage 0 ends 2.08 s after the setup = 1.48 s after the A pose (the full-screen palette work slows the sprite, as for FS1 29) */
+                        b->fx[b->nfx - 1].kmil = 1150 * 1000 / 1380; /* stage 0 ends 1.38 s after the A pose (V24 traced 1.48; V33 farm, guest clock + restart-call probe, 3 runs: the second wave call, caller 0x427b1f, at 1981 / 2026 / 1983 ms after the buffer was set and the window closes 800 ms later; the full-screen palette work slows the sprite, as for FS1 29) */
                     for (int k = 0; k < b->act.ntargets; k++)
-                        fx_add(b, e, apd_find_anim(e, "F.EFFECT"), 1, b->act.targets[k]->x, b->act.targets[k]->y, 1480);
+                        fx_add(b, e, apd_find_anim(e, "F.EFFECT"), 1, b->act.targets[k]->x, b->act.targets[k]->y, 1380);
                 } else if (mid == 55 || mid == 81) {
                     /* LSTEAL / DRAIN (FS1 0x41c322, FS2 0x423b58): EFFECTA on the cast tile (delay 1 ms), EFFECTB on the caster's tile 1600 ms later */
                     int aa = apd_find_anim(e, "EFFECTA"), ab = apd_find_anim(e, "EFFECTB");
@@ -2619,6 +2633,7 @@ static void act_update(Game *g, Uint32 now)
                 static Uint32 loud_t;
                 if (b->fx[0].started && b->fx[0].pl.anim >= 0 && !b->fx[0].pl.finished && apd_player_pattern(&b->fx[0].pl) == 4 && loud_t != b->act.t) {
                     loud_t = b->act.t;
+                    FXT(b, now, "53 LOUD (MARE pattern 4)");
                     audio_play_sfx("WAVE/LOUD.WAV");
                     /* V28 (DOSBox AVI, mean brightness of the frames: 106 -> 76 in about 1.2 s, back to 106 at the end of the effect): the field darkens to about 70 %
                      * while MARE rises; the end of the action restores it (pal_fade 300 ms) */

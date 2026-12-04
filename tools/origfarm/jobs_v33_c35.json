@@ -1,0 +1,56 @@
+{
+ "name": "v33-c35",
+ "_doc": "V33: FS1 spell 35 (QUAKE) ripple counter and palette words with the guest clock (V18 palwatch addresses)",
+ "defaults": {
+  "repeat": 3,
+  "fast": false,
+  "record": [
+   "length"
+  ]
+ },
+ "snapshots": {
+  "fs1-battle": {
+   "game": 1,
+   "layout": "out/origfarm/lay/l1_SAVE30.DAT",
+   "steps": "out/origfarm/lay/l1_steps.json"
+  }
+ },
+ "steps": [
+  {
+   "id": "fs1-c35w",
+   "snapshot": "fs1-battle",
+   "step": "c35-a",
+   "repeat": 3,
+   "record": [
+    "length",
+    {
+     "watch": {
+      "tc": [
+       "u32",
+       "0x45d440"
+      ],
+      "clk": [
+       "u32",
+       "0x45d4cc"
+      ],
+      "p2": [
+       "u32",
+       "0x45d048"
+      ],
+      "p90": [
+       "u32",
+       "0x45d1a8"
+      ],
+      "p40": [
+       "u32",
+       "0x45d0e0"
+      ]
+     }
+    },
+    {
+     "tail_ms": 800
+    }
+   ]
+  }
+ ]
+}
