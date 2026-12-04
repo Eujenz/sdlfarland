@@ -248,10 +248,10 @@ def execute_task(task):
         n = next(i for i, s in enumerate(r.steps, 1) if s['name'] == task['step'])
         if rec['probe']:
             import restartprobe
-            for va, data in restartprobe.patch():
+            for va, data in restartprobe.patch(I.game):
                 if not r._wr(va, data):
                     raise RuntimeError('probe patch failed at %x' % va)
-            rec['watch'].update({k: (v[0], int(v[1], 16)) for k, v in restartprobe.WATCH.items()})
+            rec['watch'].update({k: (v[0], int(v[1], 16)) for k, v in restartprobe.watch(I.game).items()})
         t2 = time.time()
         hook = None
         frames = []

@@ -21,6 +21,7 @@ from v13drive import snapb, park_tiles                  # noqa: E402
 from v3drive import seq_lines, wait_ui                  # noqa: E402
 import guest                                            # noqa: E402
 
+MAGR = {g: {i: dict(rmin=V.v3tables.w(r, 0x1e), rmax=V.v3tables.w(r, 0x20), shape=V.v3tables.w(r, 0x32), side=V.v3tables.w(r, 0x30)) for i, r in enumerate(V.v3tables.magic(g))} for g in (1, 2)}
 BUF = {1: 0x45de54, 2: 0x47010c}        # spell wave buffer (set at the effect setup, released at the end gate): v18poll.py
 
 
@@ -49,7 +50,7 @@ class CastRun:
         self.inv0 = [(it, 9) for it in st0.get('inv', [])] + [(0, 0)] * (80 - len(st0.get('inv', [])))
         self.base = {int(k): tuple(v) for k, v in st0['base'].items()}
         self.pool = st0['pool']
-        self.grid = V.Grid(o) if self.steps[0]['kind'] == 's' else D.Grid(o, self.game)       # 's' = FS2 targeted spell steps (v13scen.py)
+        self.grid = V.Grid(o) if self.steps[0]['kind'] == 's' and self.game == 2 else D.Grid(o, self.game)       # 's' = targeted spell steps (v13scen.py; FS1 t1 layout: mkt1.py)
         self.park = [tuple(p) for p in park] if park else park_tiles(o, self.grid, self.base, len(self.pool))
         self.log = []
 
@@ -232,13 +233,26 @@ class CastRun:
         if not (o.m.u16(V.MODEW) and o.ui() == 3):
             self.L('step %d: no target mode (ui %d)' % (n, o.ui()))
             return None
-        rm = V.range_map(o)
+        fr = None
+        if st['tkind'] == 'f':       # V35: friend spells (v13drive.py main): a party pair whose distance fits the spell's range; nobody is moved
+            fr = V.pick_friend(self.grid, self.base, st, MAGR[self.game][st['id']])
+            if fr is None:
+                self.L('step %d: no friend pair in range' % n)
+                return None
+            _, ai2, main_slot, ex_slots = fr
+            if ai2 != ai:
+                self.L('step %d: caster changed %d -> %d' % (n, ai, ai2))
+                return None
+        rm = V.range_map(o, self.game)
         occ = V.units_at(o)
-        main_slot = pool[st.get('pool_main', 0)]
-        ex_slots = [x for x in pool if x != main_slot][:st['nex']]
-        involved = {main_slot, *ex_slots, ai}
-        occ_wo = {k: v for k, v in occ.items() if k not in (main_slot, *ex_slots)}
-        tile, extras = V.choose(o, self.grid, st, rm, ax, ay, occ_wo, involved, party_slots)
+        if fr:
+            tile, extras = tuple(self.base[main_slot]), [tuple(self.base[k]) for k in ex_slots]
+        else:
+            main_slot = pool[st.get('pool_main', 0)]
+            ex_slots = [x for x in pool if x != main_slot][:st['nex']]
+            involved = {main_slot, *ex_slots, ai}
+            occ_wo = {k: v for k, v in occ.items() if k not in (main_slot, *ex_slots)}
+            tile, extras = V.choose(o, self.grid, st, rm, ax, ay, occ_wo, involved, party_slots)
         if tile is None:
             self.L('step %d: no tile' % n)
             return None
@@ -250,6 +264,8 @@ class CastRun:
                 o.uw(sl, 8, x, '<i')
                 o.uw(sl, 0xc, y, '<i')
         sets = []
+        if fr:
+            sets += ['%d:hp=10' % sl for sl in place]
         for s_ in st['sets']:
             who, rest = s_.split(':')
             sets.append('%d:%s' % (ai if who == 'C' else main_slot if who == 'T' else ex_slots[0] if ex_slots else main_slot, rest))

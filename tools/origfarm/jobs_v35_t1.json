@@ -1,0 +1,19 @@
+{
+ "name": "v35-fs1-targeted",
+ "_doc": "V35: every FS1 targeted spell with an effect (t1 layout), 3 runs",
+ "defaults": {
+  "repeat": 3,
+  "fast": false,
+  "record": [
+   "length"
+  ]
+ },
+ "snapshots": {
+  "fs1-t1": {
+   "game": 1,
+   "layout": "out/origfarm/lay/t1_SAVE30.DAT",
+   "steps": "out/origfarm/lay/t1_steps.json"
+  }
+ },
+ "steps": []
+}

@@ -1,0 +1,109 @@
+{
+ "name": "v35-restart-probe",
+ "_doc": "V35: the wave-restart function probe (restartprobe.py, FS1 0x409da3 / FS2 0x40dfc3) for the spells whose restart pattern is Part A of V35",
+ "defaults": {
+  "repeat": 3,
+  "fast": false,
+  "record": [
+   "length",
+   {
+    "probe": "restart"
+   }
+  ]
+ },
+ "snapshots": {
+  "fs1-battle": {
+   "game": 1,
+   "layout": "out/origfarm/lay/l1_SAVE30.DAT",
+   "steps": "out/origfarm/lay/l1_steps.json"
+  },
+  "fs2-t2": {
+   "game": 2,
+   "layout": "out/origfarm/lay/t2_SAVE30.DAT",
+   "steps": "out/origfarm/lay/t2_steps.json",
+   "conf": {
+    "__nocd": 1
+   }
+  },
+  "fs2-battle": {
+   "game": 2,
+   "layout": "out/origfarm/lay/l2_SAVE30.DAT",
+   "steps": "out/origfarm/lay/l2_steps.json",
+   "conf": {
+    "__nocd": 1
+   }
+  }
+ },
+ "steps": [
+  {
+   "id": "fs1-c4q",
+   "snapshot": "fs1-battle",
+   "step": "c4-a"
+  },
+  {
+   "id": "fs1-c9q",
+   "snapshot": "fs1-battle",
+   "step": "c9-a"
+  },
+  {
+   "id": "fs1-c19q",
+   "snapshot": "fs1-battle",
+   "step": "c19-a"
+  },
+  {
+   "id": "fs1-c47q",
+   "snapshot": "fs1-battle",
+   "step": "c47-a"
+  },
+  {
+   "id": "fs1-c89q",
+   "snapshot": "fs1-battle",
+   "step": "c89-a"
+  },
+  {
+   "id": "fs1-c35q",
+   "snapshot": "fs1-battle",
+   "step": "c35-a"
+  },
+  {
+   "id": "fs1-c31q",
+   "snapshot": "fs1-battle",
+   "step": "c31-a"
+  },
+  {
+   "id": "fs1-c38q",
+   "snapshot": "fs1-battle",
+   "step": "c38-a"
+  },
+  {
+   "id": "fs2-c19q",
+   "snapshot": "fs2-battle",
+   "step": "c19-a"
+  },
+  {
+   "id": "fs2-c83q",
+   "snapshot": "fs2-battle",
+   "step": "c83-a"
+  },
+  {
+   "id": "fs2-c26q",
+   "snapshot": "fs2-battle",
+   "step": "c26-a"
+  },
+  {
+   "id": "fs2-c39q",
+   "snapshot": "fs2-battle",
+   "step": "c39-a"
+  },
+  {
+   "id": "fs2-c78q",
+   "snapshot": "fs2-battle",
+   "step": "c78-a"
+  },
+  {
+   "id": "fs2-c53q",
+   "snapshot": "fs2-battle",
+   "step": "c53-a"
+  }
+ ]
+}
