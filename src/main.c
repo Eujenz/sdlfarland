@@ -383,7 +383,7 @@ static void apply_cfg(const Config *c, void *ud)
 {
     (void)ud;
     audio_set_master_volume(c->master_volume / 100.f);
-    audio_set_bgm_volume(c->bgm_volume / 100.f);
+    audio_set_bgm_volume(c->music == MUSIC_OFF ? 0.f : c->bgm_volume / 100.f); /* off = muted: the BGM keeps its timing */
     audio_set_voice_volume(c->voice_volume / 100.f);
     audio_set_sfx_volume(c->sfx ? c->sfx_volume / 100.f : 0.f);
     weather_set_disabled(c->disable_effect_anim);
@@ -392,14 +392,17 @@ static void apply_cfg(const Config *c, void *ud)
     video_set_display(c->keep_aspect, c->scale_filter, c->border);
     video_set_scale(c->window_scale);
     cursor_set_scale(c->cursor_scale);
-    if (c->music != g_cur_bgm_device) {
-        g_cur_bgm_device = c->music;
-        if (c->music == MUSIC_OFF)
+    /* hot switch: CD-DA <-> MIDI takes effect at once; the BGM that is playing starts again on the new device */
+    int dev = c->music == MUSIC_CD && c->cd_image[0] ? MUSIC_CD : MUSIC_MIDI;
+    if (dev != g_cur_bgm_device) {
+        int first = g_cur_bgm_device < 0, was = audio_bgm_playing();
+        g_cur_bgm_device = dev;
+        if (!first)
             audio_stop_bgm();
-        else if (c->music == MUSIC_CD && c->cd_image[0])
-            audio_set_cd_image(c->cd_image);
-        else
+        if (audio_set_cd_image(dev == MUSIC_CD ? c->cd_image : NULL) != 0 && dev == MUSIC_CD)
             audio_set_cd_image(NULL);
+        if (!first && was)
+            audio_restart_bgm();
     }
 }
 

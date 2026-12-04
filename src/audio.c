@@ -1572,11 +1572,15 @@ static int vmidi_play(int bgm_no, int loop)
 }
 
 /* ---------- BGM ---------- */
+static int g_bgm_no = -1, g_bgm_loop; /* the last BGM asked for, for audio_restart_bgm (device switch) */
+
 int audio_play_bgm(int bgm_no, int loop)
 {
     if (!g_inited)
         return -1;
     audio_stop_bgm();
+    g_bgm_no = bgm_no;
+    g_bgm_loop = loop;
     if (bgm_no < 0)
         return 0;
     int track = bgm_no + 2;
@@ -1596,6 +1600,11 @@ int audio_play_bgm(int bgm_no, int loop)
     if (g_offline)
         return -1;
     return midi_play(bgm_no, loop);
+}
+
+int audio_restart_bgm(void)
+{
+    return g_bgm_no >= 0 ? audio_play_bgm(g_bgm_no, g_bgm_loop) : 0;
 }
 
 void audio_stop_bgm(void)

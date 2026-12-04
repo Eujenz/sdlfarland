@@ -63,6 +63,8 @@ int  audio_cd_device(void); /* 1 = a CD image is loaded (the exe's MusicDevice 2
  * (falls back to BGMnn.MID). bgm_no < 0 stops. Returns 0 on success. */
 int  audio_play_bgm(int bgm_no, int loop);
 void audio_stop_bgm(void);
+/* Start the last BGM asked for again from its start (after a music device switch). */
+int  audio_restart_bgm(void);
 /* MIDI messages sent to the synth so far by the Windows back end (0 elsewhere): a probe for tests. */
 unsigned audio_midi_sent(void);
 int  audio_bgm_playing(void);
