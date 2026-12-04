@@ -2089,7 +2089,7 @@ static Uint32 wave_tail_ms(int action)
         return tables_game() == 1 ? 108 : 60;
     if (tables_game() == 1)
         return action == 9 ? 118 : 100;
-    return action == 78 ? 116 : 35; /* FS2 78: 116 / 32 / 116 after the third landing's wave ran out */
+    return action == 78 ? 75 : 35; /* FS2 78: 116 / 32 / 116 after the third landing's wave ran out, DB median window 5762 ms */
 }
 /* V34: FS1 31 / 38 / 47 end later than their wave: the original releases 1554 ms (c31, DB median 1981 ms from the buffer set, clock at +427) / 3427 ms (c38, 3940 ms, clock +513)
  * after the effect clock, 319 / 270 ms after the wave ran out (their effect is a screen effect without sprite entries); the port keeps 1520 / 3400 for its own gate quantization */

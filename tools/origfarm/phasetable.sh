@@ -4,6 +4,7 @@
 set -e
 R=out/origfarm/results
 python tools/origfarm/compare.py tools/origfarm/jobs_v28v29.json --phases $2 > /dev/null
+sleep 1.2   # the result files are named by the second
 python tools/origfarm/compare.py tools/origfarm/jobs_v33_extras.json --phases $2 > /dev/null
 python - <<'PY'
 import glob, json, os
