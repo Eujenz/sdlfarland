@@ -19,6 +19,7 @@ typedef struct {
     uint32_t effect_color;  /* shadow / outline colour, 0xRRGGBB */
     int spacing;            /* extra pixels added after every glyph */
     int ui;                 /* 1 = the Win95 UI face (PMingLiU, embedded bitmaps; see text_init_ui), 0 = the game font */
+    int italic;             /* 1 = synthetic italic (SDL_ttf TTF_STYLE_ITALIC) */
 } TextStyle;
 
 /* white, 16px, black shadow */

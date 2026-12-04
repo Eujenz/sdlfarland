@@ -77,7 +77,7 @@ void text_set_palette_color(int idx, uint32_t rgb)
 
 TextStyle text_style_default(void)
 {
-    TextStyle s = { 16, 0xFFFFFF, TEXT_SHADOW, 0x000000, 0, 0 };
+    TextStyle s = { 16, 0xFFFFFF, TEXT_SHADOW, 0x000000, 0, 0, 0 };
     return s;
 }
 
@@ -153,7 +153,7 @@ static int clamp_size(int size)
 static TTF_Font *get_font(int size, int ui)
 {
     size = clamp_size(size);
-    ui = ui && ui_file[0];
+    ui = ((ui & 1) && ui_file[0]) | (ui & 2);
     if (!fonts[ui][size]) {
         if (ui) {
             fonts[1][size] = TTF_OpenFontIndex(ui_file, size, ui_index);
@@ -203,11 +203,12 @@ int text_init_ui(const char *spec)
 
 static uint32_t make_key(int ui, int size, int outline, uint32_t cp)
 {
-    return (((uint32_t)ui << 24) | ((uint32_t)size << 17) | ((uint32_t)outline << 16) | (cp & 0xFFFF)) + 1;
+    return (((uint32_t)ui << 24) /* bit 0 UI face, bit 1 italic */ | ((uint32_t)size << 17) | ((uint32_t)outline << 16) | (cp & 0xFFFF)) + 1;
 }
 
-static void render_glyph(Glyph *g, int ui, int size, int outline, uint32_t cp)
+static void render_glyph(Glyph *g, int uiflags, int size, int outline, uint32_t cp)
 {
+    int ui = uiflags & 1, italic = (uiflags & 2) != 0;
     TTF_Font *f = get_font(size, ui);
     int minx, maxx, miny, maxy, adv;
     g->w = g->h = g->ox = g->oy = 0;
@@ -218,6 +219,7 @@ static void render_glyph(Glyph *g, int ui, int size, int outline, uint32_t cp)
         f = get_font(size, 0);
         if (!f) return;
     }
+    TTF_SetFontStyle(f, italic ? TTF_STYLE_ITALIC : TTF_STYLE_NORMAL);
     if (TTF_GlyphIsProvided32(f, cp) && TTF_GlyphMetrics32(f, cp, &minx, &maxx, &miny, &maxy, &adv) == 0)
         g->adv = adv;
     else if (cp != ' ')
@@ -227,6 +229,7 @@ static void render_glyph(Glyph *g, int ui, int size, int outline, uint32_t cp)
     SDL_Color white = { 255, 255, 255, 255 };
     SDL_Surface *s = TTF_RenderGlyph32_Blended(f, cp, white);
     TTF_SetFontOutline(f, 0);
+    TTF_SetFontStyle(f, TTF_STYLE_NORMAL);
     if (!s) return;
     SDL_Surface *c = SDL_ConvertSurfaceFormat(s, SDL_PIXELFORMAT_ARGB8888, 0);
     SDL_FreeSurface(s);
@@ -246,7 +249,7 @@ static void render_glyph(Glyph *g, int ui, int size, int outline, uint32_t cp)
 static const Glyph *get_glyph(int ui, int size, int outline, uint32_t cp)
 {
     size = clamp_size(size);
-    ui = ui && ui_file[0];
+    ui = ((ui & 1) && ui_file[0]) | (ui & 2);
     uint32_t key = make_key(ui, size, outline, cp);
     if (cache_used > CACHE_SLOTS * 3 / 4) cache_flush();
     uint32_t h = (key * 2654435761u) % CACHE_SLOTS;
@@ -312,7 +315,7 @@ static void apply_code(TextStyle *st, int letter, int num)
 
 static int glyph_adv(const TextStyle *st, uint32_t cp)
 {
-    return get_glyph(st->ui, st->size, 0, cp)->adv + st->spacing;
+    return get_glyph(st->ui | (st->italic ? 2 : 0), st->size, 0, cp)->adv + st->spacing;
 }
 
 /* ---------- draw / measure ---------- */
@@ -331,7 +334,7 @@ int text_draw(SDL_Surface *dst, int x, int y, const uint8_t *s, int len, const T
         if (s[i] == '\n' || s[i] == '\r') { i++; continue; }
         i += decode_one(s, i, len, &cp);
         if (st.effect == TEXT_SHADOW) {
-            const Glyph *g = get_glyph(st.ui, st.size, 0, cp);
+            const Glyph *g = get_glyph(st.ui | (st.italic ? 2 : 0), st.size, 0, cp);
             /* FS.EXE 0x43d654 style 1: the shadow-colour copies are blitted at (2,2) (2,1) (1,2) (2,3) (3,2) and then
              * the whole block is moved by (-1,-1) before the glyph is laid over it at (1,1): a 4-neighbour outline
              * (offsets (0,-1) (-1,0) (0,1) (1,0) around the glyph), not a drop shadow. */
@@ -340,9 +343,9 @@ int text_draw(SDL_Surface *dst, int x, int y, const uint8_t *s, int len, const T
             blit_mask(dst, pen, y + 1, g, st.effect_color);
             blit_mask(dst, pen + 1, y, g, st.effect_color);
         } else if (st.effect == TEXT_OUTLINE) {
-            blit_mask(dst, pen, y, get_glyph(st.ui, st.size, 1, cp), st.effect_color);
+            blit_mask(dst, pen, y, get_glyph(st.ui | (st.italic ? 2 : 0), st.size, 1, cp), st.effect_color);
         }
-        blit_mask(dst, pen, y, get_glyph(st.ui, st.size, 0, cp), st.color);
+        blit_mask(dst, pen, y, get_glyph(st.ui | (st.italic ? 2 : 0), st.size, 0, cp), st.color);
         pen += glyph_adv(&st, cp);
     }
     if (g_uilog_on) /* test hook (tools/uiflow): text rectangles of the frame */

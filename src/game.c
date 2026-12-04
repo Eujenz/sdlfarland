@@ -342,6 +342,8 @@ void game_fs1_title_text(Game *g)
     st.effect = TEXT_SHADOW;
     st.effect_color = COL_SHADOW;
     st.size = 48;
+    st.ui = 1;     /* PMingLiU (新細明體, owner 2026-12-04); the name below keeps it */
+    st.italic = 1; /* "Stage N" italic (docs/script-semantics.md SYS 42), the stage name upright */
     if (g->event_no == 0x32)
         snprintf(buf, sizeof buf, "Final Stage");
     else
@@ -350,6 +352,7 @@ void game_fs1_title_text(Game *g)
     if (nm) {
         int h = 0, w;
         st.size = 60;
+        st.italic = 0;
         snprintf(buf, sizeof buf, "%s", nm); /* the quote marks are Shift-JIS in the exe; shown bare */
         w = text_measure((const uint8_t *)buf, (int)strlen(buf), &st, &h);
         text_draw(g->ui, (640 - w) / 2, (480 - h) / 2, (const uint8_t *)buf, (int)strlen(buf), &st);
