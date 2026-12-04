@@ -451,7 +451,7 @@ the original can only be driven by keyboard and the arrow keys / Enter need a ti
 Not ported / known differences: the debug menu, and the fullscreen item (the original's is greyed under a windowed Win95; the
 port toggles). The F8 popup of the original opens at the **pointer** (GetCursorPos, seen live), the port's at the unit (V7: now at the pointer too). The roster's
 裝備 / 特技 / 道具 pages keep the port's own layout inside the original window frame (not captured from the original). The port
-shows the turn banner (docs/verify/v12-owner-slot2.md item 2): `0x43e614` "第 N 回合" for 4 s at every player phase after an enemy phase; FS1's op `0x1D` waits for a click with nothing drawn. Enemy phases have no banner.
+shows the turn banner (docs/verify/v12-owner-slot2.md item 2): `0x43e614` "第 N 回合" for 4 s at every player phase after an enemy phase; FS1's op `0x1D` shows the stage title card (`0x40f9fa`: `Stage N` and the stage name) over the map dimmed to 60 % and waits for a click (no message frame). Enemy phases have no banner.
 
 ### 10.5 UI font (MingLiU bitmaps) and text layout [H, measured on the live captures]
 

@@ -197,6 +197,7 @@ typedef struct {
     Uint32 msg_until;
     int new_phase; /* begin_player_phase called at the end of an enemy phase (the turn banner follows), not from battle_start */
     char msg_next[64]; /* a second modal message queued behind the running one (pickup: item taken, then "can't carry") */
+    int title_card; /* FS1 op 0x1D: the stage title card is up and the map range 0x20..0xf0 is at 60 % until the wait ends */
     int banner; /* the modal wait of FS.EXE 0x43e614 at a player phase start: a key / click ends it (item 2) */
     int result; /* 1 won, -1 lost */
 } Battle;

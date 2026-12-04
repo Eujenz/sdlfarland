@@ -4142,6 +4142,13 @@ static void begin_player_phase(Game *g, Uint32 now, int battle_start)
         if (first) {
             b->msg[0] = 0;
             b->msg_until = now + (harness ? 1200u : 0x3fffffffu);
+            /* 0x40db07..0x40db19: the stage title card (0x40f9fa) is composited over the map, then 0x43de63(0x20, 0xd0,
+             * 60 %) dims the map / unit / effect palette at once; after the wait 0x41abaa recomposites without the card
+             * and 0x43de63(.., 100 %) restores it (0x40db49..0x40db72). */
+            game_fs1_title_text(g);
+            if (palfx_on)
+                palfx_set_all(0x20, 0xd0, palfx_op_scale(60, 60, 60), 0, now);
+            b->title_card = 1;
         } else {
             char t[40];
             snprintf(t, sizeof t, tables_game() == 2 ? UI_TURN_FMT2 : UI_TURN_FMT, b->turn);
@@ -5628,6 +5635,12 @@ void battle_update(Game *g, Uint32 now)
         if ((Sint32)(now - b->msg_until) < 0)
             return;
         b->banner = 0;
+    }
+    if (b->title_card && (Sint32)(now - b->msg_until) >= 0) {
+        b->title_card = 0;
+        SDL_FillRect(g->ui, NULL, 0);
+        if (palfx_on)
+            palfx_set_all(0x20, 0xd0, palfx_op_master(), 0, now);
     }
     /* Phase 2 (choose the facing, FS.EXE 0x41f353 / FS1 0x4180ff): the map palette entries 0x20..0x90 drop to 80 %
      * at once (units 0x90..0xd0 and the UI stay); leaving the phase (0x41dae5 / 0x41f4ed) restores 100 %. */

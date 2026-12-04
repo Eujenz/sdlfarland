@@ -330,8 +330,9 @@ static void fs1_message(Game *g, const char *text, int quit, Uint32 now)
     g->click_since = now;
 }
 
-/* 0x40f9fa: stage title card "Stage N" (48 px italic at (100,120)) and the stage name in 「」 (60 px, centred) on black */
-static void fs1_title_card(Game *g)
+/* 0x40f9fa: stage title card "Stage N" (48 px italic at (100,120)) and the stage name in 「」 (60 px, centred), drawn into
+ * the UI layer (cleared to transparent first). SYS 42 shows it on black; op 0x1D (0x40db07) over the map dimmed to 60 %. */
+void game_fs1_title_text(Game *g)
 {
     char buf[96];
     TextStyle st = text_style_default();
@@ -353,6 +354,11 @@ static void fs1_title_card(Game *g)
         w = text_measure((const uint8_t *)buf, (int)strlen(buf), &st, &h);
         text_draw(g->ui, (640 - w) / 2, (480 - h) / 2, (const uint8_t *)buf, (int)strlen(buf), &st);
     }
+}
+
+static void fs1_title_card(Game *g)
+{
+    game_fs1_title_text(g);
     g->blank = 1;
     g->blank_idx = 0;
     g->titlecard = 1;

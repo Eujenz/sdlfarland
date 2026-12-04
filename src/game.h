@@ -107,6 +107,8 @@ int game_run_event(Game *g, int no, const char *label);
 void game_update(Game *g, Uint32 now);
 void game_draw(Game *g, SDL_Surface *dst, Uint32 now);
 void game_click(Game *g); /* any key / mouse button */
+/* FS1 stage title card text (0x40f9fa) into the UI layer; see game.c. */
+void game_fs1_title_text(Game *g);
 
 /* Run label of the current EVENT as a battle hook; returns 1 if it exists. */
 int game_hook(Game *g, const char *label);

@@ -243,7 +243,7 @@ Example (EVENT01 `begin`): `ff2d ff03 08 ff09 ff23 ff0a 33 ff0b 33 ff0e 01 ff13 
 | `0x1A` | 40da0c | U | no-op |
 | `0x1B` | 40da32 | - | wait while a fade runs (`0x42c913`), then if last 0F target == 0: stop BGM and reset volume |
 | `0x1C` | 40da73 | U I x I y | teleport unit to tile (x,y) (`0x4384bf` redraw) |
-| `0x1D` | 40daca | - | **player-phase start** ("myturn"): scroll to first unit, play wave `myturn`, modal wait `0x43e614`(0, NULL) (nothing drawn, a key / click ends it; `0x41abaa` is only the UI composite; FS2's op has no wait), per-unit reset (HP:=maxHP, MP:=maxMP/2 unless state `0xA`) |
+| `0x1D` | 40daca | - | **player-phase start** ("myturn"): scroll to first unit, play wave `myturn`, stage title card `0x40f9fa` (0x40db07) over the map, map / unit / effect palette `0x20..0xf0` at 60 % (`0x43de63`), modal wait `0x43e614`(0, NULL) (no message frame; a key / click ends it, then the card is removed and the palette restored; `0x41abaa` is only the UI composite; FS2's op has no wait), per-unit reset (HP:=maxHP, MP:=maxMP/2 unless state `0xA`) |
 | `0x1E` | 40dc4d | - | reset all units/sprites, clear variables a-z, set flag `0x4542f4` |
 | `0x1F` | 40dcbe | U I side | set unit side (+6) unless 4, refresh |
 | `0x20` | 40ddbf | S label | **goto** label in this file (header table) |
