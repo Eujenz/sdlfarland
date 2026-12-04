@@ -1,0 +1,176 @@
+{
+ "name": "v35-retry",
+ "_doc": "V35: every self-centred spell and battle item with an effect (l1 / l2 layouts), 3 runs",
+ "defaults": {
+  "repeat": 3,
+  "fast": false,
+  "record": [
+   "length"
+  ]
+ },
+ "snapshots": {
+  "fs1-battle": {
+   "game": 1,
+   "layout": "out/origfarm/lay/l1_SAVE30.DAT",
+   "steps": "out/origfarm/lay/l1_steps.json"
+  },
+  "fs2-battle": {
+   "game": 2,
+   "layout": "out/origfarm/lay/l2_SAVE30.DAT",
+   "steps": "out/origfarm/lay/l2_steps.json",
+   "conf": {
+    "__nocd": 1
+   }
+  }
+ },
+ "steps": [
+  {
+   "id": "fs1-c64d",
+   "snapshot": "fs1-battle",
+   "step": "c64-dead",
+   "repeat": 3,
+   "record": [
+    "length",
+    {
+     "watch": {
+      "clk": [
+       "u32",
+       "0x45d4cc"
+      ],
+      "cnt": [
+       "u32",
+       "0x45de50"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs1-i2s",
+   "snapshot": "fs1-battle",
+   "step": "i2-st2",
+   "repeat": 3,
+   "record": [
+    "length",
+    {
+     "watch": {
+      "clk": [
+       "u32",
+       "0x45d4cc"
+      ],
+      "cnt": [
+       "u32",
+       "0x45de50"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs2-i2s",
+   "snapshot": "fs2-battle",
+   "step": "i2-st2",
+   "repeat": 3,
+   "record": [
+    "length",
+    {
+     "watch": {
+      "sq": [
+       "u32",
+       "0x470108"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs2-i1",
+   "snapshot": "fs2-battle",
+   "step": "i1-hurt",
+   "repeat": 5,
+   "record": [
+    "length",
+    {
+     "watch": {
+      "sq": [
+       "u32",
+       "0x470108"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs2-i4",
+   "snapshot": "fs2-battle",
+   "step": "i4-hurt",
+   "repeat": 5,
+   "record": [
+    "length",
+    {
+     "watch": {
+      "sq": [
+       "u32",
+       "0x470108"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs2-i164",
+   "snapshot": "fs2-battle",
+   "step": "i164-hurt",
+   "repeat": 5,
+   "record": [
+    "length",
+    {
+     "watch": {
+      "sq": [
+       "u32",
+       "0x470108"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs2-i157",
+   "snapshot": "fs2-battle",
+   "step": "i157-full",
+   "repeat": 3,
+   "record": [
+    "length",
+    {
+     "watch": {
+      "sq": [
+       "u32",
+       "0x470108"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs1-i2f",
+   "snapshot": "fs1-battle",
+   "step": "i2-full",
+   "repeat": 3,
+   "record": [
+    "length",
+    {
+     "watch": {
+      "clk": [
+       "u32",
+       "0x45d4cc"
+      ],
+      "cnt": [
+       "u32",
+       "0x45de50"
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}

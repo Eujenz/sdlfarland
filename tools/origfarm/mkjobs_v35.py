@@ -37,7 +37,13 @@ def step_names(path):
     return [s['name'] for s in json.load(open(os.path.join(REPO, path)))] if os.path.exists(os.path.join(REPO, path)) else []
 
 
+WATCH = {1: {'clk': ['u32', '0x45d4cc'], 'cnt': ['u32', '0x45de50']},          # FS1: the effect clock word, the last-pattern word (-1 at the effect loop start)
+         2: {'sq': ['u32', '0x470108']}}                                         # FS2: the last-pattern word (-1 at the effect loop start, 35 - 52 ms before the effect clock)
+
+
 def job(name, snaps, steps, doc):
+    for st in steps:
+        st['record'] = ['length', {'watch': WATCH[1 if st['id'].startswith('fs1') else 2]}]
     return {'name': name, '_doc': doc, 'defaults': {'repeat': 3, 'fast': False, 'record': ['length']},
             'snapshots': {k: SNAPS[k] for k in snaps}, 'steps': steps}
 
