@@ -267,10 +267,71 @@ def flow_shadow_cam(s):
             "the shadow checkerboard keeps its place relative to the unit at odd and even camera steps")
 
 
+
+def flow_loot_pickup(s):
+    """a killed enemy that carries gold becomes a gold bag (mode 7); a party unit can walk onto its tile (FS1 0x416c96: the unit on a
+    clicked blue tile is attacked only when 0x4373f6 calls it hostile, never for a mode 7 object, else the unit moves there) and takes it"""
+    start_idle(s)
+    ready_all(s)
+    pu = [u for u in s.party() if u["hp"] > 0 and u["st"] not in (1, 9, 10)]
+    if not s.enemies() or len(pu) < 2:
+        s.check("LOOT-setup", False, "needs >= 2 party units and an enemy")
+        return
+    u = pu[0]
+    e = nearest_enemy(s, u)
+    bring_next_to(s, e, u)
+    s.setu(e["slot"], "hp", 1)
+    s.setu(e["slot"], "loot", 0)  # an item would be taken instead of the gold (FS1 0x418d84)
+    s.setu(e["slot"], "lootg", 77)
+    s.run(2)
+    e = [x for x in s.units() if x["slot"] == e["slot"]][0]
+    u = [x for x in s.units() if x["slot"] == u["slot"]][0]
+    if select(s, u):
+        reds = [r for r in hl_tiles(s.cur, 2) if (r[0], r[1]) == (e["x"], e["y"])]
+        if reds and bs(s.cur) == BS["RANGE"]:
+            s.click(reds[0][3], reds[0][4], settle=2)
+            s.run(30)
+            s.wait_idle(max_frames=2000, what="end of the kill")
+        else:
+            reset_idle(s)
+    bag = [x for x in s.units() if x["slot"] == e["slot"]]
+    s.check("LOOT-bag", bool(bag) and bag[0]["md"] == 7, "the killed enemy with gold is %s" % (bag[0] if bag else "gone"),
+            "a killed enemy that carries gold becomes a gold bag (mode 7)")
+    if not bag or bag[0]["md"] != 7:
+        return
+    bag = bag[0]
+    w = [x for x in s.party() if x["hp"] > 0 and x["st"] not in (1, 9, 10) and x["slot"] != u["slot"]][0]
+    s.setu(w["slot"], "moved", 0)
+    s.setu(w["slot"], "acted", 0)
+    bring_next_to(s, w, bag)
+    w = [x for x in s.units() if x["slot"] == w["slot"]][0]
+    gold0 = s.cur.get("gold", 0)
+    ok = select(s, w)
+    blue = [h for h in hl_tiles(s.cur, 1) if (h[0], h[1]) == (bag["x"], bag["y"])]
+    s.check("LOOT-tile-blue", ok and bool(blue), "the gold bag's tile (%d,%d) is not marked as a move tile" % (bag["x"], bag["y"]),
+            "the tile of a dropped item / gold bag is a move tile")
+    if not blue:
+        reset_idle(s)
+        return
+    s.click(blue[0][3], blue[0][4], settle=4)
+    w2 = [x for x in s.units() if x["slot"] == w["slot"]][0]
+    s.check("LOOT-walk-on", (w2["x"], w2["y"]) == (bag["x"], bag["y"]),
+            "clicking the gold bag's tile left the unit at (%d,%d) (state bs=%s)" % (w2["x"], w2["y"], bs(s.cur)),
+            "a click on the gold bag's tile moves the unit there")
+    if bs(s.cur) == BS["FACING"]:
+        face_click(s, w2, 0)
+    s.run(20)
+    s.wait_idle(max_frames=3000, what="end of the walk and the pickup")
+    gone = not [x for x in s.units() if x["slot"] == bag["slot"] and x["md"] == 7]
+    s.check("LOOT-taken", gone and s.cur.get("gold", 0) == gold0 + 77,
+            "after the walk the bag is %s and gold %d -> %d" % ("gone" if gone else "still there", gold0, s.cur.get("gold", 0)),
+            "standing on the gold bag takes it: gold + value, the bag is removed")
+
 FLOWS = [
     ("enemy_phase", [(1, 6), (1, 0), (2, 2), (2, 3)], flow_enemy_phase),
     ("dead_units", [(1, 6), (2, 2)], flow_dead_units),
     ("save_load", [(1, 6), (2, 2)], flow_save_load),
     ("shadow", [(1, 6), (2, 2)], flow_shadow),
     ("shadow_cam", [(1, 6), (2, 2)], flow_shadow_cam),
+    ("loot_pickup", [(1, 6), (2, 2)], flow_loot_pickup),
 ]

@@ -72,6 +72,7 @@ int g_unit_script_mode;
 
 static void unit_idle(Unit *u, Uint32 now)
 {
+    u->dead_hold = 0; /* a reload (0x435ee0) rebuilds the status sprite from the current state */
     /* 0x435ee0: in script mode a unit with id < 30 (not the generic one) whose two turn-done flags (+0x5c, +0x60) are
      * set rests on F./B.SET, whatever its sprite letter (SET_VARIANT 'd' units too, V1 P3); plain races excepted */
     if (u->is_char && g_unit_script_mode && u->id != generic_id() && u->id < 30 && u->moved && u->acted &&
@@ -775,6 +776,7 @@ static void shadow_draw(Field *f, const Unit *u, SDL_Surface *dst, int x, int y,
 static const char *status_overlay_name(const Unit *u)
 {
     switch (u->state) {
+    case 0: return u->dead_hold && u->mode == 0 ? "DEAD" : NULL;
     case 1: return u->mode == 0 ? "DEAD" : NULL;
     case 2: return "POISON";
     case 3: return "SLEEP";
