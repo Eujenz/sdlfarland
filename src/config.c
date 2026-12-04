@@ -358,12 +358,34 @@ static void fit_music(Config *c)
     c->music = config_music_ok(c, MUSIC_MIDI) ? MUSIC_MIDI : config_music_ok(c, MUSIC_CD) ? MUSIC_CD : MUSIC_OFF;
 }
 
+/* The current folder, then the exe's own folder, when either holds a game. */
+static int here_dir(Config *c)
+{
+    char *sdl_base = g_base_override ? NULL : SDL_GetBasePath();
+    const char *base = g_base_override ? g_base_override : sdl_base;
+    int k = game_dir_kind(".");
+    if (k)
+        snprintf(c->game_dir, sizeof c->game_dir, ".");
+    else if (base && (k = game_dir_kind(base)) != 0)
+        snprintf(c->game_dir, sizeof c->game_dir, "%s", base);
+    if (sdl_base)
+        SDL_free(sdl_base);
+    return k;
+}
+
 /* c->game is the requested game. A valid game_dir decides the game by its kind. */
-static int autodetect(Config *c, int cd_explicit)
+static int autodetect(Config *c, int cd_explicit, int cli2)
 {
     int k = c->game_dir[0] ? game_dir_kind(c->game_dir) : 0;
     if (!k) {
         c->game_dir[0] = 0;
+        /* the folder farland.exe runs in comes first, whatever game it holds: a game folder next to it (../FS) must
+         * not win over the one it was copied into */
+        k = here_dir(c);
+        if (k && cli2 && k != 2) /* --fs2 beside an FS1 install: search on */
+            k = 0, c->game_dir[0] = 0;
+    }
+    if (!k) {
         k = detect_dir(c, c->game);
         if (!k)
             k = detect_dir(c, 0);
@@ -382,7 +404,7 @@ static int autodetect(Config *c, int cd_explicit)
     return c->game_dir[0] != 0;
 }
 
-int config_autodetect(Config *c) { return autodetect(c, 0); }
+int config_autodetect(Config *c) { return autodetect(c, 0, 0); }
 
 int config_resolve(Config *c, int cli_game, const char *cli_dir, const char *cli_cue)
 {
@@ -395,14 +417,18 @@ int config_resolve(Config *c, int cli_game, const char *cli_dir, const char *cli
         if (k)
             want = k;
     } else if (c->game_dir[0]) {
+        /* a saved folder that holds a game decides the game (farland.exe copied into FS2 with game_dir=. keeps FS2);
+         * only --fs2 against an FS1 folder, or a folder without a game, sends the search elsewhere */
         int k = game_dir_kind(c->game_dir);
-        if (k != want) /* stale saved folder: look for the requested game instead */
+        if (!k || (cli_game == 2 && k != 2))
             c->game_dir[0] = 0;
+        else
+            want = k;
     }
     c->game = want;
     if (cli_cue) {
         snprintf(c->cd_image, sizeof c->cd_image, "%s", cli_cue);
         c->music = MUSIC_CD;
     }
-    return autodetect(c, cli_cue != NULL);
+    return autodetect(c, cli_cue != NULL, cli_game == 2);
 }

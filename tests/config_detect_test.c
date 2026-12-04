@@ -160,10 +160,10 @@ int main(void)
 
     config_defaults(&c);
     snprintf(c.game_dir, sizeof c.game_dir, "FS2");
-    c.game = 1; /* saved folder is FS2 but game says 1 */
+    c.game = 1; /* saved folder is FS2 but game says 1: the folder decides */
     config_resolve(&c, 0, NULL, NULL);
     show("A cfg FS2 but game=1", &c);
-    CHECK(c.game == 1 && ends(c.game_dir, "FS") && !ends(c.game_dir, "FS2"));
+    CHECK(c.game == 2 && ends(c.game_dir, "FS2"));
 
     /* B: only FS present, --fs2 cannot be honoured */
     make_game("B", 1, 0);
@@ -263,6 +263,26 @@ int main(void)
     c.music = MUSIC_OFF;
     config_resolve(&c, 0, NULL, NULL);
     CHECK(c.music == MUSIC_OFF);
+
+    /* I: farland.exe copied into the FS2 folder, FS1 right next to it (../FS), cfg from an FS1 install */
+    make_game("I", 1, 1);
+    enter("I/FS2");
+    config_defaults(&c);
+    c.game = 1;
+    snprintf(c.game_dir, sizeof c.game_dir, ".");
+    config_resolve(&c, 0, NULL, NULL);
+    show("I exe in FS2, cfg game=1 dir=.", &c);
+    CHECK(c.game == 2 && strcmp(c.game_dir, ".") == 0);
+    config_defaults(&c);
+    c.game = 1;
+    config_resolve(&c, 0, NULL, NULL);
+    show("I exe in FS2, cfg game=1 no dir", &c);
+    CHECK(c.game == 2 && strcmp(c.game_dir, ".") == 0);
+    enter("I/FS");
+    config_defaults(&c);
+    config_resolve(&c, 2, NULL, NULL);
+    show("I exe in FS, --fs2", &c);
+    CHECK(c.game == 2 && ends(c.game_dir, "FS2"));
 
     /* H: a source is kept only when its files were found (FS.EXE greys out what it cannot use) */
     mkd("H");
