@@ -77,5 +77,6 @@
 - [verify/v30-original-measurements.md](verify/v30-original-measurements.md)：V30，2 代撿寶即時驗證（距離 0、訊息、等鍵、背包 / 隨身格、滿載）、法術 74（缺 BMP，無效果無聲音）與 75、效果長度殘差（1 代 c4 / c89、道具、2 代 s72 / s73 / s75）、1 代商店不變暗。
 - [verify/v31-original-measurements.md](verify/v31-original-measurements.md)：V31，用量測農場重量原版：1 代法術 9 閃光與衰減（客體時鐘 + 調色盤輪詢 + AVI 逐幀，已修）、2 代 s73 施法姿勢 / 效果分段（與移植版一致；V30 的 1.93 s 是 AVI 擾動與音訊延遲的假象）；`avi` 會擾動客體時間。
 - [verify/v32-restart-and-farm-speed.md](verify/v32-restart-and-farm-speed.md)：V32：2 代呼吸法術 71 - 76 的音效重播（靜態讀 `0x4276fd` + 客體內呼叫計數：三個效果項都重播、第二三次在播放中倒回，移植版已一致）；量測農場提速（第二層快照、固定週期、nosound / 快轉重測、並行數再掃）：整張表 243 s -> 80 - 106 s，沒有達到 100 倍及其下限。
+- [verify/vclock.md](verify/vclock.md)：虛擬時鐘驗證模式（`--vclock`）：移植版對原版資料庫整張 V28 / V29 表 0.9 秒（舊流程約 34 分鐘），視窗與即時 9 次比對、FXTRACE 一致。
 - [verify/origfarm.md](verify/origfarm.md)：原版量測農場（`tools/origfarm`）：存檔快照取代開機、並行實例、客體時間量測、宣告式工作檔、原版參考資料庫與免模擬器比對；各槓桿實測加速倍率與限制。
 - [verify/fs2-losses.md](verify/fs2-losses.md)：FS2 自動戰鬥在第 3 輪後的敗北紀錄與逐項判定。

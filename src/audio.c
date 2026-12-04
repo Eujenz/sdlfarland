@@ -26,6 +26,8 @@
 #endif
 
 #define OUT_RATE   44100
+#define AUDIO_CB_FRAMES 1024 /* SDL device buffer (audio_init want.samples) */
+#define AUDIO_VCLOCK_PHASE 832 /* vclock: where in a device buffer the virtual mixer starts; centre of the 800 - 960 range in which all 17 steps of jobs_v28v29 fall inside 9 real runs (docs/verify/vclock.md) */
 #define SECTOR     2352
 #define MAX_SFX    12
 #define MAX_TRACKS 99
@@ -366,7 +368,7 @@ int audio_init(void)
     want.freq = OUT_RATE;
     want.format = AUDIO_S16SYS;
     want.channels = 2;
-    want.samples = 1024;
+    want.samples = AUDIO_CB_FRAMES;
     want.callback = sdl_cb;
     g_dev = SDL_OpenAudioDevice(NULL, 0, &want, &have, 0);
     if (!g_dev) {
@@ -1589,7 +1591,7 @@ int audio_play_bgm(int bgm_no, int loop)
         SDL_UnlockMutex(g_lock);
         return 0;
     }
-    if (farland_turbo)
+    if (farland_virtual_time())
         return vmidi_play(bgm_no, loop);
     if (g_offline)
         return -1;
@@ -1615,7 +1617,7 @@ void audio_update(void)
 {
     if (!g_inited)
         return;
-    if (farland_turbo) {
+    if (farland_virtual_time()) {
         /* no device: advance voice/sfx/CD by the virtual time elapsed since the last call, so "is it still
          * playing" waits last as long as in real time */
         static Uint32 last;
@@ -1627,6 +1629,21 @@ void audio_update(void)
         rem = (unsigned)(fr % 1000);
         int frames = (int)(fr / 1000);
         static int16_t sink[1024 * 2];
+        if (farland_vclock) {
+            /* verification clock: the mixer moves in device-buffer chunks (SDL callback of 1024 frames), like the real run, so "has the wave
+             * stopped" flips at a callback boundary, not at the exact sample (docs/verify/vclock.md) */
+            static int pend = -1;
+            if (pend < 0) {
+                const char *e = getenv("FARLAND_VCLOCK_APHASE");
+                pend = (e ? atoi(e) : AUDIO_VCLOCK_PHASE) % AUDIO_CB_FRAMES;
+            }
+            pend += frames;
+            while (pend >= AUDIO_CB_FRAMES) {
+                audio_render(sink, AUDIO_CB_FRAMES);
+                pend -= AUDIO_CB_FRAMES;
+            }
+            frames = 0;
+        }
         while (frames > 0) {
             int n = frames > 1024 ? 1024 : frames;
             audio_render(sink, n);

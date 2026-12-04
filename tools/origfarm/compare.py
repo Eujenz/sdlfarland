@@ -1,9 +1,9 @@
 """Compare the port with the reference DB (out/origdb/) - NO emulator, no original game running.
 
-  python tools/origfarm/compare.py jobs.json [--exe build3/farland.exe] [--tol 0.05] [--port-log 1=path.log 2=path.log] [--only id,id]
+  python tools/origfarm/compare.py jobs.json [--exe build3/farland.exe] [--tol 0.05] [--port-log 1=path.log 2=path.log] [--only id,id] [--real]
 
 For every step of the job that has a DB entry (run.py wrote it from the original): the step plan the original really used (actor, tile,
-dummy placements, hp / state sets, RNG) is replayed in the port (`v13port.py`, real-time `--turbo 0` run with FARLAND_FXTRACE) and the
+dummy placements, hp / state sets, RNG) is replayed in the port (`v13port.py`, `--turbo 0 --vclock` run with FARLAND_FXTRACE: real-time game logic on the virtual clock, docs/verify/vclock.md; `--real` = the old real-time run) and the
 port's effect window (STAGE 2 -> STAGE 4) is printed next to the original's window (guest ms: min / median / max over the DB runs).
 Verdict: `within` = port inside [min - tol, max + tol]; `LONG` / `SHORT` otherwise.  `--port-log` reuses an existing v13port log instead
 of running the port (a log of the same steps).
@@ -49,7 +49,7 @@ def port_data_dir(game, part=0):
     return d
 
 
-def run_port(game, steps_file, layout, plans, park, only, exe, tag, part=0):
+def run_port(game, steps_file, layout, plans, park, only, exe, tag, part=0, vclock=False):
     """v13port.py with PLAN lines rebuilt from the DB"""
     odir = os.path.join(farm.OUT, 'cmp')
     os.makedirs(odir, exist_ok=True)
@@ -66,7 +66,7 @@ def run_port(game, steps_file, layout, plans, park, only, exe, tag, part=0):
     env = dict(os.environ, FARLAND_FXTRACE='1')
     cmd = [sys.executable, os.path.join(farm.REPO, 'tools', 'origtrace', 'v13port.py'), '--steps', steps_file, '--olog', olog, '--park', pk,
            '--layout', layout, '--data', port_data_dir(game, part), '--exe', exe, '--out', out, '--only', ','.join(str(n) for n in sorted(plans)),
-           '--game', str(game), '--trace', '--turbo', '0']
+           '--game', str(game), '--trace', '--turbo', '0'] + (['--vclock'] if vclock else [])
     subprocess.run(cmd, env=env, check=True, capture_output=True, text=True, timeout=3600)
     return out + '.log'
 
@@ -78,13 +78,19 @@ def main():
     ap.add_argument('--tol', type=float, default=0.05, help='seconds')
     ap.add_argument('--port-log', nargs='*', default=[], help='GAME=log')
     ap.add_argument('--only')
-    ap.add_argument('--jobs', type=int, default=8, help='port processes at once (steps are split between them)')
+    ap.add_argument('--jobs', type=int, default=0, help='port processes at once (steps are split between them); 0 = vclock: one per step up to the CPU count, --real: 8')
+    ap.add_argument('--real', action='store_true', help='real-time port run (the old way, ~75 s) instead of the virtual clock')
     ap.add_argument('--db', default=farm.DB)
     a = ap.parse_args()
     job = json.load(open(a.job))
     only = set(a.only.split(',')) if a.only else None
     logs = {int(x.split('=')[0]): x.split('=', 1)[1] for x in a.port_log}
     rows = []
+    vclock = not a.real
+    jobs = a.jobs or ((os.cpu_count() or 4) if vclock else 8)
+    t_start = time.time()
+    games = []
+    tasks = []                                       # (game, k, steps_f, layout, {n: plan}, park, [n])
     for game in sorted({sn['game'] for sn in job['snapshots'].values()}):
         sns = {k: v for k, v in job['snapshots'].items() if v['game'] == game}
         steps_f = abspath(next(iter(sns.values()))['steps'])
@@ -108,21 +114,21 @@ def main():
             plans[n] = dict(plans[n], tx=plans[n]['tx'], ty=plans[n]['ty'])
         if not db:
             continue
-        if game in logs:
-            plog = logs[game]
-        else:
+        games.append((game, db))
+        if game not in logs:
             snap = json.load(open(os.path.join(farm.SNAPS, next(iter(sns)), 'snap.json')))
-            pw = {}
             nsteps = sorted(plans)
-            chunks = [nsteps[i::a.jobs] for i in range(min(a.jobs, len(nsteps)))]
-            import concurrent.futures as cf
-            with cf.ThreadPoolExecutor(max_workers=len(chunks)) as ex:
-                futs = [ex.submit(run_port, game, steps_f, layout, {n: plans[n] for n in ch}, snap['park'], set(ch), abspath(a.exe), 'g%d_%d' % (game, k), k)
-                        for k, ch in enumerate(chunks)]
-                for f, ch in zip(futs, chunks):
-                    pw.update(v19table.port_windows(f.result(), sorted(ch)))
-        if game in logs:
-            pw = v19table.port_windows(plog, sorted(db))
+            for k, ch in enumerate([nsteps[i::jobs] for i in range(min(jobs, len(nsteps)))]):
+                tasks.append((game, k, steps_f, layout, {n: plans[n] for n in ch}, snap['park'], ch))
+    import concurrent.futures as cf
+    pws = {g: {} for g, _ in games}
+    if tasks:
+        with cf.ThreadPoolExecutor(max_workers=len(tasks)) as ex:
+            futs = [(t, ex.submit(run_port, t[0], t[2], t[3], t[4], t[5], set(t[6]), abspath(a.exe), 'g%d_%d' % (t[0], t[1]), t[1], vclock)) for t in tasks]
+            for t, f in futs:
+                pws[t[0]].update(v19table.port_windows(f.result(), sorted(t[6])))
+    for game, db in games:
+        pw = v19table.port_windows(logs[game], sorted(db)) if game in logs else pws[game]
         for n, (sid, e) in sorted(db.items()):
             w = [r['window_ms'] / 1000.0 for r in e['runs'] if r.get('window_ms') is not None]
             p = pw.get(n)
@@ -142,6 +148,7 @@ def main():
     os.makedirs(os.path.dirname(outp), exist_ok=True)
     json.dump(rows, open(outp, 'w'), indent=1)
     print('->', outp)
+    print('wall %.1f s (%s, %d port processes)' % (time.time() - t_start, 'vclock' if vclock else 'real time', len(tasks)))
 
 
 if __name__ == '__main__':

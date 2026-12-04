@@ -1057,6 +1057,10 @@ int main(int argc, char **argv)
             g_prof = 1;
             continue;
         }
+        if (strcmp(argv[a], "--vclock") == 0) { /* verification: real-time game logic on a virtual clock (docs/verify/vclock.md) */
+            farland_vclock = 1;
+            continue;
+        }
         if (strcmp(argv[a], "--turbo") == 0) {
             turbo = 1;
             continue;
@@ -1187,7 +1191,7 @@ int main(int argc, char **argv)
     tables_load(game_no);
     text_init(g_cfg.font[0] ? g_cfg.font : NULL);
     text_init_ui(g_cfg.ui_font);
-    if (farland_turbo)
+    if (farland_virtual_time())
         audio_init_offline(); /* silent; mixer position follows the virtual clock (audio_update) */
     else
         audio_init();

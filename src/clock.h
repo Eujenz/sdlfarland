@@ -10,11 +10,14 @@
 
 extern int farland_turbo; /* 1 = fixed-step virtual time */
 extern int farland_nodraw; /* 1 = --nodraw / --headless-fast (soak mode): no window, no rendering, no present; game state identical */
+extern int farland_vclock; /* 1 = virtual-time verification mode (--vclock / FARLAND_VCLOCK=1): real-time game logic, virtual clock + audio, no waiting */
+#define FARLAND_VCLOCK_FRAME_US 16667 /* one main-loop frame of the 60 Hz vsync, in microseconds */
 #define FARLAND_TURBO_STEP_MS 16
 #define FARLAND_TURBO_PRESENT_EVERY 16 /* present one frame in K */
 
 Uint32 farland_ticks(void);
 void farland_clock_advance(Uint32 ms);
+int farland_virtual_time(void); /* turbo or vclock */
 void farland_turbo_init(int flag); /* flag from the command line; FARLAND_TURBO=1 in the env also enables */
 
 #define SDL_GetTicks farland_ticks

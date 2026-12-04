@@ -102,7 +102,7 @@ int video_init(const char *title, int scale)
         return -1;
     /* turbo (test) mode: no vsync wait */
     g_renderer = SDL_CreateRenderer(g_window, -1,
-                                    SDL_RENDERER_ACCELERATED | (farland_turbo ? 0 : SDL_RENDERER_PRESENTVSYNC));
+                                    SDL_RENDERER_ACCELERATED | (farland_virtual_time() ? 0 : SDL_RENDERER_PRESENTVSYNC));
     if (!g_renderer)
         g_renderer = SDL_CreateRenderer(g_window, -1, 0);
     if (!g_renderer)
