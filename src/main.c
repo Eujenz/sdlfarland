@@ -700,7 +700,7 @@ static void run_event(int game_no, int event_no, const char *label, int autoplay
                 g_quit = 1;
             else if (e.type == SDL_KEYDOWN) {
                 SDL_Keycode k = e.key.keysym.sym;
-                if (k == SDLK_F12 || (k == SDLK_ESCAPE && g.mode == 0))
+                if (k == SDLK_F12) /* FS.EXE: 結束遊戲 = F12 / Alt+F4; Esc only closes the front dialog (accelerator 106) */
                     g_quit = 1;
                 else if (g.mode == 1)
                     battle_key(&g, k, tnow);
@@ -885,7 +885,7 @@ static void pump(void)
         video_map_event(&e);
         if (e.type == SDL_QUIT)
             g_quit = 1;
-        if (e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_ESCAPE)
+        if (e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_F12)
             g_quit = 1;
     }
 }
