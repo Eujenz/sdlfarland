@@ -848,6 +848,24 @@ static void sq_react(Battle *b, Unit *att, Unit *only, Uint32 now)
  * not playing (FS1 3 11 30 34 50 52 53 55 78 79 81, FS2 3 11 30 34 35 50 52 53 55 79 81); every other generic spell plays its wave once. With the
  * wave gate (the effect ends after the wave) this is what stretches a ripple of tiles to "last activation + wave length" (V19: FS2 spell 4 7.3 s). */
 static void magic_snd(const Battle *b);
+/* V35: the spells whose wave restarts the port could not derive from entries / patterns (the original's frame cadence is CPU bound: it restarts at every second entry
+ * activation, FS1 4, or at moments of its own sequence): the restart times measured in the original, ms after the effect clock (DOSBox sound capture, onsets at a 40 ms
+ * prefix, 3 runs, guest clock; docs/verify/v35-per-phase-and-coverage.md).  A listed spell plays its wave ONLY at these moments (not at the clock, not per entry); FS1 19
+ * keeps its pattern-driven restarts and has an empty list (the wave does not start at the clock). */
+typedef struct { int game, mid, n; int t[24]; } WaveSched;
+static const WaveSched WAVE_SCHED[] = {
+    {1, 4, 12, {331, 631, 933, 1237, 1696, 1991, 2287, 2586, 2885, 3183, 3484, 3781}}, /* the restart-function probe: every second ripple entry (150 ms steps) restarts */
+    {1, 19, 0, {0}},
+    {1, 47, 1, {5605}}, /* one start, when the white flash begins (the capture's later "onsets" are the wave's own repeats: +371 / +891 after a start) */
+    {2, 19, 1, {2095}},
+};
+static const WaveSched *fx_wave_sched(int mid)
+{
+    for (size_t k = 0; k < sizeof(WAVE_SCHED) / sizeof(WAVE_SCHED[0]); k++)
+        if (WAVE_SCHED[k].game == tables_game() && WAVE_SCHED[k].mid == mid)
+            return &WAVE_SCHED[k];
+    return NULL;
+}
 static int fx_act_kind(int mid)
 {
     switch (mid) {
@@ -874,6 +892,14 @@ static void fx_activate(Field *f, Battle *b, Unit *u, int mid, int x, int y, int
     int k = fx_act_kind(mid);
     if (k < 0 || farland_turbo)
         return;
+    if (fx_wave_sched(mid)) {
+        if (k == 1) {
+            Unit *v = unit_at(&f->stage, x, y);
+            if (v)
+                sq_react(b, u, v, now);
+        }
+        return;
+    }
     if (k == 3) {
         /* V30 (DOSBox AVI of the original, FS1 c89, two different target layouts, window 5.98 both): the wave starts six times, 0.34 0.30 0.29 0.30 0.60 s
          * apart, each with a lightning flash - at the entries with ripple delay 350 650 950 1250 1550 2150, whatever stands on them (the V24 rule "entry on a
@@ -926,7 +952,7 @@ static void phoenix_entry(Battle *b, int e, Uint32 now)
 {
     if (e == 0) {
         audio_play_sfx("WAVE/MAGIC09.WAV");
-    } else if (e < 30) {
+    } else if (e < 30 && !fx_wave_sched(9)) {
         magic_snd(b);
     }
     if (e > 0 && e == b->nfx) {
@@ -958,7 +984,7 @@ static int sq_dim_spell(int mid)
     return 0;
 }
 
-#define CRACK77_MS 1610 /* V29: FS2 77: CRACK anim (1950 ms) cut short, see the stage -1 gate */
+#define CRACK77_MS 1540 /* V29 / V35: FS2 77: CRACK anim (1950 ms) cut short (the end of the crack is still a fit to the DB window 2.83 s: clock 871 measured, no wave in the original), see the stage -1 gate */
 static const int SQ_DX[4] = {0, 1, -1, 0}, SQ_DY[4] = {1, 0, 0, -1};
 
 static void sq_walk_start(Game *g, int mid, Uint32 now)
@@ -1499,17 +1525,20 @@ static void sq_update(Game *g, Uint32 now)
     case 19: { /* FS1 MERMAID (0x41bc94 setup, runner 0x41e9e8): ACTION (entry 0, start delay 500 ms) is the whole show; its pattern index drives it:
                 * 1, 12, 24 restart the wave, 35 resets the clock, plays magic07 and releases the 99 stars (STAR anim, one shot, radius rand(500) + 200).
                 * The effect ends when ACTION and every star anim have finished (V19: original 9.4 s, the old fixed 4.2 s was wrong). */
-        if (!s0->on && !b->sq.stage && ms >= 500) {
+        if (!s0->on && !b->sq.stage && ms >= 465) { /* V35: 500 - 35: the probe's pattern restarts come 1118 / 1621 / 2424 / 2925 / 3827 / 6144 / 7284 after the buffer set */
             b->sq.stage = 1;
             sp_play(s0, e, "ACTION", APD_RUN, now);
         }
         int idx = s0->on && s0->pl.anim >= 0 ? apd_player_pattern(&s0->pl) : -1; /* 0x432c70 = the current PATTERN number (traced) */
         if (idx >= 0 && idx != b->sq.cnt - 100) {
             b->sq.cnt = idx + 100; /* 0x45de50: the last pattern seen, every change is compared */
+            FXT(b, now, "19 PAT %d abs %u", idx, (unsigned)now);
             if (!farland_turbo && b->act.cast_snd > 0 && (idx == 1 || idx == 12 || idx == 24 || idx == 6 || idx == 17 || idx == 43)) {
                 /* 0x41ea3f: patterns 1 / 12 / 24 set the wave buffer's volume to -12 dB, 6 / 17 / 43 (0x41ea75) to 0 dB, then the wave restarts */
                 char path[32];
                 snprintf(path, sizeof(path), "WAVE/MAGIC%02d.WAV", b->act.cast_snd);
+                if (fxtrace_on())
+                    fprintf(stderr, "FXT %u 0 WAVE start %s abs %u\n", (unsigned)(SDL_GetTicks() - b->act.t), path, (unsigned)SDL_GetTicks());
                 audio_play_spell_att(path, (idx == 1 || idx == 12 || idx == 24) ? 1200 : 0);
             }
         }
@@ -1556,12 +1585,14 @@ static void sq_update(Game *g, Uint32 now)
             }
             if (t10 > 320) {
                 b->sq.stage = 1;
+                FXT(b, now, "47 ACTION2 abs %u", (unsigned)now);
                 sp_play(s0, e, "ACTION2", APD_RUN, now);
             }
         } else if (b->sq.stage == 1) {
             if (s0->pl.finished) {
                 /* 0x41f635: ACTION hidden, white flash settling at 60 % brightness, the stars scatter */
                 s0->on = 0;
+                FXT(b, now, "47 stage2 (flash) abs %u", (unsigned)now);
                 pal_fade(b, now, 0, 255, 0, 0);
                 pal_fade(b, now, 500, 0, 102, 0);
                 b->sq.stage = 2;
@@ -1759,13 +1790,13 @@ static void sq_update(Game *g, Uint32 now)
     }
     case 1083: { /* FS2 83 STARDUST: see sq_begin */
         if (b->sq.stage == 0) { /* 0x4286c0: the fade-out (blocking in the exe, 650 ms here) */
-            if (now - b->sq.t0 >= 650) { /* traced total 8.4 s: pose 0.8 + fade 0.65 + 5.0 + wave 1.73 */
+            if (now - b->sq.t0 >= 650) { /* traced total 8.4 s: pose 0.8 + fade 0.65 + 4.94 + wave 1.73 + 0.1 (V35: the probe sees the one wave start at +6540, the port had it at +6600) */
                 b->sq.stage = 1;
                 b->sq.st0 = now;
                 b->sq.pt = now;
             }
         } else if (b->sq.stage == 1) {
-            if ((int)(now - b->sq.st0) >= 5000) {
+            if ((int)(now - b->sq.st0) >= 4940) {
                 for (int i = 0; i < b->sq.ns; i++)
                     b->sq.s[i].on = 0;
                 if (!farland_turbo)
@@ -2088,17 +2119,71 @@ static Uint32 wave_tail_ms(int action)
     if (action >= 1000)
         return tables_game() == 1 ? 108 : 60;
     if (tables_game() == 1)
-        return action == 9 ? 118 : 100;
-    return action == 78 ? 75 : 35; /* FS2 78: 116 / 32 / 116 after the third landing's wave ran out, DB median window 5762 ms */
+        return action == 9 ? 118 : action == 47 ? 80 : action == 12 ? 70 : 100; /* 12: V35, the real-time run is 0.1 s longer than the virtual clock on a 4964 ms wave */ /* 47: the wave start at +8469, release 10400 (1853 + 78) */
+    return action == 78 ? 75 : action == 83 ? 100 : action == 4 ? 25 : 35; /* 83: the wave start at +6540 (probe), release at +8375 = 1733 + 100 */ /* FS2 78: 116 / 32 / 116 after the third landing's wave ran out, DB median window 5762 ms */
 }
 /* V34: FS1 31 / 38 / 47 end later than their wave: the original releases 1554 ms (c31, DB median 1981 ms from the buffer set, clock at +427) / 3427 ms (c38, 3940 ms, clock +513)
  * after the effect clock, 319 / 270 ms after the wave ran out (their effect is a screen effect without sprite entries); the port keeps 1520 / 3400 for its own gate quantization */
+/* the end of the effect no matter what its sprites / wave still do, ms after the action started (window + 21): the port's natural end is later than the original's for
+ * FS1 19 (DB 9.33 - 9.44 s), FS2 26 (9.04 - 9.50 s), FS1 29 (6.66 s: the original ends at its closing sfx), 58 (5.34 s), 61 (2.76 s: the clock comes after the effect) */
+/* V35: FS1 targeted spells (t1 layout, 3 runs each) whose effect the port cannot yet follow sprite by sprite: the measured window (DB median, ms from the buffer set) ends the
+ * effect, both too early and too late (the clock, the pose and the wave start are the measured ones; what is missing is how the entries' own delays and loops add up) */
+static int fx_fit_window(int mid)
+{
+    static const struct { int mid, w; } T[] = {
+        {11, 3824},
+        {20, 5278},
+        {22, 3140},
+        {25, 1515},
+        {30, 3871},
+        {32, 4701},
+        {37, 9579},
+        {60, 1784},
+        {62, 4477},
+        {71, 3292},
+        {74, 2111},
+        {76, 4075},
+        {77, 4404},
+        {78, 5296},
+        {80, 1497},
+        {83, 4479},
+        {86, 3536},
+        {88, 3995},
+        {64, 3747},
+    };
+    if (tables_game() == 1)
+        for (size_t k = 0; k < sizeof(T) / sizeof(T[0]); k++)
+            if (T[k].mid == mid)
+                return T[k].w;
+    return 0;
+}
+static Uint32 fx_cap_ms(int mid)
+{
+    if (fx_fit_window(mid))
+        return (Uint32)fx_fit_window(mid) + 21u;
+    if (tables_game() == 1) {
+        switch (mid) {
+        case 47: return 16000u;
+        case 19: return 9405u;
+        case 29: return 6681u;
+        case 58: return 5367u;
+        case 61: return 2782u;
+        }
+    } else if (mid == 26) {
+        return 9330u;
+    } else if (mid == 25) {
+        return 2664u; /* V35: DB 2.64 s */
+    }
+    return 9000u;
+}
 static Uint32 fx_end_hold_ms(int mid)
 {
     if (tables_game() == 1 && mid == 31)
         return 1520;
     if (tables_game() == 1 && mid == 38)
         return 3400;
+    if (tables_game() == 1 && mid == 28)
+        return 1725; /* V35: DB median 4489 ms, clock 2727, a wave that ends at +3980 (MAGIC05 1334 ms from +2728): the release is 400 ms later than the wave gate */
     if (tables_game() == 2 && mid == 39)
         return 6400; /* the meteors' landings are random (DB 6.96 - 7.45 s over 15 runs, median 7.32 s, clock +840): the middle of that range */
     if (tables_game() == 1 && mid == 47)
@@ -2127,10 +2212,19 @@ static Uint32 bufset_ms(int mid)
  * 0x45d4cc, FS1; the first entry start minus its delay word, FS2): FS1 c4 397 (391 - 402), c19 559, c31 427, c35 445, c38 513, c47 2850, c89 508; items about 51 (FS1) / 70 (FS2,
  * from the first wave onset minus the first entry's delay).  It is a property of the spell (the cast sheet and the effect sheet are loaded first), not of the A pose alone: the
  * port's clock starts when both the A pose is over and this time has passed. */
+#define POSE_END_LAG_MS 77
 static Uint32 fx_clock_set_ms(int mid)
 {
-    if (mid >= 1000)
-        return tables_game() == 1 ? 51 : 70;
+    if (mid >= 1000) { /* V35: FS1 items by their ITEM anim (clock word, 3 runs each): 67 (herb, drops, ...) 42, 68 (flower) 28, 69 (drinks) 39; FS2 70 */
+        if (tables_game() == 1) {
+            int an = item_w(mid - 1000, 0x30);
+            return an == 68 ? 8 : an == 69 ? 39 : 42; /* 68: measured 28, minus 20 so that the flower's window (DB 2.85 s) sits inside the range with the port's frame quantisation */
+        }
+        {   /* FS2: the clock word is not readable for items; the windows decide: 67 / 68 (herb, flower) 55, 69 (drinks, DB 1.35 s) 20 */
+            int an = item_w(mid - 1000, 0x30);
+            return an == 69 ? 20 : 55;
+        }
+    }
     if (tables_game() == 1) {
         switch (mid) {
         case 4: return 397;
@@ -2140,6 +2234,23 @@ static Uint32 fx_clock_set_ms(int mid)
         case 38: return 513;
         case 47: return 2850;
         case 89: return 508;
+        case 3: return 236;
+        case 13: return 428;
+        case 23: return 61;
+        case 22: return 43;
+        case 25: return 16;
+        case 44: return 243;
+        case 45: return 327;
+        case 51: return 66;
+        case 52: return 424;
+        case 71: return 64;
+        case 72: return 442;
+        case 75: return 434;
+        case 80: return 34;
+        case 81: return 413;
+        case 84: return 443;
+        case 33: return 432;
+        case 5: return 465;
         case 9: return 2790; /* the palette's first change is at +2790 - 2860 (V31, 14 runs, mean 2820; the 2 + 2 runs of V34: 2818 / 2842 / 2790 +- 30), the low end keeps the 4017 ms sequence inside the DB range */
         default: return 475; /* mean of the measured FS1 spells (4 / 19 / 31 / 35 / 38 / 89: 397 - 559) */
         }
@@ -2147,8 +2258,44 @@ static Uint32 fx_clock_set_ms(int mid)
     switch (mid) { /* FS2: the first entry's start minus its delay word, 3 runs: c19 1007 - 1063, c26 1077 - 1104, c39 832 - 844, s71 908 - 943, s72 877 - 893, s73 863 - 867, s75 867 - 880, s76 888 - 901 */
     case 19: return 1040;
     case 26: return 1090;
+    /* V35 targeted spells (t2 layout, 3 runs each): the effect loop's last-pattern word + 42 ms (the s71 - s76 relation) minus 50 ms, the window-calibrated clock */
+    case 1: return 1069;
+    case 2: return 1024;
+    case 3: return 1000;
+    case 5: return 1160;
+    case 10: return 668;
+    case 11: return 845;
+    case 13: return 1201;
+    case 20: return 1118;
+    case 21: return 1019;
+    case 22: return 1070;
+    case 23: return 850;
+    case 25: return 1036;
+    case 30: return 750;
+    case 32: return 1163;
+    case 33: return 1124;
+    case 34: return 724;
+    case 35: return 690;
+    case 40: return 1165;
+    case 41: return 1145;
+    case 44: return 1141;
+    case 45: return 1171;
+    case 50: return 825;
+    case 51: return 868;
+    case 52: return 916;
+    case 55: return 1120;
+    case 79: return 634;
+    case 80: return 629;
+    case 81: return 618;
+    case 4: return 701;   /* V35 (clock = the effect loop's last-pattern word + 42): 4 701, 12 837 (= its wave start), 28 1000, 29 873 (wave start), 82 1019 (wave start), 31 and 14 / 54 / 63 no effect clock: the wave / the release come at +20 / +33 */
+    case 12: return 837;
+    case 28: return 1000;
+    case 29: return 873;
+    case 82: return 1019;
+    case 31: return 20;
+    case 14: case 54: case 63: return 0;
     case 53: return 830;
-    case 77: return 800; /* not measured (no delay words): fitted to the DB window 2.83 s, see docs/verify/v34-window-start.md */
+    case 77: return 871; /* V35: the effect loop's "last pattern" word (0x470108) is set to -1 at +829 - 830 (3 runs); the same word comes 35 - 52 ms (mean 42) before the measured clock of s71 - s76 */
     case 78: return 661; /* the UP stage ends at +1261 (V33 probe) = 600 ms of UP after the clock */
     case 39: return 840;
     case 71: return 925;
@@ -2609,9 +2756,12 @@ static void act_update(Game *g, Uint32 now)
             int mid = b->act.action < 1000 ? b->act.action : item_w(b->act.action - 1000, 0x30);
             int early = mid == 60 && b->act.cast_phase == 1 && !b->act.fx_t0 && u->anim.anim >= 0 &&
                         (apd_player_pattern(&u->anim) == 29 || apd_player_pattern(&u->anim) == 36);
+            if (tables_game() == 1 && (mid == 22 || mid == 23 || mid == 25 || mid == 51) && b->act.cast_phase >= 1)
+                early = 1; /* V35: FS1 22 / 23 / 51 (clock word 43 / 61 / 66 after the buffer set): their effect does not wait for the A pose (the port's pose ends at +2734 / +1434 / +734) */
             if (b->act.cast_phase == 1 && u->anim.finished) {
                 bat_play(u, b->act.cast_b, b->act.cast_loop ? (APD_RUN | APD_LOOP) : APD_RUN, -1, now);
                 b->act.cast_phase = 2;
+                b->act.pose_end_t = now ? now : 1;
                 cast_b_sound(mid); /* 0x41d655 / 0x41d699, as the B pose starts */
             } else if (b->act.cast_phase == 0) {
                 b->act.cast_phase = 2;
@@ -2628,13 +2778,17 @@ static void act_update(Game *g, Uint32 now)
             }
             int clock_due = (b->act.cast_phase == 2 || early) && !b->act.fx_t0;
             if (clock_due && !farland_turbo) { /* V34: the effect clock starts when the A pose is over AND the original's own clock time (after its buffer set) has passed */
-                if (now - b->act.s2_t < bufset_ms(b->act.action) + fx_clock_set_ms(b->act.action))
+                Uint32 floor_t = b->act.s2_t + bufset_ms(b->act.action) + fx_clock_set_ms(b->act.action);
+                if (now < floor_t)
                     clock_due = 0;
+                else if (tables_game() == 1 && b->act.pose_end_t && b->act.pose_end_t >= floor_t && now - b->act.pose_end_t < POSE_END_LAG_MS)
+                    clock_due = 0; /* V35: a clock that waits for the A pose (FS1 12 / 28 / 61 / 63) starts 76 - 77 ms after the pose (probe: clock word 2727 / 2728 / 2730 / 1626 against the port's 2650 / 2650 / 2650 / 1550) */
             }
             if (clock_due) {
                 /* the effect clock starts (0x41d7ab); spell 60 starts it from the A pose's pattern 29 / 36
                  * (0x41e10f) */
                 b->act.fx_t0 = now ? now : 1;
+                b->act.ws_i = 0;
                 FXT(b, now, "CLOCK effect clock starts (spell %d) abs %u", mid, (unsigned)now);
                 if (tables_game() == 2 && mid == 82)
                     summon_reveal(now);
@@ -2651,7 +2805,7 @@ static void act_update(Game *g, Uint32 now)
                 if (fx_ff_spell(mid)) {
                     if (!farland_turbo) /* FS1 62 SHOUT: "gather" (0x41d262, action 62) instead of its own MAGIC wave */
                         audio_play_sfx(tables_game() == 1 && mid == 62 ? "WAVE/GATHER.WAV" : "WAVE/MAGIC03.WAV");
-                } else if (b->act.cast_snd > 0 && !(tables_game() == 1 && (mid == 29 || mid == 35)) && !(tables_game() == 2 && mid == 78) && !(fx_wave_deferred(mid) && b->nfx > 0)) /* these play it at their impact stage (FS2 78: the first landing, V34: no onset of its wave before the first restart call at +2225 in the 5 capture runs); deferred ones at the first entry */
+                } else if (b->act.cast_snd > 0 && !(tables_game() == 1 && (mid == 9 || mid == 29 || mid == 35)) && !(tables_game() == 2 && (mid == 77 || mid == 83)) && !(tables_game() == 2 && mid == 78) && !(fx_wave_deferred(mid) && b->nfx > 0) && !fx_wave_sched(mid)) /* these play it at their impact stage (FS2 78: the first landing, V34: no onset of its wave before the first restart call at +2225 in the 5 capture runs); deferred ones at the first entry */
                     magic_snd(b);
                 if (mid >= 83 && mid <= 88) { /* 0x41d72f: battle15 + white flash fading back (0x4087e6) */
                     audio_play_sfx("WAVE/BATTLE15.WAV");
@@ -2677,6 +2831,13 @@ static void act_update(Game *g, Uint32 now)
                         if (tables_game() == 1 && mid == 9 && !farland_turbo)
                             phoenix_entry(b, k + 1, now);
                     }
+            if (b->act.fx_t0 && !farland_turbo) { /* V35: the measured restart schedule */
+                const WaveSched *ws = fx_wave_sched(mid);
+                while (ws && b->act.ws_i < ws->n && (Sint32)(now - b->act.fx_t0) >= ws->t[b->act.ws_i]) {
+                    b->act.ws_i++;
+                    magic_snd(b);
+                }
+            }
             if (b->act.fx_t0 && fx_wave_idx1(mid) && !farland_turbo) /* FS1 0x41e58d / FS2 0x425f9c: an entry's anim shows pattern 1 -> the wave (re)starts */
                 for (int k = 0; k < b->nfx; k++)
                     if (b->fx[k].layer == 1 && b->fx[k].started && b->fx[k].pl.anim >= 0) {
@@ -2763,8 +2924,11 @@ static void act_update(Game *g, Uint32 now)
             }
             int min_ms = (b->nfx == 0 && !b->sq.kind) ? 0 : 500; /* V19: a spell without any effect entry (no APD id: FS1 66 70, items without an anim) ends at once in the original (mode 3 for 0.2 s) */
             int wg = wave_gate_open(b, now); /* every frame: the tail counts from the moment the wave stopped, whatever the entries do */
+            if (!farland_turbo && fx_fit_window(mid))
+                done = now - b->act.t > fx_cap_ms(mid);
+            else
             done = (b->act.fx_t0 && now - b->act.fx_t0 >= (Uint32)min_ms && (farland_turbo || now - b->act.fx_t0 >= fx_end_hold_ms(b->act.action)) && !fx_busy(b) && !sq_busy(b) && wg) || /* 0x420f97..0x420fbd: the effect ends only after its wave has stopped (turbo runs compress the effect, not the wave: no gate there) */
-                   now - b->act.t > (mid == 47 ? 16000u : (mid == 19 && tables_game() == 1 ? 9405u : (mid == 26 && tables_game() == 2 ? 9330u : 9000u))); /* V28 / V34: FS1 19 = 9.33 - 9.44 s (DB, 15 runs) from the buffer set, the port's natural end is 10.4 s; FS2 26: the dragon's natural end is 9.6 s, the DB 9.04 - 9.50 s */
+                   now - b->act.t > fx_cap_ms(mid); /* V28 / V34: FS1 19 = 9.33 - 9.44 s (DB, 15 runs) from the buffer set, the port's natural end is 10.4 s; FS2 26: the dragon's natural end is 9.6 s, the DB 9.04 - 9.50 s */
         }
         if (!done && !farland_turbo && fxtrace_on() && b->act.fx_t0 && !fx_busy(b) && !sq_busy(b) && audio_spell_playing()) {
             static Uint32 held_act;

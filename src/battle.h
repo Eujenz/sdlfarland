@@ -102,6 +102,8 @@ typedef struct {
         char cast_b[8];
         int cast_snd;
         Uint32 fx_t0;       /* effect clock start */
+        Uint32 pose_end_t;  /* V35: game ms at which the A pose ended (cast_phase 1 -> 2), 0 = none */
+        int ws_i;           /* V35: next entry of the measured wave schedule (fx_wave_sched) */
         Uint32 wave_idle;   /* V28: game ms since which the spell wave is no longer playing (0 = playing / not yet) */
         int wave_seen;      /* V28: the spell wave has been audible during this action */
         Uint32 load_t;      /* V28: game ms at which the cast-pose load pause started (0 = not yet) */

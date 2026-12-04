@@ -1,0 +1,1540 @@
+{
+ "name": "v35-self-items",
+ "_doc": "V35: every self-centred spell and battle item with an effect (l1 / l2 layouts), 3 runs",
+ "defaults": {
+  "repeat": 3,
+  "fast": false,
+  "record": [
+   "length"
+  ]
+ },
+ "snapshots": {
+  "fs1-battle": {
+   "game": 1,
+   "layout": "out/origfarm/lay/l1_SAVE30.DAT",
+   "steps": "out/origfarm/lay/l1_steps.json"
+  },
+  "fs2-battle": {
+   "game": 2,
+   "layout": "out/origfarm/lay/l2_SAVE30.DAT",
+   "steps": "out/origfarm/lay/l2_steps.json",
+   "conf": {
+    "__nocd": 1
+   }
+  }
+ },
+ "steps": [
+  {
+   "id": "fs1-c4",
+   "snapshot": "fs1-battle",
+   "step": "c4-a",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "clk": [
+       "u32",
+       "0x45d4cc"
+      ],
+      "cnt": [
+       "u32",
+       "0x45de50"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs1-c9",
+   "snapshot": "fs1-battle",
+   "step": "c9-a",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "clk": [
+       "u32",
+       "0x45d4cc"
+      ],
+      "cnt": [
+       "u32",
+       "0x45de50"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs1-c12",
+   "snapshot": "fs1-battle",
+   "step": "c12-a",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "clk": [
+       "u32",
+       "0x45d4cc"
+      ],
+      "cnt": [
+       "u32",
+       "0x45de50"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs1-c19",
+   "snapshot": "fs1-battle",
+   "step": "c19-a",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "clk": [
+       "u32",
+       "0x45d4cc"
+      ],
+      "cnt": [
+       "u32",
+       "0x45de50"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs1-c28",
+   "snapshot": "fs1-battle",
+   "step": "c28-a",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "clk": [
+       "u32",
+       "0x45d4cc"
+      ],
+      "cnt": [
+       "u32",
+       "0x45de50"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs1-c29",
+   "snapshot": "fs1-battle",
+   "step": "c29-a",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "clk": [
+       "u32",
+       "0x45d4cc"
+      ],
+      "cnt": [
+       "u32",
+       "0x45de50"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs1-c31",
+   "snapshot": "fs1-battle",
+   "step": "c31-a",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "clk": [
+       "u32",
+       "0x45d4cc"
+      ],
+      "cnt": [
+       "u32",
+       "0x45de50"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs1-c35",
+   "snapshot": "fs1-battle",
+   "step": "c35-a",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "clk": [
+       "u32",
+       "0x45d4cc"
+      ],
+      "cnt": [
+       "u32",
+       "0x45de50"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs1-c38",
+   "snapshot": "fs1-battle",
+   "step": "c38-a",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "clk": [
+       "u32",
+       "0x45d4cc"
+      ],
+      "cnt": [
+       "u32",
+       "0x45de50"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs1-c47",
+   "snapshot": "fs1-battle",
+   "step": "c47-a",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "clk": [
+       "u32",
+       "0x45d4cc"
+      ],
+      "cnt": [
+       "u32",
+       "0x45de50"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs1-c58",
+   "snapshot": "fs1-battle",
+   "step": "c58-a",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "clk": [
+       "u32",
+       "0x45d4cc"
+      ],
+      "cnt": [
+       "u32",
+       "0x45de50"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs1-c61",
+   "snapshot": "fs1-battle",
+   "step": "c61-a",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "clk": [
+       "u32",
+       "0x45d4cc"
+      ],
+      "cnt": [
+       "u32",
+       "0x45de50"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs1-c63",
+   "snapshot": "fs1-battle",
+   "step": "c63-a",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "clk": [
+       "u32",
+       "0x45d4cc"
+      ],
+      "cnt": [
+       "u32",
+       "0x45de50"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs1-c64",
+   "snapshot": "fs1-battle",
+   "step": "c64-a",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "clk": [
+       "u32",
+       "0x45d4cc"
+      ],
+      "cnt": [
+       "u32",
+       "0x45de50"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs1-c65",
+   "snapshot": "fs1-battle",
+   "step": "c65-a",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "clk": [
+       "u32",
+       "0x45d4cc"
+      ],
+      "cnt": [
+       "u32",
+       "0x45de50"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs1-c89",
+   "snapshot": "fs1-battle",
+   "step": "c89-a",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "clk": [
+       "u32",
+       "0x45d4cc"
+      ],
+      "cnt": [
+       "u32",
+       "0x45de50"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs1-i1",
+   "snapshot": "fs1-battle",
+   "step": "i1-hurt",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "clk": [
+       "u32",
+       "0x45d4cc"
+      ],
+      "cnt": [
+       "u32",
+       "0x45de50"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs1-i175",
+   "snapshot": "fs1-battle",
+   "step": "i175-hurt",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "clk": [
+       "u32",
+       "0x45d4cc"
+      ],
+      "cnt": [
+       "u32",
+       "0x45de50"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs1-i176",
+   "snapshot": "fs1-battle",
+   "step": "i176-hurt",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "clk": [
+       "u32",
+       "0x45d4cc"
+      ],
+      "cnt": [
+       "u32",
+       "0x45de50"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs1-i177",
+   "snapshot": "fs1-battle",
+   "step": "i177-hurt",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "clk": [
+       "u32",
+       "0x45d4cc"
+      ],
+      "cnt": [
+       "u32",
+       "0x45de50"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs1-i178",
+   "snapshot": "fs1-battle",
+   "step": "i178-hurt",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "clk": [
+       "u32",
+       "0x45d4cc"
+      ],
+      "cnt": [
+       "u32",
+       "0x45de50"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs1-i179",
+   "snapshot": "fs1-battle",
+   "step": "i179-hurt",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "clk": [
+       "u32",
+       "0x45d4cc"
+      ],
+      "cnt": [
+       "u32",
+       "0x45de50"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs1-i180",
+   "snapshot": "fs1-battle",
+   "step": "i180-hurt",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "clk": [
+       "u32",
+       "0x45d4cc"
+      ],
+      "cnt": [
+       "u32",
+       "0x45de50"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs1-i181",
+   "snapshot": "fs1-battle",
+   "step": "i181-hurt",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "clk": [
+       "u32",
+       "0x45d4cc"
+      ],
+      "cnt": [
+       "u32",
+       "0x45de50"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs1-i182",
+   "snapshot": "fs1-battle",
+   "step": "i182-hurt",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "clk": [
+       "u32",
+       "0x45d4cc"
+      ],
+      "cnt": [
+       "u32",
+       "0x45de50"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs1-i183d",
+   "snapshot": "fs1-battle",
+   "step": "i183-dead",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "clk": [
+       "u32",
+       "0x45d4cc"
+      ],
+      "cnt": [
+       "u32",
+       "0x45de50"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs1-i183",
+   "snapshot": "fs1-battle",
+   "step": "i183-hurt",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "clk": [
+       "u32",
+       "0x45d4cc"
+      ],
+      "cnt": [
+       "u32",
+       "0x45de50"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs1-i184d",
+   "snapshot": "fs1-battle",
+   "step": "i184-dead",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "clk": [
+       "u32",
+       "0x45d4cc"
+      ],
+      "cnt": [
+       "u32",
+       "0x45de50"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs1-i184",
+   "snapshot": "fs1-battle",
+   "step": "i184-hurt",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "clk": [
+       "u32",
+       "0x45d4cc"
+      ],
+      "cnt": [
+       "u32",
+       "0x45de50"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs1-i2d",
+   "snapshot": "fs1-battle",
+   "step": "i2-dead",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "clk": [
+       "u32",
+       "0x45d4cc"
+      ],
+      "cnt": [
+       "u32",
+       "0x45de50"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs1-i2",
+   "snapshot": "fs1-battle",
+   "step": "i2-hurt",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "clk": [
+       "u32",
+       "0x45d4cc"
+      ],
+      "cnt": [
+       "u32",
+       "0x45de50"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs1-i3",
+   "snapshot": "fs1-battle",
+   "step": "i3-hurt",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "clk": [
+       "u32",
+       "0x45d4cc"
+      ],
+      "cnt": [
+       "u32",
+       "0x45de50"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs1-i4",
+   "snapshot": "fs1-battle",
+   "step": "i4-hurt",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "clk": [
+       "u32",
+       "0x45d4cc"
+      ],
+      "cnt": [
+       "u32",
+       "0x45de50"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs1-i5",
+   "snapshot": "fs1-battle",
+   "step": "i5-hurt",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "clk": [
+       "u32",
+       "0x45d4cc"
+      ],
+      "cnt": [
+       "u32",
+       "0x45de50"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs1-i6d",
+   "snapshot": "fs1-battle",
+   "step": "i6-dead",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "clk": [
+       "u32",
+       "0x45d4cc"
+      ],
+      "cnt": [
+       "u32",
+       "0x45de50"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs1-i6",
+   "snapshot": "fs1-battle",
+   "step": "i6-hurt",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "clk": [
+       "u32",
+       "0x45d4cc"
+      ],
+      "cnt": [
+       "u32",
+       "0x45de50"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs1-i7d",
+   "snapshot": "fs1-battle",
+   "step": "i7-dead",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "clk": [
+       "u32",
+       "0x45d4cc"
+      ],
+      "cnt": [
+       "u32",
+       "0x45de50"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs1-i7",
+   "snapshot": "fs1-battle",
+   "step": "i7-hurt",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "clk": [
+       "u32",
+       "0x45d4cc"
+      ],
+      "cnt": [
+       "u32",
+       "0x45de50"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs1-i8d",
+   "snapshot": "fs1-battle",
+   "step": "i8-dead",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "clk": [
+       "u32",
+       "0x45d4cc"
+      ],
+      "cnt": [
+       "u32",
+       "0x45de50"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs1-i8",
+   "snapshot": "fs1-battle",
+   "step": "i8-hurt",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "clk": [
+       "u32",
+       "0x45d4cc"
+      ],
+      "cnt": [
+       "u32",
+       "0x45de50"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs1-i9d",
+   "snapshot": "fs1-battle",
+   "step": "i9-dead",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "clk": [
+       "u32",
+       "0x45d4cc"
+      ],
+      "cnt": [
+       "u32",
+       "0x45de50"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs1-i9",
+   "snapshot": "fs1-battle",
+   "step": "i9-hurt",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "clk": [
+       "u32",
+       "0x45d4cc"
+      ],
+      "cnt": [
+       "u32",
+       "0x45de50"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs2-c4",
+   "snapshot": "fs2-battle",
+   "step": "c4-a",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "sq": [
+       "u32",
+       "0x470108"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs2-c9",
+   "snapshot": "fs2-battle",
+   "step": "c9-a",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "sq": [
+       "u32",
+       "0x470108"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs2-c12",
+   "snapshot": "fs2-battle",
+   "step": "c12-a",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "sq": [
+       "u32",
+       "0x470108"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs2-c14",
+   "snapshot": "fs2-battle",
+   "step": "c14-a",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "sq": [
+       "u32",
+       "0x470108"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs2-c19",
+   "snapshot": "fs2-battle",
+   "step": "c19-a",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "sq": [
+       "u32",
+       "0x470108"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs2-c26",
+   "snapshot": "fs2-battle",
+   "step": "c26-a",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "sq": [
+       "u32",
+       "0x470108"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs2-c28",
+   "snapshot": "fs2-battle",
+   "step": "c28-a",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "sq": [
+       "u32",
+       "0x470108"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs2-c29",
+   "snapshot": "fs2-battle",
+   "step": "c29-a",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "sq": [
+       "u32",
+       "0x470108"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs2-c31",
+   "snapshot": "fs2-battle",
+   "step": "c31-a",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "sq": [
+       "u32",
+       "0x470108"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs2-c39",
+   "snapshot": "fs2-battle",
+   "step": "c39-a",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "sq": [
+       "u32",
+       "0x470108"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs2-c53",
+   "snapshot": "fs2-battle",
+   "step": "c53-a",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "sq": [
+       "u32",
+       "0x470108"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs2-c54",
+   "snapshot": "fs2-battle",
+   "step": "c54-a",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "sq": [
+       "u32",
+       "0x470108"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs2-c63",
+   "snapshot": "fs2-battle",
+   "step": "c63-a",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "sq": [
+       "u32",
+       "0x470108"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs2-c78",
+   "snapshot": "fs2-battle",
+   "step": "c78-a",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "sq": [
+       "u32",
+       "0x470108"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs2-c82",
+   "snapshot": "fs2-battle",
+   "step": "c82-a",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "sq": [
+       "u32",
+       "0x470108"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs2-c83",
+   "snapshot": "fs2-battle",
+   "step": "c83-a",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "sq": [
+       "u32",
+       "0x470108"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs2-i1",
+   "snapshot": "fs2-battle",
+   "step": "i1-hurt",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "sq": [
+       "u32",
+       "0x470108"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs2-i155",
+   "snapshot": "fs2-battle",
+   "step": "i155-hurt",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "sq": [
+       "u32",
+       "0x470108"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs2-i156",
+   "snapshot": "fs2-battle",
+   "step": "i156-hurt",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "sq": [
+       "u32",
+       "0x470108"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs2-i157",
+   "snapshot": "fs2-battle",
+   "step": "i157-hurt",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "sq": [
+       "u32",
+       "0x470108"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs2-i158",
+   "snapshot": "fs2-battle",
+   "step": "i158-hurt",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "sq": [
+       "u32",
+       "0x470108"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs2-i159",
+   "snapshot": "fs2-battle",
+   "step": "i159-hurt",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "sq": [
+       "u32",
+       "0x470108"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs2-i160",
+   "snapshot": "fs2-battle",
+   "step": "i160-hurt",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "sq": [
+       "u32",
+       "0x470108"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs2-i161",
+   "snapshot": "fs2-battle",
+   "step": "i161-hurt",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "sq": [
+       "u32",
+       "0x470108"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs2-i162",
+   "snapshot": "fs2-battle",
+   "step": "i162-hurt",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "sq": [
+       "u32",
+       "0x470108"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs2-i163d",
+   "snapshot": "fs2-battle",
+   "step": "i163-dead",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "sq": [
+       "u32",
+       "0x470108"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs2-i163",
+   "snapshot": "fs2-battle",
+   "step": "i163-hurt",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "sq": [
+       "u32",
+       "0x470108"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs2-i164d",
+   "snapshot": "fs2-battle",
+   "step": "i164-dead",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "sq": [
+       "u32",
+       "0x470108"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs2-i164",
+   "snapshot": "fs2-battle",
+   "step": "i164-hurt",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "sq": [
+       "u32",
+       "0x470108"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs2-i2d",
+   "snapshot": "fs2-battle",
+   "step": "i2-dead",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "sq": [
+       "u32",
+       "0x470108"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs2-i2",
+   "snapshot": "fs2-battle",
+   "step": "i2-hurt",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "sq": [
+       "u32",
+       "0x470108"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs2-i3",
+   "snapshot": "fs2-battle",
+   "step": "i3-hurt",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "sq": [
+       "u32",
+       "0x470108"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs2-i4",
+   "snapshot": "fs2-battle",
+   "step": "i4-hurt",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "sq": [
+       "u32",
+       "0x470108"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs2-i5",
+   "snapshot": "fs2-battle",
+   "step": "i5-hurt",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "sq": [
+       "u32",
+       "0x470108"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs2-i6d",
+   "snapshot": "fs2-battle",
+   "step": "i6-dead",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "sq": [
+       "u32",
+       "0x470108"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs2-i6",
+   "snapshot": "fs2-battle",
+   "step": "i6-hurt",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "sq": [
+       "u32",
+       "0x470108"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs2-i7d",
+   "snapshot": "fs2-battle",
+   "step": "i7-dead",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "sq": [
+       "u32",
+       "0x470108"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs2-i7",
+   "snapshot": "fs2-battle",
+   "step": "i7-hurt",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "sq": [
+       "u32",
+       "0x470108"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs2-i8d",
+   "snapshot": "fs2-battle",
+   "step": "i8-dead",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "sq": [
+       "u32",
+       "0x470108"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs2-i8",
+   "snapshot": "fs2-battle",
+   "step": "i8-hurt",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "sq": [
+       "u32",
+       "0x470108"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs2-i9d",
+   "snapshot": "fs2-battle",
+   "step": "i9-dead",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "sq": [
+       "u32",
+       "0x470108"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs2-i9",
+   "snapshot": "fs2-battle",
+   "step": "i9-hurt",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "sq": [
+       "u32",
+       "0x470108"
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}

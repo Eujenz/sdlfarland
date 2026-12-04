@@ -1,0 +1,46 @@
+{
+ "name": "v35-probe-c19",
+ "_doc": "V33: the V31 / V32 steps that were not in the reference DB (FS1 spell 9, FS2 breaths 71 - 77), window length only; layouts: python tools/origfarm/mklayout.py",
+ "defaults": {
+  "repeat": 5,
+  "fast": false,
+  "record": [
+   "length",
+   {
+    "watch": {
+     "cnt": [
+      "u32",
+      "0x45de50"
+     ],
+     "clk": [
+      "u32",
+      "0x45d4cc"
+     ]
+    }
+   }
+  ]
+ },
+ "snapshots": {
+  "fs1-battle": {
+   "game": 1,
+   "layout": "out/origfarm/lay/l1_SAVE30.DAT",
+   "steps": "out/origfarm/lay/l1_steps.json"
+  },
+  "fs2-t2": {
+   "game": 2,
+   "layout": "out/origfarm/lay/t2_SAVE30.DAT",
+   "steps": "out/origfarm/lay/t2_steps.json",
+   "conf": {
+    "__nocd": 1
+   }
+  }
+ },
+ "steps": [
+  {
+   "id": "fs1-c19p",
+   "snapshot": "fs1-battle",
+   "step": "c19-a",
+   "repeat": 3
+  }
+ ]
+}

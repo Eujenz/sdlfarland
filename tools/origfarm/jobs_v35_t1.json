@@ -1,0 +1,960 @@
+{
+ "name": "v35-fs1-targeted",
+ "_doc": "V35: every FS1 targeted spell with an effect (t1 layout), 3 runs",
+ "defaults": {
+  "repeat": 3,
+  "fast": false,
+  "record": [
+   "length"
+  ]
+ },
+ "snapshots": {
+  "fs1-t1": {
+   "game": 1,
+   "layout": "out/origfarm/lay/t1_SAVE30.DAT",
+   "steps": "out/origfarm/lay/t1_steps.json"
+  }
+ },
+ "steps": [
+  {
+   "id": "fs1-s1",
+   "snapshot": "fs1-t1",
+   "step": "s1-e",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "clk": [
+       "u32",
+       "0x45d4cc"
+      ],
+      "cnt": [
+       "u32",
+       "0x45de50"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs1-s2",
+   "snapshot": "fs1-t1",
+   "step": "s2-f",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "clk": [
+       "u32",
+       "0x45d4cc"
+      ],
+      "cnt": [
+       "u32",
+       "0x45de50"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs1-s3",
+   "snapshot": "fs1-t1",
+   "step": "s3-f",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "clk": [
+       "u32",
+       "0x45d4cc"
+      ],
+      "cnt": [
+       "u32",
+       "0x45de50"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs1-s5",
+   "snapshot": "fs1-t1",
+   "step": "s5-e",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "clk": [
+       "u32",
+       "0x45d4cc"
+      ],
+      "cnt": [
+       "u32",
+       "0x45de50"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs1-s10",
+   "snapshot": "fs1-t1",
+   "step": "s10-f",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "clk": [
+       "u32",
+       "0x45d4cc"
+      ],
+      "cnt": [
+       "u32",
+       "0x45de50"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs1-s11",
+   "snapshot": "fs1-t1",
+   "step": "s11-e",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "clk": [
+       "u32",
+       "0x45d4cc"
+      ],
+      "cnt": [
+       "u32",
+       "0x45de50"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs1-s13",
+   "snapshot": "fs1-t1",
+   "step": "s13-f",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "clk": [
+       "u32",
+       "0x45d4cc"
+      ],
+      "cnt": [
+       "u32",
+       "0x45de50"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs1-s20",
+   "snapshot": "fs1-t1",
+   "step": "s20-e",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "clk": [
+       "u32",
+       "0x45d4cc"
+      ],
+      "cnt": [
+       "u32",
+       "0x45de50"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs1-s21",
+   "snapshot": "fs1-t1",
+   "step": "s21-f",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "clk": [
+       "u32",
+       "0x45d4cc"
+      ],
+      "cnt": [
+       "u32",
+       "0x45de50"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs1-s22",
+   "snapshot": "fs1-t1",
+   "step": "s22-f",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "clk": [
+       "u32",
+       "0x45d4cc"
+      ],
+      "cnt": [
+       "u32",
+       "0x45de50"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs1-s23",
+   "snapshot": "fs1-t1",
+   "step": "s23-e",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "clk": [
+       "u32",
+       "0x45d4cc"
+      ],
+      "cnt": [
+       "u32",
+       "0x45de50"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs1-s24",
+   "snapshot": "fs1-t1",
+   "step": "s24-e",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "clk": [
+       "u32",
+       "0x45d4cc"
+      ],
+      "cnt": [
+       "u32",
+       "0x45de50"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs1-s25",
+   "snapshot": "fs1-t1",
+   "step": "s25-f",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "clk": [
+       "u32",
+       "0x45d4cc"
+      ],
+      "cnt": [
+       "u32",
+       "0x45de50"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs1-s30",
+   "snapshot": "fs1-t1",
+   "step": "s30-e",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "clk": [
+       "u32",
+       "0x45d4cc"
+      ],
+      "cnt": [
+       "u32",
+       "0x45de50"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs1-s32",
+   "snapshot": "fs1-t1",
+   "step": "s32-f",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "clk": [
+       "u32",
+       "0x45d4cc"
+      ],
+      "cnt": [
+       "u32",
+       "0x45de50"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs1-s33",
+   "snapshot": "fs1-t1",
+   "step": "s33-f",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "clk": [
+       "u32",
+       "0x45d4cc"
+      ],
+      "cnt": [
+       "u32",
+       "0x45de50"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs1-s34",
+   "snapshot": "fs1-t1",
+   "step": "s34-e",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "clk": [
+       "u32",
+       "0x45d4cc"
+      ],
+      "cnt": [
+       "u32",
+       "0x45de50"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs1-s37",
+   "snapshot": "fs1-t1",
+   "step": "s37-e",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "clk": [
+       "u32",
+       "0x45d4cc"
+      ],
+      "cnt": [
+       "u32",
+       "0x45de50"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs1-s40",
+   "snapshot": "fs1-t1",
+   "step": "s40-f",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "clk": [
+       "u32",
+       "0x45d4cc"
+      ],
+      "cnt": [
+       "u32",
+       "0x45de50"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs1-s41",
+   "snapshot": "fs1-t1",
+   "step": "s41-f",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "clk": [
+       "u32",
+       "0x45d4cc"
+      ],
+      "cnt": [
+       "u32",
+       "0x45de50"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs1-s44",
+   "snapshot": "fs1-t1",
+   "step": "s44-f",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "clk": [
+       "u32",
+       "0x45d4cc"
+      ],
+      "cnt": [
+       "u32",
+       "0x45de50"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs1-s45",
+   "snapshot": "fs1-t1",
+   "step": "s45-f",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "clk": [
+       "u32",
+       "0x45d4cc"
+      ],
+      "cnt": [
+       "u32",
+       "0x45de50"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs1-s50",
+   "snapshot": "fs1-t1",
+   "step": "s50-e",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "clk": [
+       "u32",
+       "0x45d4cc"
+      ],
+      "cnt": [
+       "u32",
+       "0x45de50"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs1-s51",
+   "snapshot": "fs1-t1",
+   "step": "s51-e",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "clk": [
+       "u32",
+       "0x45d4cc"
+      ],
+      "cnt": [
+       "u32",
+       "0x45de50"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs1-s52",
+   "snapshot": "fs1-t1",
+   "step": "s52-e",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "clk": [
+       "u32",
+       "0x45d4cc"
+      ],
+      "cnt": [
+       "u32",
+       "0x45de50"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs1-s53",
+   "snapshot": "fs1-t1",
+   "step": "s53-e",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "clk": [
+       "u32",
+       "0x45d4cc"
+      ],
+      "cnt": [
+       "u32",
+       "0x45de50"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs1-s55",
+   "snapshot": "fs1-t1",
+   "step": "s55-e",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "clk": [
+       "u32",
+       "0x45d4cc"
+      ],
+      "cnt": [
+       "u32",
+       "0x45de50"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs1-s60",
+   "snapshot": "fs1-t1",
+   "step": "s60-l",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "clk": [
+       "u32",
+       "0x45d4cc"
+      ],
+      "cnt": [
+       "u32",
+       "0x45de50"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs1-s62",
+   "snapshot": "fs1-t1",
+   "step": "s62-l",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "clk": [
+       "u32",
+       "0x45d4cc"
+      ],
+      "cnt": [
+       "u32",
+       "0x45de50"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs1-s71",
+   "snapshot": "fs1-t1",
+   "step": "s71-l",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "clk": [
+       "u32",
+       "0x45d4cc"
+      ],
+      "cnt": [
+       "u32",
+       "0x45de50"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs1-s72",
+   "snapshot": "fs1-t1",
+   "step": "s72-l",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "clk": [
+       "u32",
+       "0x45d4cc"
+      ],
+      "cnt": [
+       "u32",
+       "0x45de50"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs1-s73",
+   "snapshot": "fs1-t1",
+   "step": "s73-l",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "clk": [
+       "u32",
+       "0x45d4cc"
+      ],
+      "cnt": [
+       "u32",
+       "0x45de50"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs1-s74",
+   "snapshot": "fs1-t1",
+   "step": "s74-l",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "clk": [
+       "u32",
+       "0x45d4cc"
+      ],
+      "cnt": [
+       "u32",
+       "0x45de50"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs1-s75",
+   "snapshot": "fs1-t1",
+   "step": "s75-l",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "clk": [
+       "u32",
+       "0x45d4cc"
+      ],
+      "cnt": [
+       "u32",
+       "0x45de50"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs1-s76",
+   "snapshot": "fs1-t1",
+   "step": "s76-l",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "clk": [
+       "u32",
+       "0x45d4cc"
+      ],
+      "cnt": [
+       "u32",
+       "0x45de50"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs1-s77",
+   "snapshot": "fs1-t1",
+   "step": "s77-l",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "clk": [
+       "u32",
+       "0x45d4cc"
+      ],
+      "cnt": [
+       "u32",
+       "0x45de50"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs1-s78",
+   "snapshot": "fs1-t1",
+   "step": "s78-e",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "clk": [
+       "u32",
+       "0x45d4cc"
+      ],
+      "cnt": [
+       "u32",
+       "0x45de50"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs1-s79",
+   "snapshot": "fs1-t1",
+   "step": "s79-e",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "clk": [
+       "u32",
+       "0x45d4cc"
+      ],
+      "cnt": [
+       "u32",
+       "0x45de50"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs1-s80",
+   "snapshot": "fs1-t1",
+   "step": "s80-e",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "clk": [
+       "u32",
+       "0x45d4cc"
+      ],
+      "cnt": [
+       "u32",
+       "0x45de50"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs1-s81",
+   "snapshot": "fs1-t1",
+   "step": "s81-e",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "clk": [
+       "u32",
+       "0x45d4cc"
+      ],
+      "cnt": [
+       "u32",
+       "0x45de50"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs1-s82",
+   "snapshot": "fs1-t1",
+   "step": "s82-e",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "clk": [
+       "u32",
+       "0x45d4cc"
+      ],
+      "cnt": [
+       "u32",
+       "0x45de50"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs1-s83",
+   "snapshot": "fs1-t1",
+   "step": "s83-e",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "clk": [
+       "u32",
+       "0x45d4cc"
+      ],
+      "cnt": [
+       "u32",
+       "0x45de50"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs1-s84",
+   "snapshot": "fs1-t1",
+   "step": "s84-e",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "clk": [
+       "u32",
+       "0x45d4cc"
+      ],
+      "cnt": [
+       "u32",
+       "0x45de50"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs1-s85",
+   "snapshot": "fs1-t1",
+   "step": "s85-e",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "clk": [
+       "u32",
+       "0x45d4cc"
+      ],
+      "cnt": [
+       "u32",
+       "0x45de50"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs1-s86",
+   "snapshot": "fs1-t1",
+   "step": "s86-e",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "clk": [
+       "u32",
+       "0x45d4cc"
+      ],
+      "cnt": [
+       "u32",
+       "0x45de50"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs1-s87",
+   "snapshot": "fs1-t1",
+   "step": "s87-e",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "clk": [
+       "u32",
+       "0x45d4cc"
+      ],
+      "cnt": [
+       "u32",
+       "0x45de50"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs1-s88",
+   "snapshot": "fs1-t1",
+   "step": "s88-e",
+   "record": [
+    "length",
+    {
+     "watch": {
+      "clk": [
+       "u32",
+       "0x45d4cc"
+      ],
+      "cnt": [
+       "u32",
+       "0x45de50"
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}

@@ -172,8 +172,11 @@ def park_tiles(o, grid, party, n=4):
     return out
 
 
-def range_map(o):
-    rp = o.m.u32(0x46290c)
+RANGE_PTR = {1: 0x4509b4, 2: 0x46290c}      # FS1 = the result block base (v15drive.G nres 0x450990) + 0x24, as FS2 0x4628e8 + 0x24 (V35: checked live, farm t1 layout)
+
+
+def range_map(o, game=2):
+    rp = o.m.u32(RANGE_PTR[game])
     if not rp:
         return None
     w = struct.unpack('<882H', o.m.read(rp, 0x6e4))

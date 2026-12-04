@@ -8,6 +8,8 @@ WI (the wave stopped sounding for good: the last 'WAVE idle'), S4 (STAGE 4 = the
 import re
 import sys
 
+CLEAN_MS = 250       # origphases.py / v30wavstarts.py correlate the first 0.25 s of the wave: a restart inside that is not an onset
+
 
 def parse(plog):
     """-> {seq n: dict(event -> absolute game ms; waves = [(ms, name)], idle = [ms])}"""
@@ -59,6 +61,9 @@ def rel(a):
     r['WI'] = a['idle'][-1] - b if a['idle'] else None
     r['FX1'] = a['fx'][0] - b if a['fx'] else None
     r['nwaves'] = len(a['waves'])
+    ws = [w[0] - b for w in a['waves']]
+    r['restarts'] = ws                                  # V35: every wave (re)start, ms from BUFSET
+    r['clean'] = [t for k, t in enumerate(ws) if k + 1 == len(ws) or ws[k + 1] - t >= CLEAN_MS]       # what the capture's onset detector sees: a start that plays on for 250 ms
     r['wave0'] = a['waves'][0][1].split('/')[-1].split('.')[0] if a['waves'] else None
     return r
 
