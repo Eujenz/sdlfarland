@@ -53,11 +53,13 @@ static void make_game(const char *base, int g1, int g2)
         snprintf(p, sizeof p, "%s/FS", base); mkd(p);
         snprintf(p, sizeof p, "%s/FS/DATA", base); mkd(p);
         snprintf(p, sizeof p, "%s/FS/FS.EXE", base); touch(p);
+        snprintf(p, sizeof p, "%s/FS/MIDI", base); mkd(p);
     }
     if (g2) {
         snprintf(p, sizeof p, "%s/FS2", base); mkd(p);
         snprintf(p, sizeof p, "%s/FS2/DATA", base); mkd(p);
         snprintf(p, sizeof p, "%s/FS2/FS2.EXE", base); touch(p);
+        snprintf(p, sizeof p, "%s/FS2/MIDI", base); mkd(p);
     }
 }
 
@@ -261,6 +263,34 @@ int main(void)
     c.music = MUSIC_OFF;
     config_resolve(&c, 0, NULL, NULL);
     CHECK(c.music == MUSIC_OFF);
+
+    /* H: a source is kept only when its files were found (FS.EXE greys out what it cannot use) */
+    mkd("H");
+    mkd("H/FS");
+    mkd("H/FS/DATA");
+    touch("H/FS/FS.EXE");
+    enter("H");
+    config_defaults(&c);
+    c.music_explicit = 1;
+    c.music = MUSIC_MIDI;
+    config_resolve(&c, 0, NULL, NULL);
+    show("H no MIDI, no CUE", &c);
+    CHECK(c.music == MUSIC_OFF && !config_music_ok(&c, MUSIC_MIDI) && !config_music_ok(&c, MUSIC_CD));
+    mkd("H/FS/ISO");
+    touch("H/FS/ISO/FS_Music.CUE");
+    config_defaults(&c);
+    c.music_explicit = 1;
+    c.music = MUSIC_MIDI;
+    config_resolve(&c, 0, NULL, NULL);
+    show("H CUE only, cfg midi", &c);
+    CHECK(c.music == MUSIC_CD && config_music_ok(&c, MUSIC_CD) && !config_music_ok(&c, MUSIC_MIDI));
+    mkd("H/FS/midi");
+    config_defaults(&c);
+    c.music_explicit = 1;
+    c.music = MUSIC_MIDI;
+    config_resolve(&c, 0, NULL, NULL);
+    show("H both, cfg midi kept", &c);
+    CHECK(c.music == MUSIC_MIDI && config_music_ok(&c, MUSIC_CD));
 
     printf(fails ? "config_detect_test: %d FAILED\n" : "config_detect_test: ALL PASS\n", fails);
     return fails ? 1 : 0;

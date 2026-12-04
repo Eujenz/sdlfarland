@@ -83,7 +83,10 @@ Checkboxes (registry names in `engine-exe.md` 1.2): 將左鍵改為右鍵 `Excha
 不執行色彩效果 `DisablePaletteAnime`, 不執行特殊效果 `DisableEffectAnime`, group 不執行戰鬥效果: 我方
 `DisableBattleFriend` / 敵人 `DisableBattleEnemy`; group 選擇音源: MIDI (1090) / CD-DA (1091). OK stores, cancel keeps.
 Ported equivalent: a settings screen with the same six toggles (swap mouse buttons, no zoom, no palette fx, no
-special fx, skip friendly/enemy battle animation) + music device.
+special fx, skip friendly/enemy battle animation) + music device. Like dialog 156 (`0x4217e1` WM_INITDIALOG: it
+greys out a choice it cannot use and forces `MusicDevice` 0), the port offers only the sources it found: CD-DA
+needs a detected `.cue`, MIDI a `midi` folder in the game folder (`config_music_ok`); a saved source that is
+missing falls back to MIDI, then CD-DA, then off.
 
 ## 3. Menu bar and accelerators (menu 103, accelerator 106)
 

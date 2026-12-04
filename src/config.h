@@ -49,5 +49,7 @@ int  config_resolve(Config *c, int cli_game, const char *cli_dir, const char *cl
 void config_set_base_override(const char *base);
 /* Clamp every field into range. */
 void config_sanitize(Config *c);
+/* 1 when music source m (MUSIC_*) can play: CD needs a found .cue, MIDI a midi folder in game_dir; OFF always. */
+int config_music_ok(const Config *c, int m);
 
 #endif

@@ -320,6 +320,44 @@ static void find_cue(Config *c)
         }
 }
 
+/* A "midi" folder (any case) in the game folder. */
+static int has_midi_dir(const char *game_dir)
+{
+    if (!game_dir[0])
+        return 0;
+    DIR *d = opendir(game_dir);
+    if (!d)
+        return 0;
+    int ok = 0;
+    struct dirent *e;
+    char p[1100];
+    while (!ok && (e = readdir(d)))
+        if (!SDL_strcasecmp(e->d_name, "midi")) {
+            snprintf(p, sizeof p, "%s/%s", game_dir, e->d_name);
+            ok = is_dir(p);
+        }
+    closedir(d);
+    return ok;
+}
+
+int config_music_ok(const Config *c, int m)
+{
+    if (m == MUSIC_CD)
+        return c->cd_image[0] && is_file(c->cd_image);
+    if (m == MUSIC_MIDI)
+        return has_midi_dir(c->game_dir);
+    return m == MUSIC_OFF;
+}
+
+/* FS.EXE's launch dialog (0x4217e1, WM_INITDIALOG) greys out a choice it cannot use and forces MusicDevice to 0.
+ * The port does the same from what it found: a music source is kept only when its files exist. */
+static void fit_music(Config *c)
+{
+    if (config_music_ok(c, c->music))
+        return;
+    c->music = config_music_ok(c, MUSIC_MIDI) ? MUSIC_MIDI : config_music_ok(c, MUSIC_CD) ? MUSIC_CD : MUSIC_OFF;
+}
+
 /* c->game is the requested game. A valid game_dir decides the game by its kind. */
 static int autodetect(Config *c, int cd_explicit)
 {
@@ -339,8 +377,8 @@ static int autodetect(Config *c, int cd_explicit)
         if (c->cd_image[0] && !c->music_explicit)
             c->music = MUSIC_CD;
     }
-    if (!c->cd_image[0] && c->music == MUSIC_CD)
-        c->music = MUSIC_MIDI;
+    if (c->game_dir[0])
+        fit_music(c);
     return c->game_dir[0] != 0;
 }
 

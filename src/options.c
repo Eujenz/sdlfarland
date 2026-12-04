@@ -200,8 +200,13 @@ static void adjust(OptionsScreen *s, int r, int dir)
         *v += dir * 5;
         break;
     default:
-        if (r == R_MUSIC)
-            *v = (*v + (dir < 0 ? 2 : 1)) % 3;
+        if (r == R_MUSIC) { /* only the sources that were found (FS.EXE greys out the others) */
+            for (int i = 0; i < 3; i++) {
+                *v = (*v + (dir < 0 ? 2 : 1)) % 3;
+                if (config_music_ok(s->cfg, *v))
+                    break;
+            }
+        }
         else {
             int n = r == R_CURSOR ? 10 : 4;
             *v = (*v - 1 + (dir < 0 ? -1 : 1) + n) % n + 1;
