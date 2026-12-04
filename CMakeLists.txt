@@ -49,6 +49,7 @@ add_executable(farland
     src/credits.c
     src/config.c
     src/options.c
+    src/launch.c
     src/ai.c
     src/audio.c
     src/text.c

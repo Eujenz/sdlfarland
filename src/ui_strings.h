@@ -101,6 +101,9 @@
 #define UI_ROSTER_FS2 "\xa4" "H" "\xaa" "\xab" "\xa4" "@" "\xc4" "\xfd" /* 人物一覽 */
 #define UI_SHOP_TITLE "\xaa" "\xab" "\xab" "~" "\xa5" "\xd8" "\xbf" "\xfd" /* 物品目錄 */
 #define UI_OPT_TITLE "\xc0" "\xf4" "\xb9" "\xd2" "\xb3" "]" "\xa9" "w" /* 環境設定 */
+#define UI_L_TITLE "\xaf" "\xab" "\xa9" "_" "\xb6" "\xc7" "\xbb" "\xa1" "\xaa" "\xba" "\xc0" "\xf4" "\xb9" "\xd2" "\xb3" "]" "\xa9" "w" /* 神奇傳說的環境設定 */
+#define UI_L_TITLE2 "\xaf" "\xab" "\xa9" "_" "\xb6" "\xc7" "\xbb" "\xa1" "\xc0" "\xf4" "\xb9" "\xd2" "\xb3" "]" "\xa9" "w" /* 神奇傳說環境設定 */
+#define UI_L_MUSIC "\xa8" "\xcf" "\xa5" "\xce" "\xad" "\xb5" "\xb7" "\xbd" /* 使用音源 */
 #define UI_OPT_MUSIC "\xbf" "\xef" "\xbe" "\xdc" "\xad" "\xb5" "\xb7" "\xbd" /* 選擇音源 */
 #define UI_OPT_MUSIC_OFF "\xb5" "L" "\xad" "\xb5" "\xbc" "\xd6" /* 無音樂 */
 #define UI_OPT_SFX "\xae" "\xc4" "\xaa" "G" "\xad" "\xb5" /* 效果音 */

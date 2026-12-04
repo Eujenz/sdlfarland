@@ -105,6 +105,9 @@ ITEMS = [
     ("UI_SHOP_TITLE", "物品目錄"),
     # --- src/options.c (F11 settings) ---
     ("UI_OPT_TITLE", "環境設定"),
+    ("UI_L_TITLE", "神奇傳說的環境設定"),  # FS1 dialog 156 caption
+    ("UI_L_TITLE2", "神奇傳說環境設定"),  # FS2 dialog 156 caption
+    ("UI_L_MUSIC", "使用音源"),  # dialog 156 static
     ("UI_OPT_MUSIC", "選擇音源"),
     ("UI_OPT_MUSIC_OFF", "無音樂"),
     ("UI_OPT_SFX", "效果音"),

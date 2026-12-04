@@ -54,8 +54,11 @@ Sound effects used by UI: `register` (cash register, every purchase and sale), `
 
 Shown once before the window exists (WinMain `0x421bbe`). Controls: 全畫面顯示 ON/OFF (1092/1093), 使用音源
 MIDI / CD-DA (1090/1091), 效果音 ON/OFF (1094/1095), static 1096 (a hint line), 確定 / 取消. 取消 exits the
-program. Results go to the registry (`FullScreenMode`, `MusicDevice`, `SilenceEffect`). A port replaces this
-with command-line / config.
+program. Results go to the registry (`FullScreenMode`, `MusicDevice`, `SilenceEffect`). The port draws it on its
+game screen (`src/launch.c`) when started without arguments (or with `--launch`); results go to `farland.cfg`. The
+hint text is read from the user's FS.EXE (FS1 0x44dde4 / 0x44de1c / 0x44de58, FS2 0x45f328 / 0x45f360 / 0x45f398) and
+wraps at the box width; a music source the port did not find is greyed out (`config_music_ok`). FS2's Direct-X row
+(硬碟機 / 模擬, 1097/1098) is left out: the port has no DirectDraw mode.
 
 ### 2.2 Title screen [H]
 

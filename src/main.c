@@ -32,6 +32,7 @@
 #include "text.h"
 #include "ui.h"
 #include "config.h"
+#include "launch.h"
 #include "options.h"
 #include "trace.h"
 #include "video.h"
@@ -374,6 +375,7 @@ static void update_cursor(Game *g, Uint32 now)
 
 static int g_win_w, g_win_h; /* --window WxH (test aid) */
 static int g_cur_bgm_device = -1;
+static int g_launch; /* --launch: show the launch settings dialog even with arguments */
 static int g_shift_start; /* Shift held at launch (0x4298e7 GetAsyncKeyState(VK_SHIFT)); consumed by the first title */
 
 /* Apply settings live (options screen callback and at startup). */
@@ -1125,6 +1127,10 @@ int main(int argc, char **argv)
             shots_ms = atoi(argv[++a]);
             continue;
         }
+        if (strcmp(argv[a], "--launch") == 0) {
+            g_launch = 1;
+            continue;
+        }
         if (strcmp(argv[a], "--present-shot") == 0 && a + 1 < argc)
             g_pshot = argv[++a];
         else if (strcmp(argv[a], "--window") == 0 && a + 1 < argc)
@@ -1233,6 +1239,24 @@ int main(int argc, char **argv)
                 return 1;
             }
             free(probe);
+        }
+        /* FS.EXE shows its launch settings dialog (156) on every start; the port does so when started without
+         * arguments (a double-click), or with --launch. 取消 ends the program, as in the original. */
+        if (g_launch || argc == 1 || SDL_getenv("FARLAND_LAUNCH_SHOT")) {
+            if (!launch_dialog(&g_cfg, game_no)) {
+                trace_close();
+                audio_shutdown();
+                text_shutdown();
+                video_shutdown();
+                SDL_Quit();
+                return 0;
+            }
+            config_sanitize(&g_cfg);
+            if (!g_ro_data)
+                config_save(&g_cfg, config_default_path());
+            apply_cfg(&g_cfg, NULL);
+            if (SDL_getenv("FARLAND_LAUNCH_SHOT"))
+                g_quit = 1;
         }
         while (!g_quit) {
             show_image("BMP/TGLLOGO.BMP", 1500);
