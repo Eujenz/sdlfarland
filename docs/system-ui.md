@@ -56,7 +56,8 @@ Shown once before the window exists (WinMain `0x421bbe`). Controls: 全畫面顯
 MIDI / CD-DA (1090/1091), 效果音 ON/OFF (1094/1095), static 1096 (a hint line), 確定 / 取消. 取消 exits the
 program. Results go to the registry (`FullScreenMode`, `MusicDevice`, `SilenceEffect`). The port draws it on its
 game screen (`src/launch.c`) when started without arguments (or with `--launch`); results go to `farland.cfg`. The
-hint text is read from the user's FS.EXE (FS1 0x44dde4 / 0x44de1c / 0x44de58, FS2 0x45f328 / 0x45f360 / 0x45f398) and
+效果音 hint is read from the user's FS.EXE (FS1 0x44de58, FS2 0x45f398; 全畫面 0x44dde4 / 0x45f328 and 音源
+0x44de1c / 0x45f360 are replaced by the port's own wording, owner 2026-12-04: F4 / F11, and where the CUE / BIN go); it
 wraps at the box width; a music source the port did not find is greyed out (`config_music_ok`). FS2's Direct-X row
 (硬碟機 / 模擬, 1097/1098) is left out: the port has no DirectDraw mode.
 

@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Launch settings dialog. FS.EXE shows dialog 156 before its window exists (WinMain 0x421bbe, proc 0x4217e1):
  * three radio groups 全畫面顯示 ON/OFF (1092/1093), 使用音源 MIDI/CD-DA (1090/1091), 效果音 ON/OFF (1094/1095), a
- * read-only hint box (1096) that shows the help text of the group that got the focus (FS1 strings 0x44dde4 / 0x44de1c /
- * 0x44de58, FS2 0x45f328 / 0x45f360 / 0x45f398, read from the user's FS.EXE), 確定 and 取消 (取消 ends the program).
+ * read-only hint box (1096) that shows the help text of the group that got the focus (全畫面 / 音源: the
+ * port's own text; 效果音: FS1 0x44de58 / FS2 0x45f398, read from the user's FS.EXE), 確定 and 取消 (取消 ends the program).
  * Layout: the FS1 template in dialog units (143 x 107, MS Sans-like 9 pt face: 1 DLU = 1.5 px). FS2's extra
  * Direct-X row (硬碟機 / 模擬) is not shown: the port has no DirectDraw mode. */
 #include "launch.h"
@@ -134,7 +134,16 @@ static void radio(SDL_Surface *d, int x, int y, int checked, int enabled)
 
 static const char *hint_text(int game, int g)
 {
-    static const uint32_t va[2][G_N] = {{0x44dde4, 0x44de1c, 0x44de58}, {0x45f328, 0x45f360, 0x45f398}};
+    /* 全畫面 / 音源: the port's own wording (F4, window size, CUE/BIN search); 效果音: the original's text */
+    static char own[2][400];
+    if (g == G_FULL || g == G_MUSIC) {
+        char *b = own[g == G_MUSIC];
+        if (!b[0])
+            snprintf(b, sizeof own[0], "%s\n%s", g == G_FULL ? UI_L_HINT_FULL1 : UI_L_HINT_MUSIC1,
+                     g == G_FULL ? UI_L_HINT_FULL2 : UI_L_HINT_MUSIC2);
+        return b;
+    }
+    static const uint32_t va[2][G_N] = {{0x44dde4, 0x44de1c, 0x44de58}, {0x45f328, 0x45f360, 0x45f398}}; /* [2] used */
     size_t n = 0;
     const uint8_t *p = exe_va(va[game == 2][g], &n);
     if (!p || n < 4 || !memchr(p, 0, n < 300 ? n : 300))

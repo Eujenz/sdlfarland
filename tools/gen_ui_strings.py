@@ -108,6 +108,11 @@ ITEMS = [
     ("UI_L_TITLE", "神奇傳說的環境設定"),  # FS1 dialog 156 caption
     ("UI_L_TITLE2", "神奇傳說環境設定"),  # FS2 dialog 156 caption
     ("UI_L_MUSIC", "使用音源"),  # dialog 156 static
+    # dialog 156 hint box, port wording (owner 2026-12-04); the first line is the heading, launch.c adds the line break
+    ("UI_L_HINT_FULL1", "選擇是否要以全畫面模式玩遊戲"),
+    ("UI_L_HINT_FULL2", "遊戲中按 F4 也能切換，視窗大小在 F11 選項裡調整"),
+    ("UI_L_HINT_MUSIC1", "選擇音源"),
+    ("UI_L_HINT_MUSIC2", "CD-DA 需有音樂光碟的 CUE/BIN 檔，請放在 ISO 資料夾"),
     ("UI_OPT_MUSIC", "選擇音源"),
     ("UI_OPT_MUSIC_OFF", "無音樂"),
     ("UI_OPT_SFX", "效果音"),

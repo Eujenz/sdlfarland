@@ -104,6 +104,10 @@
 #define UI_L_TITLE "\xaf" "\xab" "\xa9" "_" "\xb6" "\xc7" "\xbb" "\xa1" "\xaa" "\xba" "\xc0" "\xf4" "\xb9" "\xd2" "\xb3" "]" "\xa9" "w" /* 神奇傳說的環境設定 */
 #define UI_L_TITLE2 "\xaf" "\xab" "\xa9" "_" "\xb6" "\xc7" "\xbb" "\xa1" "\xc0" "\xf4" "\xb9" "\xd2" "\xb3" "]" "\xa9" "w" /* 神奇傳說環境設定 */
 #define UI_L_MUSIC "\xa8" "\xcf" "\xa5" "\xce" "\xad" "\xb5" "\xb7" "\xbd" /* 使用音源 */
+#define UI_L_HINT_FULL1 "\xbf" "\xef" "\xbe" "\xdc" "\xac" "O" "\xa7" "_" "\xad" "n" "\xa5" "H" "\xa5" "\xfe" "\xb5" "e" "\xad" "\xb1" "\xbc" "\xd2" "\xa6" "\xa1" "\xaa" "\xb1" "\xb9" "C" "\xc0" "\xb8" /* 選擇是否要以全畫面模式玩遊戲 */
+#define UI_L_HINT_FULL2 "\xb9" "C" "\xc0" "\xb8" "\xa4" "\xa4" "\xab" "\xf6" " " "F" "4" " " "\xa4" "]" "\xaf" "\xe0" "\xa4" "\xc1" "\xb4" "\xab" "\xa1" "A" "\xb5" "\xf8" "\xb5" "\xa1" "\xa4" "j" "\xa4" "p" "\xa6" "b" " " "F" "1" "1" " " "\xbf" "\xef" "\xb6" "\xb5" "\xb8" "\xcc" "\xbd" "\xd5" "\xbe" "\xe3" /* 遊戲中按 F4 也能切換，視窗大小在 F11 選項裡調整 */
+#define UI_L_HINT_MUSIC1 "\xbf" "\xef" "\xbe" "\xdc" "\xad" "\xb5" "\xb7" "\xbd" /* 選擇音源 */
+#define UI_L_HINT_MUSIC2 "C" "D" "-" "D" "A" " " "\xbb" "\xdd" "\xa6" "\xb3" "\xad" "\xb5" "\xbc" "\xd6" "\xa5" "\xfa" "\xba" "\xd0" "\xaa" "\xba" " " "C" "U" "E" "/" "B" "I" "N" " " "\xc0" "\xc9" "\xa1" "A" "\xbd" "\xd0" "\xa9" "\xf1" "\xa6" "b" " " "I" "S" "O" " " "\xb8" "\xea" "\xae" "\xc6" "\xa7" "\xa8" /* CD-DA 需有音樂光碟的 CUE/BIN 檔，請放在 ISO 資料夾 */
 #define UI_OPT_MUSIC "\xbf" "\xef" "\xbe" "\xdc" "\xad" "\xb5" "\xb7" "\xbd" /* 選擇音源 */
 #define UI_OPT_MUSIC_OFF "\xb5" "L" "\xad" "\xb5" "\xbc" "\xd6" /* 無音樂 */
 #define UI_OPT_SFX "\xae" "\xc4" "\xaa" "G" "\xad" "\xb5" /* 效果音 */
