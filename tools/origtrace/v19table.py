@@ -2,7 +2,7 @@
 
   python v19table.py <steps.json> <orig prefix> <port log> <only,list> [<label>]
 
-orig window = first record with buf != 0 -> first later record with buf == 0 (the end gate, same definition as v18post.py); port window = STAGE 2 (V28: was STAGE 3; STAGE 2 holds the cast-pose load pause) -> STAGE 4
+orig window = first record with buf != 0 -> first later record with buf == 0 (the end gate, same definition as v18post.py); port window = BUFSET (V34: the port's stand-in for the original's wave-buffer set, STAGE 2 + the load pause + 50 ms; V28 - V33: STAGE 2, V28 before: STAGE 3) -> STAGE 4
 (`FXT <ms> 0 STAGE n abs <ms>` lines, FARLAND_FXTRACE=1).  A spell whose steps carry no wave (buf stays 0) prints '-'.  Output: one line per step, in
 seconds, with the difference port - orig."""
 import json
@@ -34,6 +34,10 @@ def port_windows(plog, only):
     """STAGE lines of the actions between two steps; a step's SEQ lines (printed after its action) tell which step the last action belongs to"""
     out, cur, seen = {}, None, set()
     for ln in open(plog):
+        m = re.match(r'FXT \d+ 0 BUFSET abs (\d+)', ln)       # V34: where the original sets its wave buffer (the DB window start)
+        if m and cur is not None:
+            cur.setdefault('B', int(m.group(1)))
+            continue
         m = re.match(r'FXT \d+ 0 STAGE (\d+) abs (\d+)', ln)
         if m:
             st, t = int(m.group(1)), int(m.group(2))
@@ -45,7 +49,7 @@ def port_windows(plog, only):
         if m and int(m.group(1)) not in seen:
             seen.add(int(m.group(1)))
             a = cur or {}
-            out[int(m.group(1))] = (a[4] - a.get(2, a[3])) / 1000.0 if 3 in a and 4 in a else None
+            out[int(m.group(1))] = (a[4] - a.get('B', a.get(2, a[3]))) / 1000.0 if 3 in a and 4 in a else None
             cur = None
     return out
 

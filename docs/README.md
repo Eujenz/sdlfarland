@@ -79,5 +79,6 @@
 - [verify/v32-restart-and-farm-speed.md](verify/v32-restart-and-farm-speed.md)：V32：2 代呼吸法術 71 - 76 的音效重播（靜態讀 `0x4276fd` + 客體內呼叫計數：三個效果項都重播、第二三次在播放中倒回，移植版已一致）；量測農場提速（第二層快照、固定週期、nosound / 快轉重測、並行數再掃）：整張表 243 s -> 80 - 106 s，沒有達到 100 倍及其下限。
 - [verify/vclock.md](verify/vclock.md)：虛擬時鐘驗證模式（`--vclock`）：移植版對原版資料庫整張 V28 / V29 表 0.9 秒（舊流程約 34 分鐘），視窗與即時 9 次比對、FXTRACE 一致。
 - [verify/v33-db-reconcile-and-effect-windows.md](verify/v33-db-reconcile-and-effect-windows.md)：V33：參考資料庫對帳（視窗隨 `cycles=max` 的主機負載變，4 worker 比 1 worker 長 0 - 60 ms，沒有單一真值；資料庫改為兩種負載合併，每步 15 次）；2 代 78 / 53、1 代 35 / 38 / 9 與道具的結構性原因與修正，`jobs_v28v29.json` 17 步與 V31 / V32 新增步驟全部 within。
+- [verify/v34-window-start.md](verify/v34-window-start.md)：V34：參考資料庫的視窗起點是「波形緩衝設定」（提問關閉後 184 - 219 ms，道具 64 - 79 ms），不是移植版量的 STAGE 2：度量不一致、偏移分類而非固定（V33 B6 關閉）；用客體毫秒量出原版的姿勢停頓（所有有姿勢的法術 143 / 120 ms）、效果時鐘（每法術 397 - 2850 ms）、波形結束到釋放，移植版改為 BUFSET 起算並換掉補償常數，全部步驟 within。
 - [verify/origfarm.md](verify/origfarm.md)：原版量測農場（`tools/origfarm`）：存檔快照取代開機、並行實例、客體時間量測、宣告式工作檔、原版參考資料庫與免模擬器比對；各槓桿實測加速倍率與限制。
 - [verify/fs2-losses.md](verify/fs2-losses.md)：FS2 自動戰鬥在第 3 輪後的敗北紀錄與逐項判定。

@@ -21,6 +21,7 @@ sys.path.insert(0, HERE)
 import farm                                          # noqa: E402
 sys.path.insert(0, os.path.join(farm.REPO, 'tools', 'origtrace'))
 import v19table                                      # noqa: E402
+import portphases                                    # noqa: E402
 
 
 def abspath(p):
@@ -81,6 +82,7 @@ def main():
     ap.add_argument('--jobs', type=int, default=0, help='port processes at once (steps are split between them); 0 = vclock: one per step up to the CPU count, --real: 8')
     ap.add_argument('--real', action='store_true', help='real-time port run (the old way, ~75 s) instead of the virtual clock')
     ap.add_argument('--db', default=farm.DB)
+    ap.add_argument('--phases', action='store_true', help='V34: also print the port event timeline per step (ms from BUFSET: Q = STAGE 2 / POSE / S3 / CLOCK / first wave / wave idle / S4)')
     a = ap.parse_args()
     job = json.load(open(a.job))
     only = set(a.only.split(',')) if a.only else None
@@ -122,11 +124,14 @@ def main():
                 tasks.append((game, k, steps_f, layout, {n: plans[n] for n in ch}, snap['park'], ch))
     import concurrent.futures as cf
     pws = {g: {} for g, _ in games}
+    phs = {g: {} for g, _ in games}
     if tasks:
         with cf.ThreadPoolExecutor(max_workers=len(tasks)) as ex:
             futs = [(t, ex.submit(run_port, t[0], t[2], t[3], t[4], t[5], set(t[6]), abspath(a.exe), 'g%d_%d' % (t[0], t[1]), t[1], vclock)) for t in tasks]
             for t, f in futs:
-                pws[t[0]].update(v19table.port_windows(f.result(), sorted(t[6])))
+                lg = f.result()
+                pws[t[0]].update(v19table.port_windows(lg, sorted(t[6])))
+                phs[t[0]].update(portphases.parse(lg))
     for game, db in games:
         pw = v19table.port_windows(logs[game], sorted(db)) if game in logs else pws[game]
         for n, (sid, e) in sorted(db.items()):
@@ -139,11 +144,16 @@ def main():
                 v = 'within'
             else:
                 v = 'LONG' if p > hi else 'SHORT'
-            rows.append(dict(id=sid, game=game, n_runs=len(w), orig_min=lo, orig_med=med, orig_max=hi, port=p, delta_med=None if p is None else round(p - med, 3), verdict=v))
+            rows.append(dict(id=sid, game=game, n_runs=len(w), orig_min=lo, orig_med=med, orig_max=hi, port=p, delta_med=None if p is None else round(p - med, 3), verdict=v,
+                             ph=portphases.rel(phs[game][n]) if n in phs.get(game, {}) else None))
     print('%-12s %2s %5s %7s %7s %7s %7s %7s  %s' % ('step', 'g', 'runs', 'min', 'median', 'max', 'port', 'd(med)', 'verdict'))
     for r in rows:
         print('%-12s %2d %5d %7.3f %7.3f %7.3f %7s %7s  %s' % (r['id'], r['game'], r['n_runs'], r['orig_min'], r['orig_med'], r['orig_max'],
                                                               '%7.3f' % r['port'] if r['port'] is not None else '-', '%+7.3f' % r['delta_med'] if r['delta_med'] is not None else '-', r['verdict']))
+    if a.phases:
+        print('port timeline, ms from BUFSET (STAGE 2 + load pause + 50 ms):')
+        for r in rows:
+            print('%-12s %s' % (r['id'], r['ph']))
     outp = os.path.join(farm.OUT, 'results', 'compare-%s.json' % time.strftime('%Y%m%d-%H%M%S'))
     os.makedirs(os.path.dirname(outp), exist_ok=True)
     json.dump(rows, open(outp, 'w'), indent=1)

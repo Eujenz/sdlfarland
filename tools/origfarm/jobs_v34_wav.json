@@ -1,0 +1,478 @@
+{
+ "name": "v34-wav",
+ "_doc": "V34: per-step guest timeline (mode / buffer / ui words, guest ms) + DOSBox sound-only capture (wave onsets) for the window-start question (docs/verify/v34-window-start.md)",
+ "defaults": {
+  "repeat": 3,
+  "fast": false,
+  "record": [
+   "length",
+   "wav",
+   {
+    "watch": {
+     "w0": [
+      "u32",
+      "0x45de54"
+     ]
+    }
+   }
+  ]
+ },
+ "snapshots": {
+  "fs1-battle": {
+   "game": 1,
+   "layout": "out/origfarm/lay/l1_SAVE30.DAT",
+   "steps": "out/origfarm/lay/l1_steps.json"
+  },
+  "fs2-battle": {
+   "game": 2,
+   "layout": "out/origfarm/lay/l2_SAVE30.DAT",
+   "steps": "out/origfarm/lay/l2_steps.json",
+   "conf": {
+    "__nocd": 1
+   },
+   "_note": "FS2 uses CD audio for BGM; a playing CD track cannot be restored from a save state (DOSBox crashes 10 s after the load), so this snapshot is made without the music CD"
+  },
+  "fs2-t2": {
+   "game": 2,
+   "layout": "out/origfarm/lay/t2_SAVE30.DAT",
+   "steps": "out/origfarm/lay/t2_steps.json",
+   "conf": {
+    "__nocd": 1
+   }
+  }
+ },
+ "steps": [
+  {
+   "id": "fs1-c4w",
+   "snapshot": "fs1-battle",
+   "step": "c4-a",
+   "repeat": 3,
+   "record": [
+    "length",
+    "wav",
+    {
+     "watch": {
+      "w0": [
+       "u32",
+       "0x45de54"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs1-c19w",
+   "snapshot": "fs1-battle",
+   "step": "c19-a",
+   "repeat": 3,
+   "record": [
+    "length",
+    "wav",
+    {
+     "watch": {
+      "w0": [
+       "u32",
+       "0x45de54"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs1-c31w",
+   "snapshot": "fs1-battle",
+   "step": "c31-a",
+   "repeat": 3,
+   "record": [
+    "length",
+    "wav",
+    {
+     "watch": {
+      "w0": [
+       "u32",
+       "0x45de54"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs1-c35w",
+   "snapshot": "fs1-battle",
+   "step": "c35-a",
+   "repeat": 3,
+   "record": [
+    "length",
+    "wav",
+    {
+     "watch": {
+      "w0": [
+       "u32",
+       "0x45de54"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs1-c38w",
+   "snapshot": "fs1-battle",
+   "step": "c38-a",
+   "repeat": 3,
+   "record": [
+    "length",
+    "wav",
+    {
+     "watch": {
+      "w0": [
+       "u32",
+       "0x45de54"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs1-c47w",
+   "snapshot": "fs1-battle",
+   "step": "c47-a",
+   "repeat": 3,
+   "record": [
+    "length",
+    "wav",
+    {
+     "watch": {
+      "w0": [
+       "u32",
+       "0x45de54"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs1-c89w",
+   "snapshot": "fs1-battle",
+   "step": "c89-a",
+   "repeat": 3,
+   "record": [
+    "length",
+    "wav",
+    {
+     "watch": {
+      "w0": [
+       "u32",
+       "0x45de54"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs1-i1w",
+   "snapshot": "fs1-battle",
+   "step": "i1-hurt",
+   "repeat": 3,
+   "record": [
+    "length",
+    "wav",
+    {
+     "watch": {
+      "w0": [
+       "u32",
+       "0x45de54"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs1-i3w",
+   "snapshot": "fs1-battle",
+   "step": "i3-hurt",
+   "repeat": 3,
+   "record": [
+    "length",
+    "wav",
+    {
+     "watch": {
+      "w0": [
+       "u32",
+       "0x45de54"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs2-c19w",
+   "snapshot": "fs2-battle",
+   "step": "c19-a",
+   "repeat": 3,
+   "record": [
+    "length",
+    "wav",
+    {
+     "watch": {
+      "w0": [
+       "u32",
+       "0x45de54"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs2-c26w",
+   "snapshot": "fs2-battle",
+   "step": "c26-a",
+   "repeat": 3,
+   "record": [
+    "length",
+    "wav",
+    {
+     "watch": {
+      "w0": [
+       "u32",
+       "0x45de54"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs2-c39w",
+   "snapshot": "fs2-battle",
+   "step": "c39-a",
+   "repeat": 3,
+   "record": [
+    "length",
+    "wav",
+    {
+     "watch": {
+      "w0": [
+       "u32",
+       "0x45de54"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs2-c53w",
+   "snapshot": "fs2-battle",
+   "step": "c53-a",
+   "repeat": 3,
+   "record": [
+    "length",
+    "wav",
+    {
+     "watch": {
+      "w0": [
+       "u32",
+       "0x45de54"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs2-c78w",
+   "snapshot": "fs2-battle",
+   "step": "c78-a",
+   "repeat": 3,
+   "record": [
+    "length",
+    "wav",
+    {
+     "watch": {
+      "w0": [
+       "u32",
+       "0x45de54"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs2-c83w",
+   "snapshot": "fs2-battle",
+   "step": "c83-a",
+   "repeat": 3,
+   "record": [
+    "length",
+    "wav",
+    {
+     "watch": {
+      "w0": [
+       "u32",
+       "0x45de54"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs2-i1w",
+   "snapshot": "fs2-battle",
+   "step": "i1-hurt",
+   "repeat": 3,
+   "record": [
+    "length",
+    "wav",
+    {
+     "watch": {
+      "w0": [
+       "u32",
+       "0x45de54"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs2-i3w",
+   "snapshot": "fs2-battle",
+   "step": "i3-hurt",
+   "repeat": 3,
+   "record": [
+    "length",
+    "wav",
+    {
+     "watch": {
+      "w0": [
+       "u32",
+       "0x45de54"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs1-c9w",
+   "snapshot": "fs1-battle",
+   "step": "c9-a",
+   "repeat": 3,
+   "record": [
+    "length",
+    "wav",
+    {
+     "watch": {
+      "w0": [
+       "u32",
+       "0x45de54"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs2-s71w",
+   "snapshot": "fs2-t2",
+   "step": "s71-l",
+   "repeat": 3,
+   "record": [
+    "length",
+    "wav",
+    {
+     "watch": {
+      "w0": [
+       "u32",
+       "0x45de54"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs2-s72w",
+   "snapshot": "fs2-t2",
+   "step": "s72-l",
+   "repeat": 3,
+   "record": [
+    "length",
+    "wav",
+    {
+     "watch": {
+      "w0": [
+       "u32",
+       "0x45de54"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs2-s73w",
+   "snapshot": "fs2-t2",
+   "step": "s73-l",
+   "repeat": 3,
+   "record": [
+    "length",
+    "wav",
+    {
+     "watch": {
+      "w0": [
+       "u32",
+       "0x45de54"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs2-s75w",
+   "snapshot": "fs2-t2",
+   "step": "s75-l",
+   "repeat": 3,
+   "record": [
+    "length",
+    "wav",
+    {
+     "watch": {
+      "w0": [
+       "u32",
+       "0x45de54"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs2-s76w",
+   "snapshot": "fs2-t2",
+   "step": "s76-l",
+   "repeat": 3,
+   "record": [
+    "length",
+    "wav",
+    {
+     "watch": {
+      "w0": [
+       "u32",
+       "0x45de54"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs2-s77w",
+   "snapshot": "fs2-t2",
+   "step": "s77-l",
+   "repeat": 3,
+   "record": [
+    "length",
+    "wav",
+    {
+     "watch": {
+      "w0": [
+       "u32",
+       "0x45de54"
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}

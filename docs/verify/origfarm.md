@@ -188,6 +188,10 @@ DOSBox-Daum 內建存檔狀態，用字串與反組譯確認：
 - **固定週期**：視窗隨 N 變（半 CPU 受限）；N = 430000 與 `max 105%` 的原版參考吻合（17 步 0 個超出 min - max 加減 50 ms），同行程重複只差 1 - 3 ms；對 CPU 用量沒有明顯幫助（閒置戰鬥 0.72 -> 0.61 核）。
 - **下限**：5 次整張表約 80 s（12 - 16 並行，機器 9.5 核飽和），穩定值 106 s（8 並行）；沒有 100 倍，原因見 V32 文件 B5。
 
+## 7c. V34 更新（視窗起點對齊、分段工具）
+
+詳見 `docs/verify/v34-window-start.md`。資料庫的視窗是「緩衝設定 -> 釋放」，`compare.py` 現在也從移植版的 `BUFSET`（STAGE 2 + 姿勢停頓 + 50 ms；FXT 追蹤輸出）起算。新增：`compare.py --phases`（移植版事件時間表）、`origphases.py`（原版事件：模式字、緩衝設定、波形起點，`wav` 擷取起點 = 按鍵前讀數 + 22 ms）、`portphases.py`、`aviphases.py`（AVI 以提問彈窗同步到客體毫秒）、`phasetable.sh`、`portfxt.sh`；工作檔 `jobs_v34_*.json`。
+
 ## 8. 檔案
 
 | 檔案 | 說明 |

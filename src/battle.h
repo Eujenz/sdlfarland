@@ -106,6 +106,8 @@ typedef struct {
         int wave_seen;      /* V28: the spell wave has been audible during this action */
         Uint32 load_t;      /* V28: game ms at which the cast-pose load pause started (0 = not yet) */
         int load_done;      /* V28: the load pause is over */
+        Uint32 s2_t;        /* V34: game ms of the first frame of STAGE 2 (the cast question closed / the action starts; 0 = not yet) */
+        int set_logged;     /* V34: the FXT line for the original's buffer-set equivalent was printed */
         int levelup;        /* LEVEL_UP anim playing */
         int lvl_ms;         /* LEVEL_UP hold time = FS.EXE EXP meter duration (0x403226) */
         int lvl_over;       /* the pose is over, only the hold time remains */

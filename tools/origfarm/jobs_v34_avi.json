@@ -1,0 +1,190 @@
+{
+ "name": "v34-avi",
+ "_doc": "V34: AVI + guest words of the window-start question (sync: cast question popup = mode word 0)",
+ "defaults": {
+  "repeat": 2,
+  "fast": false,
+  "record": [
+   "length",
+   "avi",
+   {
+    "watch": {
+     "w0": [
+      "u32",
+      "0x45de54"
+     ]
+    }
+   }
+  ]
+ },
+ "snapshots": {
+  "fs1-battle": {
+   "game": 1,
+   "layout": "out/origfarm/lay/l1_SAVE30.DAT",
+   "steps": "out/origfarm/lay/l1_steps.json"
+  },
+  "fs2-battle": {
+   "game": 2,
+   "layout": "out/origfarm/lay/l2_SAVE30.DAT",
+   "steps": "out/origfarm/lay/l2_steps.json",
+   "conf": {
+    "__nocd": 1
+   },
+   "_note": "FS2 uses CD audio for BGM; a playing CD track cannot be restored from a save state (DOSBox crashes 10 s after the load), so this snapshot is made without the music CD"
+  },
+  "fs2-t2": {
+   "game": 2,
+   "layout": "out/origfarm/lay/t2_SAVE30.DAT",
+   "steps": "out/origfarm/lay/t2_steps.json",
+   "conf": {
+    "__nocd": 1
+   }
+  }
+ },
+ "steps": [
+  {
+   "id": "fs1-c4a",
+   "snapshot": "fs1-battle",
+   "step": "c4-a",
+   "repeat": 2,
+   "record": [
+    "length",
+    "avi",
+    {
+     "watch": {
+      "w0": [
+       "u32",
+       "0x45de54"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs1-c31a",
+   "snapshot": "fs1-battle",
+   "step": "c31-a",
+   "repeat": 2,
+   "record": [
+    "length",
+    "avi",
+    {
+     "watch": {
+      "w0": [
+       "u32",
+       "0x45de54"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs1-c35a",
+   "snapshot": "fs1-battle",
+   "step": "c35-a",
+   "repeat": 2,
+   "record": [
+    "length",
+    "avi",
+    {
+     "watch": {
+      "w0": [
+       "u32",
+       "0x45de54"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs1-c38a",
+   "snapshot": "fs1-battle",
+   "step": "c38-a",
+   "repeat": 2,
+   "record": [
+    "length",
+    "avi",
+    {
+     "watch": {
+      "w0": [
+       "u32",
+       "0x45de54"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs1-i1a",
+   "snapshot": "fs1-battle",
+   "step": "i1-hurt",
+   "repeat": 2,
+   "record": [
+    "length",
+    "avi",
+    {
+     "watch": {
+      "w0": [
+       "u32",
+       "0x45de54"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs2-c19a",
+   "snapshot": "fs2-battle",
+   "step": "c19-a",
+   "repeat": 2,
+   "record": [
+    "length",
+    "avi",
+    {
+     "watch": {
+      "w0": [
+       "u32",
+       "0x45de54"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs2-c53a",
+   "snapshot": "fs2-battle",
+   "step": "c53-a",
+   "repeat": 2,
+   "record": [
+    "length",
+    "avi",
+    {
+     "watch": {
+      "w0": [
+       "u32",
+       "0x45de54"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "fs2-c78a",
+   "snapshot": "fs2-battle",
+   "step": "c78-a",
+   "repeat": 2,
+   "record": [
+    "length",
+    "avi",
+    {
+     "watch": {
+      "w0": [
+       "u32",
+       "0x45de54"
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}

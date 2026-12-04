@@ -294,7 +294,7 @@ Entry points: `Execute` `0x403f3a` (weapon: `0x4254ae(unit, path, targets, n, da
 - Spell: sprite `CHAR_xxE` for every spell with a learner mask (MAGIC `+0x34` != 0, i.e. all but 0 and 66-70, so items show no pose).
   - Pose `CAST<k>A` once, then `CAST<k>B` (loop, flags 3; spells 83-88 flags 1) while the effects run. k = 3 for spells 22-25 and 51, 2 for 31 37 38 60 63 64, else 1 (tables `0x41d403` / `0x421146`; CHAR_xxE of some races has no CAST3 or CAST2: fall back to CAST1).
   - Spell 65 plays the SWING sound with CAST1B, 22-25 MAGIC07.
-- The effect clock starts when the `A` pose has finished (`0x41d7ab`); the sound `magic%02d` and the effect sprites start then.
+- The effect clock starts when the `A` pose has finished (`0x41d7ab`); the sound `magic%02d` and the effect sprites start then. V34: and not before the original's own clock time has passed (guest clock word `0x45d4cc`, 397 - 559 ms after the wave buffer was set for FS1 4 / 19 / 31 / 35 / 38 / 89, `fx_clock_set_ms`), see `docs/verify/v34-window-start.md`.
 
 ### 7.2 Targets
 
