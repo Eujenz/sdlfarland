@@ -16,7 +16,7 @@
 #define COL_SHADOW 0x201010u
 #define COL_HI 0x3050B0u
 
-enum { R_MUSIC, R_SFX, R_VMASTER, R_VBGM, R_VVOICE, R_VSFX, R_FULL, R_SCALE, R_SWAP, R_NOZOOM, R_NOPAL, R_NOFX,
+enum { R_MUSIC, R_SFX, R_VMASTER, R_VBGM, R_VVOICE, R_VSFX, R_FULL, R_SCALE, R_CURSOR, R_SWAP, R_NOZOOM, R_NOPAL, R_NOFX,
        R_SKIPF, R_SKIPE, R_SEE, R_COUNT };
 enum { B_OK = R_COUNT, B_CANCEL, N_FOCUS };
 enum { K_CHOICE, K_TOGGLE, K_SLIDER };
@@ -25,8 +25,8 @@ enum { K_CHOICE, K_TOGGLE, K_SLIDER };
 #define PY 14
 #define PW 448
 #define PH 452
-#define ROW_Y0 58
-#define ROW_H 23
+#define ROW_Y0 50
+#define ROW_H 22
 #define LBL_X 124
 #define CTL_X 340
 #define SL_W 120
@@ -125,7 +125,7 @@ static void button(SDL_Surface *d, SDL_Rect r, const char *label, int hot)
 
 static int row_kind(int r)
 {
-    if (r == R_MUSIC || r == R_SCALE)
+    if (r == R_MUSIC || r == R_SCALE || r == R_CURSOR)
         return K_CHOICE;
     if (r >= R_VMASTER && r <= R_VSFX)
         return K_SLIDER;
@@ -143,6 +143,7 @@ static const char *row_label(int r)
     case R_VSFX: return UI_OPT_VOL_SFX;
     case R_FULL: return UI_OPT_FULLSCREEN;
     case R_SCALE: return UI_OPT_SCALE;
+    case R_CURSOR: return UI_OPT_CURSOR;
     case R_SWAP: return UI_OPT_SWAP;
     case R_NOZOOM: return UI_OPT_NOZOOM;
     case R_NOPAL: return UI_OPT_NOPAL;
@@ -164,6 +165,7 @@ static int *row_int(Config *c, int r)
     case R_VSFX: return &c->sfx_volume;
     case R_FULL: return &c->fullscreen;
     case R_SCALE: return &c->window_scale;
+    case R_CURSOR: return &c->cursor_scale;
     case R_SWAP: return &c->swap_mouse;
     case R_NOZOOM: return &c->disable_zoom;
     case R_NOPAL: return &c->disable_palette_fx;
@@ -200,8 +202,10 @@ static void adjust(OptionsScreen *s, int r, int dir)
     default:
         if (r == R_MUSIC)
             *v = (*v + (dir < 0 ? 2 : 1)) % 3;
-        else
-            *v = (*v - 1 + (dir < 0 ? -1 : 1) + 4) % 4 + 1;
+        else {
+            int n = r == R_CURSOR ? 10 : 4;
+            *v = (*v - 1 + (dir < 0 ? -1 : 1) + n) % n + 1;
+        }
         break;
     }
     if (*v < 0 && row_kind(r) == K_SLIDER) *v = 0;

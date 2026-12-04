@@ -18,6 +18,7 @@ void config_defaults(Config *c)
     c->game = 1;
     c->music = MUSIC_MIDI;
     c->window_scale = 2;
+    c->cursor_scale = 1;
     c->keep_aspect = 1; /* scale_filter 0 = sharp, border 0 = blur */
     c->sfx = 1;
     c->master_volume = 100;
@@ -31,6 +32,7 @@ void config_sanitize(Config *c)
     c->game = c->game == 2 ? 2 : 1;
     c->music = clampi(c->music, MUSIC_CD, MUSIC_OFF);
     c->window_scale = clampi(c->window_scale, 1, 4);
+    c->cursor_scale = clampi(c->cursor_scale, 1, 10);
     c->keep_aspect = !!c->keep_aspect;
     c->scale_filter = clampi(c->scale_filter, 0, 2);
     c->border = clampi(c->border, 0, 1);
@@ -108,6 +110,7 @@ int config_load(Config *c, const char *path)
         }
         else if (!strcmp(k, "fullscreen")) c->fullscreen = parse_bool(v);
         else if (!strcmp(k, "window_scale")) c->window_scale = atoi(v);
+        else if (!strcmp(k, "cursor_scale")) c->cursor_scale = atoi(v);
         else if (!strcmp(k, "keep_aspect")) c->keep_aspect = parse_bool(v);
         else if (!strcmp(k, "scale_filter"))
             c->scale_filter = !SDL_strcasecmp(v, "nearest") ? 1 : !SDL_strcasecmp(v, "linear") ? 2 : 0;
@@ -148,7 +151,7 @@ int config_save(const Config *c, const char *path)
             c->swap_mouse, c->disable_zoom, c->skip_battle_anim_friend, c->skip_battle_anim_enemy);
     fprintf(f, "disable_palette_fx=%d\ndisable_effect_anim=%d\nsee_through=%d\nfont=%s\n", c->disable_palette_fx,
             c->disable_effect_anim, c->see_through, c->font);
-    fprintf(f, "ui_font=%s\n", c->ui_font);
+    fprintf(f, "ui_font=%s\ncursor_scale=%d\n", c->ui_font, c->cursor_scale);
     static const char *flt[3] = {"sharp", "nearest", "linear"};
     fprintf(f, "keep_aspect=%d\nscale_filter=%s\nborder=%s\n", c->keep_aspect, flt[clampi(c->scale_filter, 0, 2)],
             c->border ? "black" : "blur");

@@ -6,7 +6,8 @@
 #define FARLAND_CURSORS_H
 
 /* Resource group ids as FS.EXE passes them to LoadCursor. CUR_SYSTEM = the plain system arrow (dialogs, menus);
- * CUR_BUSY = the system cursor 0x7f81 the exe sets in script mode and while loading (arrow with a small hourglass). */
+ * CUR_BUSY = the system cursor 0x7f81 the exe sets in script mode and while loading (arrow with a small hourglass);
+ * the port shows the plain arrow for it (see cursors.c). */
 enum {
     CUR_SYSTEM = 0,
     CUR_BUSY = 0x7f81,
@@ -21,6 +22,9 @@ enum {
 
 /* Make `id` the current cursor (cached: a repeated call with the same id does nothing). */
 void cursor_set(int id);
+
+/* Enlarge every cursor `scale` times (1..10; config `cursor_scale`). Re-applies the current cursor. */
+void cursor_set_scale(int scale);
 
 /* The id last passed to cursor_set (-1 before the first call): the probe of tools/uiflow reads it. */
 int cursor_current(void);

@@ -110,6 +110,7 @@
 #define UI_OPT_VOL_SFX "\xae" "\xc4" "\xaa" "G" "\xad" "\xb5" "\xb6" "q" /* 效果音量 */
 #define UI_OPT_FULLSCREEN "\xa5" "\xfe" "\xb5" "e" "\xad" "\xb1" "\xc5" "\xe3" "\xa5" "\xdc" /* 全畫面顯示 */
 #define UI_OPT_SCALE "\xb5" "\xf8" "\xb5" "\xa1" "\xad" "\xbf" "\xb2" "v" /* 視窗倍率 */
+#define UI_OPT_CURSOR "\xb7" "\xc6" "\xb9" "\xab" "\xab" "\xfc" "\xbc" "\xd0" "\xa4" "j" "\xa4" "p" /* 滑鼠指標大小 */
 #define UI_OPT_SWAP "\xb1" "N" "\xa5" "\xaa" "\xc1" "\xe4" "\xa7" "\xef" "\xac" "\xb0" "\xa5" "k" "\xc1" "\xe4" /* 將左鍵改為右鍵 */
 #define UI_OPT_NOZOOM "\xa4" "\xa3" "\xb0" "\xf5" "\xa6" "\xe6" "\xc1" "Y" "\xa9" "\xf1" "\xb3" "B" "\xb2" "z" /* 不執行縮放處理 */
 #define UI_OPT_NOPAL "\xa4" "\xa3" "\xb0" "\xf5" "\xa6" "\xe6" "\xa6" "\xe2" "\xb1" "m" "\xae" "\xc4" "\xaa" "G" /* 不執行色彩效果 */

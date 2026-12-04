@@ -389,6 +389,7 @@ static void apply_cfg(const Config *c, void *ud)
     video_set_fullscreen(c->fullscreen);
     video_set_display(c->keep_aspect, c->scale_filter, c->border);
     video_set_scale(c->window_scale);
+    cursor_set_scale(c->cursor_scale);
     if (c->music != g_cur_bgm_device) {
         g_cur_bgm_device = c->music;
         if (c->music == MUSIC_OFF)

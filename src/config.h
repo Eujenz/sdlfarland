@@ -13,6 +13,7 @@ typedef struct Config {
     int  music;           /* MUSIC_CD / MUSIC_MIDI / MUSIC_OFF */
     int  fullscreen;
     int  window_scale;    /* 1..4 */
+    int  cursor_scale;    /* mouse cursor size 1..10 (port option) */
     int  keep_aspect;     /* 1 = keep 4:3 (bars), 0 = stretch to fill */
     int  scale_filter;    /* VIDEO_SHARP / VIDEO_NEAREST / VIDEO_LINEAR (video.h values: 0 / 1 / 2) */
     int  border;          /* VIDEO_BORDER_BLUR (0) / VIDEO_BORDER_BLACK (1) */

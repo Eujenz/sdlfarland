@@ -114,6 +114,7 @@ ITEMS = [
     ("UI_OPT_VOL_SFX", "效果音量"),
     ("UI_OPT_FULLSCREEN", "全畫面顯示"),
     ("UI_OPT_SCALE", "視窗倍率"),
+    ("UI_OPT_CURSOR", "滑鼠指標大小"),
     ("UI_OPT_SWAP", "將左鍵改為右鍵"),
     ("UI_OPT_NOZOOM", "不執行縮放處理"),
     ("UI_OPT_NOPAL", "不執行色彩效果"),
