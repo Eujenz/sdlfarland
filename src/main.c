@@ -300,7 +300,7 @@ static void ctl_frame(Game *g, SDL_Surface *scr, Uint32 now, int *quit)
             ev_push(cmd, a1, 0, 0, quit);
             printf("@ ok\n");
             fflush(stdout);
-        } else if (!strcmp(cmd, "set")) { /* set SLOT FIELD VALUE: hp mp st x y f moved acted (then the idle pose is refreshed) */
+        } else if (!strcmp(cmd, "set")) { /* set SLOT FIELD VALUE: hp mp st x y f moved acted loot lootg (then the idle pose is refreshed) */
             char fld[16] = "";
             int slot = -1, v = 0;
             sscanf(rest, "%d %15s %d", &slot, fld, &v);
@@ -314,6 +314,8 @@ static void ctl_frame(Game *g, SDL_Surface *scr, Uint32 now, int *quit)
                 else if (!strcmp(fld, "f")) u->facing = (int16_t)v;
                 else if (!strcmp(fld, "moved")) u->moved = v;
                 else if (!strcmp(fld, "acted")) u->acted = v;
+                else if (!strcmp(fld, "loot")) u->loot_item = (int16_t)v; /* dropped item / gold on death (unit +0x1c / +0x1e) */
+                else if (!strcmp(fld, "lootg")) u->loot_gold = (int16_t)v;
                 unit_refresh(u, now);
                 printf("@ ok\n");
             } else

@@ -926,8 +926,10 @@ static void fx_activate(Field *f, Battle *b, Unit *u, int mid, int x, int y, int
 static int fx_wave_idx1(int mid)
 {
     switch (mid) {
-    case 3: case 10: case 21: case 22: case 23: case 32: case 33: case 40: case 44: case 65: case 67: case 41: case 69:
+    case 3: case 10: case 21: case 22: case 23: case 32: case 33: case 40: case 44: case 65: case 67:
         return 1;
+    case 41: case 69: /* FS1 0x41e78d: pattern 20 (FS1 RESSUREC F.EFFECT "P20-27,36-43,35" never shows 1); FS2 0x42618f: pattern 1 */
+        return tables_game() == 1 ? 20 : 1;
     case 20: /* FS1 0x41e5d9 [20, 82], FS2 0x425fe7 [20]: the same handler waits for pattern 5 (the targets react, the field flashes, the wave restarts) */
         return 5;
     case 82:
@@ -2460,10 +2462,17 @@ static void act_update(Game *g, Uint32 now)
                 ok = 0;
             b->act.dash = ok;
         }
-        int chk_hp[MAX_TARGETS];
-        for (int k = 0; k < b->act.ntargets && k < MAX_TARGETS; k++)
+        int chk_hp[MAX_TARGETS], chk_st[MAX_TARGETS];
+        for (int k = 0; k < b->act.ntargets && k < MAX_TARGETS; k++) {
             chk_hp[k] = t[k]->hp;
+            chk_st[k] = t[k]->state;
+        }
         b->act.nres = resolve_action_dash(f->map, u, b->act.action, t, b->act.ntargets, b->act.res, b->act.dash);
+        /* Execute (FS1 0x403f3a) changes the state at once, but the sprite (pose + the DEAD status sprite of 0x435ee0) is only rebuilt by a
+         * reload (0x4366a8): during spell 41 / item 69 at the effect's pattern 27 (FS1) / 12 (FS2), else at 0x402f86 after the numbers */
+        for (int k = 0; k < b->act.ntargets && k < MAX_TARGETS; k++)
+            if (chk_st[k] == ST_DEAD && t[k]->state != ST_DEAD && t[k]->hp > 0)
+                t[k]->dead_hold = 1;
         if (SDL_getenv("FARLAND_CHECKHP")) /* test aid (item 7): every damage result must have lowered the target's HP by its value */
             for (int k = 0; k < b->act.nres && k < MAX_TARGETS; k++) {
                 const Result *r = &b->act.res[k];
@@ -2838,6 +2847,20 @@ static void act_update(Game *g, Uint32 now)
                     magic_snd(b);
                 }
             }
+            if (b->act.fx_t0 && (mid == 41 || mid == 69)) {
+                /* FS1 0x41e7cb / FS2 0x4261ce: once per action (flag 0x45d440 / 0x46f6f8), when an entry's F.EFFECT shows pattern 27 (FS1) / 12 (FS2)
+                 * the unit on its tile is reloaded (0x4366a8 / 0x43e311): the revived unit stands up and its DEAD sprite goes while the effect runs */
+                static Uint32 rl_t;
+                int rl_pat = tables_game() == 1 ? 27 : 12;
+                for (int k = 0; k < b->nfx && rl_t != b->act.t; k++)
+                    if (b->fx[k].layer == 1 && b->fx[k].started && b->fx[k].pl.anim >= 0 && apd_player_pattern(&b->fx[k].pl) == rl_pat) {
+                        rl_t = b->act.t;
+                        Unit *v = unit_at(&f->stage, b->fx[k].x, b->fx[k].y);
+                        FXT(b, now, "41/69 RELOAD (%d,%d) unit %d", b->fx[k].x, b->fx[k].y, v ? v->id : -1);
+                        if (v && v->is_char)
+                            unit_refresh(v, now);
+                    }
+            }
             if (b->act.fx_t0 && fx_wave_idx1(mid) && !farland_turbo) /* FS1 0x41e58d / FS2 0x425f9c: an entry's anim shows pattern 1 -> the wave (re)starts */
                 for (int k = 0; k < b->nfx; k++)
                     if (b->fx[k].layer == 1 && b->fx[k].started && b->fx[k].pl.anim >= 0) {
@@ -2994,6 +3017,7 @@ static void act_update(Game *g, Uint32 now)
                 int dmg = b->act.res[k].value > 0 && b->act.res[k].value < RES_STATUS;
                 if (!dmg && t->hp > 0 && t->is_char && t->variant == 'A' && !t->moving)
                     unit_refresh(t, now);
+                t->dead_hold = 0; /* 0x402f86 reloads every result target */
             }
         while (b->act.hook_idx < b->act.nres) {
             Unit *t = b->act.res[b->act.hook_idx++].target;
@@ -4801,7 +4825,9 @@ static int confirm_tile(Game *g, int x, int y, Uint32 now)
             start_attack(g, u, x, y, now);
             return 1;
         }
-        if (!b->vmoved && !u->moved && reach_ok(&b->reach, x, y) && !at) {
+        /* 0x416c96..0x416d49: the unit at the tile is attacked only when 0x4373f6 calls it hostile, which is never true for a
+         * mode 7 chest / gold bag; otherwise the unit moves there, so a loot tile is walked onto like an empty one */
+        if (!b->vmoved && !u->moved && reach_ok(&b->reach, x, y) && (!at || at->mode == 7)) {
             char dirs[64];
             int nd = reach_path(&b->reach, f->map, u, x, y, dirs, 63);
             if (nd <= 0)

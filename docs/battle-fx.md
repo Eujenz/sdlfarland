@@ -338,7 +338,15 @@ The effect function ends when no entry anim plays, no handler keeps it going and
 
 - Entry start delays: ripple `200 + 150 * rank` over the whole area, overridden after the setup (FS1 `0x41d19e` / FS2 `0x424e1c`): 5 51 -> 1 ms, FS1 32 40 45 / FS2 10 32 45 -> 1000 ms, 67..69 -> 100 ms. FS2 4 has 13 entries up to 3.8 s (traced), FS1 4 21.
 - The wave (MAGIC `+0x2e`) starts at an entry, not at the clock: activation (FS1 `0x41fc94` / FS2 `0x42722d`: 1 4 5 51 restart every time; 2 10 13 45 68 react + replay when idle; 3 11 30 34 50 52 53 55 79 81 (FS1 also 78, FS2 also 35) replay when idle) or per frame when an entry shows pattern 1
-  (3 10 21 22 23 32 33 40 44 65 67: every time the pattern becomes 1; 41 69 once; 20 and FS1 82: pattern 5). The window of such a spell is "last start + wave length". `0x432c70` / `0x43a6e3` return the **pattern number**. FS2 14 54 63 and FS1 63 fire a plain "magic03" and end at once.
+  (3 10 21 22 23 32 33 40 44 65 67: every time the pattern becomes 1; 41 69 once; 20 and FS1 82: pattern 5).
+  41 / 69 (revive, own handler FS1 `0x41e78d` / FS2 `0x42618f`): the wave starts once when entry 0's F.EFFECT shows **pattern 20 in FS1** (FS1 RESSUREC
+  F.EFFECT is `P20-27,36-43,35`, it never shows 1; the port waited for 1 and so never played MAGIC03 for a FS1 revive) / pattern 1 in FS2
+  (`P1-12,11-1,0`). Once per action (flag FS1 `0x45d440` / FS2 `0x46f6f8`, cleared at the effect clock `0x41d3e8`) the entry's F.EFFECT at
+  **pattern 27 (FS1) / 12 (FS2)** reloads the unit on its tile (`0x4374eb(5,x,y)` -> `0x4366a8` / FS2 `0x43f208` -> `0x43e311`): the revived unit
+  leaves the DOWN_DAMAGE pose for STAND and its DEAD status sprite (SYSTEM.APD, put up by the reload `0x435ee0`) goes, while the pillar is still
+  fading. Execute (`0x403f3a`) has set state 0 / HP long before (at the start of the action), but nothing reloads the target until then, so the
+  DEAD sprite stays over the kneeling unit through the cast pose and the rising pillar. Port: `Unit.dead_hold` (set when a result revives,
+  cleared by any reload), `battle.c` "41/69 RELOAD". The window of such a spell is "last start + wave length". `0x432c70` / `0x43a6e3` return the **pattern number**. FS2 14 54 63 and FS1 63 fire a plain "magic03" and end at once.
 - FS2 spell numbers differ from FS1: only 12 (BLIZZARD), 19 (MDRAGON: dim 60 %, COMEHERE after 500 ms for 1.65 s, 99 SNOWn drifting for 4.0 s, 1.0 s of palette fades), 26 (T_DRAGON: dragon 2.6 s, 19 THUNDER bolts rand(2000) + 30 ms, bolts restart the wave), 29 (20 F.EFFECT on random tiles, 200 ms apart),
   39 (20 meteors rand(3000) + 10 ms) and 53 / 55 / 81 have sequences; the cast pose family is per game (FS2 CAST2: 14 37 38 54 60 63 64, CAST3: 31, no CAST1 fallback; a caster without that anim shows no pose).
 - FS1 19 MERMAID: ACTION (500 ms delay, ~7 s, pattern 1 / 12 / 24 restart the wave, 35 resets the clock, plays magic07 and releases the stars) then 1.5 s of fades; FS1 29 / 35: +0.5 s fade tail; 47: the scatter stage lasts 1.9 s.

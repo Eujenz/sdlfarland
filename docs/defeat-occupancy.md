@@ -37,6 +37,11 @@ Sprite props `0x4366a8` (FS1): `id == 10 || id >= 30` or race 0x42/0x47/0x48 sel
 
 Therefore a dead unit that is not removed and not turned into a chest blocks its tile for every player and AI unit in the original, in FS1 and FS2 alike. A human player in the original is only unblocked when (a) the unit was generic or `id > 30` (removed), or (b) it carried loot (chest/bag, mode 7), or (c) a script `0x15` (remove unit) or a purge (SYS 6) removes it.
 
+Owner question 2026-12-04 ("is a fallen party unit an obstacle?"): yes. The step cost `0x4372e3` (dumped again: `0x437321..0x43734a`) forces
+terrain 0 for any unit found by `0x4374eb(5,x,y)` whose mode is not 7, with no state test, so a fallen party unit (state 1, mode 0) can be neither
+entered nor crossed by a ground unit, in the original as in the port (`rules.c` `step_cost` / `reach_build`). No change. Dropped loot (mode 7) is
+the one exception: see `docs/system-ui.md` section 10 (click on a chest tile = move).
+
 ## 3. By unit class (original behaviour, both games unless noted)
 
 | class | defeated, no loot | defeated, with loot |

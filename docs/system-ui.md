@@ -331,6 +331,11 @@ the menu accelerators.
   **virtually** (x,y only, `moved` untouched, no walk), the overlay shrinks to the own tile + the targets from there
   (`0x67`; hint unchanged), or when nothing can be attacked from there / the own tile is clicked -> the facing choice
   (`0x68`). The walk runs when the action is committed (`0x69`).
+  The test (`0x416c96..0x416d49`) is: `0x40131d(x,y) >= 0` (a marked tile), then the unit on it (`0x4374eb(5,x,y)`) is attacked only when
+  `0x4373f6(sel, it)` calls it hostile, which is never true for a mode 7 object (chest / gold bag, also team 1); otherwise the unit is moved there.
+  So the tile of a dropped item is walked onto like an empty one (the move flood `0x4372e3` also ignores mode 7), and standing on it takes the
+  loot after the action (`0x418d84`, `獲得%s` / `獲得%dGold`). The port refused every tile with a unit on it, chests included (fixed;
+  uiflow flow `loot_pickup`).
 - **State 2 (facing)**: hint `請指定方向` (frame fixed 11 cells), four arrows `TURN_SOUTH/EAST/WEST/NORTH` drawn at the
   unit's screen point - `0x30` (the one under the mouse is `S.TURN_*`); direction = quadrant of the mouse relative to that
   point (below right = 1, below left = 0, above right = 3, above left = 2); the unit turns live; a click commits (sets

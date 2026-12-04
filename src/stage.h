@@ -70,6 +70,7 @@ typedef struct {
     ApdPlayer fx_sweat_pl;
     int st_kind;             /* status overlay shown above the unit (SYSTEM.APD DEAD / POISON / SLEEP / MUTE / CHARM, 0x435ee0): anim index + 1 */
     ApdPlayer st_pl;
+    int dead_hold;           /* revived by the running action: the DEAD overlay and pose stay until the next sprite reload (0x4366a8) */
     int fx_ms;               /* SYS 13/14: sprite dissolve; ms per dither level, 0 = finished */
     Uint32 fx_t0;
     int fx_from, fx_to;      /* dither level 0..8 (0 normal, 8 invisible) */
