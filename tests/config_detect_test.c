@@ -20,11 +20,51 @@
 #endif
 
 #include "config.h"
+#include "cue.h"
 
 static int fails;
 #define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
 
 static char root[1024];
+
+static void put(const char *rel, const char *text)
+{
+    char p[1200];
+    snprintf(p, sizeof p, "%s/%s", root, rel);
+    FILE *f = fopen(p, "wb");
+    if (!f) {
+        puts(p);
+        return;
+    }
+    fputs(text, f);
+    fclose(f);
+}
+
+/* A data file of `sectors` 2352-byte sectors. */
+static void put_bin(const char *rel, int sectors)
+{
+    char p[1200];
+    snprintf(p, sizeof p, "%s/%s", root, rel);
+    FILE *f = fopen(p, "wb");
+    if (!f) {
+        puts(p);
+        return;
+    }
+    static char z[2352];
+    for (int i = 0; i < sectors; i++)
+        fwrite(z, 1, sizeof z, f);
+    fclose(f);
+}
+
+/* A usable one-track CUE and its 2-sector image (the CUE names the image by its base name). */
+static void put_cue(const char *cue_rel, const char *bin_rel)
+{
+    const char *b = strrchr(bin_rel, '/');
+    char text[600];
+    snprintf(text, sizeof text, "FILE \"%s\" BINARY\n  TRACK 01 AUDIO\n    INDEX 01 00:00:00\n", b ? b + 1 : bin_rel);
+    put(cue_rel, text);
+    put_bin(bin_rel, 2);
+}
 
 static void touch(const char *rel)
 {
@@ -176,8 +216,8 @@ int main(void)
     /* C: shared ISO folder with both CUEs next to FS and FS2 */
     make_game("C", 1, 1);
     mkd("C/ISO");
-    touch("C/ISO/FS2_Music.CUE");
-    touch("C/ISO/FS_Music.CUE");
+    put_cue("C/ISO/FS2_Music.CUE", "C/ISO/FS2_Music.BIN");
+    put_cue("C/ISO/FS_Music.CUE", "C/ISO/FS_Music.BIN");
     enter("C");
     config_defaults(&c);
     config_resolve(&c, 0, NULL, NULL);
@@ -297,7 +337,16 @@ int main(void)
     show("H no MIDI, no CUE", &c);
     CHECK(c.music == MUSIC_OFF && !config_music_ok(&c, MUSIC_MIDI) && !config_music_ok(&c, MUSIC_CD));
     mkd("H/FS/ISO");
-    touch("H/FS/ISO/FS_Music.CUE");
+    touch("H/FS/ISO/FS_Music.CUE"); /* empty CUE: not usable, CD stays greyed */
+    config_defaults(&c);
+    c.music_explicit = 1;
+    c.music = MUSIC_MIDI;
+    config_resolve(&c, 0, NULL, NULL);
+    show("H empty CUE", &c);
+    CHECK(c.music == MUSIC_OFF && !config_music_ok(&c, MUSIC_CD));
+    put("H/FS/ISO/FS_Music.CUE", "FILE \"FS_Music.BIN\" BINARY\r\n  TRACK 01 MODE1/2352\r\n    INDEX 01 00:00:00\r\n"
+                                 "  TRACK 02 AUDIO\r\n    INDEX 01 00:00:10\r\n");
+    put_bin("H/FS/ISO/FS_Music.BIN", 20);
     config_defaults(&c);
     c.music_explicit = 1;
     c.music = MUSIC_MIDI;
@@ -311,6 +360,40 @@ int main(void)
     config_resolve(&c, 0, NULL, NULL);
     show("H both, cfg midi kept", &c);
     CHECK(c.music == MUSIC_MIDI && config_music_ok(&c, MUSIC_CD));
+
+    /* J: CUE sheets as players have them (cue_parse): BOM, unquoted name, folder in FILE, renamed image, no FILE */
+    {
+        static const struct { const char *name, *cue; int ok, tracks; } J[] = {
+            {"BOM", "\xEF\xBB\xBF" "FILE \"a.bin\" BINARY\r\n  TRACK 01 AUDIO\r\n    INDEX 01 00:00:00\r\n", 1, 1},
+            {"unquoted", "FILE a.bin BINARY\n  TRACK 01 AUDIO\n    INDEX 01 00:00:00\n", 1, 1},
+            {"folder in FILE", "FILE \"D:\\rips\\A.BIN\" BINARY\n  TRACK 01 AUDIO\n    INDEX 01 00:00:00\n", 1, 1},
+            {"renamed image", "FILE \"gone.bin\" BINARY\n  TRACK 01 AUDIO\n    INDEX 01 00:00:00\n", 1, 1},
+            {"no FILE", "  TRACK 01 AUDIO\n    INDEX 01 00:00:00\n", 0, 0},
+        };
+        mkd("J");
+        put_bin("J/a.bin", 4);
+        for (size_t i = 0; i < sizeof J / sizeof J[0]; i++) {
+            put("J/t.cue", J[i].cue);
+            CueSheet cs;
+            char why[256], p[1200];
+            snprintf(p, sizeof p, "%s/J/t.cue", root);
+            int r = cue_parse(p, &cs, why, sizeof why);
+            printf("J %-34s r=%d tracks=%d files=%d %s\n", J[i].name, r, cs.ntracks, cs.nfiles, why);
+            CHECK((r == 0) == J[i].ok && (!J[i].ok || (cs.ntracks == J[i].tracks && cs.file[1] == 0 && cs.sectors[0] == 4)));
+        }
+        /* K: one data file per track (INDEX 01 relative to its own file) */
+        mkd("K");
+        put_bin("K/t1.bin", 3);
+        put_bin("K/t2.bin", 5);
+        put("K/t.cue", "FILE \"t1.bin\" BINARY\n  TRACK 01 MODE1/2352\n    INDEX 01 00:00:00\n"
+                       "FILE \"t2.bin\" BINARY\n  TRACK 02 AUDIO\n    INDEX 00 00:00:00\n    INDEX 01 00:00:02\n");
+        CueSheet cs;
+        char p[1200];
+        snprintf(p, sizeof p, "%s/K/t.cue", root);
+        int r = cue_parse(p, &cs, NULL, 0);
+        printf("K one file per track               r=%d tracks=%d files=%d lba2=%d\n", r, cs.ntracks, cs.nfiles, cs.lba[2]);
+        CHECK(r == 0 && cs.ntracks == 2 && cs.nfiles == 2 && cs.file[2] == 1 && cs.lba[2] == 2 && cs.sectors[1] == 5);
+    }
 
     printf(fails ? "config_detect_test: %d FAILED\n" : "config_detect_test: ALL PASS\n", fails);
     return fails ? 1 : 0;

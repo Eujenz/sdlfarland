@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* farland.cfg load / save / auto-detection. See config.h. */
 #include "config.h"
+#include "cue.h"
 
 #include <dirent.h>
 #include <stdio.h>
@@ -340,10 +341,38 @@ static int has_midi_dir(const char *game_dir)
     return ok;
 }
 
+/* A CD image counts only when its CUE can be read and names a data file that exists (a broken CUE used to leave CD selectable
+ * while the BGM silently fell back to MIDI).  Cached: the launch dialog and F11 ask on every frame. */
+static int cue_usable(const char *path)
+{
+    static char last[sizeof ((Config *)0)->cd_image];
+    static long last_size = -2;
+    static int last_ok;
+    if (!path[0])
+        return 0;
+    long size = -1; /* the CUE's size is part of the key: a CUE fixed or replaced while the game runs is read again */
+    FILE *f = cue_fopen(path, "rb");
+    if (f) {
+        fseek(f, 0, SEEK_END);
+        size = ftell(f);
+        fclose(f);
+    }
+    if (strcmp(last, path) || size != last_size) {
+        static CueSheet cs;
+        char why[1200];
+        snprintf(last, sizeof last, "%s", path);
+        last_size = size;
+        last_ok = cue_parse(path, &cs, why, sizeof why) == 0;
+        if (!last_ok)
+            fprintf(stderr, "farland: CD image not usable (%s): %s\n", why, path);
+    }
+    return last_ok;
+}
+
 int config_music_ok(const Config *c, int m)
 {
     if (m == MUSIC_CD)
-        return c->cd_image[0] && is_file(c->cd_image);
+        return cue_usable(c->cd_image);
     if (m == MUSIC_MIDI)
         return has_midi_dir(c->game_dir);
     return m == MUSIC_OFF;
@@ -392,9 +421,9 @@ static int autodetect(Config *c, int cd_explicit, int cli2)
     }
     if (k)
         c->game = k;
-    if (!cd_explicit && c->cd_image[0] && is_file(c->cd_image) && cue_fit(c->cd_image, c->game) == 0)
+    if (!cd_explicit && c->cd_image[0] && cue_usable(c->cd_image) && cue_fit(c->cd_image, c->game) == 0)
         c->cd_image[0] = 0; /* stale: the saved image belongs to the other game */
-    if (!c->cd_image[0] || !is_file(c->cd_image)) {
+    if (!c->cd_image[0] || !cue_usable(c->cd_image)) {
         find_cue(c);
         if (c->cd_image[0] && !c->music_explicit)
             c->music = MUSIC_CD;

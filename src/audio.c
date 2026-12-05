@@ -2,6 +2,7 @@
 #include "audio.h"
 #include <math.h>
 #include "res.h"
+#include "cue.h"
 
 #include <SDL.h>
 #include <stdio.h>
@@ -63,8 +64,12 @@ static float g_fade = 1; /* script BGM fade level (0F), MIDI back end only */
 
 /* CD */
 static int   g_ntracks;
-static int   g_lba[MAX_TRACKS + 2];     /* index 1..n, g_lba[n+1] = end of BIN */
-static FILE *g_bin;
+static int   g_lba[MAX_TRACKS + 2];     /* track -> INDEX 01 sector inside its own data file, -1 = none */
+static long  g_tlen[MAX_TRACKS + 2];    /* track -> length in sectors (to the next track of the same file, else the file end) */
+static FILE *g_tfile[MAX_TRACKS + 2];   /* track -> its data file (shared by the tracks of one file) */
+static FILE *g_files[CUE_MAX_FILES];
+static int   g_nfiles;
+static FILE *g_bin;                     /* non-NULL while an image is loaded (the first data file) */
 static int   g_cd_active, g_cd_loop;
 static int   g_cd_track;
 static long  g_cd_sec, g_cd_len;        /* sectors read / track length */
@@ -263,7 +268,8 @@ static void chan_mix(Chan *c, int32_t *acc, int frames, float gain)
 /* ---------- CD streaming ---------- */
 static int cd_refill(void)
 {
-    if (!g_bin)
+    FILE *tf = g_tfile[g_cd_track];
+    if (!g_bin || !tf)
         return 0;
     long remain = g_cd_len - g_cd_sec;
     if (remain <= 0) {
@@ -275,12 +281,12 @@ static int cd_refill(void)
     int n = remain > 8 ? 8 : (int)remain;
     long long off = (long long)(g_lba[g_cd_track] + g_cd_sec) * SECTOR;
 #ifdef _WIN32
-    if (_fseeki64(g_bin, off, SEEK_SET) != 0)
+    if (_fseeki64(tf, off, SEEK_SET) != 0)
 #else
-    if (fseeko(g_bin, (off_t)off, SEEK_SET) != 0)
+    if (fseeko(tf, (off_t)off, SEEK_SET) != 0)
 #endif
         return 0;
-    size_t got = fread(g_cd_buf, SECTOR, (size_t)n, g_bin);
+    size_t got = fread(g_cd_buf, SECTOR, (size_t)n, tf);
     if (got == 0)
         return 0;
     g_cd_sec += (long)got;
@@ -308,10 +314,13 @@ static void cd_mix(int32_t *acc, int frames, float gain)
 static void cd_close(void)
 {
     g_cd_active = 0;
-    if (g_bin) {
-        fclose(g_bin);
-        g_bin = NULL;
-    }
+    for (int i = 0; i < g_nfiles; i++)
+        if (g_files[i])
+            fclose(g_files[i]);
+    memset(g_files, 0, sizeof g_files);
+    memset(g_tfile, 0, sizeof g_tfile);
+    g_nfiles = 0;
+    g_bin = NULL;
     g_ntracks = 0;
 }
 
@@ -766,85 +775,46 @@ int audio_set_cd_image(const char *cue_path)
     if (!cue_path)
         return 0;
 
-    FILE *f = fopen(cue_path, "r");
-    if (!f) {
-        fprintf(stderr, "audio: cannot open CUE %s\n", cue_path);
+    static CueSheet cs; /* large; audio_set_cd_image runs on the main thread only */
+    char why[1200];
+    if (cue_parse(cue_path, &cs, why, sizeof why) != 0) {
+        fprintf(stderr, "audio: CD image not usable (%s): %s\n", why, cue_path);
         return -1;
     }
-    char line[512], bin[1024] = "";
-    int lba[MAX_TRACKS + 2];
-    int n = 0, cur = 0;
-    for (int i = 0; i < MAX_TRACKS + 2; i++)
-        lba[i] = -1;
-    while (fgets(line, sizeof(line), f)) {
-        char *p = line;
-        while (*p == ' ' || *p == '\t')
-            p++;
-        if (!strncmp(p, "FILE", 4) && !bin[0]) {
-            char *a = strchr(p, '"'), *b = a ? strchr(a + 1, '"') : NULL;
-            if (a && b) {
-                *b = 0;
-                snprintf(bin, sizeof(bin), "%s", a + 1);
-            }
-        } else if (!strncmp(p, "TRACK", 5)) {
-            int t;
-            if (sscanf(p + 5, "%d", &t) == 1 && t >= 1 && t <= MAX_TRACKS) {
-                cur = t;
-                if (t > n)
-                    n = t;
-            }
-        } else if (!strncmp(p, "INDEX", 5) && cur) {
-            int idx, m, s, fr;
-            if (sscanf(p + 5, "%d %d:%d:%d", &idx, &m, &s, &fr) == 4 && idx == 1)
-                lba[cur] = (m * 60 + s) * 75 + fr;
-        }
+    FILE *files[CUE_MAX_FILES] = {0};
+    for (int i = 0; i < cs.nfiles; i++)
+        files[i] = cue_fopen(cs.path[i], "rb");
+    SDL_LockMutex(g_lock);
+    memcpy(g_files, files, sizeof g_files);
+    g_nfiles = cs.nfiles;
+    g_ntracks = cs.ntracks;
+    for (int t = 0; t < MAX_TRACKS + 2; t++) {
+        g_lba[t] = -1;
+        g_tlen[t] = 0;
+        g_tfile[t] = NULL;
     }
-    fclose(f);
-    if (!bin[0] || n == 0) {
-        fprintf(stderr, "audio: bad CUE %s\n", cue_path);
-        return -1;
-    }
-    /* the BIN lives next to the CUE */
-    const char *sl1 = strrchr(cue_path, '/'), *sl2 = strrchr(cue_path, '\\');
-    const char *sl = sl1 > sl2 ? sl1 : sl2;
-    size_t dl = sl ? (size_t)(sl - cue_path + 1) : 0;
-    char path[1280];
-    snprintf(path, sizeof(path), "%.*s%s", (int)dl, cue_path, bin);
-    FILE *bf = fopen(path, "rb");
-#ifndef _WIN32
-    if (!bf) { /* case-sensitive file systems: match the BIN name case-insensitively */
-        char dirp[1280];
-        snprintf(dirp, sizeof(dirp), "%.*s", dl ? (int)dl : 1, dl ? cue_path : ".");
-        DIR *dd = opendir(dirp);
-        struct dirent *de;
-        while (dd && (de = readdir(dd)) != NULL) {
-            if (strcasecmp(de->d_name, bin) == 0) {
-                snprintf(path, sizeof(path), "%.*s%s", (int)dl, cue_path, de->d_name);
-                bf = fopen(path, "rb");
+    for (int t = 1; t <= cs.ntracks; t++) {
+        int fi = cs.file[t];
+        if (fi < 0 || !files[fi])
+            continue;
+        long long end = cs.sectors[fi];
+        for (int u = t + 1; u <= cs.ntracks; u++)
+            if (cs.file[u] == fi) {
+                end = cs.lba[u];
                 break;
             }
-        }
-        if (dd)
-            closedir(dd);
+        g_lba[t] = cs.lba[t];
+        g_tlen[t] = (long)(end - cs.lba[t]);
+        g_tfile[t] = files[fi];
     }
-#endif
-    if (!bf) {
-        fprintf(stderr, "audio: cannot open BIN %s\n", path);
+    g_bin = files[0];
+    for (int i = 0; !g_bin && i < cs.nfiles; i++)
+        g_bin = files[i];
+    SDL_UnlockMutex(g_lock);
+    if (!g_bin) {
+        fprintf(stderr, "audio: cannot open the CD data file: %s\n", cs.path[0]);
         return -1;
     }
-#ifdef _WIN32
-    _fseeki64(bf, 0, SEEK_END);
-    long long total = _ftelli64(bf) / SECTOR;
-#else
-    fseeko(bf, 0, SEEK_END);
-    long long total = (long long)ftello(bf) / SECTOR;
-#endif
-    SDL_LockMutex(g_lock);
-    g_bin = bf;
-    g_ntracks = n;
-    memcpy(g_lba, lba, sizeof(g_lba));
-    g_lba[n + 1] = (int)total;
-    SDL_UnlockMutex(g_lock);
     return 0;
 }
 
@@ -1584,15 +1554,16 @@ int audio_play_bgm(int bgm_no, int loop)
     if (bgm_no < 0)
         return 0;
     int track = bgm_no + 2;
-    if (g_bin && track <= g_ntracks && g_lba[track] >= 0) {
+    if (g_bin && track <= g_ntracks && g_lba[track] >= 0 && g_tfile[track] && g_tlen[track] > 0) {
         SDL_LockMutex(g_lock);
         g_cd_track = track;
-        g_cd_len = g_lba[track + 1] - g_lba[track];
+        g_cd_len = g_tlen[track];
         g_cd_sec = 0;
         g_cd_buf_n = g_cd_buf_i = 0;
         g_cd_loop = loop;
         g_cd_active = 1;
         SDL_UnlockMutex(g_lock);
+        fprintf(stderr, "audio: CD track %d (%ld sectors)\n", track, g_cd_len);
         return 0;
     }
     if (farland_virtual_time())

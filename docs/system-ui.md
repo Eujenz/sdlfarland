@@ -89,8 +89,11 @@ Checkboxes (registry names in `engine-exe.md` 1.2): 將左鍵改為右鍵 `Excha
 Ported equivalent: a settings screen with the same six toggles (swap mouse buttons, no zoom, no palette fx, no
 special fx, skip friendly/enemy battle animation) + music device. Like dialog 156 (`0x4217e1` WM_INITDIALOG: it
 greys out a choice it cannot use and forces `MusicDevice` 0), the port offers only the sources it found: CD-DA
-needs a detected `.cue`, MIDI a `midi` folder in the game folder (`config_music_ok`); a saved source that is
-missing falls back to MIDI, then CD-DA, then off.
+needs a detected `.cue` that `cue_parse` (`src/cue.c`) can read and whose data file exists, MIDI a `midi` folder in the
+game folder (`config_music_ok`); a saved source that is missing falls back to MIDI, then CD-DA, then off. `cue_parse`
+accepts a UTF-8 BOM, unquoted FILE names, a folder in the FILE name, one data file per track, a renamed image
+(`<cue name>.bin` or the only `.bin` next to the CUE) and UTF-8 (non-ASCII) paths; before 2026-12-05 such CUEs left
+CD-DA selectable while the BGM silently played MIDI. A CD track start is logged as `audio: CD track N`.
 
 ## 3. Menu bar and accelerators (menu 103, accelerator 106)
 
