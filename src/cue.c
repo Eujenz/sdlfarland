@@ -1,16 +1,10 @@
 /* CUE sheet reader for the CD-DA music image.  See cue.h. */
 #include "cue.h"
+#include "u8file.h"
 
 #include <ctype.h>
 #include <stdlib.h>
 #include <string.h>
-
-#ifdef _WIN32
-#include <windows.h>
-#else
-#include <dirent.h>
-#include <strings.h>
-#endif
 
 static int ci_eq(const char *a, const char *b)
 {
@@ -26,82 +20,17 @@ static int ci_suffix(const char *s, const char *suf)
     return ls >= lf && ci_eq(s + ls - lf, suf);
 }
 
-#ifdef _WIN32
-static wchar_t *widen(const char *s, UINT cp)
-{
-    int n = MultiByteToWideChar(cp, cp == CP_UTF8 ? MB_ERR_INVALID_CHARS : 0, s, -1, NULL, 0);
-    if (n <= 0)
-        return NULL;
-    wchar_t *w = (wchar_t *)malloc((size_t)n * sizeof(wchar_t));
-    if (w && MultiByteToWideChar(cp, cp == CP_UTF8 ? MB_ERR_INVALID_CHARS : 0, s, -1, w, n) <= 0) {
-        free(w);
-        w = NULL;
-    }
-    return w;
-}
-#endif
-
-FILE *cue_fopen(const char *path, const char *mode)
-{
-#ifdef _WIN32
-    FILE *f = NULL;
-    wchar_t *wp = widen(path, CP_UTF8), *wm = widen(mode, CP_UTF8);
-    if (wp && wm)
-        f = _wfopen(wp, wm);
-    free(wp);
-    free(wm);
-    return f ? f : fopen(path, mode); /* not UTF-8 (an ANSI path from an old config): the plain call */
-#else
-    return fopen(path, mode);
-#endif
-}
-
-/* Calls fn(name, ud) for every entry of `dir` (UTF-8 names on Windows) until it returns non-zero. */
-static int each_entry(const char *dir, int (*fn)(const char *, void *), void *ud)
-{
-#ifdef _WIN32
-    char pat[1100];
-    snprintf(pat, sizeof pat, "%s\\*", dir[0] ? dir : ".");
-    wchar_t *wp = widen(pat, CP_UTF8);
-    if (!wp)
-        wp = widen(pat, CP_ACP);
-    if (!wp)
-        return 0;
-    WIN32_FIND_DATAW fd;
-    HANDLE h = FindFirstFileW(wp, &fd);
-    free(wp);
-    if (h == INVALID_HANDLE_VALUE)
-        return 0;
-    int r = 0;
-    do {
-        char name[1024];
-        if (WideCharToMultiByte(CP_UTF8, 0, fd.cFileName, -1, name, sizeof name, NULL, NULL) > 0 && !(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY))
-            r = fn(name, ud);
-    } while (!r && FindNextFileW(h, &fd));
-    FindClose(h);
-    return r;
-#else
-    DIR *d = opendir(dir[0] ? dir : ".");
-    if (!d)
-        return 0;
-    struct dirent *e;
-    int r = 0;
-    while (!r && (e = readdir(d)))
-        r = fn(e->d_name, ud);
-    closedir(d);
-    return r;
-#endif
-}
-
 typedef struct {
     const char *want; /* case-insensitive name to find, or NULL = count .bin files */
     char found[1024];
     int nbin;
 } Look;
 
-static int look_fn(const char *name, void *ud)
+static int look_fn(const char *name, int is_dir, void *ud)
 {
     Look *l = (Look *)ud;
+    if (is_dir)
+        return 0;
     if (l->want) {
         if (ci_eq(name, l->want)) {
             snprintf(l->found, sizeof l->found, "%s", name);
@@ -118,7 +47,7 @@ static int look_fn(const char *name, void *ud)
 
 static long long file_sectors(const char *path)
 {
-    FILE *f = cue_fopen(path, "rb");
+    FILE *f = u8_fopen(path, "rb");
     if (!f)
         return -1;
 #ifdef _WIN32
@@ -146,7 +75,7 @@ static int resolve(const char *dir, const char *cue_base, const char *name, char
     if (file_sectors(out) >= 0)
         return 1;
     Look l = {base, "", 0};
-    if (each_entry(d, look_fn, &l)) {
+    if (u8_each_entry(d, look_fn, &l)) {
         snprintf(out, n, "%s%s", dir, l.found);
         return 1;
     }
@@ -159,12 +88,12 @@ static int resolve(const char *dir, const char *cue_base, const char *name, char
     char alt[1100];
     snprintf(alt, sizeof alt, "%s.bin", stem);
     Look a = {alt, "", 0};
-    if (each_entry(d, look_fn, &a)) {
+    if (u8_each_entry(d, look_fn, &a)) {
         snprintf(out, n, "%s%s", dir, a.found);
         return 1;
     }
     Look c = {NULL, "", 0};
-    each_entry(d, look_fn, &c);
+    u8_each_entry(d, look_fn, &c);
     if (c.nbin == 1) {
         snprintf(out, n, "%s%s", dir, c.found);
         return 1;
@@ -183,7 +112,7 @@ int cue_parse(const char *cue_path, CueSheet *cs, char *why, size_t why_n)
     memset(cs, 0, sizeof *cs);
     for (int i = 0; i < CUE_MAX_TRACKS + 2; i++)
         cs->file[i] = -1;
-    FILE *f = cue_fopen(cue_path, "rb");
+    FILE *f = u8_fopen(cue_path, "rb");
     if (!f) {
         snprintf(why, why_n, "cannot open CUE");
         return -1;

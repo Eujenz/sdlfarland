@@ -4,6 +4,7 @@
 #define _DEFAULT_SOURCE 1
 #endif
 #include "res.h"
+#include "u8file.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -106,6 +107,23 @@ uint8_t *res_szdd_decompress(const uint8_t *in, size_t in_size, size_t *out_size
 
 /* Case-insensitive path resolution, one component at a time (needed on
  * case-sensitive filesystems; the original data uses upper-case 8.3 names). */
+#ifndef _WIN32
+typedef struct {
+    const char *want;
+    char found[256];
+} CiFind;
+
+static int ci_find_fn(const char *name, int is_dir, void *ud)
+{
+    CiFind *c = (CiFind *)ud;
+    (void)is_dir;
+    if (strcasecmp(name, c->want))
+        return 0;
+    snprintf(c->found, sizeof c->found, "%s", name);
+    return 1;
+}
+#endif
+
 int res_resolve(const char *relpath, char *out, size_t out_cap)
 {
     if (g_save_overlay[0] && (strncmp(relpath, "SAVE", 4) == 0) && (relpath[4] == '\0' || relpath[4] == '/')) {
@@ -128,21 +146,10 @@ int res_resolve(const char *relpath, char *out, size_t out_cap)
             return -1;
         memcpy(comp, p, clen);
         comp[clen] = '\0';
-        DIR *d = opendir(cur);
-        const char *found = NULL;
-        struct dirent *e;
-        if (d) {
-            while ((e = readdir(d)) != NULL) {
-                if (strcasecmp(e->d_name, comp) == 0) {
-                    found = e->d_name;
-                    break;
-                }
-            }
-        }
+        CiFind cf = {comp, ""};
+        int hit = u8_each_entry(cur, ci_find_fn, &cf);
         size_t L = strlen(cur);
-        snprintf(cur + L, sizeof(cur) - L, "%s%s", found ? found : comp, slash ? "/" : "");
-        if (d)
-            closedir(d);
+        snprintf(cur + L, sizeof(cur) - L, "%s%s", hit ? cf.found : comp, slash ? "/" : "");
         p = slash ? slash + 1 : p + clen;
     }
     snprintf(out, out_cap, "%s", cur);
@@ -155,7 +162,7 @@ uint8_t *res_load(const char *relpath, size_t *out_size)
     char path[1280];
     if (res_resolve(relpath, path, sizeof(path)) != 0)
         return NULL;
-    FILE *f = fopen(path, "rb");
+    FILE *f = u8_fopen(path, "rb");
     if (!f)
         return NULL;
     fseek(f, 0, SEEK_END);

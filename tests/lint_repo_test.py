@@ -27,6 +27,12 @@ expect("save folder", L.GAME_DIR.search("FS/SAVE/save01"))
 expect("ElevenLabs key", L.SECRET.search("ELEVENLABS_API_KEY=abcdef123456"))
 expect("source file is not game data", not L.GAME_EXT.search("src/map.c"))
 
+expect("raw fopen", L.RAW_FS.search(L.strip_c_comments('    FILE *f = fopen(path, "rb");')))
+expect("raw mkdir", L.RAW_FS.search(L.strip_c_comments("    _mkdir(dir);")))
+expect("u8_fopen allowed", not L.RAW_FS.search(L.strip_c_comments('    FILE *f = u8_fopen(path, "rb");')))
+expect("comment ignored", not L.RAW_FS.search(L.strip_c_comments("/* a plain fopen( breaks here */")))
+expect("struct stat allowed", not L.RAW_FS.search(L.strip_c_comments("    struct stat st;")))
+
 # readme-sync: a dropped section in a translation is reported
 real = L.readme_shape
 try:

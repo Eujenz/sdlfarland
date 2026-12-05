@@ -2,6 +2,7 @@
 /* State trace (--trace FILE): one JSON object per line whenever the observable game state changes, same field names
  * and units as tools/origtrace (which reads the original game's memory).  Schema: docs/state-trace.md. */
 #include "trace.h"
+#include "u8file.h"
 #include "scenes.h"
 
 #include <stdio.h>
@@ -68,7 +69,7 @@ static void sb_str(Sb *s, const char *t)
 
 int trace_open(const char *path)
 {
-    g_tf = fopen(path, "wb");
+    g_tf = u8_fopen(path, "wb");
     return g_tf ? 0 : -1;
 }
 

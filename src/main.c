@@ -18,6 +18,7 @@
 #include <SDL.h>
 
 #include "audio.h"
+#include "u8file.h"
 #include "clock.h"
 #include "cursors.h"
 #include "apd.h"
@@ -38,13 +39,6 @@
 #include "video.h"
 #include "weather.h"
 
-#ifdef _WIN32
-#include <direct.h>
-#define MKDIR_(p) _mkdir(p)
-#else
-#include <sys/stat.h>
-#define MKDIR_(p) mkdir(p, 0755)
-#endif
 
 static int g_quit;
 static const char *g_shot, *g_pshot; /* --shot: the 640x480 back buffer; --present-shot: the composed window */
@@ -63,7 +57,7 @@ static const char *g_input_file, *g_shot_dir = ".";
 
 static void input_load(const char *path)
 {
-    FILE *f = fopen(path, "r");
+    FILE *f = u8_fopen(path, "r");
     char line[160];
     if (!f) {
         fprintf(stderr, "cannot open input script %s\n", path);
@@ -518,10 +512,10 @@ static void ro_mkdir(const char *path)
     for (char *p = b + 1; *p; p++)
         if (*p == '/') {
             *p = 0;
-            MKDIR_(b);
+            u8_mkdir(b);
             *p = '/';
         }
-    MKDIR_(b);
+    u8_mkdir(b);
 }
 
 static int ro_data_setup(void)
@@ -557,7 +551,7 @@ static int ro_data_setup(void)
             snprintf(dst, sizeof dst, "%s/COMPLETE.FLG", sav);
         else
             snprintf(dst, sizeof dst, "%s/SAVE%02d.DAT", sav, i);
-        FILE *fo = fopen(dst, "wb");
+        FILE *fo = u8_fopen(dst, "wb");
         if (fo) {
             fwrite(d, 1, n, fo);
             fclose(fo);
@@ -1011,6 +1005,7 @@ static void run_stage_viewer(int map_no, int stage_no)
 
 int main(int argc, char **argv)
 {
+    u8_args(&argc, &argv); /* file names are UTF-8 from here on (src/u8file.h) */
     const char *game_dir = NULL;
     int stage = -1, units = -1, decode_game = 0;
     int turbo = 0, event = -1, autoplay = 0, game_no = 1, shots_ms = 500, max_ms = 0;

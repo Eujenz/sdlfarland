@@ -2,12 +2,11 @@
 /* farland.cfg load / save / auto-detection. See config.h. */
 #include "config.h"
 #include "cue.h"
+#include "u8file.h"
 
-#include <dirent.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/stat.h>
 
 #include <SDL.h>
 
@@ -89,7 +88,7 @@ static void copy_str(char *dst, size_t n, const char *v)
 int config_load(Config *c, const char *path)
 {
     config_defaults(c);
-    FILE *f = fopen(path, "r");
+    FILE *f = u8_fopen(path, "r");
     if (!f)
         return -1;
     char line[1200];
@@ -138,7 +137,7 @@ int config_load(Config *c, const char *path)
 
 int config_save(const Config *c, const char *path)
 {
-    FILE *f = fopen(path, "w");
+    FILE *f = u8_fopen(path, "w");
     if (!f)
         return -1;
     static const char *mus[3] = {"cd", "midi", "off"};
@@ -161,17 +160,9 @@ int config_save(const Config *c, const char *path)
 
 /* ------------------------------------------------------------------ detection */
 
-static int is_dir(const char *p)
-{
-    struct stat st;
-    return stat(p, &st) == 0 && (st.st_mode & S_IFDIR);
-}
+static int is_dir(const char *p) { return u8_kind(p) == 2; }
 
-static int is_file(const char *p)
-{
-    struct stat st;
-    return stat(p, &st) == 0 && (st.st_mode & S_IFREG);
-}
+static int is_file(const char *p) { return u8_kind(p) == 1; }
 
 /* True when the last path component of `dir` is "FS2" (the real FS2 install ships its exe as FS.EXE). */
 static int dir_named_fs2(const char *dir)
@@ -250,30 +241,34 @@ static int cue_fit(const char *name, int game)
     return has_fs2 ? 0 : has_fs ? 2 : 1;
 }
 
+typedef struct {
+    int game, need, best;
+    char name[512];
+} CuePick;
+
+static int cue_pick_fn(const char *name, int folder, void *ud)
+{
+    CuePick *p = (CuePick *)ud;
+    size_t l = strlen(name);
+    if (!folder && l > 4 && !SDL_strcasecmp(name + l - 4, ".cue")) {
+        int f = cue_fit(name, p->game);
+        if (f > p->best && f >= p->need) {
+            p->best = f;
+            snprintf(p->name, sizeof p->name, "%s", name);
+        }
+    }
+    return 0;
+}
+
 /* Picks a .cue in `dir`. need = 2: only a name that matches `game`; need = 0: any .cue
  * (best fitting one first). */
 static int find_cue_in(const char *dir, int game, int need, char *out, size_t n)
 {
-    DIR *d = opendir(dir);
-    if (!d)
+    CuePick p = {game, need ? need : 0, -1, ""};
+    u8_each_entry(dir, cue_pick_fn, &p);
+    if (p.best < 0)
         return 0;
-    struct dirent *e;
-    int best = -1;
-    char name[512] = "";
-    while ((e = readdir(d))) {
-        size_t l = strlen(e->d_name);
-        if (l > 4 && !SDL_strcasecmp(e->d_name + l - 4, ".cue")) {
-            int f = cue_fit(e->d_name, game);
-            if (f > best && f >= (need ? need : 0)) {
-                best = f;
-                snprintf(name, sizeof name, "%s", e->d_name);
-            }
-        }
-    }
-    closedir(d);
-    if (best < 0)
-        return 0;
-    snprintf(out, n, "%s/%s", dir, name);
+    snprintf(out, n, "%s/%s", dir, p.name);
     return 1;
 }
 
@@ -322,23 +317,15 @@ static void find_cue(Config *c)
 }
 
 /* A "midi" folder (any case) in the game folder. */
+static int midi_fn(const char *name, int folder, void *ud)
+{
+    (void)ud;
+    return folder && !SDL_strcasecmp(name, "midi");
+}
+
 static int has_midi_dir(const char *game_dir)
 {
-    if (!game_dir[0])
-        return 0;
-    DIR *d = opendir(game_dir);
-    if (!d)
-        return 0;
-    int ok = 0;
-    struct dirent *e;
-    char p[1100];
-    while (!ok && (e = readdir(d)))
-        if (!SDL_strcasecmp(e->d_name, "midi")) {
-            snprintf(p, sizeof p, "%s/%s", game_dir, e->d_name);
-            ok = is_dir(p);
-        }
-    closedir(d);
-    return ok;
+    return game_dir[0] && u8_each_entry(game_dir, midi_fn, NULL);
 }
 
 /* A CD image counts only when its CUE can be read and names a data file that exists (a broken CUE used to leave CD selectable
@@ -351,7 +338,7 @@ static int cue_usable(const char *path)
     if (!path[0])
         return 0;
     long size = -1; /* the CUE's size is part of the key: a CUE fixed or replaced while the game runs is read again */
-    FILE *f = cue_fopen(path, "rb");
+    FILE *f = u8_fopen(path, "rb");
     if (f) {
         fseek(f, 0, SEEK_END);
         size = ftell(f);

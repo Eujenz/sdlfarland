@@ -21,6 +21,7 @@
 
 #include "config.h"
 #include "cue.h"
+#include "u8file.h"
 
 static int fails;
 #define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
@@ -396,7 +397,7 @@ int main(void)
     }
 
     /* L: a non-ASCII folder given as UTF-8 (SDL_GetBasePath, farland.cfg). A plain fopen() takes the ANSI code page on
-     * Windows and fails here; every CUE/BIN open must go through cue_fopen(). */
+     * Windows and fails here; every open must go through u8_fopen() (src/u8file.h). */
     {
         char d[1200], cue[1300], bin[1300];
         snprintf(d, sizeof d, "%s/L_\xE9\x9F\xB3\xE6\xA8\x82", root); /* "L_音樂" */
@@ -409,13 +410,13 @@ int main(void)
 #endif
         snprintf(cue, sizeof cue, "%s/t.cue", d);
         snprintf(bin, sizeof bin, "%s/t.bin", d);
-        FILE *f = cue_fopen(bin, "wb");
+        FILE *f = u8_fopen(bin, "wb");
         static char z[2352];
         for (int i = 0; f && i < 3; i++)
             fwrite(z, 1, sizeof z, f);
         if (f)
             fclose(f);
-        f = cue_fopen(cue, "wb");
+        f = u8_fopen(cue, "wb");
         if (f) {
             fputs("FILE \"t.bin\" BINARY\n  TRACK 01 AUDIO\n    INDEX 01 00:00:00\n", f);
             fclose(f);

@@ -3,6 +3,7 @@
  * town-map hub. Everything here was recovered from FS2 FS.EXE; see docs/fs2.md
  * (SYS dispatcher 0x41325f, op table 0x4130a4, town mode 0x43cfdd..0x43d900). */
 #include "fs2.h"
+#include "u8file.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -262,7 +263,7 @@ void fs2_test_battle_save(Game *g)
     char from[1024], to[1024];
     snprintf(from, sizeof from, "%s/SAVE/SAVE30.DAT", td);
     snprintf(to, sizeof to, "%s/SAVE/VB_%02d.DAT", td, n);
-    FILE *fi = fopen(from, "rb"), *fo = fopen(to, "wb");
+    FILE *fi = u8_fopen(from, "rb"), *fo = u8_fopen(to, "wb");
     for (int c; fi && fo && (c = fgetc(fi)) != EOF;)
         fputc(c, fo);
     if (fi)
@@ -1073,7 +1074,7 @@ void fs2_town_update(Game *g, Uint32 now)
                     char from[1024], to[1024];
                     snprintf(from, sizeof from, "%s/SAVE/SAVE01.DAT", td);
                     snprintf(to, sizeof to, "%s/SAVE/V1_%02d.DAT", td, next_slot);
-                    FILE *fi = fopen(from, "rb"), *fo = fopen(to, "wb");
+                    FILE *fi = u8_fopen(from, "rb"), *fo = u8_fopen(to, "wb");
                     for (int c; fi && fo && (c = fgetc(fi)) != EOF;)
                         fputc(c, fo);
                     if (fi)

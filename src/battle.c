@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "battle.h"
+#include "u8file.h"
 #include "exe.h"
 #include "fs2.h"
 #include "video.h"
@@ -5347,7 +5348,7 @@ static void seq_snap(Stage *st, int16_t (*out)[8])
 static void seq_load(void)
 {
     const char *path = SDL_getenv("FARLAND_TEST_SEQ");
-    FILE *fp = path ? fopen(path, "r") : NULL;
+    FILE *fp = path ? u8_fopen(path, "r") : NULL;
     char line[4096];
     g_seq_n = 0;
     while (fp && fgets(line, sizeof line, fp) && g_seq_n < 128) {

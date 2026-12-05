@@ -1,17 +1,11 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "save.h"
+#include "u8file.h"
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
-#ifdef _WIN32
-#include <direct.h>
-#define MKDIR(p) _mkdir(p)
-#else
-#include <sys/stat.h>
-#define MKDIR(p) mkdir(p, 0755)
-#endif
 
 #include "exe.h"
 #include "res.h"
@@ -168,13 +162,13 @@ int save_complete_flag(int set)
         return 0;
     snprintf(path, sizeof path, "%sSAVE/COMPLETE.FLG", g_root);
     if (set) {
-        FILE *f = fopen(path, "wb");
+        FILE *f = u8_fopen(path, "wb");
         if (f) {
             fputc('1', f);
             fclose(f);
         }
     }
-    FILE *f = fopen(path, "rb");
+    FILE *f = u8_fopen(path, "rb");
     if (!f)
         return 0;
     fclose(f);
@@ -261,9 +255,9 @@ write_file:;
     char path[1300], dir[1300];
     if (res_resolve("SAVE", dir, sizeof dir) != 0)
         snprintf(dir, sizeof dir, "%sSAVE", g_root);
-    MKDIR(dir);
+    u8_mkdir(dir);
     slot_path(slot, path, sizeof path);
-    FILE *f = fopen(path, "wb");
+    FILE *f = u8_fopen(path, "wb");
     int ok = f && fwrite(buf, 1, fsize, f) == fsize;
     if (f && fclose(f) != 0)
         ok = 0;
@@ -279,7 +273,7 @@ static uint8_t *load_slot(int slot, size_t *n, uint32_t *hdr)
     if (getenv("FARLAND_SAVE_DIR") && getenv("FARLAND_SAVE_DIR")[0]) { /* test aid: read from the same directory slot_path writes to */
         char sp[1300];
         slot_path(slot, sp, sizeof sp);
-        FILE *tf = fopen(sp, "rb");
+        FILE *tf = u8_fopen(sp, "rb");
         if (tf) {
             fseek(tf, 0, SEEK_END);
             long sz = ftell(tf);

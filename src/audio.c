@@ -3,6 +3,7 @@
 #include <math.h>
 #include "res.h"
 #include "cue.h"
+#include "u8file.h"
 
 #include <SDL.h>
 #include <stdio.h>
@@ -783,7 +784,7 @@ int audio_set_cd_image(const char *cue_path)
     }
     FILE *files[CUE_MAX_FILES] = {0};
     for (int i = 0; i < cs.nfiles; i++)
-        files[i] = cue_fopen(cs.path[i], "rb");
+        files[i] = u8_fopen(cs.path[i], "rb");
     SDL_LockMutex(g_lock);
     memcpy(g_files, files, sizeof g_files);
     g_nfiles = cs.nfiles;

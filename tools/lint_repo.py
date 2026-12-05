@@ -9,6 +9,7 @@ Checks (each was a written rule before):
   doc-index    every docs/*.md and docs/formats/*.md is listed in docs/README.md, every docs/verify/*.md in verify/README.md
   readme-sync  README.md / README.en.md / README.ja.md keep the same structure (docs/TRANSLATING.md)
   dev-flags    every --flag named in docs/DEVELOPMENT.md is parsed somewhere in src/
+  u8-paths     src/ opens, stats, lists and creates files only through src/u8file.h (UTF-8 names on Windows)
 """
 import os
 import re
@@ -149,6 +150,29 @@ def check_readme_sync(files):
                 bad("readme-sync", "%s differs from README.md in %s" % (p, k))
 
 
+# ---- UTF-8 file names --------------------------------------------------------------------------------------------
+RAW_FS = re.compile(r"(?<![\w.>])(fopen|freopen|_wfopen|stat|_stat|lstat|opendir|_mkdir|mkdir|remove|rename|_access|"
+                    r"FindFirstFileA|CreateFileA|GetFileAttributesA|CreateDirectoryA)\s*\(")
+
+
+def strip_c_comments(text):
+    text = re.sub(r"/\*.*?\*/", lambda m: "\n" * m.group(0).count("\n"), text, flags=re.S)
+    text = re.sub(r"//[^\n]*", "", text)
+    return re.sub(r'"(\\.|[^"\\\n])*"', '""', text)
+
+
+def check_u8_paths(files):
+    for p in files:
+        if not re.match(r"^src/.*\.[ch]$", p) or p == "src/u8file.c":
+            continue
+        text = strip_c_comments(read(p).decode("utf-8", "replace"))
+        for n, line in enumerate(text.splitlines(), 1):
+            m = RAW_FS.search(line)
+            if m:
+                bad("u8-paths", "%s:%d calls %s(); use u8_fopen / u8_kind / u8_each_entry / u8_mkdir (src/u8file.h)"
+                    % (p, n, m.group(1)))
+
+
 # ---- DEVELOPMENT.md flags ------------------------------------------------------------------------------------
 def check_dev_flags(files):
     if "docs/DEVELOPMENT.md" not in files:
@@ -169,6 +193,7 @@ def main():
     check_doc_index(files)
     check_readme_sync(files)
     check_dev_flags(files)
+    check_u8_paths(files)
     for f in findings:
         print(f)
     print("lint_repo: %s" % ("%d finding(s)" % len(findings) if findings else "OK"))

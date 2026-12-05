@@ -23,7 +23,4 @@ typedef struct {
  * Returns 0 when at least one track has a readable data file; otherwise -1 and a reason in `why` (may be NULL). */
 int cue_parse(const char *cue_path, CueSheet *cs, char *why, size_t why_n);
 
-/* fopen that takes a UTF-8 path on Windows (falls back to the ANSI code page), plain fopen elsewhere. */
-FILE *cue_fopen(const char *path, const char *mode);
-
 #endif
