@@ -46,6 +46,10 @@ scripted defeat branch is involved (V2 found only EVENT02 beat01/02).
    dead the fallen (id <= 9) stand up with half hp and MP is refilled. Without it the soak lost the ev 16 boss fight (area spell 82
    every 4th turn, 96-123 damage to up to 9 units, no revive items in the harness).
 
+> **過時（2026-12-05 補註）**：本頁寫於 V15（`19b3e0e`，2026-12-02 16:19）之前。V15 對原版確認 FS2 82（天使的召喚）不造成傷害，只顯示訊息並召喚關卡裡藏著的天使
+> （docs/verify/v15-self-spells-items.md 第 4 節 F3；召喚見 src/battle.c `summon_spell82`）。上面第 4、6 項與下方「Not verified」說的「每 4 回合對最多 9 人
+> 96-123 點傷害」，是當時重製版的錯誤行為，不是原版；ev 16 首戰的輸贏與救援輔助是否仍需要，本補註沒有重測。
+
 ## Results (final build, data copies, `--autoplay --autobattle --turbo`)
 
 FS2 start events 0-17 (`--max-ms 3600000`, timeout 1500): 0 lost, 0 stalemates, 193 battles won in total; every chain ends at the
@@ -62,7 +66,8 @@ Intermediate runs: the first harness version (levels + futile blows + support) f
 The enemy phases of the two lost battles were not recorded in the original (no new DOSBox session); (a) is excluded by the earlier damage
 and enemy-phase comparisons, not by a fresh trace. The FS2 ev 16 boss fight is not winnable without the rescue aid in this harness; whether
 the original gives a party of that level a similar mauling from spell 82 (hit chance, range 9, 96-123 damage per unit) was not traced
-(FS2 spells other than 4 could not be driven in the original, v3-v5-battle.md section 7).
+(FS2 spells other than 4 could not be driven in the original, v3-v5-battle.md section 7). V15 later drove spell 82 in the original:
+it deals no damage (see the note under item 6).
 
 ## Regression losses after master `b46245e`: fs1_04 and fs2_11 (`tools/regress.py --full`)
 
