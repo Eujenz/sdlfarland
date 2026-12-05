@@ -1,14 +1,14 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Game folder / CUE auto-detection (config_resolve). Builds temp trees with dummy FS.EXE / FS2.EXE and
  * checks which folder, game and CUE are picked. Writes only below out/detect_test/.
- * Build (from port/): PATH=/c/msys64/ucrt64/bin:$PATH gcc -std=c99 -Wall -Wextra -Isrc -o out/config_detect_test.exe tests/config_detect_test.c src/config.c $(pkg-config --cflags --libs sdl2)
- * Run: timeout 60 out/config_detect_test.exe */
+ * Build: ninja -C build config_detect_test (sources: CMakeLists.txt). Run: timeout 60 build/config_detect_test.exe */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #ifdef _WIN32
 #include <direct.h>
 #include <io.h>
+#include <windows.h>
 #define getcwd _getcwd
 #define MKDIR(p) _mkdir(p)
 #define CHDIR(p) _chdir(p)
@@ -393,6 +393,41 @@ int main(void)
         int r = cue_parse(p, &cs, NULL, 0);
         printf("K one file per track               r=%d tracks=%d files=%d lba2=%d\n", r, cs.ntracks, cs.nfiles, cs.lba[2]);
         CHECK(r == 0 && cs.ntracks == 2 && cs.nfiles == 2 && cs.file[2] == 1 && cs.lba[2] == 2 && cs.sectors[1] == 5);
+    }
+
+    /* L: a non-ASCII folder given as UTF-8 (SDL_GetBasePath, farland.cfg). A plain fopen() takes the ANSI code page on
+     * Windows and fails here; every CUE/BIN open must go through cue_fopen(). */
+    {
+        char d[1200], cue[1300], bin[1300];
+        snprintf(d, sizeof d, "%s/L_\xE9\x9F\xB3\xE6\xA8\x82", root); /* "L_音樂" */
+#ifdef _WIN32
+        wchar_t wd[1200];
+        MultiByteToWideChar(CP_UTF8, 0, d, -1, wd, 1200);
+        _wmkdir(wd);
+#else
+        MKDIR(d);
+#endif
+        snprintf(cue, sizeof cue, "%s/t.cue", d);
+        snprintf(bin, sizeof bin, "%s/t.bin", d);
+        FILE *f = cue_fopen(bin, "wb");
+        static char z[2352];
+        for (int i = 0; f && i < 3; i++)
+            fwrite(z, 1, sizeof z, f);
+        if (f)
+            fclose(f);
+        f = cue_fopen(cue, "wb");
+        if (f) {
+            fputs("FILE \"t.bin\" BINARY\n  TRACK 01 AUDIO\n    INDEX 01 00:00:00\n", f);
+            fclose(f);
+        }
+        CueSheet cs;
+        int r = cue_parse(cue, &cs, NULL, 0);
+        printf("L non-ASCII (UTF-8) folder          r=%d tracks=%d sectors=%d\n", r, cs.ntracks, r ? 0 : cs.sectors[0]);
+        CHECK(r == 0 && cs.ntracks == 1 && cs.sectors[0] == 3);
+        Config c;
+        config_defaults(&c);
+        snprintf(c.cd_image, sizeof c.cd_image, "%s", cue);
+        CHECK(config_music_ok(&c, MUSIC_CD));
     }
 
     printf(fails ? "config_detect_test: %d FAILED\n" : "config_detect_test: ALL PASS\n", fails);

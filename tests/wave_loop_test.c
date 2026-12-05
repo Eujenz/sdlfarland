@@ -1,10 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* V23: script WAVE loop (`WAVE "*name"`) against the audio mixer, offline (no device).  Checks what the original's DirectSound buffer does
  * (docs/verify/v23-audio-shadow-odds.md): a looping buffer plays on after its sample has ended, wraps seamlessly and goes silent as soon as it is
- * stopped; a one-shot ends with its sample.  Build (MSYS2 UCRT64):
- *   gcc -std=c99 -O1 -Wall -Isrc -include clock.h -o out/wave_loop_test.exe tests/wave_loop_test.c src/audio.c src/res.c src/clock.c $(pkg-config --cflags --libs sdl2) -lwinmm
- *   (-lwinmm only for the Windows MIDI back end)
- * Run: out/wave_loop_test.exe <FS2 data dir> (the folder that holds WAVE/).  Exit code 0 = all checks passed. */
+ * stopped; a one-shot ends with its sample.
+ * Run: build/wave_loop_test.exe <FS2 data dir> (the folder that holds WAVE/).  Exit code 0 = all checks passed.
+ * Build: ninja -C build wave_loop_test (sources: CMakeLists.txt). */
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>

@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* video_map_event_with / video_layout_rect: a real SDL mouse event (windowID != 0) is mapped from window to 640x480 game coordinates, an injected
  * event (windowID 0) is left alone. A fake layout stands in for the renderer, so no window or video driver is needed.
- *   gcc -std=c99 -Wall -Isrc -include clock.h -o out/video_map_test.exe tests/video_map_test.c src/video.c src/res.c src/clock.c $(pkg-config --cflags --libs sdl2) */
+ * Build: ninja -C build video_map_test (sources: CMakeLists.txt). */
 #include <stdio.h>
 #include <string.h>
 #include <SDL.h>

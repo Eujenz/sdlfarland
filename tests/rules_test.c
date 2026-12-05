@@ -1,13 +1,10 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Headless test of src/rules.c against docs/battle.md section 12 (STAGE001, map 01).
  *
- * Build (from the port directory, MSYS2 ucrt64 shell):
- *   export PATH=/c/msys64/ucrt64/bin:$PATH
- *   gcc -std=c99 -O1 -Wall -o tests/rules_test tests/rules_test.c src/rules.c src/tables.c \
- *       src/res.c src/map.c src/stage.c src/video.c src/clock.c $(pkg-config --cflags --libs sdl2)
  * Run:
- *   tests/rules_test ["../extracted/TGL/FS"]
- * No window is opened (video.c is only linked for its BMP helpers). */
+ *   build/rules_test ["../extracted/TGL/FS"]
+ * No window is opened (video.c is only linked for its BMP helpers).
+ * Build: ninja -C build rules_test (sources: CMakeLists.txt). */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

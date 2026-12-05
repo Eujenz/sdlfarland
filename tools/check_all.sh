@@ -1,6 +1,6 @@
 #!/bin/bash
 # Quick local gate: build build3 (CMake + Ninja), then run the headless checks.
-#   rules_test, ai_test (gcc, MSYS2 UCRT64) and `python tools/regress.py --smoke`.
+#   tools/lint_repo.py, the CMake test targets (rules_test, ai_test, ...) and `python tools/regress.py --smoke`.
 # Usage (from any directory, MSYS2 bash or Git Bash): tools/check_all.sh
 # Every farland.exe run uses SDL_VIDEODRIVER=offscreen and a timeout.
 # Logs go to out/check_all/<step>.log. Prints one summary line; exit 0 only if all steps pass.
@@ -12,7 +12,7 @@ cd "$ROOT" || exit 2
 for d in /c/msys64/ucrt64/bin /ucrt64/bin; do [ -d "$d" ] && export PATH="$d:$PATH"; done
 export PATH="/usr/bin:$PATH"
 resolve() { local p; p="$(command -v "$1" 2>/dev/null)"; [ -n "$p" ] && echo "$p" || echo "$1"; }
-GCC="$(resolve gcc)"; PKGCONFIG="$(resolve pkg-config)"; TIMEOUT="$(resolve timeout)"; PYTHON="$(resolve python)"
+TIMEOUT="$(resolve timeout)"; PYTHON="$(resolve python)"
 export SDL_VIDEODRIVER=offscreen
 LOG=out/check_all
 mkdir -p "$LOG" out || exit 2
@@ -64,39 +64,25 @@ fi
 built=0
 [[ "${summary[*]}" == *"build=PASS"* ]] && built=1
 
-# 2. headless tests, built with gcc exactly as in the file headers
-step rules_test_build 300 "$GCC" -std=c99 -O1 -Wall -o out/rules_test.exe tests/rules_test.c src/rules.c src/tables.c \
-    src/res.c src/map.c src/stage.c src/video.c src/clock.c $("$PKGCONFIG" --cflags --libs sdl2)
-if [[ "${summary[*]}" != *"rules_test_build=FAIL"* ]]; then
-    step rules_test 120 ./out/rules_test.exe "$BASE/extracted/TGL/FS"
-fi
-step ai_test_build 300 "$GCC" -std=c99 -Wall -Wextra -Isrc tests/ai_test.c src/ai.c src/rules.c src/stage.c src/tables.c \
-    src/map.c src/res.c src/video.c src/apd.c src/clock.c -o out/ai_test.exe $("$PKGCONFIG" --cflags --libs sdl2)
-if [[ "${summary[*]}" != *"ai_test_build=FAIL"* ]]; then
-    step ai_test 120 ./out/ai_test.exe "$BASE/extracted/TGL/FS"
-fi
+# 1a. repository lint (no game data): hygiene, links, doc index, README translations, documented flags
+step lint 60 "$PYTHON" tools/lint_repo.py
+step lint_selftest 60 "$PYTHON" tests/lint_repo_test.py
 
-# 2a. game folder / CUE auto-detection (temp trees below out/detect_test, no game data needed)
-step detect_test_build 300 "$GCC" -std=gnu99 -Wall -Wextra -Isrc -o out/config_detect_test.exe tests/config_detect_test.c src/config.c src/cue.c     $("$PKGCONFIG" --cflags --libs sdl2)
-if [[ "${summary[*]}" != *"detect_test_build=FAIL"* ]]; then
-    step detect_test 60 ./out/config_detect_test.exe
-fi
-
-# 2a2. real mouse events: window -> 640x480 mapping (bars, high-DPI ratio, border clamp, injected events untouched); no game data needed
-step video_map_test_build 300 "$GCC" -std=c99 -Wall -Isrc -include clock.h -o out/video_map_test.exe tests/video_map_test.c src/video.c src/res.c src/clock.c     $("$PKGCONFIG" --cflags --libs sdl2)
-if [[ "${summary[*]}" != *"video_map_test_build=FAIL"* ]]; then
-    step video_map_test 60 ./out/video_map_test.exe
-fi
-
-# 2b. WAVE loop / slot release test (needs the FS2 WAVE folder of the data root; skipped without it)
-if [ -d "$BASE/gamedata/FS2/WAVE" ]; then
-    step wave_test_build 300 "$GCC" -std=c99 -O1 -Wall -Isrc -include clock.h -o out/wave_loop_test.exe tests/wave_loop_test.c \
-        src/audio.c src/cue.c src/res.c src/clock.c $("$PKGCONFIG" --cflags --libs sdl2) -lwinmm
-    if [[ "${summary[*]}" != *"wave_test_build=FAIL"* ]]; then
-        SDL_AUDIODRIVER=dummy step wave_test 120 ./out/wave_loop_test.exe "$BASE/gamedata/FS2"
+# 2. headless tests: CMake targets, so the source lists live only in CMakeLists.txt
+step tests_build 600 cmake --build build3 --target rules_test ai_test config_detect_test video_map_test wave_loop_test
+if [[ "${summary[*]}" != *"tests_build=FAIL"* ]]; then
+    step rules_test 120 ./build3/rules_test.exe "$BASE/extracted/TGL/FS"
+    step ai_test 120 ./build3/ai_test.exe "$BASE/extracted/TGL/FS"
+    # game folder / CUE auto-detection (temp trees below out/detect_test, no game data needed)
+    step detect_test 60 ./build3/config_detect_test.exe
+    # real mouse events: window -> 640x480 mapping (bars, high-DPI ratio, border clamp, injected events untouched)
+    step video_map_test 60 ./build3/video_map_test.exe
+    # WAVE loop / slot release (needs the FS2 WAVE folder of the data root)
+    if [ -d "$BASE/gamedata/FS2/WAVE" ]; then
+        SDL_AUDIODRIVER=dummy step wave_test 120 ./build3/wave_loop_test.exe "$BASE/gamedata/FS2"
+    else
+        summary+=("wave_test=SKIP(no FS2 WAVE data)")
     fi
-else
-    summary+=("wave_test=SKIP(no FS2 WAVE data)")
 fi
 
 # 2c. every WAV of both games decodes with the loader of src/audio.c (PCM, 1-2 channels, 8/16 bit)

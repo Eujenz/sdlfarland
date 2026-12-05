@@ -88,6 +88,24 @@ add_executable(config_detect_test EXCLUDE_FROM_ALL tests/config_detect_test.c sr
 target_include_directories(config_detect_test PRIVATE src)
 target_link_libraries(config_detect_test PRIVATE PkgConfig::SDL2)
 
+# Headless tests run by tools/check_all.sh (the source lists live only here): ninja -C build <name>
+function(farland_test name)
+    add_executable(${name} EXCLUDE_FROM_ALL ${ARGN})
+    target_include_directories(${name} PRIVATE src)
+    if(NOT MSVC)
+        target_compile_options(${name} PRIVATE -include clock.h -Wall)
+    endif()
+    target_link_libraries(${name} PRIVATE PkgConfig::SDL2)
+endfunction()
+farland_test(rules_test tests/rules_test.c src/rules.c src/tables.c src/res.c src/map.c src/stage.c src/video.c src/clock.c)
+farland_test(ai_test tests/ai_test.c src/ai.c src/rules.c src/stage.c src/tables.c src/map.c src/res.c src/video.c src/apd.c
+    src/clock.c)
+farland_test(video_map_test tests/video_map_test.c src/video.c src/res.c src/clock.c)
+farland_test(wave_loop_test tests/wave_loop_test.c src/audio.c src/cue.c src/res.c src/clock.c)
+if(WIN32)
+    target_link_libraries(wave_loop_test PRIVATE winmm)
+endif()
+
 # Story-scene frame dumper (docs/scenes.md): ninja -C build scenesdump
 add_executable(scenesdump EXCLUDE_FROM_ALL tests/scenes_demo.c src/scenes.c src/credits.c src/text.c src/res.c src/video.c
     src/apd.c src/audio.c src/cue.c src/clock.c tests/scenes_stub.c)
