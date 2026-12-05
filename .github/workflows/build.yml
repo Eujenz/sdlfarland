@@ -1,0 +1,26 @@
+name: build
+# Compiles the engine and the headless tests on Linux and macOS (no game data here, so only the data-free tests run).
+on:
+  push:
+  pull_request:
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      # same packages as docs/DEVELOPMENT.md
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y cmake ninja-build pkg-config libsdl2-dev libsdl2-ttf-dev libsdl2-mixer-dev
+      - if: runner.os == 'macOS'
+        run: brew install ninja pkg-config sdl2 sdl2_ttf sdl2_mixer
+      - run: cmake -S . -B build -G Ninja
+      - run: cmake --build build
+      - run: cmake --build build --target rules_test ai_test config_detect_test video_map_test wave_loop_test scenesdump
+      - run: ./build/config_detect_test
+      - run: ./build/video_map_test
+        env:
+          SDL_VIDEODRIVER: offscreen
