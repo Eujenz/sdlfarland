@@ -89,11 +89,14 @@ $cfg = $cfg -replace "\r?\n", "`r`n"
 Write-Host '== Copy LICENSE, write README.md (player part) and LICENSE-NOTE.txt'
 Copy-Item -LiteralPath (Join-Path $Root 'LICENSE') -Destination (Join-Path $Out 'LICENSE') -Force
 Copy-Item -LiteralPath (Join-Path $Root 'AUTHORS.md') -Destination (Join-Path $Out 'AUTHORS.md') -Force
-$readme = [IO.File]::ReadAllText((Join-Path $Root 'README.md'), (New-Object System.Text.UTF8Encoding($false)))
-$readme = $readme -replace '(?s)-----\s*\r?\n\s*## 開發與貢獻.*$', ''
-$readme = $readme.Replace('見 `docs/ROADMAP.md` 與 `docs/verify/`。', '見原始碼倉庫的 docs/ROADMAP.md 與 docs/verify/。')
-$readme = $readme -replace "\r?\n", "`r`n"
-[IO.File]::WriteAllText((Join-Path $Out 'README.md'), $readme.TrimEnd() + "`r`n", (New-Object System.Text.UTF8Encoding($true)))
+# README.md / README.en.md / README.ja.md: drop the developer section, point docs/ links at the repository
+foreach ($name in 'README.md', 'README.en.md', 'README.ja.md') {
+    $readme = [IO.File]::ReadAllText((Join-Path $Root $name), (New-Object System.Text.UTF8Encoding($false)))
+    $readme = $readme -replace '(?s)\r?\n## (開發與貢獻|Development and contributing|開発と貢献).*$', ''
+    $readme = $readme.Replace('](docs/', '](https://github.com/Eujenz/sdlfarland/blob/master/docs/')
+    $readme = $readme -replace "\r?\n", "`r`n"
+    [IO.File]::WriteAllText((Join-Path $Out $name), $readme.TrimEnd() + "`r`n", (New-Object System.Text.UTF8Encoding($true)))
+}
 
 $note = @'
 授權與資料聲明 / License and data notice

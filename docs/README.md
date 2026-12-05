@@ -26,6 +26,7 @@
 
 - [formats/assets.md](formats/assets.md)：FS 與 FS2 的資產清單。
 - [formats/tables.md](formats/tables.md)：FS 與 FS2 的記錄式資料表。
+- [TRANSLATING.md](TRANSLATING.md)：README 多語系版本的翻譯與同步指引。
 - [data-tables.md](data-tables.md)：1、2 代對照表（角色編號、異常狀態、技能、道具裝備、種族），由 `tools/data_tables.py` 產生。
 - [formats/map.md](formats/map.md)：FM2 地圖格式（`MAP\STAGExx.MAP`）。
 - [formats/map-palette.md](formats/map-palette.md)：地圖調色盤模型（FS1 與 FS2）。

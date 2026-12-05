@@ -17,6 +17,8 @@ cmake -S . -B build -G Ninja
 cmake --build build
 ```
 
+MSYS2 的 SDL2 套件是 SDL 官方相容層 sdl2-compat：`SDL2.dll` 只負責轉接，啟動時載入 `SDL3.dll` 做實際工作，所以執行時兩個 DLL 都要在（少了 `SDL3.dll` 會出現「Failed loading SDL3 library」）。發行包兩者都附。
+
 ### Linux / macOS
 
 ```bash

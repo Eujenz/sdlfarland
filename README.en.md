@@ -1,0 +1,106 @@
+# Farland Saga engine reimplementation
+
+[繁體中文](README.md) | **English** | [日本語](README.ja.md)
+
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--or--later-blue?style=for-the-badge&logo=gnu&logoColor=white" alt="License: GPL-3.0-or-later"></a>
+  <a href="https://github.com/Eujenz/sdlfarland/releases"><img src="https://img.shields.io/badge/release-v1.0.0-blue?style=for-the-badge&logo=github&logoColor=white" alt="Release: v1.0.0"></a>
+  <img src="https://img.shields.io/badge/language-C99-A8B9CC?style=for-the-badge&logo=c&logoColor=white" alt="Language: C99">
+  <img src="https://img.shields.io/badge/library-SDL2%20(sdl2--compat%20on%20SDL3)-1d4f91?style=for-the-badge" alt="Library: SDL2 (sdl2-compat on SDL3)">
+  <a href="docs/DEVELOPMENT.md"><img src="https://img.shields.io/badge/build-CMake%20%2B%20Ninja-064F8C?style=for-the-badge&logo=cmake&logoColor=white" alt="Build: CMake + Ninja"></a>
+  <img src="https://img.shields.io/badge/platform-Windows%2064--bit%20(tested)-0078D6?style=for-the-badge" alt="Platform: Windows 64-bit (tested)">
+  <img src="https://img.shields.io/badge/Linux-untested-lightgrey?style=for-the-badge&logo=linux&logoColor=white" alt="Linux: untested">
+  <img src="https://img.shields.io/badge/macOS-untested-lightgrey?style=for-the-badge&logo=apple&logoColor=white" alt="macOS: untested">
+  <a href="docs/ROADMAP.md"><img src="https://img.shields.io/badge/tests-3632%20rules%20%C2%B7%2068%20regress%20%C2%B7%20486%20UI-brightgreen?style=for-the-badge" alt="Tests: 3632 rules, 68 regress, 486 UI"></a>
+</p>
+
+> Translated from [README.md](README.md) (Traditional Chinese), which is authoritative if the two differ. See [docs/TRANSLATING.md](docs/TRANSLATING.md).
+
+A free engine for replaying *Farland Saga* (神奇傳說, TGL, 2001) parts 1 and 2 on current Windows, in the spirit of [SDLPAL](https://github.com/sdlpal/sdlpal).
+It reads the original game files directly, with no conversion; the story, battles, enemy behaviour and save format are reimplemented after the original and compared with it item by item.
+**No game content is included**: use your own copy of the original game. Development and verification used the Traditional Chinese release; the Japanese release is untested, and the engine's own menus are in Traditional Chinese.
+
+## License
+
+Engine code: **GPL-3.0-or-later** ([LICENSE](LICENSE)); authors and credits in [AUTHORS.md](AUTHORS.md). No fonts are included; text uses the fonts on your computer.
+This project contains **none** of the original game's programs or data (pictures, music, voices, scripts and so on); they are not covered by this license.
+*Farland Saga* is copyright **TGL**. This project is not affiliated with, authorised or endorsed by TGL. Please use a legally obtained copy of the original game.
+
+## What you need
+
+1. **The original game's installation folder**: the one with `FS.EXE` and `DATA` (both parts name their executable `FS.EXE`). One part alone is fine.
+2. (Optional) **The music CD image** `.CUE` / `.BIN`, for the original CD music; without it, MIDI music plays.
+
+## Download and install
+
+- **Windows 10/11 64-bit (tested)**: download the zip from [Releases](https://github.com/Eujenz/sdlfarland/releases), put all of its files in the original game folder (next to `FS.EXE`) and double-click `farland.exe`. Nothing else needs installing.
+- **Build it yourself** (MSYS2 UCRT64):
+
+  ```shell
+  pacman -S mingw-w64-ucrt-x86_64-{gcc,cmake,ninja,SDL2,SDL2_ttf,SDL2_mixer,pkgconf}
+  cmake -S . -B build -G Ninja && cmake --build build
+  ```
+
+- **Linux, macOS**: builds, but **untested**; steps in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
+
+## Running
+
+`farland.exe` plays part 1 or part 2 depending on the folder it is in. Alternatively:
+
+- name the game folders `FS` and `FS2` and put them next to `farland.exe` or one level up (`--fs2` plays part 2);
+- set `game_dir=` in `farland.cfg` (example: [farland.cfg.example](farland.cfg.example));
+- give the folder on the command line: `farland.exe "D:\Games\TGL\FS"`.
+
+Put CD images in the game folder or an `ISO` subfolder: a name containing `FS2` is used for part 2, any other for part 1; or pass `--cd file.CUE`.
+When started by double-click, the original's settings dialog appears first (full screen, music source, sound effects); "取消" (Cancel) quits. In the game, **F11** opens the options; settings are saved to `farland.cfg` automatically.
+
+**Saves are shared with the original**: they are stored where the original keeps them, and each can read the other's. **Back up your existing save folder first.**
+
+### Controls (as in the original)
+
+| Key | Action |
+|---|---|
+| Left / right button or any key in the story | Next page (hold Ctrl to fast-forward) |
+| Left button in battle | Click a party member, then a tile to move or an enemy to attack |
+| Right button | Menu (act, magic, items, map, character list ...); cancels inside a mode |
+| Shift + drag | Scroll the map |
+| Arrow keys, Enter, Esc | Move the cursor, confirm, same as right button |
+| F1 / F5 | Load / save |
+| F2 / F3 | Character list / whole map |
+| F4 | Full screen on/off |
+| F8 | Select the next unit that can act |
+| F10 | End turn |
+| F11 | Options |
+| F12, Alt+F4 | Quit (Esc only closes dialogs) |
+
+## Settings
+
+Common `farland.cfg` entries (full description in [farland.cfg.example](farland.cfg.example)):
+
+- `music`: `cd`, `midi`, `off`. MIDI plays through the system synthesizer, so it sounds different on each computer.
+- `fullscreen`, `window_scale` (1-4), `keep_aspect` (keep 4:3).
+- `scale_filter`: `sharp` (default), `nearest`, `linear`; `border`: `blur` (default), `black`.
+- `master_volume`, `bgm_volume`, `voice_volume`, `sfx_volume` (0-100); `swap_mouse`: swap the buttons.
+- `font`, `ui_font`: fonts for game text and for the Windows 95 style windows; by default the system's Microsoft JhengHei and MingLiU are found automatically.
+
+## Verified
+
+The original (running in DOSBox) and this engine were made to do the same things and compared item by item: characters and positions on entry, the part 2 town screen (pixel-identical), damage / hit / experience and level-ups, spells and items, enemy movement in the first turns, Game Over, story effects, and the timing of the opening, ending and staff credits.
+Automatic tests: all 50 chapters of part 1 and 18 of part 2 can be played through, and all 486 interface-flow tests pass. Details in [docs/ROADMAP.md](docs/ROADMAP.md) and `docs/verify/`.
+
+## Known differences
+
+- Tested only on Windows 10/11.
+- Some targeted spells of part 2 are not yet fully compared with the original; the values of the other spells and items match.
+- Enemies act as in the original for the first turns, then diverge because the random numbers differ.
+- A new voice line interrupts the one playing (the original overlaps them; deliberately not copied).
+- The options screen and some lists are this engine's own design; part 2's save and shop windows are not compared pixel by pixel; small details such as some part 2 ending pictures are unfinished.
+
+Please report problems, ideally with a save and the steps.
+
+## Development and contributing
+
+- **Bug reports**: open an issue on [GitHub](https://github.com/Eujenz/sdlfarland), in Chinese or English.
+- **Code**: pull requests are welcome; the license must be compatible with GPL-3.0-or-later. **Never submit original game data.**
+- **Building, testing, source layout**: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) (in Chinese). Before submitting, run `bash tools/check_all.sh` in MSYS2 UCRT64. `tools/` holds developers' comparison tools; players do not need it.
+- **Translating the README**: see [docs/TRANSLATING.md](docs/TRANSLATING.md).
