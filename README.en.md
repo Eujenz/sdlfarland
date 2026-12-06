@@ -9,8 +9,8 @@
   <img src="https://img.shields.io/badge/library-SDL2%20(sdl2--compat%20on%20SDL3)-1d4f91?style=for-the-badge" alt="Library: SDL2 (sdl2-compat on SDL3)">
   <a href="docs/DEVELOPMENT.md"><img src="https://img.shields.io/badge/build-CMake%20%2B%20Ninja-064F8C?style=for-the-badge&logo=cmake&logoColor=white" alt="Build: CMake + Ninja"></a>
   <img src="https://img.shields.io/badge/platform-Windows%2064--bit%20(tested)-0078D6?style=for-the-badge" alt="Platform: Windows 64-bit (tested)">
-  <img src="https://img.shields.io/badge/Linux-untested-lightgrey?style=for-the-badge&logo=linux&logoColor=white" alt="Linux: untested">
-  <img src="https://img.shields.io/badge/macOS-untested-lightgrey?style=for-the-badge&logo=apple&logoColor=white" alt="macOS: untested">
+  <img src="https://img.shields.io/badge/Linux-builds-blue?style=for-the-badge&logo=linux&logoColor=white" alt="Linux: builds (CI), not play-tested">
+  <img src="https://img.shields.io/badge/macOS-builds-blue?style=for-the-badge&logo=apple&logoColor=white" alt="macOS: builds (CI), not play-tested">
   <a href="docs/ROADMAP.md"><img src="https://img.shields.io/badge/tests-3632%20rules%20%C2%B7%2068%20regress%20%C2%B7%20486%20UI-brightgreen?style=for-the-badge" alt="Tests: 3632 rules, 68 regress, 486 UI"></a>
 </p>
 
