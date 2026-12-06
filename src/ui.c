@@ -1594,11 +1594,15 @@ static void roster_draw(UiScreen *s, Game *g, SDL_Surface *d)
             w95_sheet_blit(d, fr, r.x + 86, r.y + 31);
             w95_sheet_blit(d, fr, r.x + 88, r.y + 51);
         }
-        int maxhp = pu->maxhp > 0 ? pu->maxhp : 1, hp = pu->hp < 0 ? 0 : pu->hp > maxhp ? maxhp : pu->hp;
-        int hw = hp > 148 ? 148 : hp;
-        bui_bar(d, r.x + 88, r.y + 33, hw, 0);
-        int mw = (pu->mp > 0 ? pu->mp : 0) * 2 + 2;
-        bui_bar(d, r.x + 90, r.y + 53, mw > 148 ? 148 : mw, 2);
+        /* FS1 0x43b586..0x43b7d7: the bars are WALL sheet strips, 1 px per point, at most 150, over the frames at (+2, +0):
+         * HP = red strip (0, 192) as long as max HP, the green strip (0, 176) over it as long as HP (the red part is the HP lost);
+         * MP = strip (160, 176) as long as max MP, strip (160, 160) over it as long as MP */
+#define BAR_LEN(v) ((v) < 0 ? 0 : (v) > 150 ? 150 : (v))
+        w95_sheet_blit(d, mkr(0, 192, BAR_LEN(pu->maxhp), 16), r.x + 88, r.y + 31);
+        w95_sheet_blit(d, mkr(0, 176, BAR_LEN(pu->hp), 16), r.x + 88, r.y + 31);
+        w95_sheet_blit(d, mkr(160, 176, BAR_LEN(pu->maxmp), 16), r.x + 90, r.y + 51);
+        w95_sheet_blit(d, mkr(160, 160, BAR_LEN(pu->mp), 16), r.x + 90, r.y + 51);
+#undef BAR_LEN
     }
     /* right: tabs and the page */
     static const char *tabs[4] = {UI_TAB_STATS, UI_TAB_EQUIP, UI_TAB_SKILL, UI_ITEM};

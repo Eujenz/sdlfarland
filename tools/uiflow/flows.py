@@ -550,6 +550,27 @@ def flow_roster(s):
     s.textlog(False)
 
 
+def flow_roster_bars(s):
+    """F2 roster of kit save FS1 slot 5 against the original capture of the same save (out/dosref/compare/roster_kit5_original.png,
+    uicap.py): HP / MP bars are WALL strips, 1 px per point, red = HP lost, MP over max MP (src/ui.c). Rows 3-5 only: row 1 is
+    highlighted in the port only, row 2 (拉魯福) shows other HP / state values in the original after the load"""
+    start_idle(s)
+    s.key("F2")
+    s.run(6)
+    ref = find_up("out/dosref/compare/roster_kit5_original.png")
+    if P(s.cur)["uis"] != UIK["ROSTER"] or not ref:
+        s.check("PIX-roster-bars", False, "roster did not open / no reference capture")
+        return
+    from PIL import Image
+    orig = Image.open(ref).convert("RGB")
+    im = s.image("roster_bars")
+    for i, y in ((2, 200), (3, 280), (4, 360)):
+        f = pix_diff_frac(orig, im, (106, y + 31, 264, y + 69), tol=40)
+        s.check("PIX-roster-bars", f < 0.05, "roster HP / MP bars of row %d differ from the original capture in %.0f%% of their pixels" % (i + 1, f * 100),
+                "pixel check against the original capture: roster HP / MP bars (length, layers, colours)")
+    s.key("Escape")
+
+
 def flow_roster_pixels(s):
     """F2 roster of the first FS1 battle against the original capture (out/dosref/compare/state8_roster.png, RIGHT half; the left half
     is an old port frame: its buttons / tabs / MP bars differ from a fresh original capture, the right half matches it exactly): the
@@ -797,6 +818,7 @@ FLOWS = [
     ("cast_spell", [(1, 3), (2, 5)], flow_cast_spell),
     ("roster", [(1, 8), (2, 2)], flow_roster),
     ("roster_pixels", [(1, 0)], flow_roster_pixels),
+    ("roster_bars", [(1, 5)], flow_roster_bars),
     ("enemy_identity", [(1, 2), (1, 10), (2, 4), (2, 7)], flow_enemy_identity),
     ("fkeys_and_map", [(1, 9), (2, 2)], flow_fkeys_and_map),
 ]
