@@ -53,6 +53,9 @@ int race_w(int race, int off) { return rec_w(g_race, g_race_sz, RACE_SIZE, race,
 int item_w(int item, int off) { return rec_w(g_item, g_item_sz, ITEM_SIZE, item, off); }
 int magic_w(int magic, int off) { return rec_w(g_magic, g_magic_sz, g_magic_size, magic, off); }
 
+static void (*g_name_filter)(char *);
+void tables_set_name_filter(void (*f)(char *)) { g_name_filter = f; }
+
 static const char *rec_str(const uint8_t *base, size_t total, int recsize, int idx, int off, int maxlen)
 {
     static char buf[4][32];
@@ -63,6 +66,8 @@ static const char *rec_str(const uint8_t *base, size_t total, int recsize, int i
     int n = maxlen < 31 ? maxlen : 31;
     memcpy(b, base + (size_t)idx * recsize + off, (size_t)n);
     b[n] = 0;
+    if (g_name_filter) /* the Shift-JIS tails of the Japanese names (閃電刀 + ード): blank cells in the original (text_cp950_blank) */
+        g_name_filter(b);
     return b;
 }
 

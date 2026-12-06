@@ -396,6 +396,7 @@ void fs2_sys(Game *g, const Inst *in, Uint32 now)
         if (t[0] == '+')
             t++;
         snprintf(S.msg, sizeof(S.msg), "%s", t);
+        text_cp950_blank(S.msg); /* event13 `？` + Shift-JIS `？`: the second one is a blank cell (see OP_FS2_SPEAKER) */
         modal(g, M_CONFIRM, now);
         break;
     }
@@ -852,9 +853,14 @@ int fs2_op(Game *g, const Inst *in, Uint32 now)
     }
     case OP_FS2_SPEAKER:
         snprintf(S.speaker, sizeof(S.speaker), "%s", in->strs[0]);
+        /* event01's cook is `廚師` + Shift-JIS `ック` (the rest of the Japanese name): FS.EXE draws the name with TextOutA
+         * (0x40d3c9) in a CHINESEBIG5 font (CreateFontA 0x40d0e6, charset 0x88) on code page 950, where the Shift-JIS pairs
+         * have no glyph: the original shows `廚師` and two blank cells (captured), not katakana */
+        text_cp950_blank(S.speaker);
         return 1;
     case OP_FS2_OBJECTIVE: /* S: victory condition, centred message that waits for a click */
         snprintf(S.msg, sizeof(S.msg), "%s", in->strs[0]);
+        text_cp950_blank(S.msg); /* Shift-JIS leftovers are blank cells in the original (see OP_FS2_SPEAKER) */
         modal(g, M_MSG, now);
         return 1;
     case OP_FS2_3F: { /* U: wait until the unit is idle, then refresh it */
@@ -1854,6 +1860,7 @@ void fs2_town_draw(Game *g, SDL_Surface *dst, Uint32 now)
         char l1[64], l2[96];
         snprintf(l1, sizeof(l1), "\xb2\xc4%d\xb8\xdc%s", g->vars[0], g->vars[0] == 17 ? "(Judgement Day)" : "");
         snprintf(l2, sizeof(l2), "\xa1u%s\xa1v", S.title);
+        text_cp950_blank(l2); /* Shift-JIS leftovers are blank cells in the original (see OP_FS2_SPEAKER) */
         draw_text_centered(dst, SCREEN_W / 2, 170, l1, 40, 0xFCFCFC);
         draw_text_centered(dst, SCREEN_W / 2, 230, l2, 48, 0xFCDC98);
         break;

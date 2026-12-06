@@ -55,6 +55,18 @@ static int decode_one(const uint8_t *s, int i, int len, uint32_t *cp)
     return 1;
 }
 
+void text_cp950_blank(char *s)
+{
+    uint8_t *p = (uint8_t *)s;
+    if (!p) return;
+    while (*p) {
+        if (*p < 0x81 || *p == 0xFF) { p++; continue; }
+        if (!p[1]) { *p = 0; break; }         /* lone lead byte at the end */
+        if (!big5_pair(p[0], p[1])) { p[0] = 0xA1; p[1] = 0x40; }
+        p += 2;
+    }
+}
+
 /* ---------- palette ---------- */
 
 uint32_t text_palette_color(int idx)

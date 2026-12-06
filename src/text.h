@@ -39,6 +39,13 @@ int  text_line_height_ui(int size, int ui);
  * Shift-JIS pair, else a lone half-width katakana byte (A1..DF), else U+FFFD. Inline codes are
  * copied verbatim as ASCII. Returns the number of codepoints written (<= cap). */
 
+/* Script text as the original's dialogue font shows it (GDI TextOutA, CHINESEBIG5 charset on a code page 950 system): a
+ * double-byte pair that is not Big5 (the Shift-JIS leftovers of the Japanese script, e.g. FS2 event01's speaker
+ * `廚師` + Shift-JIS `ック`, or the `」` + Shift-JIS `」` line ends) has no glyph there and is a blank full-width cell, so it
+ * becomes the Big5 ideographic space A1 40 (same byte length); a lead byte cut off by the string end draws nothing and
+ * is dropped.  In place; NUL-terminated. */
+void text_cp950_blank(char *s);
+
 /* Colour index of "[Cnn]" -> 0xRRGGBB. The palette mapping is UNKNOWN (the engine uses a
  * 256-colour DirectDraw palette index); the table is a GUESS: 30 = white, 205 = gold, rest white.
  * Override entries with text_set_palette_color(). */

@@ -119,7 +119,14 @@ static void say_op(Game *g, const char *text)
         static const uint8_t bracket[] = {0xA1, 0x75}; /* Big5 「 (FS.EXE string 0x44d348) */
         text_draw(g->ui, x0 - 18, base + 20 * g->line, bracket, 2, &st);
     }
-    text_draw(g->ui, x0, base + 20 * g->line, (const uint8_t *)text, (int)strlen(text), &st);
+    {
+        /* the originals draw the line with TextOutA in a CHINESEBIG5 face on code page 950 (FS1 0x43d871, FS2 0x40d3c9): the
+         * Shift-JIS leftovers of the Japanese script are blank cells there, not kana (text_cp950_blank) */
+        char shown[512];
+        snprintf(shown, sizeof shown, "%s", text);
+        text_cp950_blank(shown);
+        text_draw(g->ui, x0, base + 20 * g->line, (const uint8_t *)shown, (int)strlen(shown), &st);
+    }
     g->line++;
 }
 

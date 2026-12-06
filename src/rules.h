@@ -30,6 +30,8 @@ int race_w(int race, int off);
 int item_w(int item, int off);
 int magic_w(int magic, int off);
 const char *race_name(int race);   /* Big5, may be "" */
+/* Applied to every name the tables return (main.c: text_cp950_blank); none in the unit tests. */
+void tables_set_name_filter(void (*f)(char *));
 const char *item_name(int item);
 const char *magic_name(int magic);
 

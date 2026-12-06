@@ -1071,6 +1071,7 @@ static void run_stage_viewer(int map_no, int stage_no)
 
 int main(int argc, char **argv)
 {
+    tables_set_name_filter(text_cp950_blank);
     u8_args(&argc, &argv); /* file names are UTF-8 from here on (src/u8file.h) */
     const char *game_dir = NULL;
     int stage = -1, units = -1, decode_game = 0;
