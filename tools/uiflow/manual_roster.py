@@ -122,7 +122,8 @@ def flow_roster_items(s):
         s.check("RIT-open", False, "F2 did not open the roster")
         return
     s.check("RIT-tab", tab(s, "道具"), "no 道具 tab")
-    rows = sorted([(t[1], t[5].strip()) for t in texts(s) if t[0] == 356 and 100 <= t[1] <= 300 and t[5].strip()])
+    ix = 355 if s.game == 2 else 356  # FS2's 細明體 glyphs are drawn 1 px left (src/ui.c T)
+    rows = sorted([(t[1], t[5].strip()) for t in texts(s) if t[0] == ix and 100 <= t[1] <= 300 and t[5].strip()])
     s.check("RIT-rows", len(rows) >= 3, "item rows %s" % rows, "the item page lists the consumables")
     gold_t = find_text(s, "持有金")
     s.check("RIT-gold", gold_t is not None and bool(gold_t), "no 持有金 on the item page")
@@ -153,7 +154,7 @@ def flow_roster_items(s):
     s.click(*text_center(ok_b[0]), settle=4)
     s.check("RIT-sell-gold", price is None or s.cur["gold"] == gold0 + price, "gold %d -> %d, price %s" % (gold0, s.cur["gold"], price), "selling one piece adds its full price")
     s.run(4)
-    rows2 = sorted([(t[1], t[5].strip()) for t in texts(s) if t[0] == 356 and 100 <= t[1] <= 300 and t[5].strip()])
+    rows2 = sorted([(t[1], t[5].strip()) for t in texts(s) if t[0] == ix and 100 <= t[1] <= 300 and t[5].strip()])
     s.check("RIT-still-listed", len(rows2) >= len(rows) - 1, "rows %d -> %d" % (len(rows), len(rows2)))
     # double click = the sell dialog too
     s._send("dclick L 400 %d" % (rows2[0][0] + 9 if rows2 else y0 + 9))

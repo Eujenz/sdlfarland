@@ -142,6 +142,11 @@
 #define UI_STATE6 "\xa8" "I" "\xc0" "q" /* 沉默 */
 #define UI_STATE7 "\xa5" "X" "\xaf" "\xab" /* 出神 */
 #define UI_STATE8 "\xb7" "\xf2" "\xb7" "\xf4" /* 痲痺 */
+/* FS2 renames four states (its table at 0x45fadc) */
+#define UI_STATE2_FS2 "\xac" "r" /* 毒 */
+#define UI_STATE5_FS2 "\xb5" "\xb2" "\xad" "\xe1" /* 結凍 */
+#define UI_STATE7_FS2 "\xbb" "\xa4" "\xb4" "b" /* 誘惑 */
+#define UI_STATE8_FS2 "\xb3" "\xc2" "\xb7" "\xf4" /* 麻痺 */
 #define UI_P_ACT "\xaa" "\xba" "\xa6" "\xe6" "\xb0" "\xca" /* 的行動 */
 #define UI_P_MAGIC "\xaa" "\xba" "\xc5" "]" "\xaa" "k" "/" "\xaf" "S" "\xa7" "\xde" /* 的魔法/特技 */
 #define UI_P_ITEMS "\xa8" "\xcf" "\xa5" "\xce" "\xb9" "D" "\xa8" "\xe3" /* 使用道具 */

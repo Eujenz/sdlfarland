@@ -305,7 +305,8 @@ def flow_town(s):
     s.run(4)
     s.check("TOWN-roster", P(s.cur)["uis"] == UIK["ROSTER"], "F2 opened no roster in the town (uis=%s)" % P(s.cur)["uis"], "F2 opens the roster in the town")
     if P(s.cur)["uis"] == UIK["ROSTER"]:
-        names = [t for t in texts(s) if t[0] == 88 and t[3] == 18 and t[5].strip()]
+        # unit names: FS1 list from x 22 (+66), FS2's narrower dialog from x 56 (+66, 1 px left for its 細明體)
+        names = [t for t in texts(s) if (t[0] == 121 if s.game == 2 else t[0] == 88 and t[3] == 18) and t[5].strip()]
         mvb = find_text(s, "移動")
         s.check("TOWN-roster-count", len(names) >= 2, "roster rows %s" % [t[5] for t in names], "the roster lists the party")
         s.png("town_roster")

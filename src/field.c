@@ -70,32 +70,31 @@ static const char *state_anim(const Unit *u)
 /* game mode 4 (script) as the unit reload 0x435ee0 sees it; set by the game loop (Game.mode == 0) */
 int g_unit_script_mode;
 
-static void unit_idle(Unit *u, Uint32 now)
+const char *unit_idle_base(const Unit *u, const char *prefix)
 {
-    u->dead_hold = 0; /* a reload (0x435ee0) rebuilds the status sprite from the current state */
+    char nm[24];
     /* 0x435ee0: in script mode a unit with id < 30 (not the generic one) whose two turn-done flags (+0x5c, +0x60) are
      * set rests on F./B.SET, whatever its sprite letter (SET_VARIANT 'd' units too, V1 P3); plain races excepted */
     if (u->is_char && g_unit_script_mode && u->id != generic_id() && u->id < 30 && u->moved && u->acted &&
-        u->mode != 7 && !script_plain_race(u->race)) {
-        if (u->apd) {
-            char nm[16];
-            snprintf(nm, sizeof(nm), "%sSET", facing_prefix(u->facing));
-            if (apd_find_anim(u->apd, nm) >= 0) {
-                unit_play(u, "SET", APD_RUN | APD_LOOP, now);
-                return;
-            }
-        }
+        u->mode != 7 && !script_plain_race(u->race) && u->apd) {
+        snprintf(nm, sizeof(nm), "%sSET", prefix);
+        if (apd_find_anim(u->apd, nm) >= 0)
+            return "SET";
     }
     /* battle: a party unit that moved and acted shows COMPLETE */
-    if (u->mode == 0 && u->moved && u->acted && u->state == 0 && u->variant == 'A') {
-        char nm[24];
-        snprintf(nm, sizeof(nm), "%sCOMPLETE", facing_prefix(u->facing));
-        if (u->apd && apd_find_anim(u->apd, nm) >= 0) {
-            unit_play(u, "COMPLETE", APD_RUN | APD_LOOP, now);
-            return;
-        }
+    if (u->mode == 0 && u->moved && u->acted && u->state == 0 && u->variant == 'A' && u->apd) {
+        snprintf(nm, sizeof(nm), "%sCOMPLETE", prefix);
+        if (apd_find_anim(u->apd, nm) >= 0)
+            return "COMPLETE";
     }
-    if (!unit_play(u, state_anim(u), APD_RUN | APD_LOOP, now) && g_unit_script_mode && u->is_char && u->apd) {
+    return state_anim(u);
+}
+
+static void unit_idle(Unit *u, Uint32 now)
+{
+    u->dead_hold = 0; /* a reload (0x435ee0) rebuilds the status sprite from the current state */
+    const char *base = unit_idle_base(u, facing_prefix(u->facing));
+    if (!unit_play(u, base, APD_RUN | APD_LOOP, now) && g_unit_script_mode && u->is_char && u->apd) {
         /* 0x435ee0 / 0x433a13: the row has no such anim: the fresh instance stays without an animation (invisible)
          * until an ANIM / PATH (V1 P10, EVENT10 unit 99 after `21 99` + PATH: CHAR_21B has no STAND) */
         u->hidden = 1;

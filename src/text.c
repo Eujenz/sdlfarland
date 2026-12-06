@@ -15,9 +15,10 @@ typedef struct {
     uint8_t *alpha;      /* w*h; NULL if the glyph is blank / missing */
 } Glyph;
 
-static TTF_Font *fonts[2][MAX_SIZE + 1];
+static TTF_Font *fonts[3][MAX_SIZE + 1]; /* game font, UI face, its fixed-pitch sibling */
 static char ui_file[512];
 static int ui_index = 1; /* PMingLiU inside mingliu.ttc */
+static int ui_fixed_index = 1; /* MingLiU (細明體, half-width ASCII cells) inside mingliu.ttc: index 0 when the file has both */
 static char font_file[512];
 static int font_index = 0;
 static int ttf_inited = 0;
@@ -136,7 +137,7 @@ static void cache_flush(void)
 void text_shutdown(void)
 {
     if (cache) { cache_flush(); free(cache); cache = NULL; }
-    for (int u = 0; u < 2; u++)
+    for (int u = 0; u < 3; u++)
         for (int i = 0; i <= MAX_SIZE; i++)
             if (fonts[u][i]) { TTF_CloseFont(fonts[u][i]); fonts[u][i] = NULL; }
     if (ttf_inited) { TTF_Quit(); ttf_inited = 0; }
@@ -148,16 +149,21 @@ static int clamp_size(int size)
     return size > MAX_SIZE ? MAX_SIZE : size;
 }
 
-/* ui = 1 and a UI face loaded: that face; otherwise the game font. The UI face is opened with normal hinting so that
- * FreeType takes the embedded bitmap strike when the size has one (PMingLiU: 11 12 13 15 16 20 px). */
+/* ui = 1 / 2 and a UI face loaded: that face (2 = its fixed-pitch sibling); otherwise the game font. The UI faces are opened
+ * with normal hinting so that FreeType takes the embedded bitmap strike when the size has one (PMingLiU: 11 12 13 15 16 20 px). */
+static int face_of(int ui)
+{
+    return ui_file[0] && ui >= 1 && ui <= 2 ? ui : 0;
+}
+
 static TTF_Font *get_font(int size, int ui)
 {
     size = clamp_size(size);
-    ui = ((ui & 1) && ui_file[0]) | (ui & 2);
+    ui = face_of(ui);
     if (!fonts[ui][size]) {
         if (ui) {
-            fonts[1][size] = TTF_OpenFontIndex(ui_file, size, ui_index);
-            if (fonts[1][size]) TTF_SetFontHinting(fonts[1][size], TTF_HINTING_NORMAL);
+            fonts[ui][size] = TTF_OpenFontIndex(ui_file, size, ui == 2 ? ui_fixed_index : ui_index);
+            if (fonts[ui][size]) TTF_SetFontHinting(fonts[ui][size], TTF_HINTING_NORMAL);
         } else {
             fonts[0][size] = TTF_OpenFontIndex(font_file, size, font_index);
             if (fonts[0][size]) TTF_SetFontHinting(fonts[0][size], TTF_HINTING_LIGHT);
@@ -175,7 +181,7 @@ int text_line_height_ui(int size, int ui)
 int text_init_ui(const char *spec)
 {
     ui_file[0] = 0;
-    for (int u = 0; u < 2; u++)
+    for (int u = 0; u < 3; u++)
         for (int i = 0; i <= MAX_SIZE; i++)
             if (fonts[u][i]) { TTF_CloseFont(fonts[u][i]); fonts[u][i] = NULL; }
     if (cache) cache_flush();
@@ -195,7 +201,9 @@ int text_init_ui(const char *spec)
     if (!f) return 0;
     TTF_CloseFont(f);
     SDL_strlcpy(ui_file, cand, sizeof ui_file);
-    ui_index = idx;
+    ui_index = ui_fixed_index = idx;
+    if (idx == 1) /* a collection: face 0 is MingLiU */
+        ui_fixed_index = 0;
     return 1;
 }
 
@@ -203,12 +211,12 @@ int text_init_ui(const char *spec)
 
 static uint32_t make_key(int ui, int size, int outline, uint32_t cp)
 {
-    return (((uint32_t)ui << 24) /* bit 0 UI face, bit 1 italic */ | ((uint32_t)size << 17) | ((uint32_t)outline << 16) | (cp & 0xFFFF)) + 1;
+    return (((uint32_t)ui << 24) /* bits 0-1 face, bit 2 italic */ | ((uint32_t)size << 17) | ((uint32_t)outline << 16) | (cp & 0xFFFF)) + 1;
 }
 
 static void render_glyph(Glyph *g, int uiflags, int size, int outline, uint32_t cp)
 {
-    int ui = uiflags & 1, italic = (uiflags & 2) != 0;
+    int ui = uiflags & 3, italic = (uiflags & 4) != 0;
     TTF_Font *f = get_font(size, ui);
     int minx, maxx, miny, maxy, adv;
     g->w = g->h = g->ox = g->oy = 0;
@@ -249,7 +257,7 @@ static void render_glyph(Glyph *g, int uiflags, int size, int outline, uint32_t 
 static const Glyph *get_glyph(int ui, int size, int outline, uint32_t cp)
 {
     size = clamp_size(size);
-    ui = ((ui & 1) && ui_file[0]) | (ui & 2);
+    ui = face_of(ui & 3) | (ui & 4);
     uint32_t key = make_key(ui, size, outline, cp);
     if (cache_used > CACHE_SLOTS * 3 / 4) cache_flush();
     uint32_t h = (key * 2654435761u) % CACHE_SLOTS;
@@ -315,7 +323,7 @@ static void apply_code(TextStyle *st, int letter, int num)
 
 static int glyph_adv(const TextStyle *st, uint32_t cp)
 {
-    return get_glyph(st->ui | (st->italic ? 2 : 0), st->size, 0, cp)->adv + st->spacing;
+    return get_glyph(st->ui | (st->italic ? 4 : 0), st->size, 0, cp)->adv + st->spacing;
 }
 
 /* ---------- draw / measure ---------- */
@@ -334,7 +342,7 @@ int text_draw(SDL_Surface *dst, int x, int y, const uint8_t *s, int len, const T
         if (s[i] == '\n' || s[i] == '\r') { i++; continue; }
         i += decode_one(s, i, len, &cp);
         if (st.effect == TEXT_SHADOW) {
-            const Glyph *g = get_glyph(st.ui | (st.italic ? 2 : 0), st.size, 0, cp);
+            const Glyph *g = get_glyph(st.ui | (st.italic ? 4 : 0), st.size, 0, cp);
             /* FS.EXE 0x43d654 style 1: the shadow-colour copies are blitted at (2,2) (2,1) (1,2) (2,3) (3,2) and then
              * the whole block is moved by (-1,-1) before the glyph is laid over it at (1,1): a 4-neighbour outline
              * (offsets (0,-1) (-1,0) (0,1) (1,0) around the glyph), not a drop shadow. */
@@ -343,9 +351,9 @@ int text_draw(SDL_Surface *dst, int x, int y, const uint8_t *s, int len, const T
             blit_mask(dst, pen, y + 1, g, st.effect_color);
             blit_mask(dst, pen + 1, y, g, st.effect_color);
         } else if (st.effect == TEXT_OUTLINE) {
-            blit_mask(dst, pen, y, get_glyph(st.ui | (st.italic ? 2 : 0), st.size, 1, cp), st.effect_color);
+            blit_mask(dst, pen, y, get_glyph(st.ui | (st.italic ? 4 : 0), st.size, 1, cp), st.effect_color);
         }
-        blit_mask(dst, pen, y, get_glyph(st.ui | (st.italic ? 2 : 0), st.size, 0, cp), st.color);
+        blit_mask(dst, pen, y, get_glyph(st.ui | (st.italic ? 4 : 0), st.size, 0, cp), st.color);
         pen += glyph_adv(&st, cp);
     }
     if (g_uilog_on) /* test hook (tools/uiflow): text rectangles of the frame */

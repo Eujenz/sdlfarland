@@ -102,6 +102,8 @@ struct UiScreen {
     UiScreen *child; /* FS2 shop: the modal 人物一覽 roster (dialog 107 opened by button 1079, 0x41d2fb) */
     /* roster */
     int tab, uc, row[4], rtop;
+    int lsel; /* the unit list box has a selection (none at the open: the page shows unit 0, no row highlighted) */
+    int isel; /* the 道具 page's list has a selection (none when the page opens: the text box shows the sell hint) */
     int face_id;
     SDL_Surface *face;
     Unit *unit; /* K_UNIT: the unit shown */
@@ -168,12 +170,16 @@ static void fill_alpha(SDL_Surface *d, SDL_Rect r, uint32_t rgb, int a)
 
 static int g_plain; /* Win95 dialogs: text without the game's shadow */
 static int g_text_size; /* override of the text size (0 = default) */
+static int g_fixed; /* FS2 dialogs: 細明體 (MingLiU, half-width ASCII cells) instead of FS1's 新細明體 */
+static int g_btn95; /* push buttons as the originals' 256-colour Win95 draws them (outer edge white / black, focus inset 3) */
+static int g_btn_left; /* g_btn95 labels left-aligned (the roster's page tabs) */
+static void etched(SDL_Surface *d, SDL_Rect r);
 
 static TextStyle tstyle(uint32_t col)
 {
     TextStyle st = text_style_default();
-    st.size = g_text_size ? g_text_size : g_plain ? 15 : 16; /* Win95 dialogs: 11 pt PMingLiU = 15 px (embedded bitmap strike) */
-    st.ui = g_plain; /* the game-styled panels keep the game font */
+    st.size = g_text_size ? g_text_size : g_plain && !g_fixed ? 15 : 16; /* Win95 dialogs: 11 pt PMingLiU = 15 px (embedded bitmap strike); FS2: 12 pt MingLiU = 16 px */
+    st.ui = g_plain ? 1 + g_fixed : 0; /* the game-styled panels keep the game font */
     st.color = col;
     st.effect = g_plain ? TEXT_PLAIN : TEXT_SHADOW;
     st.effect_color = COL_SHADOW;
@@ -189,7 +195,8 @@ static int tw(const char *s)
 static int T(SDL_Surface *d, int x, int y, uint32_t col, const char *s)
 {
     TextStyle st = tstyle(col);
-    return text_draw(d, x, y, (const uint8_t *)s, (int)strlen(s), &st);
+    int sh = g_plain && st.size == 16 && (g_fixed || g_btn95); /* the roster: the 16 px (P)MingLiU glyphs sit 1 px right of the original's */
+    return text_draw(d, x - sh, y, (const uint8_t *)s, (int)strlen(s), &st);
 }
 
 /* the roster's "HP" / "MP" labels are a bold sans face in the original (not the MingLiU bitmaps) */
@@ -1130,10 +1137,21 @@ static void menu_done_shop(UiScreen *s, Game *g, int tag, int arg, int id)
 #define R_CX 340 /* content of the non-ability tabs (Win95 dialog 107 layout, measured from the original) */
 #define R_CY 64
 
-static SDL_Rect r_unit_row(int i) { return mkr(22, 35 + i * 80, 301, 80); }
-static SDL_Rect r_tab(int i) { return mkr(330 + i * 63, 34, 59, 23); }
-static SDL_Rect r_close(void) { return mkr(488, 404, 112, 29); }
-static SDL_Rect r_move(void) { return mkr(344, 404, 113, 29); }
+/* Dialog 107 is 266 x 203 dialog units in both games, but FS2's font makes the units narrower (2.0 px against FS1's 2.25):
+ * its window, unit list and buttons differ while the right half sits at the same pixels (measured on captures of both
+ * originals). The unit list box (style 0x50a10121: WS_VSCROLL without LBS_DISABLENOSCROLL) shows 5 rows of 80 px; with
+ * more units it scrolls, its scroll bar at x 306..323. */
+#define R_VIS 5
+static int rl_x(const Game *g) { return g->game == 2 ? 56 : 22; } /* list client left; FS1 20 / FS2 54 is the sunken edge */
+static int rl_scroll(const UiScreen *s) { return s->np > R_VIS; }
+static int rl_right(const UiScreen *s) { return rl_scroll(s) ? 306 : 324; } /* client right (exclusive), left of the bar */
+static SDL_Rect r_unit_row(const UiScreen *s, const Game *g, int i)
+{
+    return mkr(rl_x(g), 35 + (i - s->top) * 80, rl_right(s) - 1 - rl_x(g), 80);
+}
+static SDL_Rect r_tab(int i) { return mkr(330 + i * 63, 34, 60, 24); }
+static SDL_Rect r_close(const Game *g) { return g->game == 2 ? mkr(470, 408, 88, 28) : mkr(488, 404, 113, 30); }
+static SDL_Rect r_move(const Game *g) { return g->game == 2 ? mkr(358, 408, 88, 28) : mkr(344, 404, 113, 30); }
 /* Pages 119 / 121 / 118 of the original (measured from live captures, docs/verify/v6-v11.md): equipment boxes
  * (381, 73 + 39k, 196 x 23), the pack list box (381, 230, 196 x 84), the spell / item list box (333, 106, 247 x 184)
  * under a header strip (332, 74, 248 x 22), 販賣 button (346, 296, 70 x 23) and the text frame (332, 327, 248 x 69). */
@@ -1203,6 +1221,11 @@ static int tab_rows(UiScreen *s, Game *g)
 
 static void roster_clamp(UiScreen *s, Game *g)
 {
+    int lmax = s->np > R_VIS ? s->np - R_VIS : 0;
+    if (s->top > lmax)
+        s->top = lmax;
+    if (s->top < 0)
+        s->top = 0;
     int n = tab_rows(s, g);
     int *r = &s->row[s->tab];
     if (*r >= n)
@@ -1254,7 +1277,7 @@ static void item_activate(UiScreen *s, Game *g)
     int idx[80];
     int n = inv_list(g, idx);
     int r = s->row[TAB_ITEM];
-    if (r < 0 || r >= n)
+    if (!s->isel || r < 0 || r >= n)
         return;
     int item = g->inv[idx[r]].item;
     s->qty.active = 1;
@@ -1324,6 +1347,37 @@ static void roster_move_unit(UiScreen *s, int d)
     if (s->np <= 0)
         return;
     s->uc = (s->uc + d + s->np) % s->np;
+    s->lsel = 1;
+    if (s->uc < s->top) /* the list box scrolls the selection into view */
+        s->top = s->uc;
+    if (s->uc >= s->top + R_VIS)
+        s->top = s->uc - R_VIS + 1;
+}
+
+/* a click on the unit list's scroll bar: arrows step a row, the track above / below the thumb pages */
+static int roster_sbar_click(UiScreen *s, int x, int y)
+{
+    if (!rl_scroll(s) || x < 306 || x >= 324 || y < 34 || y >= 434)
+        return 0;
+    if (y < 52)
+        s->top--;
+    else if (y >= 416)
+        s->top++;
+    else {
+        int trk = 364, th = (trk * R_VIS + s->np / 2) / s->np;
+        int ty = 52 + (trk - th) * s->top / (s->np - R_VIS);
+        s->top += y < ty ? -R_VIS : y >= ty + th ? R_VIS : 0;
+    }
+    return 1;
+}
+
+static void roster_set_tab(UiScreen *s, int t)
+{
+    if (t != s->tab) { /* the page is created anew: its item list has no selection */
+        s->isel = 0;
+        s->row[TAB_ITEM] = s->rtop = 0;
+    }
+    s->tab = t;
 }
 
 static void roster_event(UiScreen *s, Game *g, const SDL_Event *e)
@@ -1331,7 +1385,9 @@ static void roster_event(UiScreen *s, Game *g, const SDL_Event *e)
     if (e->type == SDL_KEYDOWN) {
         SDL_Keycode k = e->key.keysym.sym;
         if (k == SDLK_TAB)
-            s->tab = (s->tab + ((e->key.keysym.mod & KMOD_SHIFT) ? 3 : 1)) % 4;
+            roster_set_tab(s, (s->tab + ((e->key.keysym.mod & KMOD_SHIFT) ? 3 : 1)) % 4);
+        else if ((k == SDLK_UP || k == SDLK_DOWN) && s->tab == TAB_ITEM && !s->isel)
+            s->isel = 1; /* the first arrow key selects the first row (a list box without a selection) */
         else if (k == SDLK_LEFT || k == SDLK_PAGEUP)
             roster_move_unit(s, -1);
         else if (k == SDLK_RIGHT || k == SDLK_PAGEDOWN)
@@ -1356,7 +1412,9 @@ static void roster_event(UiScreen *s, Game *g, const SDL_Event *e)
             s->result = 0;
         }
     } else if (e->type == SDL_MOUSEWHEEL) {
-        if (s->tab != TAB_STATS)
+        if (s->mx >= rl_x(g) - 2 && s->mx < 326 && s->my >= 32 && s->my < 436) /* over the unit list: scroll it */
+            s->top -= e->wheel.y > 0 ? 1 : -1;
+        else if (s->tab != TAB_STATS && (s->tab != TAB_ITEM || s->isel))
             s->row[s->tab] -= e->wheel.y > 0 ? 1 : -1;
     } else if (e->type == SDL_MOUSEMOTION) {
         int x = e->motion.x, y = e->motion.y;
@@ -1372,7 +1430,7 @@ static void roster_event(UiScreen *s, Game *g, const SDL_Event *e)
                 if (inr(&r, x, y))
                     s->row[TAB_SKILL] = i;
             }
-        else if (s->tab == TAB_ITEM)
+        else if (s->tab == TAB_ITEM && s->isel) /* hovering moves a selection, it does not make one */
             for (int i = 0; i < 10; i++) {
                 SDL_Rect r = r_it_row(i);
                 if (inr(&r, x, y))
@@ -1398,13 +1456,13 @@ static void roster_event(UiScreen *s, Game *g, const SDL_Event *e)
         }
         if (e->button.button != SDL_BUTTON_LEFT)
             return;
-        SDL_Rect cl = r_close();
+        SDL_Rect cl = r_close(g);
         if (inr(&cl, x, y)) {
             s->done = 1;
             s->result = 0;
             return;
         }
-        SDL_Rect mv = r_move();
+        SDL_Rect mv = r_move(g);
         if (inr(&mv, x, y) && !(g->game == 2 && fs2_town_active(g))) { /* 移動(M): scroll the map to the selected unit and close */
             Unit *cu = cur_unit(s);
             if (cu && g->have_field)
@@ -1413,15 +1471,19 @@ static void roster_event(UiScreen *s, Game *g, const SDL_Event *e)
             s->result = 0;
             return;
         }
-        for (int i = 0; i < s->np; i++) {
-            SDL_Rect r = r_unit_row(i);
-            if (inr(&r, x, y))
+        if (roster_sbar_click(s, x, y))
+            return;
+        for (int i = s->top; i < s->np && i < s->top + R_VIS; i++) {
+            SDL_Rect r = r_unit_row(s, g, i);
+            if (inr(&r, x, y) && y < 434) {
                 s->uc = i;
+                s->lsel = 1;
+            }
         }
         for (int i = 0; i < 4; i++) {
             SDL_Rect r = r_tab(i);
             if (inr(&r, x, y))
-                s->tab = i;
+                roster_set_tab(s, i);
         }
         int dbl = e->button.clicks >= 2;
         if (s->tab == TAB_EQUIP) {
@@ -1442,8 +1504,9 @@ static void roster_event(UiScreen *s, Game *g, const SDL_Event *e)
         } else if (s->tab == TAB_ITEM) {
             for (int i = 0; i < 10; i++) {
                 SDL_Rect r = r_it_row(i);
-                if (inr(&r, x, y)) {
+                if (inr(&r, x, y) && s->rtop + i < inv_list(g, (int[80]){0})) {
                     s->row[TAB_ITEM] = s->rtop + i;
+                    s->isel = 1;
                     if (dbl)
                         item_activate(s, g);
                 }
@@ -1472,12 +1535,6 @@ static void face_ensure(UiScreen *s, const Unit *u)
     }
 }
 
-static const char *state_text(int st)
-{
-    static const char *n[9] = {UI_STATE0, UI_STATE1, UI_STATE2, UI_STATE3, UI_STATE4, UI_STATE5, UI_STATE6, UI_STATE7, UI_STATE8};
-    return st >= 0 && st < 9 ? n[st] : n[0];
-}
-
 static void sunken(SDL_Surface *d, SDL_Rect r)
 {
     w95_bevel(d, r, 1);
@@ -1485,29 +1542,30 @@ static void sunken(SDL_Surface *d, SDL_Rect r)
 
 static void stats_draw(UiScreen *s, Game *g, SDL_Surface *d, const Unit *u)
 {
-    (void)g;
-    /* portrait frame: WALL texture, the face (240 x 192) cut to the frame */
-    SDL_Rect fr = mkr(336, 60, 241, 177);
-    sunken(d, fr);
-    w95_wall(d, mkr(338, 62, 237, 173));
+    /* portrait frame (one grey 128 line top-left, white bottom-right): WALL texture, the face (240 x 192) cut to 240 x 176 */
+    fillr_rgb(d, mkr(336, 60, 241, 1), 0x808080u);
+    fillr_rgb(d, mkr(336, 60, 1, 177), 0x808080u);
+    fillr_rgb(d, mkr(336, 237, 242, 1), 0xFFFFFFu);
+    fillr_rgb(d, mkr(577, 60, 1, 178), 0xFFFFFFu);
+    w95_wall(d, mkr(337, 61, 240, 176));
     if (s->face) {
         SDL_Rect clip;
         SDL_GetClipRect(d, &clip);
-        SDL_Rect cr = mkr(338, 62, 237, 173);
+        SDL_Rect cr = mkr(337, 61, 240, 176);
         SDL_SetClipRect(d, &cr);
-        SDL_Rect dr = {338, 62, 0, 0};
+        SDL_Rect dr = {337, 61, 0, 0};
         SDL_BlitSurface(s->face, NULL, d, &dr);
         SDL_SetClipRect(d, &clip);
     }
-    /* name / race / level row */
-    sunken(d, mkr(334, 241, 245, 22));
+    /* name / race / level row; the boxes are etched frames */
+    etched(d, mkr(334, 240, 246, 23));
     T(d, 342, 243, RC_TEXT, bui_unit_name(u));
-    T(d, 508, 243, RC_TEXT, race_name(u->race));
+    Tr(d, g->game == 2 ? 528 : 538, 243, RC_TEXT, race_name(u->race)); /* page 117 control 1010 is SS_RIGHT (FS1 61 + 41 du, FS2 56 + 41) */
     char lv[16];
     snprintf(lv, sizeof lv, "L%d", u->level);
     T(d, 558, 243, RC_TEXT, lv);
     /* stat block */
-    sunken(d, mkr(334, 266, 177, 135));
+    etched(d, mkr(334, 266, 178, 136));
     static const char *lbl[7] = {UI_LBL_HP "(HP)", UI_LBL_MP "(MP)", UI_LBL_ATK, UI_LBL_DEF, UI_LBL_WIS, UI_LBL_MGR, UI_LBL_AGR};
     int val[5] = {unit_atk(u), unit_dfn(u), unit_wis(u), unit_mgr(u), unit_agr(u)};
     int base[5] = {u->str + u->buff[0], u->def + u->buff[1], u->wis + u->buff[2], u->mgr + u->buff[3], u->agr + u->buff[4]};
@@ -1524,12 +1582,12 @@ static void stats_draw(UiScreen *s, Game *g, SDL_Surface *d, const Unit *u)
         }
     }
     /* experience / elements */
-    sunken(d, mkr(519, 266, 60, 46));
+    etched(d, mkr(518, 266, 62, 47));
     T(d, 519 + (60 - tw(UI_LBL_EXP)) / 2, 269, RC_TEXT, UI_LBL_EXP);
     char ex[16];
     snprintf(ex, sizeof ex, "%d", u->exp);
     Tr(d, 570, 288, RC_TEXT, ex);
-    sunken(d, mkr(519, 317, 60, 84));
+    etched(d, mkr(518, 316, 62, 85));
     T(d, 519 + (60 - tw(UI_LBL_ELEM)) / 2, 323, RC_TEXT, UI_LBL_ELEM);
     for (int k = 0, row = 0; k < 3; k++) { /* element icons with their strength (WALL.BMP sheet, 16 px cells) */
         int v = unit_elem(u, k);
@@ -1547,8 +1605,27 @@ static void win_button(SDL_Surface *d, SDL_Rect r, const char *label, int enable
 {
     pressed |= btn_note(r, enabled);
     fillr_rgb(d, r, 0xC0C0C0u);
-    w95_bevel(d, r, pressed);
-    int x = r.x + (r.w - tw(label)) / 2 + pressed, y = r.y + (r.h - 16) / 2 + pressed;
+    if (g_btn95) { /* the 3D light grey is the face grey on the 256-colour screen: one visible line each side (raised: white
+                    * top-left, grey 128 inside the black bottom-right; pressed: black and grey 128 top-left, white bottom-right) */
+        uint32_t tl = pressed ? 0x000000u : 0xFFFFFFu, br = pressed ? 0xFFFFFFu : 0x000000u;
+        fillr_rgb(d, mkr(r.x, r.y, r.w - 1, 1), tl);
+        fillr_rgb(d, mkr(r.x, r.y, 1, r.h - 1), tl);
+        fillr_rgb(d, mkr(r.x, r.y + r.h - 1, r.w, 1), br);
+        fillr_rgb(d, mkr(r.x + r.w - 1, r.y, 1, r.h), br);
+        if (pressed) {
+            fillr_rgb(d, mkr(r.x + 1, r.y + 1, r.w - 3, 1), 0x808080u);
+            fillr_rgb(d, mkr(r.x + 1, r.y + 1, 1, r.h - 3), 0x808080u);
+        } else {
+            fillr_rgb(d, mkr(r.x + 1, r.y + r.h - 2, r.w - 2, 1), 0x808080u);
+            fillr_rgb(d, mkr(r.x + r.w - 2, r.y + 1, 1, r.h - 2), 0x808080u);
+        }
+    } else
+        w95_bevel(d, r, pressed);
+    int x = r.x + (r.w - tw(label)) / 2 + pressed, y = r.y + (r.h - 16) / 2 + pressed - g_btn95;
+    if (g_btn95 && g_btn_left) /* the roster's page tabs: the label at the left, 7 px in */
+        x = r.x + 7 + pressed;
+    else if (g_btn95)
+        x++; /* centred: keep the 1 px T() takes off */
     T(d, x, y, enabled ? RC_TEXT : RC_DIM, label);
     const char *hk = strrchr(label, '(');
     if (hk && hk[1] && hk[2] == ')') { /* "(M)": the letter is underlined */
@@ -1556,15 +1633,16 @@ static void win_button(SDL_Surface *d, SDL_Rect r, const char *label, int enable
         snprintf(pre, sizeof pre, "%.*s(", (int)(hk - label), label);
         fillr_rgb(d, mkr(x + tw(pre), y + 15, 8, 1), enabled ? RC_TEXT : RC_DIM);
     }
+    int fi = g_btn95 ? 3 : 4; /* focus rectangle inset */
     if (focus)
-        for (int xx = r.x + 4; xx < r.x + r.w - 4; xx += 2) {
-            fillr_rgb(d, mkr(xx, r.y + 4, 1, 1), 0);
-            fillr_rgb(d, mkr(xx, r.y + r.h - 5, 1, 1), 0);
+        for (int xx = r.x + fi; xx < r.x + r.w - fi; xx += 2) {
+            fillr_rgb(d, mkr(xx, r.y + fi, 1, 1), 0);
+            fillr_rgb(d, mkr(xx, r.y + r.h - 1 - fi, 1, 1), 0);
         }
     if (focus)
-        for (int yy = r.y + 4; yy < r.y + r.h - 4; yy += 2) {
-            fillr_rgb(d, mkr(r.x + 4, yy, 1, 1), 0);
-            fillr_rgb(d, mkr(r.x + r.w - 5, yy, 1, 1), 0);
+        for (int yy = r.y + fi; yy < r.y + r.h - fi; yy += 2) {
+            fillr_rgb(d, mkr(r.x + fi, yy, 1, 1), 0);
+            fillr_rgb(d, mkr(r.x + r.w - 1 - fi, yy, 1, 1), 0);
         }
 }
 
@@ -1573,42 +1651,62 @@ static void roster_draw(UiScreen *s, Game *g, SDL_Surface *d)
     Unit *u = cur_unit(s);
     roster_clamp(s, g);
     g_plain = 1;
-    w95_window(d, mkr(17, 10, 605, 431), g->game == 2 ? UI_ROSTER_FS2 : UI_ROSTER); /* FS2 renames the dialog caption */
-    /* left: one 80-px row per unit on the WALL texture */
-    SDL_Rect lp = mkr(20, 33, 305, 401);
-    sunken(d, lp);
-    w95_wall(d, mkr(22, 35, 301, 397));
-    for (int i = 0; i < s->np; i++) {
-        SDL_Rect r = r_unit_row(i);
+    int fs2 = g->game == 2;
+    g_fixed = fs2; /* dialog 107 and its pages 118 / 119 / 121 use 細明體 in FS2 */
+    g_btn95 = 1;
+    w95_window(d, fs2 ? mkr(51, 10, 538, 431) : mkr(17, 10, 605, 431), fs2 ? UI_ROSTER_FS2 : UI_ROSTER); /* FS2 renames the dialog caption */
+    /* left: one 80-px row per unit on the WALL texture, 5 rows in view */
+    int lx = rl_x(g);
+    sunken(d, mkr(lx - 2, 32, 328 - lx, 404));
+    SDL_Rect lc = mkr(lx, 34, rl_right(s) - lx, 400), oclip;
+    w95_wall(d, lc);
+    SDL_GetClipRect(d, &oclip);
+    SDL_SetClipRect(d, &lc);
+    for (int i = s->top; i < s->np && i < s->top + R_VIS; i++) {
+        SDL_Rect r = r_unit_row(s, g, i);
         const Unit *pu = s->party[i];
-        if (i == s->uc && !s->mode) /* mode 1 = opened from the FS2 shop (button 1079): no row is selected at first */
+        int sel = i == s->uc && s->lsel; /* both originals open with no row selected (kit saves FS1 5, FS2 6), from the map or the FS2 shop */
+        if (sel)
             w95_wall_sel(d, r);
         if (pu->apd) /* front view whatever the unit's facing (bui_unit_sprite) */
             bui_unit_sprite(d, pu, r.x + 32, r.y + 67); /* measured on the original capture (state8_roster.png right half) */
         T(d, r.x + 66, r.y + 10, RC_TEXT, bui_unit_name(pu));
-        T(d, r.x + 213, r.y + 10, RC_TEXT, state_text(pu->state));
-        Tbold(d, r.x + 67, r.y + 29, RC_TEXT, "HP");
-        Tbold(d, r.x + 67, r.y + 49, RC_TEXT, "MP");
+        T(d, r.x + 213, r.y + 10, RC_TEXT, bui_state_name(pu->state));
+        if (fs2) { /* FS2: the labels in the plain dialog font, both bar frames 4 / 6 px further left */
+            T(d, r.x + 67, r.y + 29, RC_TEXT, "HP");
+            T(d, r.x + 67, r.y + 49, RC_TEXT, "MP");
+        } else {
+            Tbold(d, r.x + 67, r.y + 29, RC_TEXT, "HP");
+            Tbold(d, r.x + 67, r.y + 49, RC_TEXT, "MP");
+        }
+        int hx = r.x + (fs2 ? 82 : 86), mx = r.x + (fs2 ? 82 : 88);
         {
-            SDL_Rect fr = i == s->uc ? mkr(160, 192, 154, 16) : mkr(0, 160, 154, 16);
-            w95_sheet_blit(d, fr, r.x + 86, r.y + 31);
-            w95_sheet_blit(d, fr, r.x + 88, r.y + 51);
+            SDL_Rect fr = sel ? mkr(160, 192, 154, 16) : mkr(0, 160, 154, 16);
+            w95_sheet_blit(d, fr, hx, r.y + 31);
+            w95_sheet_blit(d, fr, mx, r.y + 51);
         }
         /* FS1 0x43b586..0x43b7d7: the bars are WALL sheet strips, 1 px per point, at most 150, over the frames at (+2, +0):
          * HP = red strip (0, 192) as long as max HP, the green strip (0, 176) over it as long as HP (the red part is the HP lost);
          * MP = strip (160, 176) as long as max MP, strip (160, 160) over it as long as MP */
 #define BAR_LEN(v) ((v) < 0 ? 0 : (v) > 150 ? 150 : (v))
-        w95_sheet_blit(d, mkr(0, 192, BAR_LEN(pu->maxhp), 16), r.x + 88, r.y + 31);
-        w95_sheet_blit(d, mkr(0, 176, BAR_LEN(pu->hp), 16), r.x + 88, r.y + 31);
-        w95_sheet_blit(d, mkr(160, 176, BAR_LEN(pu->maxmp), 16), r.x + 90, r.y + 51);
-        w95_sheet_blit(d, mkr(160, 160, BAR_LEN(pu->mp), 16), r.x + 90, r.y + 51);
+        w95_sheet_blit(d, mkr(0, 192, BAR_LEN(pu->maxhp), 16), hx + 2, r.y + 31);
+        w95_sheet_blit(d, mkr(0, 176, BAR_LEN(pu->hp), 16), hx + 2, r.y + 31);
+        w95_sheet_blit(d, mkr(160, 176, BAR_LEN(pu->maxmp), 16), mx + 2, r.y + 51);
+        w95_sheet_blit(d, mkr(160, 160, BAR_LEN(pu->mp), 16), mx + 2, r.y + 51);
 #undef BAR_LEN
     }
+    SDL_SetClipRect(d, &oclip);
+    if (rl_scroll(s))
+        sbar95(d, 306, 34, 400, s->np, R_VIS, s->top);
     /* right: tabs and the page */
     static const char *tabs[4] = {UI_TAB_STATS, UI_TAB_EQUIP, UI_TAB_SKILL, UI_ITEM};
     for (int i = 0; i < 4; i++) {
         SDL_Rect r = r_tab(i);
-        win_button(d, r, tabs[i], 1, i == s->tab, 0);
+        g_btn_left = 1;
+        g_text_size = 16; /* dialog 107's own font is 12 pt (the pages' 11 pt) */
+        win_button(d, r, tabs[i], 1, 0, i == s->tab); /* the open page's tab stays pressed (no focus rectangle) */
+        g_btn_left = 0;
+        g_text_size = 0;
     }
     char desc[512] = "";
     if (u) {
@@ -1680,7 +1778,7 @@ static void roster_draw(UiScreen *s, Game *g, SDL_Surface *d)
                     for (int i = 0; i < 10 && s->rtop + i < n; i++) {
                         int k = s->rtop + i;
                         SDL_Rect r = r_it_row(i);
-                        int sel = k == s->row[TAB_ITEM];
+                        int sel = s->isel && k == s->row[TAB_ITEM];
                         if (sel)
                             fill_alpha(d, r, 0x000080u, 255);
                         w95_item_icon(d, g->inv[idx[k]].item, g->game == 2, r.x + 2, r.y + 1);
@@ -1691,7 +1789,7 @@ static void roster_draw(UiScreen *s, Game *g, SDL_Surface *d)
                             Tbold(d, r.x + r.w - 47, r.y + 1, sel ? 0xFFFFFFu : RC_TEXT, cb);
                         }
                     }
-                    if (n) {
+                    if (n && s->isel) {
                         int k = s->row[TAB_ITEM];
                         if (k < n)
                             snprintf(desc, sizeof desc, "%s", com_text(0, g->inv[idx[k]].item));
@@ -1712,9 +1810,13 @@ static void roster_draw(UiScreen *s, Game *g, SDL_Surface *d)
                 draw_text_block(d, 335, 330, 242, 3, 18, RC_TEXT, desc);
         }
     }
-    win_button(d, r_move(), UI_MOVE "(M)", !(g->game == 2 && fs2_town_active(g)) && !s->mode, 0, 0); /* greyed on the FS2 town map (no battle map to scroll) */
-    win_button(d, r_close(), UI_CLOSE "(C)", 1, 1, 0);
+    g_text_size = 16;
+    win_button(d, r_move(g), UI_MOVE "(M)", !(g->game == 2 && fs2_town_active(g)) && !s->mode, 0, 0); /* greyed on the FS2 town map (no battle map to scroll) */
+    win_button(d, r_close(g), UI_CLOSE "(C)", 1, 1, 0);
+    g_text_size = 0;
     g_plain = 0;
+    g_fixed = 0;
+    g_btn95 = 0;
 }
 
 /* ---------------------------------------------------------------------- */
@@ -1828,7 +1930,7 @@ static void unit_draw(UiScreen *s, Game *g, SDL_Surface *d)
         snprintf(buf, sizeof buf, "L%d", u->level);
         du_text(s, d, 102, 8, 22, 0, buf);
         du_text(s, d, 106, 66, 16, 0, UI_LBL_STATE);
-        du_text(s, d, 102, 76, 23, 1, state_text(u->state));
+        du_text(s, d, 102, 76, 23, 1, bui_state_name(u->state));
         /* the unit's sprite on the button face, feet at (w/2, h - 16) of the 35 x 50 box */
         SDL_Rect sp = du_rect(s, 5, 7, 35, 50);
         fillr_rgb(d, sp, 0xC0C0C0u);
@@ -1862,7 +1964,7 @@ static void unit_draw(UiScreen *s, Game *g, SDL_Surface *d)
         du_text(s, d, 159, 90, 47, 0, race_name(u->race));
         snprintf(buf, sizeof buf, "L%d", u->level);
         du_text(s, d, 161, 101, 14, 0, buf);
-        du_text(s, d, 180, 100, 24, 2, state_text(u->state));
+        du_text(s, d, 180, 100, 24, 2, bui_state_name(u->state));
         draw_text_block(d, DU_X(2) + 2, DU_Y(100) - 2, 117 * 2, 2, 17, RC_TEXT, com_text(2, u->race + 1));
     }
     SDL_Rect cb = big ? du_rect(s, 161, 114, 44, 14) : du_rect(s, 41, 136, 44, 14);
@@ -2015,7 +2117,7 @@ static void sbar95(SDL_Surface *d, int x, int y, int h, int total, int vis, int 
         }
     }
     if (total > vis) {
-        int th = (trk * vis + total - 1) / total;
+        int th = (trk * vis + total / 2) / total; /* MulDiv rounding, as Windows sizes the thumb */
         if (th < 8)
             th = 8;
         int ty = trk0 + (trk - th) * top / (total - vis);

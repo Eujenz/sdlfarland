@@ -129,10 +129,14 @@ const char *bui_unit_name(const Unit *u)
     return race_name(u->race);
 }
 
-static const char *state_name(int st)
+const char *bui_state_name(int st)
 {
-    static const char *n[9] = {UI_STATE0, UI_STATE1, UI_STATE2, UI_STATE3, UI_STATE4, UI_STATE5, UI_STATE6, UI_STATE7, UI_STATE8};
-    return st >= 0 && st < 9 ? n[st] : n[0];
+    static const char *n[2][9] = {
+        {UI_STATE0, UI_STATE1, UI_STATE2, UI_STATE3, UI_STATE4, UI_STATE5, UI_STATE6, UI_STATE7, UI_STATE8},
+        {UI_STATE0, UI_STATE1, UI_STATE2_FS2, UI_STATE3, UI_STATE4, UI_STATE5_FS2, UI_STATE6, UI_STATE7_FS2, UI_STATE8_FS2},
+    };
+    const char *const *t = n[tables_game() == 2];
+    return st >= 0 && st < 9 ? t[st] : t[0];
 }
 
 /* 12 row gradients of the bars (read from the original's frames) */
@@ -154,16 +158,18 @@ void bui_unit_sprite(SDL_Surface *dst, const Unit *u, int x, int y)
     if (!u->apd)
         return;
     static ApdPlayer pl;
-    /* the roster draws the unit's own idle pose, front view (F.): COMPLETE once a party unit has moved and acted, else STAND
-     * (0x435ee0 / 0x436148; compared pixel-wise with the original capture user_shots/8.png: 雷龍 and 拉魯福 stand on COMPLETE
-     * pattern 0, 布萊伊 on the STAND frames) */
+    /* the roster rebuilds the sprite with the map's reload (FS1 0x435ee0, FS2 0x43da80), so it shows the unit's idle pose:
+     * COMPLETE once a party unit has moved and acted, the status pose (a poisoned unit kneels on DOWN_DAMAGE: FS2 kit save 6,
+     * 艾魯), else STAND (compared pixel-wise with the original captures: user_shots/8.png 雷龍 and 拉魯福 on COMPLETE pattern 0,
+     * 布萊伊 on STAND) */
     /* always facing 0 (F., not flipped): every caller copies the 0x7c unit record and zeroes the facing word +6 of the copy
      * before it builds the sprite (FS1 roster row 0x43b3ff, status 144 0x43cbe0; FS2 0x43eae0, 0x44336c). Captured on the
      * original with the kit save FS1 SAVE05: all five rows face front, the port showed the units' battle facings (backs). */
-    int done = u->mode == 0 && u->moved && u->acted && u->state == 0;
-    int ai = -1;
-    if (done)
-        ai = apd_find_anim(u->apd, "F.COMPLETE");
+    char nm[32];
+    snprintf(nm, sizeof nm, "F.%s", unit_idle_base(u, "F."));
+    int ai = apd_find_anim(u->apd, nm);
+    if (ai < 0)
+        ai = apd_find_anim(u->apd, nm + 2);
     if (ai < 0)
         ai = apd_find_anim(u->apd, "F.STAND");
     if (ai < 0)
@@ -198,7 +204,7 @@ void bui_unit_panel(SDL_Surface *dst, const Unit *u, Uint32 now, int tile_screen
     /* V22: positions / bar sizes measured on live captures of the original (FS1 battle, three units): name ink at x 90, y 402 (panel y 380), state at
      * x 234, labels bold, HP bar from x 110 (y 424), MP bar from x 112 (y 444) and 1 px per MP point (10 / 8 / 12 px for MP 10 / 8 / 12) */
     game_text(dst, px + 88, py + 17, nm);
-    game_text(dst, px + 233, py + 17, state_name(u->state));
+    game_text(dst, px + 233, py + 17, bui_state_name(u->state));
     game_text_bold(dst, px + 94, py + 40, "HP");
     game_text_bold(dst, px + 94, py + 60, "MP");
     int maxhp = u->maxhp > 0 ? u->maxhp : 1, hp = u->hp < 0 ? 0 : u->hp > maxhp ? maxhp : u->hp;

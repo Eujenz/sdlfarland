@@ -553,8 +553,8 @@ def flow_roster(s):
 def flow_roster_bars(s):
     """F2 roster of kit save FS1 slot 5 against the original capture of the same save (out/dosref/compare/roster_kit5_original.png,
     uicap.py): HP / MP bars are WALL strips, 1 px per point, red = HP lost, MP over max MP (src/ui.c); row 2 (拉魯福, poisoned in
-    the save) also checks that loading does not run the party's status tick (src/battle.c begin_player_phase). Row 1 is left out:
-    the port highlights it at the open, the original does not"""
+    the save) also checks that loading does not run the party's status tick (src/battle.c begin_player_phase). Both open with no
+    row selected (no highlight, every bar frame unselected)"""
     start_idle(s)
     u2 = [u for u in s.units() if u["id"] == 2]
     s.check("LOAD-no-status-tick", bool(u2) and u2[0]["hp"] == 52 and u2[0]["st"] == 2,
@@ -570,10 +570,53 @@ def flow_roster_bars(s):
     from PIL import Image
     orig = Image.open(ref).convert("RGB")
     im = s.image("roster_bars")
-    for i, y in ((1, 120), (2, 200), (3, 280), (4, 360)):
+    for i, y in ((0, 40), (1, 120), (2, 200), (3, 280), (4, 360)):
         f = pix_diff_frac(orig, im, (106, y + 31, 264, y + 69), tol=40)
         s.check("PIX-roster-bars", f < 0.05, "roster HP / MP bars of row %d differ from the original capture in %.0f%% of their pixels" % (i + 1, f * 100),
                 "pixel check against the original capture: roster HP / MP bars (length, layers, colours)")
+    # 6 units: the list box shows 5 rows and its scroll bar; the tabs (the open page's pressed), the portrait frame and the buttons
+    # are the original's pixels (src/ui.c roster_draw, g_btn95)
+    for what, box, lim in (("scroll bar", (304, 30, 328, 438), 0.02), ("tabs", (326, 32, 616, 60), 0.05),
+                           ("portrait frame", (334, 58, 580, 240), 0.02), ("buttons", (340, 402, 604, 438), 0.06)):
+        f = pix_diff_frac(orig, im, box, tol=40)
+        s.check("PIX-roster-frame", f < lim, "roster %s differs from the original capture in %.0f%% of its pixels (limit %.0f%%)" % (what, f * 100, lim * 100),
+                "pixel check against the original capture: roster list scroll bar, tabs, portrait frame, buttons")
+    for _ in range(5):  # select the 6th unit: the list scrolls one row
+        s.key("Down")
+    im2 = s.image("roster_scrolled")
+    import numpy as np
+    a = np.asarray(im.crop((22, 115, 300, 195))).astype(int)
+    b = np.asarray(im2.crop((22, 35, 300, 115))).astype(int)
+    f = float((np.abs(a - b).max(axis=2) > 40).mean())
+    s.check("ROSTER-list-scroll", f < 0.02, "after selecting the 6th unit the list's top row is not the old second row (%.0f%% differ)" % (f * 100),
+            "the roster list scrolls to keep the selected unit in view (5 rows, 6 units)")
+    s.key("Escape")
+
+
+def flow_roster_fs2(s):
+    """F2 roster of kit save FS2 slot 6 (8 units) against the original capture of the same save
+    (out/dosref/compare/roster_fs2_kit6_original.png, uicap.py): FS2's narrower dialog 107 (window, unit list and its scroll bar,
+    buttons), its 細明體 text and the state names of its exe (毒), the right half shared with FS1, no row selected at the open,
+    the sprites in their idle pose (艾魯, poisoned, kneels on DOWN_DAMAGE)"""
+    start_idle(s)
+    s.key("F2")
+    s.run(6)
+    ref = find_up("out/dosref/compare/roster_fs2_kit6_original.png")
+    if P(s.cur)["uis"] != UIK["ROSTER"] or not ref:
+        s.check("PIX-roster-fs2", False, "roster did not open / no reference capture")
+        return
+    from PIL import Image
+    orig = Image.open(ref).convert("RGB")
+    im = s.image("roster_fs2")
+    regions = [("caption", (51, 10, 589, 32), 0.03), ("scroll bar", (304, 30, 328, 438), 0.03), ("tabs", (326, 32, 582, 60), 0.04),
+               ("portrait", (334, 58, 580, 240), 0.02), ("name row", (332, 238, 582, 266), 0.08), ("stats", (334, 266, 512, 402), 0.12),
+               ("exp / element", (518, 266, 582, 402), 0.10), ("buttons", (340, 402, 590, 438), 0.06)]
+    regions += [("row %d" % (i + 1), (96, 40 + 80 * i, 304, 105 + 80 * i), 0.08) for i in range(5)]
+    regions += [("sprite %d" % (i + 1), (58, 35 + 80 * i, 120, 113 + 80 * i), 0.05) for i in range(5)]
+    for what, box, lim in regions:
+        f = pix_diff_frac(orig, im, box, tol=40)
+        s.check("PIX-roster-fs2", f < lim, "FS2 roster %s differs from the original capture in %.0f%% of its pixels (limit %.0f%%)" % (what, f * 100, lim * 100),
+                "pixel check against the original FS2 capture: roster window, list, scroll bar, text, frames, buttons")
     s.key("Escape")
 
 
@@ -591,9 +634,8 @@ def flow_roster_pixels(s):
     from PIL import Image
     orig = Image.open(ref).convert("RGB").crop((644, 0, 1284, 480))
     im = s.image("roster_px")
-    # rows 2 and 3 only: the port opens with row 1 highlighted, the original with no row highlighted (a separate open difference),
-    # so box 1's background differs whatever the sprite
-    for i, y in ((1, 120), (2, 200)):
+    # rows 1 to 3 (both open with no row highlighted)
+    for i, y in ((0, 40), (1, 120), (2, 200)):
         box = (30, y, 90, y + 78)
         f = pix_diff_frac(orig, im, box, tol=40)
         s.check("PIX-roster-sprites", f < 0.12, "roster sprite box %d differs from the original capture in %.0f%% of its pixels (limit 12%%): other facing / pose / row highlight" % (i + 1, f * 100),
@@ -825,6 +867,7 @@ FLOWS = [
     ("roster", [(1, 8), (2, 2)], flow_roster),
     ("roster_pixels", [(1, 0)], flow_roster_pixels),
     ("roster_bars", [(1, 5)], flow_roster_bars),
+    ("roster_fs2", [(2, 6)], flow_roster_fs2),
     ("enemy_identity", [(1, 2), (1, 10), (2, 4), (2, 7)], flow_enemy_identity),
     ("fkeys_and_map", [(1, 9), (2, 2)], flow_fkeys_and_map),
 ]

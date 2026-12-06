@@ -57,6 +57,9 @@ void field_remove(Field *f, int id);
 /* Play anim `base` ("STAND", "WALK1", "talk", "open"...) with the unit's
  * facing prefix (F./B.) and flip; falls back to the bare name. */
 int unit_play(Unit *u, const char *base, int flags, Uint32 now); /* 0 when the anim does not exist */
+/* the idle pose the sprite reload (FS1 0x435ee0, FS2 0x43da80) picks from the unit record: SET / COMPLETE / the status pose
+ * (DOWN_DAMAGE, S/DAMAGE, ...) / STAND; prefix = the facing's anim prefix ("F.", "B.") the SET / COMPLETE rows are looked up with */
+const char *unit_idle_base(const Unit *u, const char *prefix);
 void unit_unstale(Unit *u);
 void field_rows_clear(int from_race);
 void field_row_set(int race, char letter);
