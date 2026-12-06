@@ -226,5 +226,10 @@ the original's sub starts in its own clock are 11049, 24257, 34050, 45513, 53451
 94024, 97256, 103512, 108256, 128512, 139512 (the excess, 16 .. 451 ms, is the picture loading of each init, after which the sub timer
 starts); sub 17 ran 25709 ms. The 174.4 s of V10 was host time (the guest clock runs ~4 % slow under the capture). Ctrl+F5 frames every
 4 / 5 s of two original runs match port frames of the same scene (mean |diff| <= 1 of 255 on still frames; the rest differ by the phase
-of a moving sprite or a fade). Open: the APD H / V flip letters of the opening's anims are ignored by `apd.c`, the draw order of
-several APD objects in one sub is not decoded, and the load pauses are not modelled.
+of a moving sprite or a fade).
+
+Also replayed: the picture loading of each init (`0x45007f` before `0x4502c0` restarts the sub timer) with the measured excess above
+(`f2o_load`), the screen staying faded meanwhile; the APD H / V mirror letters (`0x435c28`, FS1 `0x42e28a`: the two characters in
+front of P / M / @ / a number, three xor-ed slots, `HM` negates the move; `apd.c`; FS1 data has none, FS2 also CHAR_00V B.PAUSE);
+the object layer 9 (`0x44be78(slot, set, x, y, z = 4)` = pattern origin, `0x44c0b8` flags 1 once / 3 loop, draw list `0x43be77`:
+creation order, exchange sort by z then by y + move offset).

@@ -2084,15 +2084,36 @@ static SDL_Surface *f2o_pic_x(Scene *s, const char *name, int key, int blk, cons
 static SDL_Surface *f2o_bg(Scene *s, const char *name) { return f2o_pic_x(s, name, -1, 0, NULL); }      /* layer 0 */
 static SDL_Surface *f2o_ov(Scene *s, const char *name) { return f2o_pic_x(s, name, KEY_F9, 0, NULL); }  /* keyed layer */
 
-/* APD object (0x44be78 place, 0x44c0b8 play) at (x, y), its anim started at sub time 0 */
-static void f2o_obj(SDL_Surface *dst, const char *apd, const char *anim, int flags, int x, int y, int u)
+/* APD objects of the opening (object layer 9): 0x44be78(slot, set, x, y, z = 4) puts the pattern origin at (x, y),
+ * 0x44c0b8 flags 1 = run once, 3 = run + loop (no object mirror: only the scripts' H / V letters mirror).  Draw list 0x43be77:
+ * creation order, then an exchange sort by z, then by y + the anim's move offset (not stable), back to front. */
+typedef struct {
+    const char *apd, *anim;
+    int flags; /* APD_RUN (exe 1) | APD_LOOP (exe 3) */
+    short x, y;
+} F2oObj;
+
+/* the objects of one sub, all z 4, in creation order; anims started at sub time 0 */
+static void f2o_objs(SDL_Surface *dst, const F2oObj *o, int n, int u)
 {
-    Apd *a = apd_get(apd);
-    ApdPlayer pl;
-    if (!a || u < 0) return;
-    apd_play(&pl, a, apd_find_anim(a, anim), flags | APD_MUTE, 0);
-    apd_update(&pl, (Uint32)u);
-    apd_player_draw(&pl, (Uint32)u, dst, x, y);
+    ApdPlayer pl[4];
+    int ord[4], y[4], i, j;
+    if (u < 0) return;
+    if (n > 4) n = 4;
+    for (i = 0; i < n; i++) {
+        Apd *a = apd_get(o[i].apd);
+        int ox, oy;
+        apd_play(&pl[i], a, a ? apd_find_anim(a, o[i].anim) : -1, o[i].flags | APD_MUTE, 0);
+        apd_update(&pl[i], (Uint32)u);
+        apd_player_offset(&pl[i], (Uint32)u, &ox, &oy);
+        ord[i] = i;
+        y[i] = o[i].y + oy;
+    }
+    for (i = 0; i < n - 1; i++)       /* 0x43bf13: exchange sort by y (z all equal) */
+        for (j = i + 1; j < n; j++)
+            if (y[ord[i]] > y[ord[j]]) { int t = ord[i]; ord[i] = ord[j]; ord[j] = t; }
+    for (i = 0; i < n; i++)
+        if (pl[ord[i]].apd) apd_player_draw(&pl[ord[i]], (Uint32)u, dst, o[ord[i]].x, o[ord[i]].y);
 }
 
 /* sub-scene table 0x460da8, fade-in speed of each init, fade at the end (ms; 0 = cut), white: the end fade goes to white */
@@ -2114,16 +2135,20 @@ enum {
     F17_END = F17_H + 4 * 128
 };
 
+/* The picture loading of each init (0x45007f, before 0x4502c0 restarts the sub timer): measured in the original's own clock
+ * (sub starts 0x47712c - 0x476034, docs/scenes.md section 8); the screen stays faded meanwhile. */
+static const short f2o_load[18] = {0, 1, 1, 2, 257, 451, 55, 72, 56, 73, 275, 53, 74, 56, 99, 100, 222, 16};
+
 /* start of sub k (k = 0..17); returns the opening's end time */
 static int f2o_starts(int st[18])
 {
     int k;
     st[0] = 0;
-    for (k = 0; k < 17; k++) st[k + 1] = f2o_end[k] + f2o_fo[k];
+    for (k = 0; k < 17; k++) st[k + 1] = f2o_end[k] + f2o_fo[k] + f2o_load[k + 1];
     return st[17] + F17_END;
 }
 
-static void f2o_sub0_8(Scene *s, SDL_Surface *dst, int sub, int u)
+static void f2o_sub0_8(Scene *s, SDL_Surface *dst, int sub, int u, int el)
 {
     char nm[16];
     int k;
@@ -2151,7 +2176,7 @@ static void f2o_sub0_8(Scene *s, SDL_Surface *dst, int sub, int u)
         }
         break;
     case 3: { /* the town at night (VOP04A); global 42000 + 512: VOP04B, its palette fading from VOP04A's over 128 steps of 3 ms */
-        const int tb = 42000 + 512, el = u + f2o_end[2] + f2o_fo[2];
+        const int tb = 42000 + 512;
         if (el < tb) f2g_layer(dst, f2o_bg(s, "VOP04A"), 0, 0, 640, 480, 0, 0);
         else {
             int lv = imin((el - tb) / 3, 128);
@@ -2195,21 +2220,24 @@ static void f2o_sub0_8(Scene *s, SDL_Surface *dst, int sub, int u)
         }
         break;
     }
-    case 5: /* the town from above: VOP06A + APD objects VOP06A (128,120), VOP06B (320,288); VOP06B.BMP (64,0) on top */
+    case 5: { /* the town from above: VOP06A + APD objects VOP06A, VOP06B; VOP06B.BMP (64,0) on top */
+        static const F2oObj ob[2] = {{"VOP06A", "OP_EVENT1", APD_RUN, 128, 120}, {"VOP06B", "OP_EVENT1", APD_RUN, 320, 288}};
         f2g_layer(dst, f2o_bg(s, "VOP06A"), 0, 0, 640, 480, 0, 0);
-        f2o_obj(dst, "VOP06A", "OP_EVENT1", APD_RUN, 128, 120, u);
-        f2o_obj(dst, "VOP06B", "OP_EVENT1", APD_RUN, 320, 288, u);
+        f2o_objs(dst, ob, 2, u);
         f2g_layer(dst, f2o_ov(s, "VOP06B"), 64, 0, 320, 176, 0, 0);
         break;
+    }
     case 6: /* VOP07A; at 1 s a black 320 x 480 panel slides in from the left (300 ms), VOP07A 40 px right; then the card VOP07Z */
         f2g_layer(dst, f2o_bg(s, "VOP07A"), f2o_lin(0, 40, u - 1000, 300), 0, 640, 480, 0, 0);
         if (u >= 1000) f2o_black(dst, f2o_lin(-320, 320, u - 1000, 300), 0, 320, 480);
         f2o_layer_mask(dst, f2o_ov(s, "VOP07Z"), 0, 0, 640, 480, 0, 0, f2o_mask(u - 1300, 500, 1));
         break;
-    case 7: /* VOP08A + APD object VOP08A at (320,224) */
+    case 7: { /* VOP08A + APD object VOP08A */
+        static const F2oObj ob[1] = {{"VOP08A", "OP_EVENT1", APD_RUN, 320, 224}};
         f2g_layer(dst, f2o_bg(s, "VOP08A"), 0, 0, 640, 480, 0, 0);
-        f2o_obj(dst, "VOP08A", "OP_EVENT1", APD_RUN, 320, 224, u);
+        f2o_objs(dst, ob, 1, u);
         break;
+    }
     default: /* 8: VOP09A; at 1 s a black 640 x 240 panel slides down (300 ms), VOP09A 16 px down; then the card VOP09Z */
         f2g_layer(dst, f2o_bg(s, "VOP09A"), 0, f2o_lin(0, 16, u - 1000, 300), 640, 480, 0, 0);
         if (u >= 1000) f2o_black(dst, 0, f2o_lin(-240, 240, u - 1000, 300), 640, 240);
@@ -2226,11 +2254,12 @@ static void f2o_sub9_17(Scene *s, SDL_Surface *dst, int sub, int u, int el)
     char nm[16];
     int k;
     switch (sub) {
-    case 9: /* VOP10A + APD VOP10A */
+    case 9: { /* VOP10A + APD VOP10A */
+        static const F2oObj ob[2] = {{"VOP10A", "OP_EVENT1", APD_RUN, 288, 208}, {"VOP10A", "OP_EVENT2", APD_RUN | APD_LOOP, 320, 224}};
         f2g_layer(dst, f2o_bg(s, "VOP10A"), 0, 0, 640, 480, 0, 0);
-        f2o_obj(dst, "VOP10A", "OP_EVENT1", APD_RUN | APD_HFLIP, 288, 208, u);
-        f2o_obj(dst, "VOP10A", "OP_EVENT2", APD_RUN | APD_LOOP | APD_HFLIP, 320, 224, u);
+        f2o_objs(dst, ob, 2, u);
         break;
+    }
     case 10: { /* the sea: VOP11A sky, VOP11B waves (6 x 200 ms), VOP11C, the figure VOP11D */
         static const int l1[5] = {0, 1, 2, 3, 1}, l2[4] = {0, 4, 5, 6}, l3[4] = {7, 8, 7, 9};
         const int ts = 5000;
@@ -2252,13 +2281,13 @@ static void f2o_sub9_17(Scene *s, SDL_Surface *dst, int sub, int u, int el)
         f2o_layer_mask(dst, f2o_ov(s, "VOP12Z"), 0, 0, 320, 480, 0, 0, f2o_mask(u - t2, 500, 1));
         break;
     }
-    case 12: /* VOP13A + APD VOP13A (four objects) */
+    case 12: { /* VOP13A + APD VOP13A (four objects) */
+        static const F2oObj ob[4] = {{"VOP13A", "OP_EVENT1", APD_RUN | APD_LOOP, 288, 272}, {"VOP13A", "OP_EVENT2", APD_RUN, 352, 240},
+                                     {"VOP13A", "OP_EVENT3", APD_RUN, 224, 304}, {"VOP13A", "OP_EVENT4", APD_RUN, 224, 240}};
         f2g_layer(dst, f2o_bg(s, "VOP13A"), 0, 0, 640, 480, 0, 0);
-        f2o_obj(dst, "VOP13A", "OP_EVENT4", APD_RUN | APD_HFLIP, 224, 240, u);
-        f2o_obj(dst, "VOP13A", "OP_EVENT2", APD_RUN, 352, 240, u);
-        f2o_obj(dst, "VOP13A", "OP_EVENT1", APD_RUN | APD_LOOP, 288, 272, u);
-        f2o_obj(dst, "VOP13A", "OP_EVENT3", APD_RUN, 224, 304, u);
+        f2o_objs(dst, ob, 4, u);
         break;
+    }
     case 13: { /* VOP14A; at 1 s the picture moves left 200 while a panel slides in from the right (300); then the card at (320,0) */
         const int t1 = 1000, t2 = t1 + 300;
         f2g_layer(dst, f2o_bg(s, "VOP14A"), f2o_lin(0, -200, u - t1, 300), 0, 640, 480, 0, 0);
@@ -2266,12 +2295,13 @@ static void f2o_sub9_17(Scene *s, SDL_Surface *dst, int sub, int u, int el)
         f2o_layer_mask(dst, f2o_ov(s, "VOP14Z"), 320, 0, 320, 480, 0, 0, f2o_mask(u - t2, 500, 1));
         break;
     }
-    case 14: /* VOP15B (y 280, window x 0 -> 640 per 30 s) under the keyed VOP15A; APD VOP15A */
+    case 14: { /* VOP15B (y 280, window x 0 -> 640 per 30 s) under the keyed VOP15A; APD VOP15A */
+        static const F2oObj ob[2] = {{"VOP15A", "OP_EVENT1", APD_RUN, 304, 248}, {"VOP15A", "OP_EVENT2", APD_RUN, 240, 248}};
         f2g_layer(dst, f2o_bg(s, "VOP15B"), 0, 280, 640, 204, f2o_lin(0, 640, u % 30000, 30000), 0);
         f2g_layer(dst, f2o_ov(s, "VOP15A"), 0, 0, 640, 480, 0, 0);
-        f2o_obj(dst, "VOP15A", "OP_EVENT1", APD_RUN, 304, 248, u);
-        f2o_obj(dst, "VOP15A", "OP_EVENT2", APD_RUN | APD_HFLIP, 240, 248, u);
+        f2o_objs(dst, ob, 2, u);
         break;
+    }
     case 15: { /* global waits: VOP16B dissolves in at 111 s; panels and the two cards VOP16Z00 / VOP16Z01 */
         const int g1 = 111000, g2 = 119000, g3 = g2 + 300, g4 = 123500, g5 = g4 + 300;
         if (el < g2) f2g_layer(dst, f2o_bg(s, "VOP16A"), 0, 0, 640, 480, 0, 0);
@@ -2343,7 +2373,7 @@ static int f2o_draw(Scene *s, SDL_Surface *dst, Uint32 elapsed)
     }
     if (sub == 17) lvl = imin(lvl, f2g_out(u, F17_H, 4));
     SDL_FillRect(dst, NULL, 0xFF000000u);
-    if (sub < 9) f2o_sub0_8(s, dst, sub, u);
+    if (sub < 9) f2o_sub0_8(s, dst, sub, u, el);
     else f2o_sub9_17(s, dst, sub, u, el);
     f2g_dim(dst, lvl);
     if (white > 0) f2g_to_white(dst, white);

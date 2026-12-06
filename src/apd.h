@@ -30,6 +30,7 @@ enum { APD_OP_DELAY, APD_OP_PATTERN, APD_OP_MOVE, APD_OP_PAD };
 typedef struct {
     uint8_t op;
     int16_t a, b; /* DELAY: a=n; PATTERN: a=index; MOVE: a=dx, b=dy */
+    uint8_t flip; /* PATTERN: H/V letters of the script (bit 0 = H, bit 1 = V), see apd_hv() */
 } ApdOp;
 
 /* Compiled script (FS.EXE compiler 0x42dd21): every pattern is an entry with
@@ -39,6 +40,7 @@ typedef struct {
     uint16_t pattern;
     uint16_t delay;
     uint8_t snd; /* "(n)" in the script: when this entry is shown the exe plays WAVE\BATTLEnn.WAV (0 = none), see docs/audio.md */
+    uint8_t flip; /* "HP0-2", "PH18": the entry is mirrored (bit 0 = H, bit 1 = V; FS2 0x4361f2 entry byte +0x504) */
 } ApdEntry;
 
 typedef struct {
@@ -77,8 +79,8 @@ Apd *apd_get(const char *name);
 
 int apd_find_anim(const Apd *a, const char *anim_name);
 
-/* Draw pattern `p` with its origin at screen (x,y). flip mirrors horizontally
- * about the origin. The pattern's h2 lift is applied. */
+/* Draw pattern `p` with its origin at screen (x,y). flip bit 0 mirrors horizontally, bit 1 vertically, about the origin
+ * (FS2 0x43c70e: frame offsets -(ox + w) / -(oy + h)). The pattern's h2 lift is applied. */
 void apd_draw_pattern(const Apd *a, int p, SDL_Surface *dst, int x, int y, int flip);
 
 /* FS2: grade the sheets for the shared-palette range `sp` (the sprite class) at the current palette state. */
@@ -122,6 +124,8 @@ void apd_play(ApdPlayer *pl, const Apd *a, int anim, int flags, Uint32 now);
 void apd_update(ApdPlayer *pl, Uint32 now);
 /* Current pattern, or -1. */
 int apd_player_pattern(const ApdPlayer *pl);
+/* Mirror bits of the current entry (script H / V letters) xor the player's APD_HFLIP (FS2 0x43c5fc). */
+int apd_player_flip(const ApdPlayer *pl);
 void apd_player_draw(const ApdPlayer *pl, Uint32 now, SDL_Surface *dst, int x, int y);
 void apd_player_draw_lvl(const ApdPlayer *pl, Uint32 now, SDL_Surface *dst, int x, int y, int level);
 /* Current sprite offset of the anim (committed M steps + linear progress). */

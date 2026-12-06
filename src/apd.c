@@ -56,21 +56,42 @@ static int src_find(const ApdSrc *sc, const char *nm, int nlen, const char **txt
     return -1;
 }
 
-/* A pattern list (the text after "P", or a continuation line): numbers, ranges "a-b", commas, modifiers in front of a number
- * (A(n) B(n) C D H V, "(n)": tags and second parameters, 0x42dd21) which do not change the pattern list. */
-static int parse_plist(const char *p, ApdOp *out, int cap, int n, int *pending)
+/* Mirror letters (FS2 0x435c28 / FS1 0x42e28a): the compiler looks at the two characters in front of a P, M or @ command and in
+ * front of every number. 'H' sets bit 0 (mirror left-right), 'V' bit 1 (mirror up-down); a first character that is neither
+ * clears the slot, otherwise the bits are or-ed into it. Three slots: 0 = in front of the number (cleared by ' ' and ','),
+ * 1 = in front of the last P / M (kept across lines until the next P / M), 2 = in front of '@'. An entry / move number uses
+ * slot0 ^ slot1 ^ slot2. FS1's scripts never use the letters (FS2: the opening's VOP*.APD and CHAR_00V B.PAUSE). */
+static int apd_hv(const char *q, const char *lo, int old)
 {
+    int b1 = q - 1 >= lo ? q[-1] : 0, b2 = q - 2 >= lo ? q[-2] : 0;
+    if (b1 != 'H' && b1 != 'V')
+        return 0;
+    old |= b1 == 'H' ? 1 : 2;
+    if (b2 == 'H' || b2 == 'V')
+        old |= b2 == 'H' ? 1 : 2;
+    return old;
+}
+
+/* A pattern list (the text after "P", or a continuation line): numbers, ranges "a-b", commas, modifiers in front of a number
+ * (A(n) B(n) C D H V, "(n)": tags and second parameters, 0x42dd21) which do not change the pattern list.
+ * raw: where p starts in the script text lo (for the H / V look-back), s1: the mirror slot of the P command. */
+static int parse_plist(const char *p, const char *raw, const char *lo, int s1, ApdOp *out, int cap, int n, int *pending)
+{
+    const char *p0 = p;
     long prev = -1;
     int range = 0, snd = 0; /* snd: the "(n)" sound that goes with the next number (0x42f453 / 0x42e854) */
+    int s0 = 0;
     while (*p) {
         if (*p == ',') {
             range = 0;
+            s0 = 0;
             p++;
         } else if (*p == '-') {
             range = 1;
             p++;
         } else if ((*p >= '0' && *p <= '9')) {
             char *end;
+            s0 = apd_hv(raw + (p - p0), lo, s0);
             long v = strtol(p, &end, 10);
             p = end;
             long from = range && prev >= 0 ? (v >= prev ? prev + 1 : prev - 1) : v;
@@ -78,7 +99,7 @@ static int parse_plist(const char *p, ApdOp *out, int cap, int n, int *pending)
             for (long k = from;; k += stp) {
                 if (n < cap) {
                     /* the sound belongs to the last entry of the token: in "a-b" only b has it (0x42ea36) */
-                    out[n++] = (ApdOp){APD_OP_PATTERN, (int16_t)k, (int16_t)(k == v ? snd : 0)};
+                    out[n++] = (ApdOp){APD_OP_PATTERN, (int16_t)k, (int16_t)(k == v ? snd : 0), (uint8_t)(s0 ^ s1)};
                     (*pending)++;
                 }
                 if (k == v)
@@ -99,6 +120,8 @@ static int parse_plist(const char *p, ApdOp *out, int cap, int n, int *pending)
             if (*p)
                 p++;
         } else {
+            if (*p == ' ')
+                s0 = 0;
             p++; /* modifier letters A B C D H V */
         }
     }
@@ -113,12 +136,12 @@ static int parse_plist(const char *p, ApdOp *out, int cap, int n, int *pending)
 static int parse_script(const ApdSrc *sc, const char *txt, int len, ApdOp *out, int cap, int n, int depth, int *delay,
                         int *pending)
 {
-    int i = 0;
+    int i = 0, s1 = 0; /* s1: mirror slot 1, set by the letters in front of each P / M */
     char mode = 0;
     while (i < len) {
         if (txt[i] == '\0')
             break;
-        int e = i;
+        int e = i, t0 = i; /* t0: where the token starts in txt (H / V look-back) */
         while (e < len && txt[e] != '\r' && txt[e] != '\n' && txt[e] != '\0' && txt[e] != ' ' && txt[e] != '\t')
             e++;
         int cut = e;
@@ -144,11 +167,11 @@ static int parse_script(const ApdSrc *sc, const char *txt, int len, ApdOp *out, 
             int d = atoi(line + 1);
             *delay = d > 0 ? d : 200;
             if (n < cap)
-                out[n++] = (ApdOp){APD_OP_DELAY, (int16_t)atoi(line + 1), 0};
+                out[n++] = (ApdOp){APD_OP_DELAY, (int16_t)atoi(line + 1), 0, 0};
         } else if (c == 'N') {
             mode = 'N';
             if (n < cap)
-                out[n++] = (ApdOp){APD_OP_PAD, (int16_t)atoi(line + 1), 0};
+                out[n++] = (ApdOp){APD_OP_PAD, (int16_t)atoi(line + 1), 0, 0};
         } else if (c == '@') {
             mode = 0;
             if (depth < 4 && sc) {
@@ -162,12 +185,21 @@ static int parse_script(const ApdSrc *sc, const char *txt, int len, ApdOp *out, 
                 const char *t2;
                 int l2;
                 if (k > 0 && src_find(sc, nm, k, &t2, &l2) >= 0) {
-                    int d2 = 200, p2 = 0;
+                    int d2 = 200, p2 = 0, n0 = n;
+                    int s2 = apd_hv(txt + t0, txt, 0); /* "H@NAME": the included entries are mirrored, its moves negated (0x4364f6) */
                     n = parse_script(sc, t2, l2, out, cap, n, depth + 1, &d2, &p2);
+                    for (int q = n0; q < n; q++) {
+                        if (out[q].op == APD_OP_PATTERN)
+                            out[q].flip ^= (uint8_t)s2;
+                        else if (out[q].op == APD_OP_MOVE) {
+                            out[q].a = (int16_t)(s2 & 1 ? -out[q].a : out[q].a);
+                            out[q].b = (int16_t)(s2 & 2 ? -out[q].b : out[q].b);
+                        }
+                    }
                     if (p2 > 0 && n < cap) /* an included script ends its last step */
-                        out[n++] = (ApdOp){APD_OP_MOVE, 0, 0};
+                        out[n++] = (ApdOp){APD_OP_MOVE, 0, 0, 0};
                     if (n < cap)
-                        out[n++] = (ApdOp){APD_OP_DELAY, (int16_t)*delay, 0};
+                        out[n++] = (ApdOp){APD_OP_DELAY, (int16_t)*delay, 0, 0};
                 }
             }
         } else if (c == 'M') {
@@ -176,14 +208,33 @@ static int parse_script(const ApdSrc *sc, const char *txt, int len, ApdOp *out, 
             /* battle sprites (CHAR_xxB) write "M,-32,16" with a leading comma: the move was parsed as 0,0 and the walk
              * hopped from tile to tile instead of sliding (item 3) */
             sscanf(line[1] == ',' ? line + 2 : line + 1, "%d,%d", &dx, &dy);
+            /* "HM-384,192": the letters in front of M (and of each number) negate dx (H) / dy (V) at compile time (0x43648c) */
+            s1 = apd_hv(txt + t0, txt, s1);
+            {
+                const char *q = line + 1, *q2;
+                while (*q && !(*q >= '0' && *q <= '9'))
+                    q++;
+                q2 = q;
+                while (*q2 >= '0' && *q2 <= '9')
+                    q2++;
+                while (*q2 && !(*q2 >= '0' && *q2 <= '9'))
+                    q2++;
+                int fx = s1 ^ (*q ? apd_hv(txt + t0 + (q - line), txt, 0) : 0);
+                int fy = s1 ^ (*q2 ? apd_hv(txt + t0 + (q2 - line), txt, 0) : 0);
+                if (fx & 1)
+                    dx = -dx;
+                if (fy & 2)
+                    dy = -dy;
+            }
             if (n < cap)
-                out[n++] = (ApdOp){APD_OP_MOVE, (int16_t)dx, (int16_t)dy};
+                out[n++] = (ApdOp){APD_OP_MOVE, (int16_t)dx, (int16_t)dy, 0};
             *pending = 0;
         } else if (c == 'P') {
             mode = 'P';
-            n = parse_plist(line + 1, out, cap, n, pending);
+            s1 = apd_hv(txt + t0, txt, s1);
+            n = parse_plist(line + 1, txt + t0 + 1, txt, s1, out, cap, n, pending);
         } else if (mode == 'P') {
-            n = parse_plist(line, out, cap, n, pending); /* a wrapped pattern list */
+            n = parse_plist(line, txt + t0, txt, s1, out, cap, n, pending); /* a wrapped pattern list */
         }
     }
     return n;
@@ -210,7 +261,7 @@ static int compile_anim(ApdAnim *an, const ApdOp *ops, int nops)
             delay = o->a > 0 ? o->a : 200;
         } else if (o->op == APD_OP_PATTERN) {
             if (ne < cap_e)
-                an->entries[ne++] = (ApdEntry){(uint16_t)o->a, (uint16_t)delay, (uint8_t)o->b};
+                an->entries[ne++] = (ApdEntry){(uint16_t)o->a, (uint16_t)delay, (uint8_t)o->b, o->flip};
         } else { /* MOVE closes a step */
             if (ne == step_first && ns > 0) {
                 const ApdStep *prev = &an->steps[ns - 1];
@@ -484,7 +535,7 @@ static void blit_dither(SDL_Surface *s, int key, const SDL_Rect *src, SDL_Surfac
         int y = dy + r;
         if (y < 0 || y >= dst->h)
             continue;
-        const Uint8 *row = (const Uint8 *)s->pixels + (size_t)(src->y + r) * s->pitch + src->x;
+        const Uint8 *row = (const Uint8 *)s->pixels + (size_t)(src->y + (flip & 2 ? src->h - 1 - r : r)) * s->pitch + src->x;
         Uint32 *out = (Uint32 *)((Uint8 *)dst->pixels + (size_t)y * dst->pitch);
         int mrow = (r & 3) * 4;
         for (int c = 0; c < src->w; c++) {
@@ -493,7 +544,7 @@ static void blit_dither(SDL_Surface *s, int key, const SDL_Rect *src, SDL_Surfac
                 continue;
             if ((word >> (mrow + (c & 3))) & 1)
                 continue; /* bit set: the pixel stays untouched */
-            int v = row[flip ? src->w - 1 - c : c];
+            int v = row[flip & 1 ? src->w - 1 - c : c];
             if (v == key)
                 continue;
             out[x] = 0xFF000000u | ((Uint32)pal[v].r << 16) | ((Uint32)pal[v].g << 8) | pal[v].b;
@@ -526,9 +577,11 @@ void apd_draw_pattern_lvl(const Apd *a, int p, SDL_Surface *dst, int x, int y, i
         SDL_Surface *s = a->sheets[fr->sheet];
         SDL_SetColorKey(s, SDL_TRUE, fr->key);
         SDL_Rect src = {fr->x, fr->y, fr->w, fr->h};
-        if (level > 0) {
-            int left = flip ? x - fr->ox - fr->w : x + fr->ox;
-            blit_dither(s, fr->key, &src, dst, left, y + fr->oy, flip, level);
+        /* 0x43c70e: a mirrored frame sits at -(ox + w) / -(oy + h) from the origin (frame record +6 / +8, 0x439807) */
+        int left = flip & 1 ? x - fr->ox - fr->w : x + fr->ox;
+        int top = flip & 2 ? y - fr->oy - fr->h : y + fr->oy;
+        if (level > 0 || (flip & 2)) {
+            blit_dither(s, fr->key, &src, dst, left, top, flip, level);
             continue;
         }
         if (!flip) {
@@ -536,7 +589,6 @@ void apd_draw_pattern_lvl(const Apd *a, int p, SDL_Surface *dst, int x, int y, i
             SDL_BlitSurface(s, &src, dst, &d);
         } else {
             /* mirror: blit column by column (sprites are small) */
-            int left = x - fr->ox - fr->w;
             for (int c = 0; c < fr->w; c++) {
                 SDL_Rect sc = {fr->x + c, fr->y, 1, fr->h};
                 SDL_Rect d = {left + (fr->w - 1 - c), y + fr->oy, 0, 0};
@@ -615,6 +667,16 @@ void apd_update(ApdPlayer *pl, Uint32 now)
     }
 }
 
+int apd_player_flip(const ApdPlayer *pl)
+{
+    int f = (pl->flags & APD_HFLIP) ? 1 : 0;
+    if (!pl->apd || pl->anim < 0)
+        return f;
+    const ApdAnim *an = &pl->apd->anims[pl->anim];
+    const ApdStep *st = &an->steps[pl->step];
+    return f ^ an->entries[st->first + pl->entry].flip;
+}
+
 int apd_player_pattern(const ApdPlayer *pl)
 {
     if (!pl->apd || pl->anim < 0)
@@ -664,5 +726,5 @@ void apd_player_draw_lvl(const ApdPlayer *pl, Uint32 now, SDL_Surface *dst, int 
         return;
     int ox, oy;
     apd_player_offset(pl, now, &ox, &oy);
-    apd_draw_pattern_lvl(pl->apd, p, dst, x + ox, y + oy, (pl->flags & APD_HFLIP) != 0, level);
+    apd_draw_pattern_lvl(pl->apd, p, dst, x + ox, y + oy, apd_player_flip(pl), level);
 }
