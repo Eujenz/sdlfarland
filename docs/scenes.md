@@ -47,6 +47,8 @@ Layer numbers L0..L3; "spr" = flip-book; (x,y) in screen pixels. Fade-in is `0x4
 
 ### n=0 (g0, 0,0): opening crawl, ends 120000 (+BGM) [H]
 
+FS1 only. FS2's STAFF_ROLL 0 is its own picture opening (section 8); FS2.EXE never reads DATA/OPENING.TXT (a leftover copy of FS1's).
+
 t=0: BGM 0; pictures V_OP0_01 (id 0, `640x520`) blitted top `640x480` to L0, V_OP0_02 (id 1, `640x429`) staged but hidden; palette all black; text colours at once;
 OPENING.TXT crawl on L3 (44 bytes/line, 24 px, pitch 32, x 64, 120000 ms, 14 px/s).
 When the scroll reaches the `/M` mark (46667 ms, the "17 years ago" paragraph): fade 16..127 to V_OP0_01's palette (c=16). When that fade is done (~48.7 s):
@@ -204,3 +206,25 @@ were measured and rewritten in v14 (glow 0.0002 pixel mismatch, star layers per 
 V17 (`docs/verify/v17-credits-voice.md`): every FS2 scene 23..33 and FS1 scene 1..10 re-measured with the scene-engine timers, all within 10 ms except FS1 n8 (+157 ms, flip-book frame drift); the n32 crawl clock starts at 33050 ms.
 `tools/origtrace/mkscene2.py`, `tests/scenes_demo.c -s<ms>` (build target `scenesdump`: `ninja -C build scenesdump`) are the tools; run with `/c/msys64/ucrt64/bin` **first** in `PATH`
 (an earlier `SDL2.dll` on the Windows PATH truncates every file name SDL opens to half its length: no fonts, wrong shot names).
+
+## 8. FS2 opening: STAFF_ROLL 0 (`FS2.EXE` group 0, `0x44fdb9`)
+
+Played by EVENT00 `begin`. 18 sub-scenes (`[0x477118]`, handlers `0x44ffe7` .. `0x452a72`) on the `VOP*` pictures; the sub-0 init starts CD
+track 2 once and the timer `0x44e317` (`0x44e4cc(0, 0)` / `0x44e2d8(0)`). Sub k runs while that timer is <= table `0x460da8`
+(9000, 24000, 32000, 45000, 53000, 57000, 62000, 66000, 71000, 76000, 85000, 93000, 97000, 103000, 108000, 128000, 139000 ms), then a
+blocking fade `0x447b13(v, mode)` (128 * v ms: 2048, 256, 2048, 256 to white, none (mode 3), 256, 1024, 256, 1024, 256, 512, 1024, 256 to
+white, 512, 256, 512, 512) and the next sub's init, so sub k + 1 starts at end + fade. Sub 17 runs on its own timer (`0x477134`) and ends at
+25712 ms with a 512 ms fade: total 165224 ms. Any key or click ends it at once (window proc `0x4563a0` sets `0x477114` = 2).
+Content: title VOP01; the girl at the rail (bobbing layers, cosine table `0x46060c`); the cabin; the town at night cross-fading into the
+logo (VOP04A -> VOP04B palette fade); the seagull over the town (VOP05A scroll + VOP05B sprite chain); APD objects (`SPRITE/VOPxx.APD`,
+anims `OP_EVENTn`) in subs 5, 7, 9, 12, 14; the character cards (black panel slides + 9-step 4x4 dissolve `0x448876`, masks `0x46091e`);
+the harbour pan; the heroine from the boots up (sub 17). Implemented in `scenes.c` (`f2o_*`).
+
+Verification (`run_orig.py --game 2 --new`, `origstate.py` samples `0x477118` / `0x47711c` and the guest times `0x47712c - 0x476034`):
+the original's sub starts in its own clock are 11049, 24257, 34050, 45513, 53451, 57311, 63096, 66312, 72097, 76531, 85565, 94098,
+97312, 103611, 108356, 128734, 139528 ms against the port's 11048, 24256, 34048, 45256, 53000, 57256, 63024, 66256, 72024, 76256, 85512,
+94024, 97256, 103512, 108256, 128512, 139512 (the excess, 16 .. 451 ms, is the picture loading of each init, after which the sub timer
+starts); sub 17 ran 25709 ms. The 174.4 s of V10 was host time (the guest clock runs ~4 % slow under the capture). Ctrl+F5 frames every
+4 / 5 s of two original runs match port frames of the same scene (mean |diff| <= 1 of 255 on still frames; the rest differ by the phase
+of a moving sprite or a fade). Open: the APD H / V flip letters of the opening's anims are ignored by `apd.c`, the draw order of
+several APD objects in one sub is not decoded, and the load pauses are not modelled.

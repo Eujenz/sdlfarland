@@ -414,4 +414,11 @@ class Reader:
         s['palg'] = grade
         if fs2:
             s['town'] = self.town(rawmode)
+            if rawmode == 8:   # scene engine: group (0x477110), sub-scene of group 0 (0x477118), its state (0x47711c)
+                s['sgrp'], s['ssub'], s['sst'] = m.i32(0x477110), m.i32(0x477118), m.i32(0x47711c)
+                # guest ms: sub-scene start (0x47712c, reset at each sub init) and frame (0x477134 = now - start) relative to
+                # the opening's timer origin 0x476034 (0x44e2d8)
+                org = m.u32(0x476034)
+                s['ssub_t0'] = (m.u32(0x47712c) - org) & 0xffffffff if org else None
+                s['ssub_u'] = m.i32(0x477134)
         return s

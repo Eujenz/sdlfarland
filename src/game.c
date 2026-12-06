@@ -1207,7 +1207,7 @@ static void run(Game *g, Uint32 now)
                 for (int k = 0; k < f->stage.nunits; k++)
                     if (f->stage.units[k].used && f->stage.units[k].apd)
                         f->stage.units[k].hidden = 1;
-            g->scene = scene_open(a[0]);
+            g->scene = scene_open(g->game, a[0]);
             if (g->scene) {
                 g->scene_t0 = now;
                 g->wait = WAIT_SCENE;
@@ -1326,6 +1326,9 @@ void game_click(Game *g)
         g->wait = WAIT_NONE;
         g->say_fresh = 1;
     }
+    /* FS2 opening: any key or click ends it at once (window proc 0x4563a0 sets the scene-abort flag 0x477114 = 2) */
+    if (g->wait == WAIT_SCENE && g->game == 2 && scene_number(g->scene) == 0)
+        scene_skip_to_end(g->scene);
 }
 
 int game_save(Game *g, int slot)

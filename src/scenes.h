@@ -3,7 +3,7 @@
  * ending, staff roll). Reverse-engineered timelines, see docs/scenes.md.
  *
  * Usage (the script runner waits while the scene plays):
- *   Scene *s = scene_open(n);                 // n = operand of STAFF_ROLL, 0..11
+ *   Scene *s = scene_open(game, n);           // game 1 / 2, n = operand of STAFF_ROLL
  *   each frame:  done = scene_draw(s, video_screen(), SDL_GetTicks() - t0);  video_present(256);
  *   scene_free(s);
  * The original does not allow skipping; scene_skip_to_end() lets the caller offer it.
@@ -18,7 +18,7 @@ typedef struct Scene Scene;
 /* n in 0..11 (group/sub table at FS.EXE 0x44f6d8). Returns NULL for a bad n or if DATA/GRPLIST.DAT is
  * missing. Pictures (BMP/<name>.BMP via video_load_bmp) are loaded lazily on first use. Starts the
  * scene's BGM (n = 0: BGM 0, n = 9: BGM 22) when audio is available. */
-Scene *scene_open(int n);
+Scene *scene_open(int game, int n);
 
 /* Advance the simulation to `elapsed_ms` since scene_open() and render the 640x480 frame into dst_argb
  * (32-bit ARGB, opaque black background). elapsed_ms may jump forward; going backwards restarts the

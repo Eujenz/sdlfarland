@@ -85,7 +85,7 @@ int main(int argc, char **argv)
     for (k = 0; k < nl; k++) {
         int n = list[k], nframes = dense ? 24 : 12, f;
         Uint32 t, dur = 0;
-        Scene *s = scene_open(n);
+        Scene *s = scene_open(strstr(game, "FS2") ? 2 : 1, n);
         if (!s) { fprintf(stderr, "scene_open(%d) failed\n", n); continue; }
         if (n == 9) scene_set_assumed_bgm_length(s, 143000);
         for (t = 0; t < 400000; t += 10)
@@ -93,7 +93,7 @@ int main(int argc, char **argv)
         printf("n=%d finishes at ~%u ms\n", n, (unsigned)dur);
         scene_free(s);
         if (step > 0) { /* -s<ms>: every frame at <ms> spacing (scene 0 .. its end) */
-            s = scene_open(n);
+            s = scene_open(strstr(game, "FS2") ? 2 : 1, n);
             for (t = 0; t <= dur; t += (Uint32)step) {
                 char path[128];
                 scene_draw(s, scr, t);
@@ -108,7 +108,7 @@ int main(int argc, char **argv)
             Uint32 at;
             s = f == 0 ? NULL : s;
             if (f == 0 || !s) {
-                s = scene_open(n);
+                s = scene_open(strstr(game, "FS2") ? 2 : 1, n);
                 if (n == 9) scene_set_assumed_bgm_length(s, 143000);
             }
             if (f == 0) at = 600;
