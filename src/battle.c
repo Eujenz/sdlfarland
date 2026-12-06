@@ -265,6 +265,8 @@ static void start_action(Game *g, Unit *u, const char *dirs, int ndirs, int acti
 
 static void begin_targeting(Game *g, int action);
 
+static void pan_wipe(Battle *b, int reset_tile);
+
 static void finish_action(Game *g, Uint32 now)
 {
     Battle *b = &g->battle;
@@ -276,6 +278,7 @@ static void finish_action(Game *g, Uint32 now)
                 fprintf(stderr, "CHECKHP late change: unit id %d hp %d -> %d at action end (result %d, act %d)\n",
                         b->act.res[k].target->id, b->act.chk_hp[k], b->act.res[k].target->hp, b->act.res[k].value, b->act.action);
     unit_set_variant(f, u, 'A', now);
+    pan_wipe(b, 0); /* the return to idle wipes the HUD overlay (0x416cea / 0x416f44) */
     for (int k = 0; k < MAX_UNITS; k++)
         if (f->stage.units[k].used && f->stage.units[k].is_char && !f->stage.units[k].moving)
             unit_refresh(&f->stage.units[k], now);
@@ -2447,6 +2450,60 @@ static void dash_commit(Game *g, Unit *u)
     u->joff_y = u->jdy = -b->act.dash_dy;
 }
 
+/* 0x4268ad: three afterimage actors (dither 2 / 4 / 6, silent, no hits) copying the step; ghost i starts when the main actor reaches
+ * entry 2i + 1 of it (the delays of its first 2i + 1 entries).  a1 / a2: the step's anims (a2 < 0: one anim) in b->act.dash_a1 / a2. */
+static void ghosts_start(Battle *b, int kind, const ApdAnim *a1, const ApdAnim *a2, Uint32 now)
+{
+    b->act.ghost_kind = kind;
+    for (int i = 0; i < 3; i++) {
+        int t = 0;
+        for (int e = 0; e < 2 * i + 1; e++)
+            t += e < a1->nentries ? a1->entries[e].delay : (a2 && e - a1->nentries < a2->nentries) ? a2->entries[e - a1->nentries].delay : 0;
+        memset(&b->act.ghost[i], 0, sizeof b->act.ghost[i]);
+        b->act.ghost[i].t0 = now + (Uint32)t;
+    }
+}
+
+/* 1 while an afterimage still runs */
+static int ghosts_update(Battle *b, const Unit *u, Uint32 now)
+{
+    if (!b->act.ghost_kind)
+        return 0;
+    int busy = 0;
+    for (int i = 0; i < 3; i++) {
+        __typeof__(b->act.ghost[0]) *gh = &b->act.ghost[i];
+        if (gh->done)
+            continue;
+        busy = 1;
+        if ((Sint32)(now - gh->t0) < 0)
+            continue;
+        int ge = (int)(now - gh->t0);
+        if (!gh->on) {
+            gh->on = 1;
+            gh->ph = 1;
+            apd_play(&gh->pl, u->apd, b->act.dash_a1, APD_RUN | APD_MUTE | b->act.dash_flags | (b->act.ghost_kind == 3 ? APD_STILL : 0),
+                     gh->t0); /* type-3 actors are silent */
+            gh->pl.fixed_delay = b->act.ghost_delay;
+        }
+        if (gh->ph == 1 && (b->act.ghost_kind == 1 ? ge >= b->act.dash_d1 : gh->pl.finished)) {
+            gh->ph = 2;
+            if (b->act.dash_a2 >= 0)
+                apd_play(&gh->pl, u->apd, b->act.dash_a2, APD_RUN | APD_MUTE | b->act.dash_flags, gh->t0 + (Uint32)b->act.dash_d1);
+            else {
+                gh->on = 0;
+                gh->done = 1;
+                continue;
+            }
+        }
+        apd_update(&gh->pl, now);
+        if (gh->ph == 2 && gh->pl.finished) {
+            gh->on = 0;
+            gh->done = 1;
+        }
+    }
+    return busy;
+}
+
 /* 0x426488: DASH_ATTACK1 along the arc, then DASH_ATTACK1C on the end tile; the impact tags of both (CHAR_02 / 06 strike inside
  * the arc) drive the target reactions.  0x4268ad: three afterimages (dither 2 / 4 / 6) start after the first 1 / 3 / 5 entries. */
 static int dash_begin(Game *g, Unit *u, Uint32 now)
@@ -2484,14 +2541,207 @@ static int dash_begin(Game *g, Unit *u, Uint32 now)
         b->act.hit_t[0] = b->act.dash_d1;
         b->act.hit_tag[0] = 1;
     }
+    ghosts_start(b, 1, a1, a2, now);
+    return 1;
+}
+
+/* ---- flyer dash (FS1 0x42912d / 0x428d63 / 0x428f13, FS2 0x431068 / 0x430c9e / 0x430e4e): races with RACE +0x3e != 99 fly the whole
+ * path: take-off (48 px up), DASH_ATTACK1A one tile per step (20 ms entries), DASH_ATTACK1B into the last tile (entries of
+ * 70 + (D-2) * ((20-70) / D) ms, the hit tags, three afterimages), landing.  No arc, no camera follow. */
+static int dash_flyer(const Unit *u) { return race_w(u->race, 0x3e) != 99; }
+
+/* the F./B. anim of u for its facing and the hflip of bat_play, without playing it */
+static int fly_anim(const Unit *u, const char *base, int *flags)
+{
+    char name[48];
+    int fc = u->facing;
+    snprintf(name, sizeof name, "%s%s", (fc == 2 || fc == 3) ? "B." : "F.", base);
+    int ai = apd_find_anim(u->apd, name), prefixed = ai >= 0;
+    if (ai < 0)
+        ai = apd_find_anim(u->apd, base);
+    *flags = (prefixed && (fc == 1 || fc == 2) && !no_flip_race(u->race)) ? APD_HFLIP : 0;
+    return ai;
+}
+
+static int fly_has_anims(const Unit *u)
+{
+    int fl;
+    return u->apd && fly_anim(u, "DASH_ATTACK1A", &fl) >= 0 && fly_anim(u, "DASH_ATTACK1B", &fl) >= 0;
+}
+
+static int anim_ms(const Apd *a, int ai)
+{
+    int t = 0;
+    if (ai >= 0)
+        for (int e = 0; e < a->anims[ai].nentries; e++)
+            t += a->anims[ai].entries[e].delay;
+    return t;
+}
+
+static void fly_tile(const Field *f, int x, int y, int *wx, int *wy, int *h)
+{
+    map_tile_world(f->map, x, y, wx, wy); /* 0x415528: includes the -8 px per height unit */
+    const MapCell *c = map_cell(f->map, x, y);
+    *h = c ? c->height : 0;
+}
+
+/* segment k: anim `base`, reps (1 or 2), fixed entry delay (0 = own), sprite from (x0, y0) to (x1, y1) and ground y gy0 -> gy1 in world
+ * coordinates; *t is the running start time */
+static void fly_seg(Battle *b, const Unit *u, const char *base, int reps, int fixed, int x0, int y0, int x1, int y1, int gy0, int gy1,
+                    int ex, int ey, Uint32 *t)
+{
+    if (b->act.nfseg >= 64)
+        return;
+    int fl, ai = fly_anim(u, base, &fl);
+    if (ai < 0)
+        return;
+    __typeof__(b->act.fseg[0]) *s = &b->act.fseg[b->act.nfseg++];
+    s->anim = ai;
+    s->flags = fl;
+    s->fixed = fixed;
+    s->loop = reps > 1;
+    s->dur = reps * (fixed > 0 ? fixed * u->apd->anims[ai].nentries : anim_ms(u->apd, ai));
+    s->t0 = *t;
+    s->x0 = x0 - ex;
+    s->y0 = y0 - ey;
+    s->x1 = x1 - ex;
+    s->y1 = y1 - ey;
+    s->gy0 = gy0 - ey;
+    s->gy1 = gy1 - ey;
+    *t += (Uint32)s->dur;
+}
+
+static void fly_seg_pos(const Battle *b, int k, int e, int *x, int *y, int *gy)
+{
+    const __typeof__(b->act.fseg[0]) *s = &b->act.fseg[k];
+    if (e < 0)
+        e = 0;
+    if (e > s->dur)
+        e = s->dur;
+    int d = s->dur > 0 ? s->dur : 1;
+    *x = s->x0 + (s->x1 - s->x0) * e / d;
+    *y = s->y0 + (s->y1 - s->y0) * e / d;
+    *gy = s->gy0 + (s->gy1 - s->gy0) * e / d;
+}
+
+static void fly_seg_start(Unit *u, const Battle *b, int k)
+{
+    const __typeof__(b->act.fseg[0]) *s = &b->act.fseg[k];
+    apd_play(&u->anim, u->apd, s->anim, APD_RUN | APD_STILL | s->flags | (s->loop ? APD_LOOP : 0), s->t0);
+    u->anim.fixed_delay = s->fixed;
+}
+
+static int fly_begin(Game *g, Unit *u, Uint32 now)
+{
+    Battle *b = &g->battle;
+    Field *f = &g->field;
+    int dir = b->act.dirs[0] & 3, n = b->act.ndirs;
+    int ddx = dir == 1 ? 1 : dir == 2 ? -1 : 0, ddy = dir == 0 ? 1 : dir == 3 ? -1 : 0;
+    int ux = b->act.ox, uy = b->act.oy, tx, ty;
+    if (tables_game() == 1 && b->act.ntargets > 0) { /* FS1: the first target's tile; FS2: U + (n + 1) * dir */
+        tx = b->act.targets[0]->x;
+        ty = b->act.targets[0]->y;
+    } else {
+        tx = ux + (n + 1) * ddx;
+        ty = uy + (n + 1) * ddy;
+    }
+    int D = abs(tx - ux) > abs(ty - uy) ? abs(tx - ux) : abs(ty - uy);
+    if (D < 2)
+        D = 2;
+    int wux, wuy, hu, wtx, wty, ht, wex, wey, he;
+    fly_tile(f, ux, uy, &wux, &wuy, &hu);
+    fly_tile(f, tx, ty, &wtx, &wty, &ht);
+    fly_tile(f, u->x, u->y, &wex, &wey, &he);
+    int A = 8 * hu + 48, B = 8 * ht + 24;
+    int sdx = (wtx - wux) / D, sdy = (((wty + 8 * ht) - B) - ((wuy + 8 * hu) - A)) / D, zs = (B - A) / D, dd = (20 - 70) / D;
+    int two = tables_game() == 2;
+    b->act.nfseg = 0;
+    Uint32 t = now;
+    fly_seg(b, u, two ? "TAKE_OFF1" : "JUMP1", 1, 0, wux, wuy, wux, wuy, wuy, wuy, wex, wey, &t);
+    fly_seg(b, u, two ? "TAKE_OFF2" : "JUMP2", 2, 0, wux, wuy, wux, wuy - 48, wuy, wuy, wex, wey, &t);
+    int d1b = 70 + (D - 2) * dd;
+    b->act.fseg_1b = -1;
+    for (int i = 0; i <= D - 2; i++) {
+        int cx = ux + i * ddx, cy = uy + i * ddy, wx, wy, h, nx, ny, nh;
+        fly_tile(f, cx, cy, &wx, &wy, &h);
+        fly_tile(f, cx + ddx, cy + ddy, &nx, &ny, &nh);
+        int sy = (wy + 8 * h) - (A + i * zs);
+        if (i == D - 2)
+            b->act.fseg_1b = b->act.nfseg;
+        fly_seg(b, u, i < D - 2 ? "DASH_ATTACK1A" : "DASH_ATTACK1B", 1, i < D - 2 ? 20 : d1b, wx, sy, wx + sdx, sy + sdy, wy, ny, wex, wey, &t);
+    }
+    int altE = A + (D - 1) * zs - 8 * he;
+    fly_seg(b, u, two ? "TOUCH_DOWN2" : "DOWN2", 2, 0, wex, wey - altE, wex, wey, wey, wey, wex, wey, &t);
+    fly_seg(b, u, two ? "TOUCH_DOWN2" : "DOWN1", 1, 0, wex, wey, wex, wey, wey, wey, wex, wey, &t); /* FS2 0x45f994 is "TOUCH_DOWN2" again */
+    if (b->act.nfseg == 0 || b->act.fseg_1b < 0)
+        return 0;
+    b->act.fly = 1;
+    b->act.fseg_i = 0;
+    b->act.dash_ph = 1;
+    fly_seg_start(u, b, 0);
+    u->jstage = 4;
+    int x, y, gy;
+    fly_seg_pos(b, 0, 0, &x, &y, &gy);
+    u->joff_x = u->jdx = x;
+    u->joff_y = y;
+    u->jdy = gy;
+    /* hits: the tagged entries of 1B, entry k at its start + k * d1B (0x426c1b on that step only) */
+    const __typeof__(b->act.fseg[0]) *s1 = &b->act.fseg[b->act.fseg_1b];
+    HitList h;
+    anim_hits(u, "DASH_ATTACK1B", &h);
+    b->act.hit_n = 0;
+    for (int k = 0; k < h.n && b->act.hit_n < 32; k++) {
+        int cum = 0, idx = 0;
+        const ApdAnim *an = &u->apd->anims[s1->anim];
+        while (idx < an->nentries && cum < h.t[k])
+            cum += an->entries[idx++].delay;
+        b->act.hit_t[b->act.hit_n] = (int)(s1->t0 - now) + idx * d1b;
+        b->act.hit_tag[b->act.hit_n++] = h.tag[k];
+    }
+    if (b->act.hit_n == 0) {
+        b->act.hit_n = 1;
+        b->act.hit_t[0] = (int)(s1->t0 - now) + s1->dur;
+        b->act.hit_tag[0] = 1;
+    }
+    /* 0x4268ad on the 1B step: three afterimages along it, from its entries 1 / 3 / 5 */
+    b->act.dash_a1 = s1->anim;
+    b->act.dash_a2 = -1;
+    b->act.dash_flags = s1->flags;
+    b->act.ghost_delay = d1b;
+    b->act.ghost_kind = 3;
     for (int i = 0; i < 3; i++) {
-        int t = 0;
-        for (int e = 0; e < 2 * i + 1; e++)
-            t += e < a1->nentries ? a1->entries[e].delay : (a2 && e - a1->nentries < a2->nentries) ? a2->entries[e - a1->nentries].delay : 0;
         memset(&b->act.ghost[i], 0, sizeof b->act.ghost[i]);
-        b->act.ghost[i].t0 = now + (Uint32)t;
+        b->act.ghost[i].t0 = s1->t0 + (Uint32)((2 * i + 1) * d1b);
     }
     return 1;
+}
+
+static int ghosts_update(Battle *b, const Unit *u, Uint32 now);
+
+static int fly_update(Game *g, Unit *u, Uint32 now)
+{
+    Battle *b = &g->battle;
+    while (b->act.fseg_i < b->act.nfseg &&
+           (Sint32)(now - (b->act.fseg[b->act.fseg_i].t0 + (Uint32)b->act.fseg[b->act.fseg_i].dur)) >= 0) {
+        if (++b->act.fseg_i < b->act.nfseg)
+            fly_seg_start(u, b, b->act.fseg_i);
+    }
+    if (b->act.fseg_i >= b->act.nfseg) {
+        if (b->act.dash_ph == 1) {
+            b->act.dash_ph = 3;
+            u->jstage = 0;
+            u->joff_x = u->joff_y = u->jdx = u->jdy = 0;
+            u->anim.flags &= ~APD_LOOP;
+            u->anim.fixed_delay = 0;
+        }
+    } else {
+        int k = b->act.fseg_i, x, y, gy;
+        fly_seg_pos(b, k, (int)(now - b->act.fseg[k].t0), &x, &y, &gy);
+        u->joff_x = u->jdx = x;
+        u->joff_y = y;
+        u->jdy = gy;
+    }
+    return ghosts_update(b, u, now) || b->act.dash_ph < 3;
 }
 
 /* every frame of stage 3; 1 while the leap, the strike or an afterimage still runs */
@@ -2501,6 +2751,8 @@ static int dash_update(Game *g, Uint32 now)
     Unit *u = b->act.u;
     if (!b->act.dash_ph)
         return 0;
+    if (b->act.fly)
+        return fly_update(g, u, now);
     int e = (int)(Sint32)(now - b->act.dash_t0);
     if (b->act.dash_ph == 1) {
         dash_place(u, b, e);
@@ -2515,33 +2767,7 @@ static int dash_update(Game *g, Uint32 now)
     if (b->act.dash_ph == 2 && u->anim.finished)
         b->act.dash_ph = 3;
     int busy = b->act.dash_ph < 3;
-    for (int i = 0; i < 3; i++) {
-        __typeof__(b->act.ghost[0]) *gh = &b->act.ghost[i];
-        if (gh->done)
-            continue;
-        busy = 1;
-        if ((Sint32)(now - gh->t0) < 0)
-            continue;
-        int ge = (int)(now - gh->t0);
-        if (!gh->on) {
-            gh->on = 1;
-            gh->ph = 1;
-            apd_play(&gh->pl, u->apd, b->act.dash_a1, APD_RUN | APD_MUTE | b->act.dash_flags, gh->t0); /* type-3 actors are silent */
-        }
-        if (gh->ph == 1 && ge >= b->act.dash_d1) {
-            gh->ph = 2;
-            if (b->act.dash_a2 >= 0)
-                apd_play(&gh->pl, u->apd, b->act.dash_a2, APD_RUN | APD_MUTE | b->act.dash_flags, gh->t0 + (Uint32)b->act.dash_d1);
-            else
-                gh->done = 1;
-        }
-        apd_update(&gh->pl, now);
-        if (gh->ph == 2 && gh->pl.finished) {
-            gh->on = 0;
-            gh->done = 1;
-        }
-    }
-    return busy;
+    return ghosts_update(b, u, now) || busy;
 }
 
 /* the afterimages (dither 6, 4, 2: faintest first), then the attacker again on top of them */
@@ -2550,7 +2776,7 @@ static void dash_draw(Game *g, SDL_Surface *dst, Uint32 now)
     Battle *b = &g->battle;
     Field *f = &g->field;
     Unit *u = b->act.u;
-    if (b->state != BS_ACTING || !u || !b->act.dash_ph || b->act.stage != 3)
+    if (b->state != BS_ACTING || !u || !b->act.ghost_kind || b->act.stage != 3)
         return;
     static const int LVL[3] = {2, 4, 6}; /* table 0x44dff0 */
     int ex, ey;
@@ -2560,9 +2786,14 @@ static void dash_draw(Game *g, SDL_Surface *dst, Uint32 now)
         if (!b->act.ghost[i].on)
             continue;
         int ox, oy, gx, gy;
-        dash_offset(b, (int)(now - b->act.ghost[i].t0), &ox, &oy, &gx, &gy);
-        apd_player_draw_lvl(&b->act.ghost[i].pl, now, dst, ex - f->scroll_x + ox - b->act.dash_dx,
-                            ey - f->scroll_y + oy - b->act.dash_dy - u->dy, LVL[i]);
+        if (b->act.ghost_kind == 3) { /* the flyer's 1B segment, offsets from the end tile */
+            fly_seg_pos(b, b->act.fseg_1b, (int)(now - b->act.ghost[i].t0), &ox, &oy, &gy);
+        } else {
+            dash_offset(b, (int)(now - b->act.ghost[i].t0), &ox, &oy, &gx, &gy);
+            ox -= b->act.dash_dx;
+            oy -= b->act.dash_dy;
+        }
+        apd_player_draw_lvl(&b->act.ghost[i].pl, now, dst, ex - f->scroll_x + ox, ey - f->scroll_y + oy - u->dy, LVL[i]);
         any = 1;
     }
     if (any) {
@@ -2626,12 +2857,19 @@ static void act_update(Game *g, Uint32 now)
             char path[65];
             unit_set_variant(f, u, 'B', now);
             int nwalk = b->act.ndirs;
-            b->act.dash = 0;
-            if (dash_test(g, u) && u->apd &&
-                (apd_find_anim(u->apd, "F.DASH_ATTACK1") >= 0 || apd_find_anim(u->apd, "DASH_ATTACK1") >= 0)) {
-                b->act.dash = 1;
-                nwalk -= 2; /* 0x427f51: the last two steps are the leap */
-                if (g_zoom_enabled) { /* Execute: 0x414a62(1) before the walk */
+            b->act.dash = dash_test(g, u); /* the crit does not depend on the sprite's anims */
+            b->act.dash_pres = 0;
+            if (b->act.dash) {
+                if (dash_flyer(u)) { /* 0x4283aa -> 0x42912d: the whole path is flown */
+                    if (fly_has_anims(u)) {
+                        b->act.dash_pres = 2;
+                        nwalk = 0;
+                    }
+                } else if (u->apd && (apd_find_anim(u->apd, "F.DASH_ATTACK1") >= 0 || apd_find_anim(u->apd, "DASH_ATTACK1") >= 0)) {
+                    b->act.dash_pres = 1;
+                    nwalk -= 2; /* 0x427f51: the last two steps are the leap */
+                }
+                if (g_zoom_enabled) { /* Execute: 0x414a62(1) before the sequencer */
                     b->act.zoom_on = 1;
                     b->act.zoom_t0 = now;
                 }
@@ -2640,7 +2878,8 @@ static void act_update(Game *g, Uint32 now)
                 path[k] = dc[(unsigned char)b->act.dirs[k] & 3];
             path[nwalk] = 0;
             u->jump_ok = 1; /* V18: steps over a height difference > 2 are jumps */
-            unit_start_path(u, "run", path, now);
+            if (nwalk > 0)
+                unit_start_path(u, "run", path, now);
             b->act.stage = 1;
         } else {
             b->act.stage = 2;
@@ -2651,9 +2890,9 @@ static void act_update(Game *g, Uint32 now)
             break;
         u->moved = 1;
         u->jump_ok = 0;
-        if (b->act.dash && b->act.action == 0 && u->jstage != 4)
-            dash_commit(g, u); /* stays on the B sheet: the leap follows */
-        else if (!b->act.dash)
+        if (b->act.dash_pres && b->act.action == 0 && u->jstage != 4)
+            dash_commit(g, u); /* stays on the B sheet: the leap / flight follows */
+        else if (!b->act.dash_pres)
             unit_set_variant(f, u, 'A', now);
         b->act.stage = 2;
         break;
@@ -2759,7 +2998,8 @@ static void act_update(Game *g, Uint32 now)
         b->act.wave_seen = 0;
         b->act.cast_snd = 0;
         b->act.hit_n = b->act.hit_i = 0;
-        if (b->act.action == 0 && b->act.dash && u->jstage == 4 && dash_begin(g, u, now)) {
+        if (b->act.action == 0 && b->act.dash_pres && u->jstage == 4 &&
+            (b->act.dash_pres == 2 ? fly_begin(g, u, now) : dash_begin(g, u, now))) {
             /* the leap: DASH_ATTACK1 + DASH_ATTACK1C, hit times from both (dash_begin) */
             if (SDL_getenv("FARLAND_DEBUG")) {
                 int sx, sy;
@@ -2786,6 +3026,13 @@ static void act_update(Game *g, Uint32 now)
             if (!bat_play(u, an, APD_RUN, -1, now)) {
                 snprintf(an, sizeof(an), "ATTACK1");
                 bat_play(u, an, APD_RUN, -1, now);
+            }
+            if (u->anim.anim >= 0 && ((b->act.nres > 0 && b->act.res[0].crit) || u->charged)) {
+                /* 0x4275e4: a critical first result or a charged unit: the ATTACKn step gets the three afterimages (0x4268ad) */
+                b->act.dash_a1 = u->anim.anim;
+                b->act.dash_a2 = -1;
+                b->act.dash_flags = u->anim.flags & APD_HFLIP;
+                ghosts_start(b, 2, &u->apd->anims[u->anim.anim], NULL, now);
             }
             HitList hl;
             anim_hits(u, an, &hl);
@@ -3036,9 +3283,11 @@ static void act_update(Game *g, Uint32 now)
             int running = u->anim.anim >= 0 && !(u->anim.flags & APD_LOOP);
             if (b->act.dash_ph)
                 done = (!dbusy && b->act.hit_i >= b->act.hit_n) || now - b->act.t > 5000;
-            else
-                done = ((running ? u->anim.finished : now - b->act.t >= 600) && b->act.hit_i >= b->act.hit_n) ||
+            else {
+                int gbusy = ghosts_update(b, u, now); /* the sequencer waits for every actor, the afterimages included */
+                done = ((running ? u->anim.finished : now - b->act.t >= 600) && !gbusy && b->act.hit_i >= b->act.hit_n) ||
                        now - b->act.t > 3500;
+            }
         } else {
             int mid = b->act.action < 1000 ? b->act.action : item_w(b->act.action - 1000, 0x30);
             int early = mid == 60 && b->act.cast_phase == 1 && !b->act.fx_t0 && u->anim.anim >= 0 &&
@@ -3241,6 +3490,7 @@ static void act_update(Game *g, Uint32 now)
         if (!done)
             break;
         b->act.zoom_on = 0; /* 0x418c7e: the numbers are drawn unzoomed */
+        b->act.ghost_kind = 0;
         if (b->act.dash_ph) {
             b->act.dash_ph = 0;
             u->jstage = 0;
@@ -4587,6 +4837,38 @@ static void range_hint(Game *g)
 }
 
 /* Command 0x66 (FS.EXE 0x417f1f): the unit's move / attack mode. */
+/* the unit panel overlay (see Battle.pan_u) */
+static void pan_wipe(Battle *b, int reset_tile)
+{
+    b->pan_draw = NULL;
+    if (reset_tile)
+        b->pan_tx = b->pan_ty = 0;
+}
+
+static void pan_put(Battle *b, Unit *u, int px)
+{
+    if (u && u->mode == 7)
+        u = NULL;
+    b->pan_u = b->pan_draw = u;
+    b->pan_x = px;
+}
+
+/* 0x40131d: outside the idle state a tile counts only with a range mark; a move cell also needs no other unit on it */
+static int pan_tile_valid(Game *g, int x, int y)
+{
+    Battle *b = &g->battle;
+    Field *f = &g->field;
+    if (b->state == BS_PLAYER)
+        return 1;
+    int h = f->hl ? f->hl[y * f->map->n + x] : 0;
+    if (!h)
+        return 0;
+    if (h == HL_TARGET || b->state == BS_TARGET)
+        return 1;
+    Unit *o = unit_at(&f->stage, x, y);
+    return !o || o->mode == 7 || o == b->sel;
+}
+
 static void enter_move(Game *g, Unit *u)
 {
     Battle *b = &g->battle;
@@ -4607,6 +4889,8 @@ static void enter_move(Game *g, Unit *u)
         b->hint[0] = 0;
         return;
     }
+    field_center_on(f, u->x, u->y); /* cmd 0x66 (FS1 0x417f90, FS2 0x41f1d7): the view is centred on the unit, clamped */
+    pan_wipe(b, 1);                 /* 0x417ff6: the HUD overlay is wiped, the panel unit kept */
     f->cursor_on = 1;
 }
 
@@ -4814,6 +5098,8 @@ static void begin_targeting(Game *g, int action)
     Unit *u = b->sel;
     b->pending_action = action;
     clear_range(g);
+    field_center_on(f, u->x, u->y); /* 0x418378 / 0x4184eb: spell / item targeting centres on the caster too */
+    pan_wipe(b, 1);
     int n = f->map->n;
     if (action == 0) {
         Unit *t[MAX_TARGETS];
@@ -5180,6 +5466,7 @@ static void cancel(Game *g, Uint32 now)
 {
     Battle *b = &g->battle;
     Unit *u = b->sel;
+    pan_wipe(b, 0); /* back to idle: 0x4167f4 .. 0x417151 wipe the overlay */
     switch (b->state) {
     case BS_RANGE:
         if (b->vmoved) {
@@ -5266,10 +5553,8 @@ static void next_unit(Game *g, Uint32 now)
         if (u->used && u->mode == 0 && !bad_state(u) && !(u->moved && u->acted)) {
             b->f8_next = k;
             field_center_on(f, u->x, u->y);
-            /* V25 (live): the exe leaves the cursor tile where it is; the panel shows the F8 unit on the side of the cursor tile and stays after Esc */
-            b->hud_unit = u;
-            b->hud_cx = f->cursor_x;
-            b->hud_cy = f->cursor_y;
+            /* V25 (live): the exe leaves the cursor tile where it is; 0x417a88 puts the F8 unit's panel on the side of the pointer */
+            pan_put(b, u, b->mx || b->my ? b->mx : 320);
             b->sel = u;
             /* 0x417954 opens the popup at the pointer (GetCursorPos, seen live: the popup's corner is at the arrow),
              * not at the unit; before the first mouse move the pointer is taken as the screen centre */
@@ -5320,8 +5605,13 @@ static void key_step(Game *g, int dx, int dy)
     int wx, wy;
     map_tile_world(f->map, x, y, &wx, &wy);
     int sx = wx - f->scroll_x, sy = wy - f->scroll_y;
-    if (sx < 0x20 || sy < 0x20 || sx >= 0x260 || sy >= 0x1c0)
+    if (sx < 0x20 || sy < 0x20 || sx >= 0x260 || sy >= 0x1c0) {
         field_center_on(f, x, y);
+        b->pan_u = NULL; /* 0x416608: a centring step clears the panel */
+        pan_wipe(b, 1);
+    } else {
+        pan_put(b, unit_at(&f->stage, x, y), sx); /* every step draws it, side from the tile */
+    }
 }
 
 void battle_key(Game *g, SDL_Keycode key, Uint32 now)
@@ -5495,9 +5785,29 @@ void battle_motion(Game *g, int x, int y)
         return;
     }
     if (b->state == BS_PLAYER || b->state == BS_RANGE || b->state == BS_TARGET) {
-        if (field_pick_tile(&g->field, x, y, &tx, &ty)) {
+        /* 0x417427: an invalid tile clears the panel; a new valid tile shows the unit there unless it is the one shown last.
+         * (The original also hides the tile cursor on an invalid tile; the port keeps it following the pointer.) */
+        int on = field_pick_tile(&g->field, x, y, &tx, &ty);
+        if (on) {
             g->field.cursor_x = tx;
             g->field.cursor_y = ty;
+        }
+        if (!on || !pan_tile_valid(g, tx, ty)) {
+            b->pan_tx = b->pan_ty = 0;
+            if (b->pan_u) {
+                b->pan_u = NULL;
+                b->pan_draw = NULL;
+            }
+            return;
+        }
+        if (tx != b->pan_tx || ty != b->pan_ty) {
+            b->pan_tx = tx;
+            b->pan_ty = ty;
+            Unit *pu = unit_at(&g->field.stage, tx, ty);
+            if (pu && pu->mode == 7)
+                pu = NULL;
+            if (pu != b->pan_u)
+                pan_put(b, pu, x);
         }
     }
 }
@@ -6271,24 +6581,12 @@ void battle_draw(Game *g, SDL_Surface *dst, Uint32 now)
     }
     free_satellite();
     {
-        int show_panel = !b->banner && ((f->cursor_on && (b->state == BS_PLAYER || b->state == BS_RANGE || b->state == BS_TARGET)) ||
-                         (b->pop && b->state == BS_PLAYER));
-        Unit *pu = NULL;
-        if (b->hud_unit && (b->hud_cx != f->cursor_x || b->hud_cy != f->cursor_y || !b->hud_unit->used || b->state != BS_PLAYER))
-            b->hud_unit = NULL;
-        if (b->hud_unit && !b->banner && b->hud_unit->mode != 7) {
-            pu = b->hud_unit;
-        } else if (show_panel) {
-            pu = unit_at(&f->stage, f->cursor_x, f->cursor_y);
-            if (pu && pu->mode == 7)
-                pu = NULL;
-        }
-        if (pu)
-            {
-                int twx, twy;
-                map_tile_world(f->map, f->cursor_x, f->cursor_y, &twx, &twy);
-                bui_unit_panel(dst, pu, now, twx - f->scroll_x); /* 0x436d31 arg 0 = 0x415528(cursor tile).x */
-            }
+        /* the HUD overlay's panel (0x436d31): written by the mouse handler, the arrow keys and F8, wiped by a selection, targeting
+         * and the return to idle (Battle.pan_u) */
+        Unit *pu = b->pan_draw;
+        if (pu && !b->banner && pu->used && pu->mode != 7 &&
+            (b->state == BS_PLAYER || b->state == BS_RANGE || b->state == BS_TARGET || b->state == BS_FACING))
+            bui_unit_panel(dst, pu, now, b->pan_x); /* arg 0: the pointer x (mouse, F8) or the tile x (keys) */
         if ((b->state == BS_RANGE || b->state == BS_TARGET) && b->hint[0] && (!b->pop || b->cast_pop))
             bui_hint(dst, b->hint, b->hint_cells);
         if (b->state == BS_FACING && b->sel) {

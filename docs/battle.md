@@ -284,8 +284,29 @@ Presentation (FS1 `0x426488`, `0x42fed9`, `0x42fc14`, `0x4268ad`, `0x41abaa`; FS
   the impact tags of both drive the target reactions (CHAR_02 / 06 strike inside the arc).
 - **Afterimages**: three silent copies of that step at dither levels 2 / 4 / 6, starting after the first 1 / 3 / 5 entries.
 - Checked against a DOSBox capture of FS1 battle 1 (拉魯福 -> the wolf dog three tiles ahead): walk 1 tile, leap, the same
-  2x framing. Not ported: the flyer variant `DASH_ATTACK1A / 1B` (`0x42912d`, non-ground races) and the afterimages of a
-  normal critical / charged ATTACKn (`0x427626`).
+  2x framing.
+- The crit does not depend on the sprite: a unit whose sprite lacks the dash anims still dashes (crit, zoom) with a plain ATTACKn.
+- **Flyers** (RACE `+0x3e != 99`; the dashers are FS1 race 8 女妖 and FS2 race 4 翼人族; FS1 `0x42912d`, FS2 `0x431068`): no walk,
+  the whole path is flown: take-off (`JUMP1`, `JUMP2` twice rising 48 px; FS2 `TAKE_OFF1 / 2`), `DASH_ATTACK1A` one tile per step
+  (20 ms entries) with the altitude going from 48 px over the start to 24 px over the far tile, `DASH_ATTACK1B` into the last tile
+  (entries of `70 + (D-2) * ((20-70)/D)` ms, its tags are the hits, three afterimages along it), landing (`DOWN2` twice, `DOWN1`;
+  FS2 `TOUCH_DOWN2` twice and once more, string `0x45f994`). FS1 aims at the first target's tile, FS2 at the tile past the path end.
+  No arc and no camera follow.
+- **Afterimages of a plain attack** (`0x4275e4` -> `0x4268ad`): when the first result is a critical hit or the attacker is charged
+  (`+0x64`), the ATTACKn step gets the same three afterimages.
+- Not ported: the ground dash's camera follow (step `+0x37 |= 2`: `0x42456e` -> `0x4247c7` centres the view on the leaping actor
+  every frame; the visible effect is not confirmed) and the take-off / altitude / landing of a flyer's ordinary move.
+
+### 6.2a Unit panel and camera on selection - H
+
+- The unit panel (`0x436d31` / FS2 `0x43ea2e`) is drawn into the HUD overlay, which keeps it until the next write. The mouse
+  handler (`0x417427`) writes it when the pointer reaches a new valid tile whose unit differs from the one shown last (`0x45d010`);
+  an invalid tile (outside the idle state: no range mark, or a move cell with another unit on it, `0x40131d`) clears it. Arrow
+  keys write it on every step (a centring step clears it), F8 writes the F8 unit at the pointer. Selecting a unit, starting a
+  target choice, cancelling and the end of an action wipe the overlay but keep `0x45d010`: so after a selection no panel shows,
+  hovering units in move mode shows nothing except attackable (red) enemies, and the target choice shows marked units.
+- Selecting a unit (cmd `0x66`, FS1 `0x417f90`, FS2 `0x41f1d7`) and starting a spell / item target choice (`0x418378` / `0x4184eb`)
+  centre the view on the unit (clamped). Not ported: the original also hides the tile cursor on an invalid tile.
 
 ### 6.3 Status ticks (`0x407d47`), once per phase per side - H
 

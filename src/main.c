@@ -310,6 +310,7 @@ static void ctl_frame(Game *g, SDL_Surface *scr, Uint32 now, int *quit)
                 else if (!strcmp(fld, "f")) u->facing = (int16_t)v;
                 else if (!strcmp(fld, "moved")) u->moved = v;
                 else if (!strcmp(fld, "acted")) u->acted = v;
+                else if (!strcmp(fld, "charged")) u->charged = v; /* unit +0x64 (ATTACK6, afterimages) */
                 else if (!strcmp(fld, "loot")) u->loot_item = (int16_t)v; /* dropped item / gold on death (unit +0x1c / +0x1e) */
                 else if (!strcmp(fld, "lootg")) u->loot_gold = (int16_t)v;
                 unit_refresh(u, now);

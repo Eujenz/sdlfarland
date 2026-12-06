@@ -631,9 +631,10 @@ void apd_update(ApdPlayer *pl, Uint32 now)
     for (int guard = 0; guard < 256; guard++) {
         const ApdStep *st = &an->steps[pl->step];
         const ApdEntry *en = &an->entries[st->first + pl->entry];
-        if ((Sint32)(now - (pl->entry_start + en->delay)) < 0)
+        Uint32 dl = pl->fixed_delay > 0 ? (Uint32)pl->fixed_delay : en->delay;
+        if ((Sint32)(now - (pl->entry_start + dl)) < 0)
             return;
-        Uint32 t = pl->entry_start + en->delay;
+        Uint32 t = pl->entry_start + dl;
         if (pl->entry + 1 < st->count) {
             pl->entry++;
             pl->entry_start = t;

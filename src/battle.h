@@ -63,8 +63,11 @@ typedef struct {
     int vnd;
     int sel_face;                    /* facing before the choice (restored on cancel) */
     char hint[96];                   /* hint box text, "" none */
-    Unit *hud_unit;                  /* V25: F8 shows this unit's panel while the cursor tile stays where it was (hud_cx / hud_cy) */
-    int hud_cx, hud_cy;
+    /* unit panel (0x436d31 / FS2 0x43ea2e): drawn into a HUD overlay that keeps it until the next write.  pan_u = the last
+     * unit shown (0x45d010; a selection wipes the overlay but keeps it), pan_draw / pan_x = what the overlay holds,
+     * pan_tx / pan_ty = the last cursor tile of the mouse handler (0x45d008 / 0x45d00c) */
+    Unit *pan_u, *pan_draw;
+    int pan_x, pan_tx, pan_ty;
     int f8_next;                     /* F8 cycles from this slot */
     int mx, my;                      /* last mouse position */
     int pending_action;              /* action being targeted */
@@ -93,6 +96,7 @@ typedef struct {
         int hook_idx;  /* next result for beatNN/afterNN */
         int ox, oy;    /* tile the unit started the action from (dash test) */
         int dash;      /* straight run of >= 3 steps into the target: crit (docs/battle.md 6.2) */
+        int dash_pres; /* its presentation: 0 none (plain ATTACKn), 1 ground leap, 2 flyer */
         /* dash presentation (FS1 0x426488 / FS2 0x43136c): the walk stops 2 tiles short, DASH_ATTACK1 leaps along a 32 px arc to
          * the end tile, DASH_ATTACK1C strikes there; three silent afterimages follow; the screen zooms in (0x414a62 / 0x41abaa) */
         int dash_ex, dash_ey;       /* end tile of the path (the leap lands here) */
@@ -102,6 +106,15 @@ typedef struct {
         int dash_n, dash_d1;        /* arc points N (= entries of DASH_ATTACK1) and that anim's duration */
         int dash_px[65], dash_py[65], dash_pt[65];
         int dash_a1, dash_a2, dash_flags;
+        int ghost_kind;             /* afterimages: 0 none, 1 of the dash leap, 2 of a critical / charged ATTACKn (0x4275e4), 3 of the flyer's 1B */
+        int ghost_delay;            /* fixed entry delay of the afterimages (kind 3) */
+        /* flyer dash (FS1 0x42912d, FS2 0x431068): the whole path is flown as a list of segments; offsets from the end tile */
+        int fly, nfseg, fseg_i, fseg_1b;
+        struct {
+            int anim, flags, fixed, loop, dur;
+            Uint32 t0;
+            int x0, y0, x1, y1, gy0, gy1;  /* sprite and ground (shadow) offsets at the start / end, linear */
+        } fseg[64];
         struct {
             int on, done, ph;
             Uint32 t0;

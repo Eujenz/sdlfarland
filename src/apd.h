@@ -118,6 +118,7 @@ typedef struct {
     Uint32 entry_start;  /* time the entry started */
     int cdx, cdy;        /* committed offset (sum of finished steps) */
     int finished;
+    int fixed_delay;     /* > 0: every entry lasts this long (composite steps built with a delay, FS.EXE 0x42fb59); set after apd_play */
 } ApdPlayer;
 
 void apd_play(ApdPlayer *pl, const Apd *a, int anim, int flags, Uint32 now);

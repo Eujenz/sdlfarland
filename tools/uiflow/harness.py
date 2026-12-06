@@ -221,7 +221,7 @@ class Session:
         return (int(r[1]), int(r[2]))
 
     def setu(self, slot, field, value):
-        """test hook: set a unit field (hp mp st x y f moved acted) by slot"""
+        """test hook: set a unit field (hp mp st x y f moved acted loot lootg charged) by slot"""
         self._send("set %d %s %d" % (slot, field, value))
         r = self._reply()
         assert r == "ok", r
