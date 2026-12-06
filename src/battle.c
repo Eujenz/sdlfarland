@@ -4105,9 +4105,14 @@ static void begin_player_phase(Game *g, Uint32 now, int battle_start)
                 fprintf(stderr, " %d:%d/%d", f->stage.units[k].id, f->stage.units[k].hp, f->stage.units[k].maxhp);
         fprintf(stderr, "\n");
     }
-    for (int k = 0; k < PARTY_SLOTS; k++)
-        if (f->stage.units[k].used)
-            status_tick(&f->stage.units[k]);
+    /* the party's status tick (0x407cf6(1)) belongs to the enemy phase's end only (FS1 0x41b530; the other call, 0x417bda, ticks
+     * the enemies): not at a battle start (op 1D) and not when a loaded save resumes the battle (Restart -> END). The port ticked
+     * there too, so a loaded save lost max HP / 10 + 1 per poisoned unit and could lose the poison (kit save FS1 slot 5: 拉魯福
+     * 52/52 poisoned in the original after the load, 46/52 and cured in the port) */
+    if (!battle_start)
+        for (int k = 0; k < PARTY_SLOTS; k++)
+            if (f->stage.units[k].used)
+                status_tick(&f->stage.units[k]);
     Unit *p = first_party(&f->stage);
     Unit *cam = camera_unit(g, battle_start);
     if (p) {

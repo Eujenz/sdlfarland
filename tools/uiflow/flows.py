@@ -552,9 +552,15 @@ def flow_roster(s):
 
 def flow_roster_bars(s):
     """F2 roster of kit save FS1 slot 5 against the original capture of the same save (out/dosref/compare/roster_kit5_original.png,
-    uicap.py): HP / MP bars are WALL strips, 1 px per point, red = HP lost, MP over max MP (src/ui.c). Rows 3-5 only: row 1 is
-    highlighted in the port only, row 2 (拉魯福) shows other HP / state values in the original after the load"""
+    uicap.py): HP / MP bars are WALL strips, 1 px per point, red = HP lost, MP over max MP (src/ui.c); row 2 (拉魯福, poisoned in
+    the save) also checks that loading does not run the party's status tick (src/battle.c begin_player_phase). Row 1 is left out:
+    the port highlights it at the open, the original does not"""
     start_idle(s)
+    u2 = [u for u in s.units() if u["id"] == 2]
+    s.check("LOAD-no-status-tick", bool(u2) and u2[0]["hp"] == 52 and u2[0]["st"] == 2,
+            "after loading FS1 slot 5 unit 2 is %s, the save (and the original after the load) has hp 52, state 2 (poison)"
+            % ({k: u2[0][k] for k in ("hp", "st")} if u2 else "missing"),
+            "loading a battle save keeps the saved HP / status (no status tick at the resume)")
     s.key("F2")
     s.run(6)
     ref = find_up("out/dosref/compare/roster_kit5_original.png")
@@ -564,7 +570,7 @@ def flow_roster_bars(s):
     from PIL import Image
     orig = Image.open(ref).convert("RGB")
     im = s.image("roster_bars")
-    for i, y in ((2, 200), (3, 280), (4, 360)):
+    for i, y in ((1, 120), (2, 200), (3, 280), (4, 360)):
         f = pix_diff_frac(orig, im, (106, y + 31, 264, y + 69), tol=40)
         s.check("PIX-roster-bars", f < 0.05, "roster HP / MP bars of row %d differ from the original capture in %.0f%% of their pixels" % (i + 1, f * 100),
                 "pixel check against the original capture: roster HP / MP bars (length, layers, colours)")
