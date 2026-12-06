@@ -551,8 +551,9 @@ def flow_roster(s):
 
 
 def flow_roster_pixels(s):
-    """F2 roster of the first FS1 battle against the original capture (out/dosref/compare/state8_roster.png, left half): the party sprites'
-    boxes must look alike (facing / pose), the stat panel too"""
+    """F2 roster of the first FS1 battle against the original capture (out/dosref/compare/state8_roster.png, RIGHT half; the left half
+    is an old port frame: its buttons / tabs / MP bars differ from a fresh original capture, the right half matches it exactly): the
+    party sprites' boxes must look alike (the original always draws them facing 0, front view), the stat panel too"""
     start_idle(s)
     s.key("F2")
     s.run(6)
@@ -561,14 +562,14 @@ def flow_roster_pixels(s):
         s.check("PIX-roster-sprites", False, "roster did not open / no reference capture")
         return
     from PIL import Image
-    orig = Image.open(ref).convert("RGB").crop((0, 0, 640, 480))
+    orig = Image.open(ref).convert("RGB").crop((644, 0, 1284, 480))
     im = s.image("roster_px")
-    for i, y in enumerate((40, 120, 200)):
+    # rows 2 and 3 only: the port opens with row 1 highlighted, the original with no row highlighted (a separate open difference),
+    # so box 1's background differs whatever the sprite
+    for i, y in ((1, 120), (2, 200)):
         box = (30, y, 90, y + 78)
         f = pix_diff_frac(orig, im, box, tol=40)
-        # box 2 (拉魯福): the capture's run had him facing 3 (symmetric back view), the kit save / port start has facing 2 (flipped 3/4 view):
-        # a fixture difference, the pose rule (F. / B. by facing, flip for 1 / 2, STAND / COMPLETE) is the same for all three
-        s.check("PIX-roster-sprites", f < (0.40 if i == 1 else 0.12), "roster sprite box %d differs from the original capture in %.0f%% of its pixels (limit 12%%): other facing / pose / row highlight" % (i + 1, f * 100),
+        s.check("PIX-roster-sprites", f < 0.12, "roster sprite box %d differs from the original capture in %.0f%% of its pixels (limit 12%%): other facing / pose / row highlight" % (i + 1, f * 100),
                 "pixel check against the original capture: roster party sprites (pose / facing) look alike")
     f = pix_diff_frac(orig, im, (336, 262, 520, 410), tol=40)
     s.check("PIX-roster-stats", f < 0.30, "roster stat panel differs from the original capture in %.0f%% of its pixels" % (f * 100), "pixel check: roster stat panel looks like the original")

@@ -210,6 +210,14 @@ static void jump(Game *g, const char *label)
 
 static void start_fade(Game *g, int to, int v, Uint32 now)
 {
+    if (g->game == 1 && g->fs1_palblack) {
+        g->fs1_palblack = 0;
+        if (to) { /* the black is in the palette now: FADE_IN fades the palette back to the master at speed v */
+            palfx_set_all(0xa, 0xec, palfx_op_master(), v, now);
+            g->brightness = g->fade_from = g->fade_to = 256;
+            return;
+        }
+    }
     if (g->game == 2) {
         /* 0x40a53f: FADE_IN = master palette (0xa..0xf5), FADE_OUT = black, at speed v */
         palfx_set_all(0xa, 0xec, to ? palfx_op_master() : palfx_op_scale(0, 0, 0), v, now);
@@ -374,6 +382,17 @@ static void sys_op(Game *g, const Inst *in, Uint32 now)
     if (g->game != 1) {
         fs2_sys(g, in, now); /* FS2 sub-command table differs */
         return;
+    }
+    /* FADE_OUT (0x40c772) fades the palette 0xa..0xf5 to black; the port keeps FS1's fades as a whole-screen brightness.
+     * A palette sub-command after it writes its entries from the master palette, so in the original those entries light
+     * up again while the rest stays black (EVENT20 `complete`: FADE_OUT 16, SYS 34 16 = the dusk scene fades in; the port
+     * stayed black for the whole scene). Hand the black over to the palette before such a sub-command runs. */
+    static const unsigned char pal_sub[] = {4, 8, 9, 23, 25, 26, 28, 30, 34, 35, 36, 37, 38, 39, 41, 42, 47, 48, 49, 52,
+                                            53, 54, 55};
+    if (g->fade_to == 0 && !g->fs1_palblack && memchr(pal_sub, in->sub, sizeof pal_sub)) {
+        palfx_set_all(0xa, 0xec, palfx_op_scale(0, 0, 0), 0, now);
+        g->brightness = g->fade_from = g->fade_to = 256;
+        g->fs1_palblack = 1;
     }
     switch (in->sub) {
     case 1: /* demote scripted enemy ids >= 100 to 10 */
@@ -1672,10 +1691,12 @@ void game_update(Game *g, Uint32 now)
         if (g->fast)
             scene_skip_to_end(g->scene);
         if (scene_draw(g->scene, NULL, now - g->scene_t0)) {
-            if (g->game == 1 && g->script && g->pc < g->script->ninsts && g->script->insts[g->pc].op == OP_FADE_OUT) {
-                /* the scene leaves its last frame on the screen with its palette lit: a following FADE_OUT fades that picture
-                 * over the full 128 * v ms (FS1 EVENT26 `STAFF_ROLL 5/6; .. FADE_OUT 8`: the original shows 1.2 s per fade,
-                 * the port had none because the brightness was already 0) */
+            if (g->game == 1) {
+                /* the scene leaves its last frame on the screen with its palette lit until PICTURE_END (every FS1 STAFF_ROLL
+                 * has one): a following FADE_OUT fades that picture over the full 128 * v ms (EVENT26 `STAFF_ROLL 5/6; ..
+                 * FADE_OUT 8`: the original shows 1.2 s per fade), and lines said over it are seen with it (EVENT18
+                 * `STAFF_ROLL 10; WAIT 1000; .. SAY` = the family portrait, EVENT14 `STAFF_ROLL 2`, EVENT15 `STAFF_ROLL 4;
+                 * HOURGLASS`: the port kept the brightness of the FADE_OUT before the scene, 0, and showed black) */
                 SDL_Surface *last = SDL_CreateRGBSurfaceWithFormat(0, SCREEN_W, SCREEN_H, 32, SDL_PIXELFORMAT_ARGB8888);
                 if (last) {
                     scene_draw(g->scene, last, now - g->scene_t0);

@@ -43,6 +43,7 @@ typedef struct Game {
 
     /* fade: brightness lerps from fade_from to fade_to over fade_ms */
     int brightness, fade_from, fade_to;
+    int fs1_palblack; /* FS1: a palette SYS op after a FADE_OUT moved the black from `brightness` into the palette */
     int blank; /* FS2 SYS 21/24/30: backdrop (picture / map) hidden, only the dialogue UI shows, until the next FADE_IN */
     int blank_idx; /* palette entry of the fill colour (SYS 24: 0x10, SYS 21 / 30: 0) */
     Uint32 fade_start, fade_ms;

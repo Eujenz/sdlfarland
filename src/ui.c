@@ -1583,8 +1583,8 @@ static void roster_draw(UiScreen *s, Game *g, SDL_Surface *d)
         const Unit *pu = s->party[i];
         if (i == s->uc && !s->mode) /* mode 1 = opened from the FS2 shop (button 1079): no row is selected at first */
             w95_wall_sel(d, r);
-        if (pu->apd) /* the front stand pose (F.STAND), not the unit's current battle animation (which can face away) */
-            bui_unit_sprite(d, pu, r.x + 31, r.y + 72);
+        if (pu->apd) /* front view whatever the unit's facing (bui_unit_sprite) */
+            bui_unit_sprite(d, pu, r.x + 32, r.y + 67); /* measured on the original capture (state8_roster.png right half) */
         T(d, r.x + 66, r.y + 10, RC_TEXT, bui_unit_name(pu));
         T(d, r.x + 213, r.y + 10, RC_TEXT, state_text(pu->state));
         Tbold(d, r.x + 67, r.y + 29, RC_TEXT, "HP");

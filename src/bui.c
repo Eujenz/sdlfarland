@@ -157,22 +157,22 @@ void bui_unit_sprite(SDL_Surface *dst, const Unit *u, int x, int y)
     /* the roster draws the unit's own idle pose, front view (F.): COMPLETE once a party unit has moved and acted, else STAND
      * (0x435ee0 / 0x436148; compared pixel-wise with the original capture user_shots/8.png: 雷龍 and 拉魯福 stand on COMPLETE
      * pattern 0, 布萊伊 on the STAND frames) */
-    /* current pose with the unit's facing: F. for 0 / 1, B. for 2 / 3, h-flipped for 1 / 2 (compare/state8_roster.png shows the
-     * back view of the first battle, user_shots/8.png the front view of a kit save) */
+    /* always facing 0 (F., not flipped): every caller copies the 0x7c unit record and zeroes the facing word +6 of the copy
+     * before it builds the sprite (FS1 roster row 0x43b3ff, status 144 0x43cbe0; FS2 0x43eae0, 0x44336c). Captured on the
+     * original with the kit save FS1 SAVE05: all five rows face front, the port showed the units' battle facings (backs). */
     int done = u->mode == 0 && u->moved && u->acted && u->state == 0;
-    int back = u->facing == 2 || u->facing == 3, flip = u->facing == 1 || u->facing == 2;
     int ai = -1;
     if (done)
-        ai = apd_find_anim(u->apd, back ? "B.COMPLETE" : "F.COMPLETE");
+        ai = apd_find_anim(u->apd, "F.COMPLETE");
     if (ai < 0)
-        ai = apd_find_anim(u->apd, back ? "B.STAND" : "F.STAND");
+        ai = apd_find_anim(u->apd, "F.STAND");
     if (ai < 0)
         ai = apd_find_anim(u->apd, "STAND");
     if (ai >= 0) {
-        apd_play(&pl, u->apd, ai, (flip ? APD_HFLIP : 0) | APD_MUTE, 0);
-        /* the original animates the STAND loop with a per-sprite phase (each sprite starts when it is created); the capture
-         * (compare/state8_roster.png) shows 雷龍 and 布萊伊 on the second frame and 拉魯福 on the first */
-        Uint32 tt = u->id == 2 ? 0 : 200;
+        apd_play(&pl, u->apd, ai, APD_MUTE, 0);
+        /* the first frame, still: the original builds the sprite, draws it once and frees it (0x4366a8 / 0x432c70 / 0x4335eb) and
+         * no timer redraws the list (compare/state8_roster.png: its RIGHT half is the original, the left half an old port frame) */
+        Uint32 tt = 0;
         apd_update(&pl, tt);
         apd_player_draw(&pl, tt, dst, x, y);
     }
