@@ -850,6 +850,10 @@ static void draw_sprites(void *ud, int diagonal, SDL_Surface *dst, int sx, int s
                 int ox = 0, oy = 0;
                 if (u->moving)
                     apd_player_offset(&u->anim, c->now, &ox, &oy);
+                else if (u->jstage == 4) { /* dash leap: the shadow runs along the ground under the arc */
+                    ox = u->jdx;
+                    oy = u->jdy;
+                }
                 if (unit_fx_level(u, c->now) >= 8)
                     continue; /* the dissolved sprite's shadow sprite (+0x74) goes with it */
                 shadow_draw(f, u, dst, wx - sx + ox, wy - sy + oy, sx, sy);

@@ -93,6 +93,22 @@ typedef struct {
         int hook_idx;  /* next result for beatNN/afterNN */
         int ox, oy;    /* tile the unit started the action from (dash test) */
         int dash;      /* straight run of >= 3 steps into the target: crit (docs/battle.md 6.2) */
+        /* dash presentation (FS1 0x426488 / FS2 0x43136c): the walk stops 2 tiles short, DASH_ATTACK1 leaps along a 32 px arc to
+         * the end tile, DASH_ATTACK1C strikes there; three silent afterimages follow; the screen zooms in (0x414a62 / 0x41abaa) */
+        int dash_ex, dash_ey;       /* end tile of the path (the leap lands here) */
+        int dash_ph;                /* 0 none, 1 DASH_ATTACK1 on the arc, 2 DASH_ATTACK1C, 3 over */
+        Uint32 dash_t0;             /* leap start */
+        int dash_dx, dash_dy;       /* screen delta start tile -> end tile */
+        int dash_n, dash_d1;        /* arc points N (= entries of DASH_ATTACK1) and that anim's duration */
+        int dash_px[65], dash_py[65], dash_pt[65];
+        int dash_a1, dash_a2, dash_flags;
+        struct {
+            int on, done, ph;
+            Uint32 t0;
+            ApdPlayer pl;
+        } ghost[3];
+        int zoom_on;                /* screen zoom of the dash (DisableZoom keeps it off) */
+        Uint32 zoom_t0;
         /* attack presentation: tagged impact frames of the ATTACKn anim (A/B/C/D modifiers) */
         int hit_n, hit_i;
         int hit_t[32], hit_tag[32];
@@ -214,6 +230,7 @@ void battle_motion(struct Game *g, int x, int y);
 void battle_mouse_up(struct Game *g, int x, int y, int button, Uint32 now);
 /* Shift key down / up (map drag mode: hand cursor, a click starts the drag). */
 void battle_set_shift(struct Game *g, int down);
+void battle_set_zoom_enabled(int on); /* option DisableZoom (不執行縮放處理) */
 /* The cursor FS.EXE shows now (CUR_* of cursors.h). */
 int battle_cursor(struct Game *g);
 

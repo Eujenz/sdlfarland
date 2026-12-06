@@ -148,6 +148,12 @@ ITEMS = [
     ("UI_STATE6", "沉默"),
     ("UI_STATE7", "出神"),
     ("UI_STATE8", "痲痺"),
+    ("UI_STATE2_FS2", "毒"),  # FS2 state names (bui_state_name)
+    ("UI_STATE5_FS2", "結凍"),
+    ("UI_STATE7_FS2", "誘惑"),
+    ("UI_STATE8_FS2", "麻痺"),
+    ("UI_H_LEFT_FS2", "請按左鍵指定"),  # FS2 0x45ebd0: the move / attack hint (0x41f24d)
+    ("UI_H_ATTACK_FS2", "攻擊對象"),  # FS2 0x45ebf0
     ("UI_P_ACT", "的行動"),
     ("UI_P_MAGIC", "的魔法/特技"),
     ("UI_P_ITEMS", "使用道具"),
@@ -166,6 +172,8 @@ ITEMS = [
     ("UI_P_NOTARGET", "沒有施魔法的對象"),
     ("UI_D_CONFIRM", "確認"),
     ("UI_D_ENDTURN", "您確定要結束回合嗎？"),
+    ("UI_D_QUIT", "您確定要結束嗎？"),  # FS1 quit confirmation (F12 / 結束遊戲)
+    ("UI_D_QUIT_FS2", "您確定要結束遊戲嗎？"),  # FS2 quit confirmation
     ("UI_D_YES", "是"),
     ("UI_D_NO", "否"),
     ("UI_D_EXP", "獲得%3d 點的經驗值"),

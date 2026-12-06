@@ -252,9 +252,9 @@ def flow_endturn_dialog_popup_first(s):
 
 
 def dialog_btn(which):
-    # DLG = {203, 174, 233, 106}; buttons at +76 + 77 * which, +68, 65 x 24 (bui.c w95_dialog_button)
-    x, y = 203 + 76 + which * 77, 174 + 68
-    return (x + 32, y + 12)
+    # bui.c w95_dialog_button: 66 x 24 at x 278 + 78 * which, y 242 (captured: 是 278..343, 否 356..421)
+    x, y = 278 + which * 78, 242
+    return (x + 33, y + 12)
 
 
 def ring_diff(a, b, rect, tol=40):
@@ -276,12 +276,14 @@ def dialog_checks(s, how):
             "dialog default button is raised, not pressed")
     s.check("DLG-default-focus", p["dfocus"] == 0, "default focus is %s, expected 是(Y)" % p["dfocus"], "default focus on 是(Y)")
     im = s.image("dlg_%s" % how)
-    ref = find_up("out/dosref/compare/state9_confirm.png")
+    # reference: a capture of the original's end-turn question as it opens (F10, nothing held; FS1 / FS2), kept outside the repo
+    # under out/uiflow_ref/endturn_dlg_fs<game>.png.  The older out/dosref/compare/state9_confirm.png shows 是 held down and is not used.
+    ref = find_up("out/uiflow_ref/endturn_dlg_fs%d.png" % s.game)
     if ref:
         from PIL import Image
         orig = Image.open(ref).convert("RGB").crop((0, 0, 640, 480))
         for b, name in ((0, "是(Y)"), (1, "否(N)")):
-            r = (203 + 76 + b * 77, 174 + 68, 65, 24)
+            r = (278 + b * 78, 242, 66, 24)
             f = ring_diff(orig, im, r)
             s.check("DLG-buttons-vs-original", f < 0.15,
                     "end-turn dialog via %s: the %s button frame differs from the original capture in %.0f%% of its edge pixels (raised default = 'is'; pressed would be ~50%%+)" % (how, name, f * 100),

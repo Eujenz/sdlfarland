@@ -142,11 +142,12 @@
 #define UI_STATE6 "\xa8" "I" "\xc0" "q" /* 沉默 */
 #define UI_STATE7 "\xa5" "X" "\xaf" "\xab" /* 出神 */
 #define UI_STATE8 "\xb7" "\xf2" "\xb7" "\xf4" /* 痲痺 */
-/* FS2 renames four states (its table at 0x45fadc) */
 #define UI_STATE2_FS2 "\xac" "r" /* 毒 */
 #define UI_STATE5_FS2 "\xb5" "\xb2" "\xad" "\xe1" /* 結凍 */
 #define UI_STATE7_FS2 "\xbb" "\xa4" "\xb4" "b" /* 誘惑 */
 #define UI_STATE8_FS2 "\xb3" "\xc2" "\xb7" "\xf4" /* 麻痺 */
+#define UI_H_LEFT_FS2 "\xbd" "\xd0" "\xab" "\xf6" "\xa5" "\xaa" "\xc1" "\xe4" "\xab" "\xfc" "\xa9" "w" /* 請按左鍵指定 */
+#define UI_H_ATTACK_FS2 "\xa7" "\xf0" "\xc0" "\xbb" "\xb9" "\xef" "\xb6" "H" /* 攻擊對象 */
 #define UI_P_ACT "\xaa" "\xba" "\xa6" "\xe6" "\xb0" "\xca" /* 的行動 */
 #define UI_P_MAGIC "\xaa" "\xba" "\xc5" "]" "\xaa" "k" "/" "\xaf" "S" "\xa7" "\xde" /* 的魔法/特技 */
 #define UI_P_ITEMS "\xa8" "\xcf" "\xa5" "\xce" "\xb9" "D" "\xa8" "\xe3" /* 使用道具 */
@@ -165,6 +166,8 @@
 #define UI_P_NOTARGET "\xa8" "S" "\xa6" "\xb3" "\xac" "I" "\xc5" "]" "\xaa" "k" "\xaa" "\xba" "\xb9" "\xef" "\xb6" "H" /* 沒有施魔法的對象 */
 #define UI_D_CONFIRM "\xbd" "T" "\xbb" "{" /* 確認 */
 #define UI_D_ENDTURN "\xb1" "z" "\xbd" "T" "\xa9" "w" "\xad" "n" "\xb5" "\xb2" "\xa7" "\xf4" "\xa6" "^" "\xa6" "X" "\xb6" "\xdc" "\xa1" "H" /* 您確定要結束回合嗎？ */
+#define UI_D_QUIT "\xb1" "z" "\xbd" "T" "\xa9" "w" "\xad" "n" "\xb5" "\xb2" "\xa7" "\xf4" "\xb6" "\xdc" "\xa1" "H" /* 您確定要結束嗎？ */
+#define UI_D_QUIT_FS2 "\xb1" "z" "\xbd" "T" "\xa9" "w" "\xad" "n" "\xb5" "\xb2" "\xa7" "\xf4" "\xb9" "C" "\xc0" "\xb8" "\xb6" "\xdc" "\xa1" "H" /* 您確定要結束遊戲嗎？ */
 #define UI_D_YES "\xac" "O" /* 是 */
 #define UI_D_NO "\xa7" "_" /* 否 */
 #define UI_D_EXP "\xc0" "\xf2" "\xb1" "o" "%" "3" "d" " " "\xc2" "I" "\xaa" "\xba" "\xb8" "g" "\xc5" "\xe7" "\xad" "\xc8" /* 獲得%3d 點的經驗值 */

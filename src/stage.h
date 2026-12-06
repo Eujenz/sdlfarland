@@ -60,7 +60,7 @@ typedef struct {
     int moving;
     /* battle move over a height step (V18, FS1 0x42821a: |height difference * 8| > 0x10 chains JUMP1, JUMP2 (up) / DOWN2 (down), DOWN1) */
     int jump_ok;             /* set by the battle sequencer for its "run" paths */
-    int jstage;              /* 0 none, 1 JUMP1 hold, 2 arc, 3 DOWN1 hold */
+    int jstage;              /* 0 none, 1 JUMP1 hold, 2 arc, 3 DOWN1 hold; 4 dash leap (battle.c drives joff, jdx / jdy = shadow) */
     Uint32 jt;
     int jdh, jdx, jdy;       /* height step (map units), screen delta src -> dst tile */
     int joff_x, joff_y;      /* pixel offset of the sprite from its tile while the arc runs */

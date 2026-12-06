@@ -725,11 +725,11 @@ void w95_popup_draw(const W95Popup *p, SDL_Surface *dst)
 
 /* ---- yes / no dialog (resource 126, FS.EXE 0x43df4a) ------------------------------------------------------- */
 
-static const SDL_Rect DLG = {203, 174, 233, 106};
+static const SDL_Rect DLG = {203, 172, 233, 108}; /* captured (FS1 / FS2 F10, F12): y 172..279, title bar 175..192 */
 
 SDL_Rect w95_dialog_button(int which)
 {
-    SDL_Rect r = {DLG.x + 76 + which * 77, DLG.y + 68, 65, 24};
+    SDL_Rect r = {DLG.x + 75 + which * 78, DLG.y + 70, 66, 24}; /* captured: 是 x 278..343, 否 356..421, y 242..265 */
     return r;
 }
 
@@ -743,37 +743,64 @@ void w95_dialog_draw(SDL_Surface *dst, const char *title, const char *text, int 
             SDL_FreeSurface(raw);
         }
     }
-    w95_window(dst, DLG, title);
+    w95_window_cap(dst, DLG, title, 11, 0); /* a message box: the caption is not bold */
+    fillr(dst, DLG.x, DLG.y, DLG.w - 1, 1, C_FACE); /* and its outer top / left edge is the face grey, not the light grey */
+    fillr(dst, DLG.x, DLG.y, 1, DLG.h - 1, C_FACE);
     if (what) {
-        SDL_Rect dr = {DLG.x + 12, DLG.y + 25, 0, 0};
+        SDL_Rect dr = {DLG.x + 12, DLG.y + 28, 0, 0}; /* captured: FS1 ink y 201..269 */
         SDL_BlitSurface(what, NULL, dst, &dr);
     }
-    w95_text(dst, DLG.x + 87, DLG.y + 34, C_BLACK, text);
+    /* the text is centred on the line of the longest one, 「您確定要結束回合嗎？」 (x 290..405); the shorter FS1 quit question
+     * starts at 302 (captured) */
+    w95_text(dst, DLG.x + 87 + (w95_text_w(UI_D_ENDTURN) - w95_text_w(text)) / 2, DLG.y + 36, C_BLACK, text);
     static const char *lbl[2] = {UI_D_YES "(Y)", UI_D_NO "(N)"};
     for (int b = 0; b < 2; b++) {
         SDL_Rect r = w95_dialog_button(b);
-        int pr = pressed == b;
-        if (focus == b)
-            fillr(dst, r.x - 1, r.y - 1, r.w + 2, r.h + 2, C_BLACK);
+        int pr = pressed == b, fo = focus == b;
+        int x0 = r.x, y0 = r.y, x1 = r.x + r.w - 1, y1 = r.y + r.h - 1;
+        /* captured original (FS1 / FS2 dialog 126, F10 / F12, before and after Tab): a raised button; the focused one gets a
+         * 1 px black frame ON its own outline and the bevel moves 1 px in; only a held mouse button sinks it */
         fillr(dst, r.x, r.y, r.w, r.h, C_FACE);
-        /* the default button's frame in the original capture (out/dosref/compare/state9_confirm.png, pixel dump): black ring, then
-         * 0x80 / black on the top-left and white / 0xdf on the bottom-right = the bevel of w95_bevel(sunken); the label only moves
-         * (+1, +1) while the mouse is held */
-        w95_bevel(dst, r, pr || focus == b);
+        if (fo || pr) {
+            fillr(dst, x0, y0, r.w, 1, C_BLACK);
+            fillr(dst, x0, y1, r.w, 1, C_BLACK);
+            fillr(dst, x0, y0, 1, r.h, C_BLACK);
+            fillr(dst, x1, y0, 1, r.h, C_BLACK);
+            x0++, y0++, x1--, y1--;
+        }
+        if (pr) { /* held: a grey line inside the frame */
+            fillr(dst, x0, y0, x1 - x0 + 1, 1, C_SHADOW);
+            fillr(dst, x0, y1, x1 - x0 + 1, 1, C_SHADOW);
+            fillr(dst, x0, y0, 1, y1 - y0 + 1, C_SHADOW);
+            fillr(dst, x1, y0, 1, y1 - y0 + 1, C_SHADOW);
+        } else {
+            fillr(dst, x0, y0, x1 - x0, 1, C_WHITE);          /* white top / left */
+            fillr(dst, x0, y0, 1, y1 - y0, C_WHITE);
+            fillr(dst, x0, y1, x1 - x0 + 1, 1, C_BLACK);      /* black bottom / right, grey inside it */
+            fillr(dst, x1, y0, 1, y1 - y0 + 1, C_BLACK);
+            fillr(dst, x0 + 1, y1 - 1, x1 - x0 - 1, 1, C_SHADOW);
+            fillr(dst, x1 - 1, y0 + 1, 1, y1 - y0 - 1, C_SHADOW);
+        }
         int tw = w95_text_w(lbl[b]);
-        int tx = r.x + (r.w - tw) / 2 + pr, ty = r.y + 6 + pr;
+        int tx = r.x + (r.w - tw) / 2 + pr, ty = r.y + 5 + pr;
         w95_text(dst, tx, ty, C_BLACK, lbl[b]);
-        /* underlined hot key: the letter in brackets */
-        int lw = w95_text_w("(Y)"), ux = tx + tw - lw + w95_text_w("(");
-        fillr(dst, ux, ty + 13, 6, 1, C_BLACK);
-        if (focus == b) { /* dotted focus rectangle */
-            for (int x = r.x + 4; x < r.x + r.w - 4; x += 2) {
-                fillr(dst, x, r.y + 4, 1, 1, C_BLACK);
-                fillr(dst, x, r.y + r.h - 5, 1, 1, C_BLACK);
+        /* underlined hot key: the letter in brackets, on its last ink row (as the popup menus, V22) */
+        int lw = w95_text_w("(Y)"), ux = tx + tw - lw + w95_text_w("(") + 1;
+        fillr(dst, ux, ty + 11, w95_text_w("N"), 1, C_BLACK); /* 9 px, captured */
+        if (focus == b) { /* dotted focus rectangle (r.x + 4 .. r.x + w - 5, r.y + 4 .. r.y + h - 5): the dots where the offset
+                           * from the button's corner, dx + dy, is odd (captured) */
+            int fx0 = r.x + 4, fy0 = r.y + 4, fx1 = r.x + r.w - 5, fy1 = r.y + r.h - 5;
+            for (int x = fx0; x <= fx1; x++) {
+                if ((x - r.x + fy0 - r.y) & 1)
+                    fillr(dst, x, fy0, 1, 1, C_BLACK);
+                if ((x - r.x + fy1 - r.y) & 1)
+                    fillr(dst, x, fy1, 1, 1, C_BLACK);
             }
-            for (int y = r.y + 4; y < r.y + r.h - 4; y += 2) {
-                fillr(dst, r.x + 4, y, 1, 1, C_BLACK);
-                fillr(dst, r.x + r.w - 5, y, 1, 1, C_BLACK);
+            for (int y = fy0; y <= fy1; y++) {
+                if ((fx0 - r.x + y - r.y) & 1)
+                    fillr(dst, fx0, y, 1, 1, C_BLACK);
+                if ((fx1 - r.x + y - r.y) & 1)
+                    fillr(dst, fx1, y, 1, 1, C_BLACK);
             }
         }
     }

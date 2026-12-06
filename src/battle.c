@@ -227,15 +227,12 @@ static void show_range(Game *g, Unit *u)
                 if (reach_ok(&b->reach, x, y))
                     field_hl_set(f, x, y, HL_MOVE);
     if (!u->acted) {
+        /* red = targets of the weapon from the unit's CURRENT tile only (original FS1 / FS2, captured: an enemy that is only
+         * reachable after a move is not marked; it turns red once the unit was (virtually) moved next to it, confirm_tile) */
         Unit *t[MAX_TARGETS];
-        for (int y = 0; y < n; y++)
-            for (int x = 0; x < n; x++) {
-                if (!(x == u->x && y == u->y) && (u->moved || !reach_ok(&b->reach, x, y)))
-                    continue;
-                int nt = weapon_targets_now(g, u, x, y, t);
-                for (int k = 0; k < nt; k++)
-                    field_hl_set(f, t[k]->x, t[k]->y, HL_TARGET);
-            }
+        int nt = weapon_targets_now(g, u, u->x, u->y, t);
+        for (int k = 0; k < nt; k++)
+            field_hl_set(f, t[k]->x, t[k]->y, HL_TARGET);
     }
 }
 
@@ -2327,6 +2324,278 @@ static int wave_gate_open(Battle *b, Uint32 now)
     return now - b->act.wave_idle + WAVE_GATE_QUANT_MS >= wave_tail_ms(b->act.action);
 }
 
+/* ---- dash attack presentation (FS1 0x403f3a / 0x426488 / 0x42fed9 / 0x42fc14 / 0x4268ad / 0x41abaa; FS2 0x42e5fd / 0x43136c) ---- */
+
+static int g_zoom_enabled = 1; /* DisableZoom (不執行縮放處理) clears it (0x414a62) */
+void battle_set_zoom_enabled(int on) { g_zoom_enabled = on != 0; }
+
+/* Execute 0x403f3a, evaluated on the planned path before the walk (the walk then stops 2 tiles short, 0x427f51): a party unit
+ * that runs >= 3 steps in a straight line, starting in the direction it will face at the end, height steps <= 2, with targets
+ * from the end tile (bows: the target adjacent to the end tile).  Same rule as before (docs/battle.md 6.2). */
+static int dash_test(Game *g, Unit *u)
+{
+    Battle *b = &g->battle;
+    Field *f = &g->field;
+    if (b->act.action != 0 || u->mode != 0 || u->charged || b->act.ndirs < 3 || unit_levitating(u))
+        return 0;
+    int cx = b->act.ox, cy = b->act.oy;
+    const MapCell *pc = map_cell(f->map, cx, cy);
+    int ph = pc ? pc->height : 0;
+    for (int k = 0; k < b->act.ndirs; k++) {
+        int d = b->act.dirs[k] & 3;
+        if (b->act.dirs[k] != b->act.dirs[0])
+            return 0;
+        cx += d == 1 ? 1 : d == 2 ? -1 : 0;
+        cy += d == 0 ? 1 : d == 3 ? -1 : 0;
+        const MapCell *c = map_cell(f->map, cx, cy);
+        int h = c ? c->height : 0;
+        if (abs(h - ph) > 2)
+            return 0;
+        ph = h;
+    }
+    int face = (b->act.tx == cx && b->act.ty == cy) ? u->facing : dir_between(cx, cy, b->act.tx, b->act.ty);
+    if (b->act.dirs[0] != face)
+        return 0;
+    Unit at = *u;
+    at.x = (int16_t)cx;
+    at.y = (int16_t)cy;
+    at.facing = (int16_t)face;
+    Unit *t[MAX_TARGETS];
+    int nt = weapon_hit_list(f->map, &f->stage, &at, b->act.tx, b->act.ty, t, MAX_TARGETS);
+    if (nt <= 0)
+        return 0;
+    if (item_w(u->equip[0], 0x32) == 3 && abs(cx - t[0]->x) + abs(cy - t[0]->y) != 1)
+        return 0;
+    b->act.dash_ex = cx;
+    b->act.dash_ey = cy;
+    return 1;
+}
+
+/* 0x42fc14 (H = 0x20, N = the entries of DASH_ATTACK1) and 0x42fed9 (delay 0: each entry keeps its own delay): arc point c as an
+ * offset from the start tile, x_c = c * dx / N, y_c = c * dy / N + 4H / N^2 * (N/2 - c)^2 - H (float, truncated) */
+#define DASH_H 0x20
+static void dash_arc(Battle *b, const ApdAnim *an)
+{
+    int n = an->nentries > 64 ? 64 : an->nentries;
+    b->act.dash_n = n;
+    int t = 0;
+    if (n > 0) {
+        float sx = (float)b->act.dash_dx / (float)n, sy = (float)b->act.dash_dy / (float)n;
+        float a = (float)(4 * DASH_H) / (float)(n * n);
+        for (int c = 0; c < n; c++) {
+            float w = (float)n / 2.0f - (float)c;
+            b->act.dash_px[c] = (int)((float)c * sx);
+            b->act.dash_py[c] = (int)((float)c * sy) + (int)(a * w * w - (float)DASH_H);
+            b->act.dash_pt[c] = t;
+            t += an->entries[c].delay;
+        }
+    }
+    b->act.dash_px[n] = b->act.dash_dx;
+    b->act.dash_py[n] = b->act.dash_dy;
+    b->act.dash_pt[n] = t;
+    b->act.dash_d1 = t;
+}
+
+/* offset from the START tile e ms into the leap: linear from P[j] to P[j+1] during entry j, then on the end tile */
+static void dash_offset(const Battle *b, int e, int *ox, int *oy, int *gx, int *gy)
+{
+    int n = b->act.dash_n;
+    if (e >= b->act.dash_d1 || n <= 0) {
+        *ox = *gx = b->act.dash_dx;
+        *oy = *gy = b->act.dash_dy;
+        return;
+    }
+    if (e < 0)
+        e = 0;
+    int j = 0;
+    while (j + 1 < n && e >= b->act.dash_pt[j + 1])
+        j++;
+    int d = b->act.dash_pt[j + 1] - b->act.dash_pt[j], fr = e - b->act.dash_pt[j];
+    *ox = b->act.dash_px[j] + (d > 0 ? (b->act.dash_px[j + 1] - b->act.dash_px[j]) * fr / d : 0);
+    *oy = b->act.dash_py[j] + (d > 0 ? (b->act.dash_py[j + 1] - b->act.dash_py[j]) * fr / d : 0);
+    *gx = b->act.dash_dx * e / b->act.dash_d1; /* the ground point under the arc (shadow) */
+    *gy = b->act.dash_dy * e / b->act.dash_d1;
+}
+
+static void dash_place(Unit *u, const Battle *b, int e)
+{
+    int ox, oy, gx, gy;
+    dash_offset(b, e, &ox, &oy, &gx, &gy);
+    u->joff_x = ox - b->act.dash_dx;
+    u->joff_y = oy - b->act.dash_dy;
+    u->jdx = gx - b->act.dash_dx;
+    u->jdy = gy - b->act.dash_dy;
+}
+
+/* After the shortened walk: the unit is committed to the end tile (targets, depth and results use it) and drawn back on the
+ * start tile (jstage 4) until the leap moves it. */
+static void dash_commit(Game *g, Unit *u)
+{
+    Battle *b = &g->battle;
+    Field *f = &g->field;
+    int sx0, sy0, sx1, sy1;
+    map_tile_world(f->map, u->x, u->y, &sx0, &sy0);
+    map_tile_world(f->map, b->act.dash_ex, b->act.dash_ey, &sx1, &sy1);
+    b->act.dash_dx = sx1 - sx0;
+    b->act.dash_dy = sy1 - sy0;
+    u->x = (int16_t)b->act.dash_ex;
+    u->y = (int16_t)b->act.dash_ey;
+    b->act.dash_n = 0;
+    b->act.dash_d1 = 0;
+    u->jstage = 4;
+    u->joff_x = u->jdx = -b->act.dash_dx;
+    u->joff_y = u->jdy = -b->act.dash_dy;
+}
+
+/* 0x426488: DASH_ATTACK1 along the arc, then DASH_ATTACK1C on the end tile; the impact tags of both (CHAR_02 / 06 strike inside
+ * the arc) drive the target reactions.  0x4268ad: three afterimages (dither 2 / 4 / 6) start after the first 1 / 3 / 5 entries. */
+static int dash_begin(Game *g, Unit *u, Uint32 now)
+{
+    Battle *b = &g->battle;
+    if (!bat_play(u, "DASH_ATTACK1", APD_RUN, -1, now))
+        return 0;
+    b->act.dash_a1 = u->anim.anim;
+    b->act.dash_flags = u->anim.flags & APD_HFLIP;
+    char nm[48];
+    snprintf(nm, sizeof nm, "%sDASH_ATTACK1C", (u->facing == 2 || u->facing == 3) ? "B." : "F.");
+    b->act.dash_a2 = apd_find_anim(u->apd, nm);
+    if (b->act.dash_a2 < 0)
+        b->act.dash_a2 = apd_find_anim(u->apd, "DASH_ATTACK1C");
+    const ApdAnim *a1 = &u->apd->anims[b->act.dash_a1];
+    const ApdAnim *a2 = b->act.dash_a2 >= 0 ? &u->apd->anims[b->act.dash_a2] : NULL;
+    dash_arc(b, a1);
+    b->act.dash_ph = 1;
+    b->act.dash_t0 = now;
+    dash_place(u, b, 0);
+    HitList h1, h2;
+    anim_hits(u, "DASH_ATTACK1", &h1);
+    anim_hits(u, "DASH_ATTACK1C", &h2);
+    b->act.hit_n = 0;
+    for (int k = 0; k < h1.n && b->act.hit_n < 32; k++, b->act.hit_n++) {
+        b->act.hit_t[b->act.hit_n] = h1.t[k];
+        b->act.hit_tag[b->act.hit_n] = h1.tag[k];
+    }
+    for (int k = 0; k < h2.n && b->act.hit_n < 32; k++, b->act.hit_n++) {
+        b->act.hit_t[b->act.hit_n] = b->act.dash_d1 + h2.t[k];
+        b->act.hit_tag[b->act.hit_n] = h2.tag[k];
+    }
+    if (b->act.hit_n == 0) {
+        b->act.hit_n = 1;
+        b->act.hit_t[0] = b->act.dash_d1;
+        b->act.hit_tag[0] = 1;
+    }
+    for (int i = 0; i < 3; i++) {
+        int t = 0;
+        for (int e = 0; e < 2 * i + 1; e++)
+            t += e < a1->nentries ? a1->entries[e].delay : (a2 && e - a1->nentries < a2->nentries) ? a2->entries[e - a1->nentries].delay : 0;
+        memset(&b->act.ghost[i], 0, sizeof b->act.ghost[i]);
+        b->act.ghost[i].t0 = now + (Uint32)t;
+    }
+    return 1;
+}
+
+/* every frame of stage 3; 1 while the leap, the strike or an afterimage still runs */
+static int dash_update(Game *g, Uint32 now)
+{
+    Battle *b = &g->battle;
+    Unit *u = b->act.u;
+    if (!b->act.dash_ph)
+        return 0;
+    int e = (int)(Sint32)(now - b->act.dash_t0);
+    if (b->act.dash_ph == 1) {
+        dash_place(u, b, e);
+        if (e >= b->act.dash_d1) {
+            u->jstage = 0;
+            u->joff_x = u->joff_y = u->jdx = u->jdy = 0;
+            if (b->act.dash_a2 >= 0)
+                apd_play(&u->anim, u->apd, b->act.dash_a2, APD_RUN | b->act.dash_flags, b->act.dash_t0 + (Uint32)b->act.dash_d1);
+            b->act.dash_ph = b->act.dash_a2 >= 0 ? 2 : 3;
+        }
+    }
+    if (b->act.dash_ph == 2 && u->anim.finished)
+        b->act.dash_ph = 3;
+    int busy = b->act.dash_ph < 3;
+    for (int i = 0; i < 3; i++) {
+        __typeof__(b->act.ghost[0]) *gh = &b->act.ghost[i];
+        if (gh->done)
+            continue;
+        busy = 1;
+        if ((Sint32)(now - gh->t0) < 0)
+            continue;
+        int ge = (int)(now - gh->t0);
+        if (!gh->on) {
+            gh->on = 1;
+            gh->ph = 1;
+            apd_play(&gh->pl, u->apd, b->act.dash_a1, APD_RUN | APD_MUTE | b->act.dash_flags, gh->t0); /* type-3 actors are silent */
+        }
+        if (gh->ph == 1 && ge >= b->act.dash_d1) {
+            gh->ph = 2;
+            if (b->act.dash_a2 >= 0)
+                apd_play(&gh->pl, u->apd, b->act.dash_a2, APD_RUN | APD_MUTE | b->act.dash_flags, gh->t0 + (Uint32)b->act.dash_d1);
+            else
+                gh->done = 1;
+        }
+        apd_update(&gh->pl, now);
+        if (gh->ph == 2 && gh->pl.finished) {
+            gh->on = 0;
+            gh->done = 1;
+        }
+    }
+    return busy;
+}
+
+/* the afterimages (dither 6, 4, 2: faintest first), then the attacker again on top of them */
+static void dash_draw(Game *g, SDL_Surface *dst, Uint32 now)
+{
+    Battle *b = &g->battle;
+    Field *f = &g->field;
+    Unit *u = b->act.u;
+    if (b->state != BS_ACTING || !u || !b->act.dash_ph || b->act.stage != 3)
+        return;
+    static const int LVL[3] = {2, 4, 6}; /* table 0x44dff0 */
+    int ex, ey;
+    map_tile_world(f->map, u->x, u->y, &ex, &ey);
+    int any = 0;
+    for (int i = 2; i >= 0; i--) {
+        if (!b->act.ghost[i].on)
+            continue;
+        int ox, oy, gx, gy;
+        dash_offset(b, (int)(now - b->act.ghost[i].t0), &ox, &oy, &gx, &gy);
+        apd_player_draw_lvl(&b->act.ghost[i].pl, now, dst, ex - f->scroll_x + ox - b->act.dash_dx,
+                            ey - f->scroll_y + oy - b->act.dash_dy - u->dy, LVL[i]);
+        any = 1;
+    }
+    if (any) {
+        int sx, sy;
+        field_unit_screen(f, u, &sx, &sy);
+        apd_player_draw(&u->anim, now, dst, sx, sy - u->dy);
+    }
+}
+
+/* 0x41abaa: the centred source rect (x0, y0, 640 - x0, 480 - y0), x0 = 640 / k / 2, y0 = 480 / k / 2, stretched to the whole
+ * screen (HUD included); k = 8 on the first zoomed frame, one less per frame, held at 2 (1.14x .. 2x). */
+static void zoom_draw(Battle *b, SDL_Surface *dst, Uint32 now)
+{
+    if (!b->act.zoom_on || b->state != BS_ACTING)
+        return;
+    int k = 8 - (int)((Uint64)(now - b->act.zoom_t0) * 3u / 50u);
+    k = k < 2 ? 2 : k;
+    int x0 = (640 / k) / 2, y0 = (480 / k) / 2;
+    static SDL_Surface *tmp;
+    if (!tmp || tmp->w != dst->w || tmp->h != dst->h) {
+        if (tmp)
+            SDL_FreeSurface(tmp);
+        tmp = SDL_CreateRGBSurfaceWithFormat(0, dst->w, dst->h, 32, dst->format->format);
+        if (!tmp)
+            return;
+    }
+    SDL_SetSurfaceBlendMode(dst, SDL_BLENDMODE_NONE);
+    SDL_BlitSurface(dst, NULL, tmp, NULL);
+    SDL_SetSurfaceBlendMode(tmp, SDL_BLENDMODE_NONE);
+    SDL_Rect s = {x0, y0, 640 - 2 * x0, 480 - 2 * y0};
+    SDL_BlitScaled(tmp, &s, dst, NULL);
+}
+
 static void act_update(Game *g, Uint32 now)
 {
     exp_sound_update(&g->battle, now);
@@ -2355,10 +2624,21 @@ static void act_update(Game *g, Uint32 now)
         if (b->act.ndirs > 0) {
             static const char dc[4] = {'s', 'e', 'w', 'n'};
             char path[65];
-            for (int k = 0; k < b->act.ndirs; k++)
-                path[k] = dc[(unsigned char)b->act.dirs[k] & 3];
-            path[b->act.ndirs] = 0;
             unit_set_variant(f, u, 'B', now);
+            int nwalk = b->act.ndirs;
+            b->act.dash = 0;
+            if (dash_test(g, u) && u->apd &&
+                (apd_find_anim(u->apd, "F.DASH_ATTACK1") >= 0 || apd_find_anim(u->apd, "DASH_ATTACK1") >= 0)) {
+                b->act.dash = 1;
+                nwalk -= 2; /* 0x427f51: the last two steps are the leap */
+                if (g_zoom_enabled) { /* Execute: 0x414a62(1) before the walk */
+                    b->act.zoom_on = 1;
+                    b->act.zoom_t0 = now;
+                }
+            }
+            for (int k = 0; k < nwalk; k++)
+                path[k] = dc[(unsigned char)b->act.dirs[k] & 3];
+            path[nwalk] = 0;
             u->jump_ok = 1; /* V18: steps over a height difference > 2 are jumps */
             unit_start_path(u, "run", path, now);
             b->act.stage = 1;
@@ -2371,7 +2651,10 @@ static void act_update(Game *g, Uint32 now)
             break;
         u->moved = 1;
         u->jump_ok = 0;
-        unit_set_variant(f, u, 'A', now);
+        if (b->act.dash && b->act.action == 0 && u->jstage != 4)
+            dash_commit(g, u); /* stays on the B sheet: the leap follows */
+        else if (!b->act.dash)
+            unit_set_variant(f, u, 'A', now);
         b->act.stage = 2;
         break;
     case 2: { /* start the action */
@@ -2437,32 +2720,9 @@ static void act_update(Game *g, Uint32 now)
         }
         if (b->act.action >= 1000)
             game_inventory_take(g, b->act.action - 1000);
-        /* dash attack (docs/battle.md 6.2): a party unit that ran >= 3 steps in a straight line
-         * that starts in its facing direction (height steps <= 2; bows only when the target is
-         * adjacent to the end tile) crits every target. */
-        b->act.dash = 0;
-        if (b->act.action == 0 && u->mode == 0 && !u->charged && b->act.ntargets > 0 && b->act.ndirs >= 3 && !unit_levitating(u) &&
-            b->act.dirs[0] == u->facing) {
-            int ok = 1;
-            int cx = b->act.ox, cy = b->act.oy;
-            const MapCell *pc = map_cell(f->map, cx, cy);
-            int ph = pc ? pc->height : 0;
-            for (int k = 0; k < b->act.ndirs && ok; k++) {
-                int d = b->act.dirs[k] & 3;
-                if (b->act.dirs[k] != b->act.dirs[0])
-                    ok = 0;
-                cx += d == 1 ? 1 : d == 2 ? -1 : 0;
-                cy += d == 0 ? 1 : d == 3 ? -1 : 0;
-                const MapCell *c = map_cell(f->map, cx, cy);
-                int h = c ? c->height : 0;
-                if (abs(h - ph) > 2)
-                    ok = 0;
-                ph = h;
-            }
-            if (ok && item_w(u->equip[0], 0x32) == 3 && abs(cx - t[0]->x) + abs(cy - t[0]->y) != 1)
-                ok = 0;
-            b->act.dash = ok;
-        }
+        /* dash attack (docs/battle.md 6.2): decided in stage 0 on the planned path (dash_test, Execute 0x403f3a); it crits every target */
+        if (b->act.dash && b->act.ntargets <= 0)
+            b->act.dash = 0;
         int chk_hp[MAX_TARGETS], chk_st[MAX_TARGETS];
         for (int k = 0; k < b->act.ntargets && k < MAX_TARGETS; k++) {
             chk_hp[k] = t[k]->hp;
@@ -2499,7 +2759,20 @@ static void act_update(Game *g, Uint32 now)
         b->act.wave_seen = 0;
         b->act.cast_snd = 0;
         b->act.hit_n = b->act.hit_i = 0;
-        if (b->act.action == 0) {
+        if (b->act.action == 0 && b->act.dash && u->jstage == 4 && dash_begin(g, u, now)) {
+            /* the leap: DASH_ATTACK1 + DASH_ATTACK1C, hit times from both (dash_begin) */
+            if (SDL_getenv("FARLAND_DEBUG")) {
+                int sx, sy;
+                field_unit_screen(f, u, &sx, &sy);
+                fprintf(stderr, "attack: #%d screen %d,%d unit %d at (%d,%d) -> (%d,%d) facing %d anim DASH_ATTACK1 %s flip %d dash %d hits %d\n",
+                        g_act_seq + 1, sx, sy, u->id, u->x, u->y, b->act.tx, b->act.ty, u->facing, u->sprite,
+                        b->act.dash_flags != 0, b->act.dash, b->act.hit_n);
+            }
+        } else if (b->act.action == 0) {
+            if (u->jstage == 4) { /* no dash anim after all: stand on the end tile */
+                u->jstage = 0;
+                u->joff_x = u->joff_y = u->jdx = u->jdy = 0;
+            }
             /* ATTACK<n> on the battle sprite (CHAR_xxB), FS.EXE 0x4295e4: n = weapon ITEM +0x30
              * (0 -> 1), 6 for a charged unit; the impact frames come from the A/B/C/D tags */
             unit_set_variant(f, u, 'B', now);
@@ -2746,6 +3019,7 @@ static void act_update(Game *g, Uint32 now)
     case 3: { /* wait for the swing / spell effect, then show results */
         int done;
         if (b->act.action == 0) {
+            int dbusy = dash_update(g, now);
             /* impact frames: each one makes every target react (hit variant by tag, DEFENSE on a miss) */
             while (b->act.hit_i < b->act.hit_n && (Sint32)(now - b->act.t) >= b->act.hit_t[b->act.hit_i]) {
                 for (int k = 0; k < b->act.nres; k++) {
@@ -2760,8 +3034,11 @@ static void act_update(Game *g, Uint32 now)
             }
             /* a sprite without an ATTACK anim stays on its idle loop: just wait a moment */
             int running = u->anim.anim >= 0 && !(u->anim.flags & APD_LOOP);
-            done = ((running ? u->anim.finished : now - b->act.t >= 600) && b->act.hit_i >= b->act.hit_n) ||
-                   now - b->act.t > 3500;
+            if (b->act.dash_ph)
+                done = (!dbusy && b->act.hit_i >= b->act.hit_n) || now - b->act.t > 5000;
+            else
+                done = ((running ? u->anim.finished : now - b->act.t >= 600) && b->act.hit_i >= b->act.hit_n) ||
+                       now - b->act.t > 3500;
         } else {
             int mid = b->act.action < 1000 ? b->act.action : item_w(b->act.action - 1000, 0x30);
             int early = mid == 60 && b->act.cast_phase == 1 && !b->act.fx_t0 && u->anim.anim >= 0 &&
@@ -2963,6 +3240,14 @@ static void act_update(Game *g, Uint32 now)
         }
         if (!done)
             break;
+        b->act.zoom_on = 0; /* 0x418c7e: the numbers are drawn unzoomed */
+        if (b->act.dash_ph) {
+            b->act.dash_ph = 0;
+            u->jstage = 0;
+            u->joff_x = u->joff_y = u->jdx = u->jdy = 0;
+            for (int i = 0; i < 3; i++)
+                b->act.ghost[i].on = 0;
+        }
         audio_stop_spell();
         b->nfx = 0;
         b->sq.kind = 0;
@@ -4280,6 +4565,17 @@ static void range_hint(Game *g)
     Unit *u = b->sel;
     int atk = !u->acted && count_hl(&g->field, HL_TARGET) > 0;
     b->hint[0] = 0;
+    if (g->game == 2) {
+        /* FS2 0x41f24d: "請按左鍵指定", REPLACED (lstrcpy) by "移動目的地" when the unit has not moved; with targets "或" only when
+         * the text is >= 14 bytes (never), then "攻擊對象" */
+        snprintf(b->hint, sizeof b->hint, "%s", u->moved ? UI_H_LEFT_FS2 : UI_H_MOVE);
+        if (atk) {
+            if (strlen(b->hint) >= 14)
+                strncat(b->hint, UI_H_OR, sizeof b->hint - strlen(b->hint) - 1);
+            strncat(b->hint, UI_H_ATTACK_FS2, sizeof b->hint - strlen(b->hint) - 1);
+        }
+        return;
+    }
     if (!u->moved)
         snprintf(b->hint, sizeof b->hint, "%s", UI_H_MOVE);
     if (atk) {
@@ -5907,6 +6203,7 @@ void battle_draw(Game *g, SDL_Surface *dst, Uint32 now)
             }
         }
     }
+    dash_draw(g, dst, now); /* the dash afterimages (0x4268ad) */
     /* spell effects: B.EFFECT layers sit behind the units (the unit on that tile is drawn
      * again over them), F.EFFECT layers in front (FS.EXE sprite layers 3 / 5) */
     for (int layer = 0; layer < 2; layer++)
@@ -6042,4 +6339,5 @@ void battle_draw(Game *g, SDL_Surface *dst, Uint32 now)
         bui_message(dst, o ? o : "");
     } else if (b->dlg == DLG_NOUNIT)
         bui_message(dst, UI_D_NOUNIT);
+    zoom_draw(b, dst, now); /* 0x41abaa: the whole composed frame, UI included */
 }

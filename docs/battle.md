@@ -271,6 +271,22 @@ Target list built by `0x401440` per weapon class (units at `|dh| > 4`, dead (sta
 
 In `Execute`, a **party** unit with `+0x64 == 0` that has targets, whose path is a **straight line of >= 3 steps** starting in its facing direction, with every step's height change `<= 2` (bows: target must be at distance 1) gets `crit = 1` pre-set on every target ("DASH_ATTACK" animation). No counter-attacks exist in the executable.
 
+Presentation (FS1 `0x426488`, `0x42fed9`, `0x42fc14`, `0x4268ad`, `0x41abaa`; FS2 `0x42e5fd` / `0x43136c`, same code) - H, ported
+(`dash_test` / `dash_begin` / `dash_update` / `dash_draw` / `zoom_draw` in battle.c):
+
+- The test runs **before the walk** (Execute), on the planned path; the walk then stops **2 tiles short** (`0x427f51`).
+- **Screen zoom** `0x414a62(1)` unless `DisableZoom`: each presented frame stretches the centred source rect
+  `(640/k/2, 480/k/2) .. (640 - x0, 480 - y0)` of the composed frame (HUD included) to the screen, k = 8, 7, ... held at 2
+  (1.14x .. 2x, centred on the screen, the camera does not move). `0x418c7e` turns it off as the damage numbers start.
+  The original steps k once per main-loop pass (no Flip in zoom mode); the port steps it every 16.7 ms.
+- **Leap**: one composite step `DASH_ATTACK1` moved along a 32 px parabola over the last 2 tiles (N = its entries, each entry
+  keeps its own delay, point c = `(c*dx/N, c*dy/N + 4H/N^2*(N/2-c)^2 - H)`, truncated), then `DASH_ATTACK1C` on the end tile;
+  the impact tags of both drive the target reactions (CHAR_02 / 06 strike inside the arc).
+- **Afterimages**: three silent copies of that step at dither levels 2 / 4 / 6, starting after the first 1 / 3 / 5 entries.
+- Checked against a DOSBox capture of FS1 battle 1 (拉魯福 -> the wolf dog three tiles ahead): walk 1 tile, leap, the same
+  2x framing. Not ported: the flyer variant `DASH_ATTACK1A / 1B` (`0x42912d`, non-ground races) and the afterimages of a
+  normal critical / charged ATTACKn (`0x427626`).
+
 ### 6.3 Status ticks (`0x407d47`), once per phase per side - H
 
 Run for the side that is about to act (enemies when the player phase ends, party when the enemy phase ends), for each unit by state:

@@ -18,6 +18,8 @@
 #include <SDL.h>
 
 #include "audio.h"
+#include "bui.h"
+#include "ui_strings.h"
 #include "u8file.h"
 #include "clock.h"
 #include "cursors.h"
@@ -383,6 +385,7 @@ static void apply_cfg(const Config *c, void *ud)
     audio_set_voice_volume(c->voice_volume / 100.f);
     audio_set_sfx_volume(c->sfx ? c->sfx_volume / 100.f : 0.f);
     weather_set_disabled(c->disable_effect_anim);
+    battle_set_zoom_enabled(!c->disable_zoom);
     field_set_see(c->game == 2, c->see_through);
     video_set_fullscreen(c->fullscreen);
     video_set_display(c->keep_aspect, c->scale_filter, c->border);
@@ -492,6 +495,56 @@ static void test_battle_driver(Game *g)
                 g_quit = 1;
         } else if (b->state == BS_DONE)
             g_quit = 1;
+    }
+}
+
+/* 結束遊戲 (F12, Alt+F4, the system menu, the window's close box): the original asks first, FS1 「您確定要結束嗎？」, FS2
+ * 「您確定要結束遊戲嗎？」, with 否(N) focused (captured on both originals). The game stands still while it is up. */
+static int g_qdlg, g_qfocus, g_qpressed = -1;
+
+static void quit_dlg_open(void)
+{
+    g_qdlg = 1;
+    g_qfocus = 1;
+    g_qpressed = -1;
+}
+
+static void quit_dlg_answer(int yes)
+{
+    g_qdlg = 0;
+    g_qpressed = -1;
+    if (yes)
+        g_quit = 1;
+}
+
+static int quit_dlg_hit(int x, int y)
+{
+    for (int k = 0; k < 2; k++) {
+        SDL_Rect r = w95_dialog_button(k);
+        if (x >= r.x && y >= r.y && x < r.x + r.w && y < r.y + r.h)
+            return k;
+    }
+    return -1;
+}
+
+/* the events while the box is up (the same keys as the end-turn question) */
+static void quit_dlg_event(const SDL_Event *e)
+{
+    if (e->type == SDL_KEYDOWN) {
+        SDL_Keycode k = e->key.keysym.sym;
+        if (k == SDLK_y || ((k == SDLK_RETURN || k == SDLK_SPACE) && g_qfocus == 0))
+            quit_dlg_answer(1);
+        else if (k == SDLK_n || k == SDLK_ESCAPE || ((k == SDLK_RETURN || k == SDLK_SPACE) && g_qfocus == 1))
+            quit_dlg_answer(0);
+        else if (k == SDLK_LEFT || k == SDLK_RIGHT || k == SDLK_TAB)
+            g_qfocus ^= 1;
+    } else if (e->type == SDL_MOUSEBUTTONDOWN && e->button.button == SDL_BUTTON_LEFT) {
+        g_qpressed = quit_dlg_hit(e->button.x, e->button.y);
+    } else if (e->type == SDL_MOUSEBUTTONUP && e->button.button == SDL_BUTTON_LEFT && g_qpressed >= 0) {
+        int k = g_qpressed;
+        g_qpressed = -1;
+        if (quit_dlg_hit(e->button.x, e->button.y) == k)
+            quit_dlg_answer(k == 0);
     }
 }
 
@@ -650,6 +703,17 @@ static void run_event(int game_no, int event_no, const char *label, int autoplay
             if ((e.type == SDL_KEYDOWN || e.type == SDL_KEYUP) &&
                 (e.key.keysym.sym == SDLK_LSHIFT || e.key.keysym.sym == SDLK_RSHIFT))
                 battle_set_shift(&g, e.type == SDL_KEYDOWN); /* map drag mode */
+            if (g_qdlg) {
+                if (e.type == SDL_QUIT)
+                    g_quit = 1; /* a second close request while the box is up: no second box */
+                else
+                    quit_dlg_event(&e);
+                continue;
+            }
+            if (e.type == SDL_QUIT || (e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_F12)) {
+                quit_dlg_open();
+                continue;
+            }
             if (g_opt && e.type != SDL_QUIT) {
                 options_event(g_opt, &e);
                 continue;
@@ -723,7 +787,7 @@ static void run_event(int game_no, int event_no, const char *label, int autoplay
                 options_close(g_opt);
                 g_opt = NULL;
             }
-        } else {
+        } else if (!g_qdlg) {
             game_update(&g, now);
         }
         Uint32 fm_a = SDL_GetTicks();
@@ -759,6 +823,8 @@ static void run_event(int game_no, int event_no, const char *label, int autoplay
         PROF_LAP(2);
         if (g_opt)
             options_draw(g_opt, scr, now);
+        if (g_qdlg && !farland_nodraw)
+            w95_dialog_draw(scr, UI_D_CONFIRM, g.game == 2 ? UI_D_QUIT_FS2 : UI_D_QUIT, g_qfocus, g_qpressed);
         if (g_ninp)
             input_shots(now - t0, scr);
         {   /* test aid FARLAND_FRAMEMS=1: frame time statistics (ms per frame, once a second) */
