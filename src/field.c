@@ -516,14 +516,16 @@ int field_pick_tile(Field *f, int sx, int sy, int *ox, int *oy)
         return 0;
     int wx = sx + f->scroll_x, wy = sy + f->scroll_y;
     int best = -1;
+    /* FS.EXE 0x415582: diagonals x+y from the front, x ascending, first diamond hit wins; cells with attr0 or attr1 set
+     * (trees, water, rim) are skipped, so a tall tree in front does not hide the tiles its top covers */
     for (int k = 0; k < f->map->ncells; k++) {
         const MapCell *c = &f->map->cells[k];
-        if (c->attr1 && c->nparts == 0)
+        if (c->attr0 || c->attr1)
             continue;
         int cx, cy;
         map_tile_world(f->map, c->x, c->y, &cx, &cy);
         int dx = abs(wx - cx), dy = abs(wy - cy);
-        if (dx * 16 + dy * 32 <= 32 * 16 && c->x + c->y > best) {
+        if (dx + dy * 2 <= 32 && (c->x + c->y > best || (c->x + c->y == best && c->x < *ox))) {
             best = c->x + c->y;
             *ox = c->x;
             *oy = c->y;

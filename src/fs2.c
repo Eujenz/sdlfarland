@@ -607,8 +607,10 @@ void fs2_sys(Game *g, const Inst *in, Uint32 now)
         int ai = u && u->apd ? apd_find_anim(u->apd, in->strs[0]) : -1;
         if (ai >= 0) {
             /* 0x419222 hands the unit's facing (+6) to the effect: facing 1 / 2 draw the anim mirrored (V1 FS2
-             * EVENT00: Karen's f.event04 is flipped and walks the other way) */
-            apd_play(&u->anim, u->apd, ai, APD_RUN | APD_STILL | (u->facing == 1 || u->facing == 2 ? APD_HFLIP : 0), now);
+             * EVENT00: Karen's f.event04 is flipped and walks the other way). The anim runs on an effect copy of the
+             * unit (0x418721 / 0x418fdf / 0x4183b7) that does move by the M steps: EVENT00's kicked boy flies back
+             * (owner, original). The unit record's own sx / sy stay, which the earlier trace measured. */
+            apd_play(&u->anim, u->apd, ai, APD_RUN | (u->facing == 1 || u->facing == 2 ? APD_HFLIP : 0), now);
             u->anim_base[0] = 0;
         }
         break;

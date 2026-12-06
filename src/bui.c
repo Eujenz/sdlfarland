@@ -13,6 +13,7 @@
 #include "exe.h"
 #include "fs2.h"
 #include "field.h"
+#include "palfx.h"
 #include "rules.h"
 #include "text.h"
 #include "ui_strings.h"
@@ -79,6 +80,11 @@ void game_draw_frame(SDL_Surface *ui, int x, int y, int wcells, int hcells)
     SDL_Surface *s = sys && sys->nsheets > 0 ? sys->sheets[0] : NULL;
     if (!s)
         return;
+    /* the frame is baked into the UI layer now, so it needs the palette of now: the original draws palette indices that
+     * show the live palette, while the port regrades SYSTEM only when it draws the field (not under a PICTURE, which then
+     * kept the black of the previous FADE_OUT: EVENT00 Town00 box) */
+    if (palfx_on)
+        apd_regrade(sys, &PALSPEC_SYSTEM);
     SDL_SetColorKey(s, SDL_TRUE, 249);
     x += 2;
     y += 2;
