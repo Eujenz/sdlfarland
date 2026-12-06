@@ -820,7 +820,7 @@ static void draw_sprites(void *ud, int diagonal, SDL_Surface *dst, int sx, int s
                 continue;
             if (f->hl && f->hl[y * n + x])
                 draw_hl_tile(f, dst, x, y, f->hl[y * n + x], sx, sy);
-            if (f->cursor_on && f->cursor_x == x && f->cursor_y == y)
+            if (f->cursor_on && !f->cursor_hidden && f->cursor_x == x && f->cursor_y == y)
                 draw_sys_anim(f, dst, "CURSOR", x, y, sx, sy);
         }
     }
@@ -916,7 +916,7 @@ void field_draw(Field *f, SDL_Surface *dst, Uint32 now)
     map_set_see_through(0);
     map_set_after_bg(NULL);
     weather_draw_front(dst);
-    if (f->cursor_on && f->system && f->cursor_x >= 0 && f->cursor_y >= 0 && f->cursor_x < f->map->n &&
+    if (f->cursor_on && !f->cursor_hidden && f->system && f->cursor_x >= 0 && f->cursor_y >= 0 && f->cursor_x < f->map->n &&
         f->cursor_y < f->map->n) {
         /* 0x422510: pattern 1 (the thin diamond outline) is drawn over the finished frame at the cursor tile */
         int cx, cy;

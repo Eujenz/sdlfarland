@@ -273,10 +273,10 @@ static void emit_probe(Sb *o, Game *g, Uint32 now, const char *extra)
             }
         sb_add(o, ",\"bs\":%d,\"dlg\":%d,\"dfocus\":%d,\"dpress\":%d,\"castpop\":%d,\"sat\":%d,\"fdir\":%d,\"pend\":%d,\"vm\":%d,"
                   "\"hl1\":%d,\"hl2\":%d,\"mx\":%d,\"my\":%d,\"drag\":%d,\"shift\":%d,\"inv\":%d,\"expon\":%d,\"fx\":%d,\"seq\":%d,"
-                  "\"astage\":%d,\"sqk\":%d,\"res\":%d,\"turnraw\":%d,\"cur\":[%d,%d,%d],\"scr\":[%d,%d]",
+                  "\"astage\":%d,\"sqk\":%d,\"res\":%d,\"turnraw\":%d,\"cur\":[%d,%d,%d,%d],\"scr\":[%d,%d]",
                b->state, b->dlg, b->dlg_focus, b->dlg_pressed, b->cast_pop, b->satellite, b->fdir, b->pending_action, b->vmoved,
                hl1, hl2, b->mx, b->my, b->drag, b->shift, 0, b->exp.on, b->nfx, b->sq.kind, b->act.stage, b->sq.kind, b->result,
-               b->turn, f->cursor_on, f->cursor_x, f->cursor_y, f->scroll_x, f->scroll_y);
+               b->turn, f->cursor_on, f->cursor_x, f->cursor_y, f->cursor_hidden, f->scroll_x, f->scroll_y);
         if (f->map)
             sb_add(o, ",\"world\":[%d,%d]", f->map->world_w, f->map->world_h);
         sb_add(o, ",\"msg\":");

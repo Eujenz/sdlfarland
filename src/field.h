@@ -17,6 +17,7 @@ typedef struct {
     /* battle overlays: per-tile highlight kind (HL_*, 0 none) */
     uint32_t *hl;     /* map->n * map->n */
     int cursor_x, cursor_y, cursor_on;
+    int cursor_hidden; /* draw-only: the pointer is on a tile the current state does not accept (battle 0x417427) */
     int hl_phase;     /* colour rotation of the highlight palette entries (apd_hl_cycle) */
     Uint32 hl_last;   /* time of the last rotation step */
 } Field;

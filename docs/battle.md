@@ -291,11 +291,19 @@ Presentation (FS1 `0x426488`, `0x42fed9`, `0x42fc14`, `0x4268ad`, `0x41abaa`; FS
   (20 ms entries) with the altitude going from 48 px over the start to 24 px over the far tile, `DASH_ATTACK1B` into the last tile
   (entries of `70 + (D-2) * ((20-70)/D)` ms, its tags are the hits, three afterimages along it), landing (`DOWN2` twice, `DOWN1`;
   FS2 `TOUCH_DOWN2` twice and once more, string `0x45f994`). FS1 aims at the first target's tile, FS2 at the tile past the path end.
-  No arc and no camera follow.
+  No arc.
 - **Afterimages of a plain attack** (`0x4275e4` -> `0x4268ad`): when the first result is a critical hit or the attacker is charged
   (`+0x64`), the ATTACKn step gets the same three afterimages.
-- Not ported: the ground dash's camera follow (step `+0x37 |= 2`: `0x42456e` -> `0x4247c7` centres the view on the leaping actor
-  every frame; the visible effect is not confirmed) and the take-off / altitude / landing of a flyer's ordinary move.
+- **Camera follow of a weapon attack**: the sequencer (`0x4254ae`) sets follow mode 1 on the attacker (`0x42456e`), and every frame
+  `0x4245ff` centres the view on its tile plus the sprite offsets, clamped (`0x415395`). So the view tracks the dash leap and the
+  flyer's flight (and snaps to the attacker at the start of the attack). In battle 1 the scroll sits at the clamp, so the
+  DOSBox capture shows no movement there.
+- **Ordinary move of a flyer** (FS1 `0x428430`, FS2 `0x43036b`; every RACE `+0x3e != 99` unit, enemies too, FS2 also levitating
+  units): take-off at the start tile (`JUMP1`, `JUMP2` twice rising 48 px; FS2 `TAKE_OFF1 / 2`), one `RUN1` / `RUN2` step per tile
+  (FS2 `FLY1 / 2`, own delays) 48 px over a polyline per straight run (`0x42867e` / `0x42896f` / `0x428bab`: key = 8h of the tile
+  + 0.8 x the frame height of a unit standing there, the run climbs early to the highest key ahead and the last run slopes down to
+  the end tile), landing (`DOWN2` twice, `DOWN1`). An attack after the move is played on the ground. Path length 0: no flight.
+  The depth tile of a step is the front-most of its two tiles. No hover at rest.
 
 ### 6.2a Unit panel and camera on selection - H
 
@@ -306,7 +314,8 @@ Presentation (FS1 `0x426488`, `0x42fed9`, `0x42fc14`, `0x4268ad`, `0x41abaa`; FS
   target choice, cancelling and the end of an action wipe the overlay but keep `0x45d010`: so after a selection no panel shows,
   hovering units in move mode shows nothing except attackable (red) enemies, and the target choice shows marked units.
 - Selecting a unit (cmd `0x66`, FS1 `0x417f90`, FS2 `0x41f1d7`) and starting a spell / item target choice (`0x418378` / `0x4184eb`)
-  centre the view on the unit (clamped). Not ported: the original also hides the tile cursor on an invalid tile.
+  centre the view on the unit (clamped). An invalid tile also hides the tile cursor until the pointer reaches a valid one (or an
+  arrow key moves it).
 
 ### 6.3 Status ticks (`0x407d47`), once per phase per side - H
 

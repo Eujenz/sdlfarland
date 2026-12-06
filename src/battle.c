@@ -261,6 +261,7 @@ static void start_action(Game *g, Unit *u, const char *dirs, int ndirs, int acti
     b->state = BS_ACTING;
     clear_range(g);
     g->field.cursor_on = 0;
+    g->field.cursor_hidden = 0;
 }
 
 static void begin_targeting(Game *g, int action);
@@ -2547,7 +2548,7 @@ static int dash_begin(Game *g, Unit *u, Uint32 now)
 
 /* ---- flyer dash (FS1 0x42912d / 0x428d63 / 0x428f13, FS2 0x431068 / 0x430c9e / 0x430e4e): races with RACE +0x3e != 99 fly the whole
  * path: take-off (48 px up), DASH_ATTACK1A one tile per step (20 ms entries), DASH_ATTACK1B into the last tile (entries of
- * 70 + (D-2) * ((20-70) / D) ms, the hit tags, three afterimages), landing.  No arc, no camera follow. */
+ * 70 + (D-2) * ((20-70) / D) ms, the hit tags, three afterimages), landing.  No arc. */
 static int dash_flyer(const Unit *u) { return race_w(u->race, 0x3e) != 99; }
 
 /* the F./B. anim of u for its facing and the hflip of bat_play, without playing it */
@@ -2608,6 +2609,8 @@ static void fly_seg(Battle *b, const Unit *u, const char *base, int reps, int fi
     s->y1 = y1 - ey;
     s->gy0 = gy0 - ey;
     s->gy1 = gy1 - ey;
+    s->tx = s->ty = -1;
+    s->face = u->facing;
     *t += (Uint32)s->dur;
 }
 
@@ -2627,8 +2630,141 @@ static void fly_seg_pos(const Battle *b, int k, int e, int *x, int *y, int *gy)
 static void fly_seg_start(Unit *u, const Battle *b, int k)
 {
     const __typeof__(b->act.fseg[0]) *s = &b->act.fseg[k];
+    if (s->tx >= 0) {
+        u->x = s->tx;
+        u->y = s->ty;
+        u->facing = s->face;
+    }
     apd_play(&u->anim, u->apd, s->anim, APD_RUN | APD_STILL | s->flags | (s->loop ? APD_LOOP : 0), s->t0);
     u->anim.fixed_delay = s->fixed;
+}
+
+/* the unit (not u) standing on (x, y): 0.8 x the height of its current frame (FS1 0x4236d6 / FS2 0x42b496), 0 for an empty tile */
+static int fly_bonus(Field *f, const Unit *u, int x, int y)
+{
+    const Unit *o = unit_at(&f->stage, x, y);
+    if (!o || o == u || !o->used || !o->apd || o->anim.anim < 0)
+        return 0;
+    int p = apd_player_pattern(&o->anim);
+    if (p < 0 || p >= o->apd->npatterns || o->apd->patterns[p].count == 0)
+        return 0;
+    int fr = o->apd->patterns[p].frames[0];
+    return fr < o->apd->nframes ? (int)(0.8f * (float)o->apd->frames[fr].h) : 0;
+}
+
+/* Ordinary move of a flyer (FS1 0x428430, FS2 0x43036b): take-off at the start tile (48 px up), one RUN1 / RUN2 (FS2 FLY1 / FLY2) step per
+ * tile at 48 px over a polyline that climbs early over high ground and units ahead (0x42867e / 0x42896f / 0x428bab), landing at the end
+ * tile (48 px down).  An attack follows on the ground.  Returns 0 when the sprite lacks the anims (the port then walks). */
+static int fly_walk_begin(Game *g, Unit *u, Uint32 now)
+{
+    Battle *b = &g->battle;
+    Field *f = &g->field;
+    int n = b->act.ndirs, two = tables_game() == 2;
+    if (n <= 0 || n > 60 || !u->apd)
+        return 0;
+    int fl;
+    if (fly_anim(u, two ? "FLY1" : "RUN1", &fl) < 0 || fly_anim(u, two ? "TAKE_OFF2" : "JUMP2", &fl) < 0 ||
+        fly_anim(u, two ? "TOUCH_DOWN2" : "DOWN2", &fl) < 0)
+        return 0;
+    int px[62], py[62], dir[62], key[62], wx[62], wy[62], h[62], alt[62], sdx[62], sdy[62];
+    px[0] = b->act.ox;
+    py[0] = b->act.oy;
+    for (int k = 0; k < n; k++) {
+        dir[k] = b->act.dirs[k] & 3;
+        px[k + 1] = px[k] + (dir[k] == 1 ? 1 : dir[k] == 2 ? -1 : 0);
+        py[k + 1] = py[k] + (dir[k] == 0 ? 1 : dir[k] == 3 ? -1 : 0);
+    }
+    dir[n] = 4;
+    for (int k = 0; k <= n; k++) {
+        fly_tile(f, px[k], py[k], &wx[k], &wy[k], &h[k]);
+        key[k] = 8 * h[k] + (k ? fly_bonus(f, u, px[k], py[k]) : 0);
+    }
+    /* straight runs, each cut into linear segments by the hull (prevEnd carries over the runs) */
+    int have = 0, prev_end = key[0];
+    for (int a = 0; a < n;) {
+        int b2 = a + 1;
+        while (b2 < n && dir[b2] == dir[a])
+            b2++;
+        int fin = dir[b2] == 4, k;
+        int ra = a;
+        do {
+            float best = fin ? (float)(key[b2] - prev_end) / (float)(b2 - ra) : 0.f, init = best;
+            k = b2;
+            for (int m = ra + 1; m <= b2; m++) {
+                float s = (float)(key[m] - key[ra]) / (float)(m - ra);
+                if (s >= best) {
+                    best = s;
+                    k = m;
+                }
+            }
+            if (init == best)
+                k = b2;
+            int start = have ? prev_end : key[ra];
+            int end = fin ? key[k] : (key[ra] > key[k] ? key[ra] : key[k]);
+            int len = k - ra, fxa = wx[ra], fya = wy[ra] + 8 * h[ra], fxk = wx[k], fyk = wy[k] + 8 * h[k];
+            int dx = (fxk - fxa) / len, dy = ((fyk - end) - (fya - start)) / len, dz = (end - start) / len;
+            for (int m = ra; m < k; m++) {
+                alt[m] = start + (m - ra) * dz;
+                sdx[m] = dx;
+                sdy[m] = dy;
+            }
+            prev_end = end;
+            have = 1;
+            ra = k;
+        } while (k != b2);
+        a = b2;
+    }
+    int face0 = u->facing;
+    Uint32 t = now;
+    b->act.nfseg = 0;
+#define FW_TAG(X, Y)                                                                                                                 \
+    do {                                                                                                                             \
+        if (b->act.nfseg > n0) {                                                                                                     \
+            b->act.fseg[b->act.nfseg - 1].tx = (X);                                                                                  \
+            b->act.fseg[b->act.nfseg - 1].ty = (Y);                                                                                  \
+        }                                                                                                                            \
+    } while (0)
+    int n0 = 0;
+    u->facing = dir[0];
+    fly_seg(b, u, two ? "TAKE_OFF1" : "JUMP1", 1, 0, wx[0], wy[0], wx[0], wy[0], wy[0], wy[0], wx[0], wy[0], &t);
+    FW_TAG(px[0], py[0]);
+    n0 = b->act.nfseg;
+    fly_seg(b, u, two ? "TAKE_OFF2" : "JUMP2", 2, 0, wx[0], wy[0], wx[0], wy[0] - 48, wy[0], wy[0], wx[0], wy[0], &t);
+    FW_TAG(px[0], py[0]);
+    for (int i = 0; i < n; i++) {
+        u->facing = dir[i];
+        int front = (px[i + 1] + py[i + 1] > px[i] + py[i]) ? i + 1 : i; /* depth: the front-most of the two tiles */
+        int sy = wy[i] + 8 * h[i] - alt[i] - 48;
+        n0 = b->act.nfseg;
+        fly_seg(b, u, (i & 1) ? (two ? "FLY2" : "RUN2") : (two ? "FLY1" : "RUN1"), 1, 0, wx[i], sy, wx[i] + sdx[i], sy + sdy[i], wy[i],
+                wy[i + 1], wx[front], wy[front], &t);
+        FW_TAG(px[front], py[front]);
+    }
+    u->facing = dir[n - 1];
+    n0 = b->act.nfseg;
+    fly_seg(b, u, two ? "TOUCH_DOWN2" : "DOWN2", 2, 0, wx[n], wy[n] - 48, wx[n], wy[n], wy[n], wy[n], wx[n], wy[n], &t);
+    FW_TAG(px[n], py[n]);
+    n0 = b->act.nfseg;
+    fly_seg(b, u, two ? "TOUCH_DOWN2" : "DOWN1", 1, 0, wx[n], wy[n], wx[n], wy[n], wy[n], wy[n], wx[n], wy[n], &t);
+    FW_TAG(px[n], py[n]);
+#undef FW_TAG
+    if (b->act.nfseg == 0) {
+        u->facing = face0;
+        return 0;
+    }
+    b->act.fly = 2;
+    b->act.fseg_i = 0;
+    b->act.fseg_1b = -1;
+    b->act.dash_ph = 1;
+    b->act.ghost_kind = 0;
+    fly_seg_start(u, b, 0);
+    u->jstage = 4;
+    int x, y, gy;
+    fly_seg_pos(b, 0, 0, &x, &y, &gy);
+    u->joff_x = u->jdx = x;
+    u->joff_y = y;
+    u->jdy = gy;
+    return 1;
 }
 
 static int fly_begin(Game *g, Unit *u, Uint32 now)
@@ -2878,6 +3014,10 @@ static void act_update(Game *g, Uint32 now)
                 path[k] = dc[(unsigned char)b->act.dirs[k] & 3];
             path[nwalk] = 0;
             u->jump_ok = 1; /* V18: steps over a height difference > 2 are jumps */
+            b->act.fly = 0;
+            /* 0x4283aa: without the dash every flyer (FS2: also a levitating unit) takes off, flies the path and lands (0x428430) */
+            if (nwalk > 0 && !b->act.dash_pres && (dash_flyer(u) || unit_levitating(u)) && fly_walk_begin(g, u, now))
+                nwalk = 0;
             if (nwalk > 0)
                 unit_start_path(u, "run", path, now);
             b->act.stage = 1;
@@ -2888,6 +3028,14 @@ static void act_update(Game *g, Uint32 now)
     case 1:
         if (u->moving)
             break;
+        if (b->act.fly == 2) { /* ordinary flight: land first, then the action on the ground */
+            if (fly_update(g, u, now))
+                break;
+            b->act.fly = 0;
+            b->act.nfseg = 0;
+            b->act.dash_ph = 0;
+            apd_player_zero_offset(&u->anim, now);
+        }
         u->moved = 1;
         u->jump_ok = 0;
         if (b->act.dash_pres && b->act.action == 0 && u->jstage != 4)
@@ -4671,6 +4819,7 @@ static void begin_player_phase(Game *g, Uint32 now, int battle_start)
             b->state = BS_RANGE;
         } else if (v == 2) {
             f->cursor_on = 0;
+            f->cursor_hidden = 0;
             b->state = BS_FACING;
         } else if (v == 3) {
             begin_targeting(g, 0);
@@ -4734,6 +4883,7 @@ static void end_player_phase(Game *g, Uint32 now)
             status_tick(&f->stage.units[k]);
     clear_range(g);
     f->cursor_on = 0;
+    f->cursor_hidden = 0;
     b->state = BS_ENEMY;
     b->enemy_slot = 0;
     set_msg(b, "", now, 1200);
@@ -4912,6 +5062,7 @@ static void start_facing(Game *g)
     Battle *b = &g->battle;
     clear_range(g);
     g->field.cursor_on = 0;
+    g->field.cursor_hidden = 0;
     b->fdir = 4;
     b->state = BS_FACING;
     b->hint[0] = 0;
@@ -5602,6 +5753,7 @@ static void key_step(Game *g, int dx, int dy)
     }
     f->cursor_x = x;
     f->cursor_y = y;
+    f->cursor_hidden = 0; /* 0x416608 moves the cursor onto an accepted tile */
     int wx, wy;
     map_tile_world(f->map, x, y, &wx, &wy);
     int sx = wx - f->scroll_x, sy = wy - f->scroll_y;
@@ -5785,14 +5937,15 @@ void battle_motion(Game *g, int x, int y)
         return;
     }
     if (b->state == BS_PLAYER || b->state == BS_RANGE || b->state == BS_TARGET) {
-        /* 0x417427: an invalid tile clears the panel; a new valid tile shows the unit there unless it is the one shown last.
-         * (The original also hides the tile cursor on an invalid tile; the port keeps it following the pointer.) */
+        /* 0x417427: an invalid tile hides the tile cursor and clears the panel; a new valid tile shows the cursor and the
+         * unit there unless it is the one shown last. */
         int on = field_pick_tile(&g->field, x, y, &tx, &ty);
         if (on) {
             g->field.cursor_x = tx;
             g->field.cursor_y = ty;
         }
-        if (!on || !pan_tile_valid(g, tx, ty)) {
+        g->field.cursor_hidden = !on || !pan_tile_valid(g, tx, ty);
+        if (g->field.cursor_hidden) {
             b->pan_tx = b->pan_ty = 0;
             if (b->pan_u) {
                 b->pan_u = NULL;
@@ -6333,8 +6486,15 @@ void battle_update(Game *g, Uint32 now)
         act_update(g, now);
         /* enemy phase: the camera follows the walking unit every animation step (original traced, V1 FS2 a11: the view
          * slides 8 px / step along the unit's path, then jumps to the next acting unit's tile at the start of its step) */
-        if (b->ai_unit && b->ai_unit->moving && b->ai_unit->used && f->map) {
-            const Unit *wu = b->ai_unit;
+        /* weapon attacks: the sequencer (FS1 0x4254ae -> 0x42456e mode 1) makes the camera follow the attacker every frame,
+         * 0x4245ff: tile world + sprite offsets, centred and clamped (0x415395), so the view tracks the dash leap / flight */
+        const Unit *fu = NULL;
+        if (b->ai_unit && b->ai_unit->used && (b->ai_unit->moving || (b->act.u == b->ai_unit && b->act.stage == 1 && b->act.fly == 2)))
+            fu = b->ai_unit; /* an enemy's flight is followed like its walk */
+        else if (b->act.u && b->act.u->used && b->act.action == 0 && (b->act.stage == 2 || b->act.stage == 3))
+            fu = b->act.u;
+        if (fu && f->map) {
+            const Unit *wu = fu;
             int wx, wy, sx, sy;
             map_tile_world(f->map, wu->x, wu->y, &wx, &wy);
             field_unit_screen(f, wu, &sx, &sy);

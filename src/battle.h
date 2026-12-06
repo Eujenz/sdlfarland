@@ -109,11 +109,12 @@ typedef struct {
         int ghost_kind;             /* afterimages: 0 none, 1 of the dash leap, 2 of a critical / charged ATTACKn (0x4275e4), 3 of the flyer's 1B */
         int ghost_delay;            /* fixed entry delay of the afterimages (kind 3) */
         /* flyer dash (FS1 0x42912d, FS2 0x431068): the whole path is flown as a list of segments; offsets from the end tile */
-        int fly, nfseg, fseg_i, fseg_1b;
+        int fly, nfseg, fseg_i, fseg_1b; /* fly: 1 flyer dash, 2 ordinary flight (move) */
         struct {
             int anim, flags, fixed, loop, dur;
             Uint32 t0;
             int x0, y0, x1, y1, gy0, gy1;  /* sprite and ground (shadow) offsets at the start / end, linear */
+            int tx, ty, face;              /* ordinary flight: the depth tile the offsets are relative to and the facing (tx -1: keep) */
         } fseg[64];
         struct {
             int on, done, ph;
