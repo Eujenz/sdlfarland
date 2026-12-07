@@ -6608,8 +6608,11 @@ static void shake_draw(SDL_Surface *dst, int dx, int dy)
  * - maps 30..32: the two sheet sprites (frame 0) at tiles (12, 15) / (16, 15), stretched alike;
  * - a dot per unit record except state 10: 4 x 4 in palette colour 0x18 (party slots 0..9), 0x1a (mode 7: chest)
  *   or 0x14, with a black rim one pixel around each side (corners open).
- * The cross is the mouse pointer (CUR_CROSS), nothing is drawn for the camera. FS2 keeps the older width-fit view
- * (its whole-map paint is not checked against the original yet). */
+ * The cross is the mouse pointer (CUR_CROSS), nothing is drawn for the camera.
+ * FS2 (paint 0x41a37a, window size 0x44709b = FS1's rule): each 640 x 480 block of the map (background, then the
+ * keyed pages) is stretched on its own to (x * cw / W, y * ch / H) with one extra row and column, so the picture
+ * reaches one pixel past cw x ch (V1 FS2 map 49: rows 40..440). Dots as FS1, for records with an id, not state 9 and
+ * not mode 7 unless the id is 8. Maps 26 35..37 42 52 54 57 69 have their own backdrops there (not done). */
 static SDL_Surface *g_sat;
 
 static void free_satellite(void)
@@ -6632,14 +6635,10 @@ static void sat_nop(void *ud, int diagonal, SDL_Surface *dst, int sx, int sy)
 /* client rect of the whole-map view on the screen */
 static void sat_rect(const Map *m, int *x0, int *y0, int *cw, int *ch)
 {
-    if (tables_game() != 1) {
-        *cw = 640;
-        *ch = 640 * m->world_h / m->world_w;
-    } else { /* 0x43edab: width from the 480 px height (100 .. 640), then the height from that width */
-        *cw = 480 * m->world_w / m->world_h;
-        *cw = *cw < 100 ? 100 : *cw > 640 ? 640 : *cw;
-        *ch = *cw * m->world_h / m->world_w;
-    }
+    /* FS1 0x43edab, FS2 0x44709b: width from the 480 px height (100 .. 640), then the height from that width */
+    *cw = 480 * m->world_w / m->world_h;
+    *cw = *cw < 100 ? 100 : *cw > 640 ? 640 : *cw;
+    *ch = *cw * m->world_h / m->world_w;
     *x0 = (640 - *cw) / 2;
     *y0 = (480 - *ch) / 2;
 }
@@ -6654,6 +6653,42 @@ static int sat_backdrop(int map_no)
     }
 }
 
+/* nearest-pixel (rounded) stretch of src rect s onto dst rect d (clipped to dst's clip rect), 32-bit surfaces */
+static void sat_stretch(SDL_Surface *src, SDL_Rect s, SDL_Surface *dst, SDL_Rect d)
+{
+    if (s.w <= 0 || s.h <= 0 || d.w <= 0 || d.h <= 0)
+        return;
+    const SDL_Rect *c = &dst->clip_rect;
+    for (int y = 0; y < d.h; y++) {
+        int dy = d.y + y;
+        if (dy < c->y || dy >= c->y + c->h)
+            continue;
+        int sy = s.y + (y * s.h + d.h / 2) / d.h; /* rounded: closest to the original's sampling */
+        if (sy < 0 || sy >= src->h)
+            continue;
+        const Uint32 *sp = (const Uint32 *)((const Uint8 *)src->pixels + sy * src->pitch);
+        Uint32 *dp = (Uint32 *)((Uint8 *)dst->pixels + dy * dst->pitch);
+        for (int x = 0; x < d.w; x++) {
+            int dx = d.x + x, sx = s.x + (x * s.w + d.w / 2) / d.w;
+            if (dx < c->x || dx >= c->x + c->w || sx < 0 || sx >= src->w)
+                continue;
+            dp[dx] = sp[sx] | 0xFF000000u;
+        }
+    }
+}
+
+/* FS2 0x41aa4a: every 640 x 480 block of the map stretched on its own, one row and column more than its share */
+static void sat_blocks_fs2(SDL_Surface *big, SDL_Surface *out, int W, int H, int cw, int ch)
+{
+    for (int by = 0; by < H; by += 480)
+        for (int bx = 0; bx < W; bx += 640) {
+            int bh = H - by > 480 ? 480 : H - by, bw = W - bx > 640 ? 640 : W - bx;
+            int dw = bw * cw / W + 1, dh = bh * ch / H + 1;
+            SDL_Rect s = {bx, by, bw, bh}, d = {bx * cw / W, by * ch / H, dw > 640 ? 640 : dw, dh > 480 ? 480 : dh};
+            sat_stretch(big, s, out, d);
+        }
+}
+
 static void draw_satellite(Game *g, SDL_Surface *dst)
 {
     Field *f = &g->field;
@@ -6663,8 +6698,14 @@ static void draw_satellite(Game *g, SDL_Surface *dst)
     int fs1 = tables_game() == 1, kind = fs1 ? sat_backdrop(f->map_no) : 0;
     if (!g_sat) {
         SDL_Surface *big = SDL_CreateRGBSurfaceWithFormat(0, m->world_w, m->world_h, 32, SDL_PIXELFORMAT_ARGB8888);
-        g_sat = SDL_CreateRGBSurfaceWithFormat(0, cw, ch, 32, SDL_PIXELFORMAT_ARGB8888);
-        if (big && g_sat) {
+        g_sat = fs1 ? SDL_CreateRGBSurfaceWithFormat(0, cw, ch, 32, SDL_PIXELFORMAT_ARGB8888)
+                    : SDL_CreateRGBSurfaceWithFormat(0, 640, 480, 32, SDL_PIXELFORMAT_ARGB8888);
+        if (big && g_sat && !fs1) {
+            SDL_FillRect(big, NULL, 0xFF000000u);
+            map_draw(m, big, 0, 0, sat_nop, NULL);
+            SDL_FillRect(g_sat, NULL, 0xFF000000u);
+            sat_blocks_fs2(big, g_sat, m->world_w, m->world_h, cw, ch);
+        } else if (big && g_sat) {
             SDL_Surface *bg = m->bg;
             if (fs1)
                 m->bg = NULL; /* the pages hold the map only; the backdrop is the view's own */
@@ -6679,7 +6720,7 @@ static void draw_satellite(Game *g, SDL_Surface *dst)
             SDL_FreeSurface(big);
     }
     SDL_FillRect(dst, NULL, 0xFF000000u);
-    SDL_Rect client = {x0, y0, cw, ch};
+    SDL_Rect client = {x0, y0, fs1 ? cw : cw + 1, fs1 ? ch : ch + 1};
     SDL_SetClipRect(dst, &client);
     if (kind == 1 && m->bg) {
         SDL_Rect d = {x0, y0, 0, 0};
@@ -6707,30 +6748,15 @@ static void draw_satellite(Game *g, SDL_Surface *dst)
         if (fs1) {
             if (!u->used || u->state == 10 || UNIT_IS_PLACEHOLDER(u))
                 continue;
-        } else if (!u->used || u->hidden || u->mode == 7 || u->hp <= 0)
+        } else if (!u->used || u->id == 0 || (u->mode == 7 && u->id != 8) || u->state == ST_9) /* 0x41ac78 */
             continue;
         int wx, wy;
         map_tile_world(m, u->x, u->y, &wx, &wy);
-        if (fs1) {
-            int x = x0 + wx * cw / m->world_w, y = y0 + wy * ch / m->world_h;
-            SDL_Rect r1 = {x - 1, y, 6, 4}, r2 = {x, y - 1, 4, 6}, r = {x, y, 4, 4};
-            SDL_FillRect(dst, &r1, 0xFF000000u);
-            SDL_FillRect(dst, &r2, 0xFF000000u);
-            SDL_FillRect(dst, &r, u->mode == 7 ? 0xFFFCDC98u : k < 10 ? 0xFF0000C0u : 0xFFFC0044u);
-            continue;
-        }
-        SDL_Rect r = {wx * 640 / m->world_w - 2, y0 + wy * 640 / m->world_w - 2, 5, 5};
-        SDL_FillRect(dst, &r, 0xFF000000u);
-        r.x++;
-        r.y++;
-        r.w = r.h = 3;
-        SDL_FillRect(dst, &r, u->mode == 0 ? 0xFF0000C0u : 0xFFE00020u);
-    }
-    if (!fs1) {
-        int cx = (f->scroll_x + 320) * 640 / m->world_w, cy = y0 + (f->scroll_y + 240) * 640 / m->world_w;
-        SDL_Rect h1 = {cx - 6, cy, 13, 1}, v1 = {cx, cy - 6, 1, 13};
-        SDL_FillRect(dst, &h1, 0xFF60A0FFu);
-        SDL_FillRect(dst, &v1, 0xFF60A0FFu);
+        int x = x0 + wx * cw / m->world_w, y = y0 + wy * ch / m->world_h;
+        SDL_Rect r1 = {x - 1, y, 6, 4}, r2 = {x, y - 1, 4, 6}, r = {x, y, 4, 4};
+        SDL_FillRect(dst, &r1, 0xFF000000u);
+        SDL_FillRect(dst, &r2, 0xFF000000u);
+        SDL_FillRect(dst, &r, u->mode == 7 ? 0xFFFCDC98u : k < 10 ? 0xFF0000C0u : 0xFFFC0044u);
     }
 }
 

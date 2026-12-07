@@ -23,21 +23,18 @@ def sat_dots(im, col, tol=10):
 
 
 def sat_rect(game, W, H):
-    """client rect of the whole-map view: FS1 0x43edab (width 480 W / H in 100..640, height from the width, centred); FS2 640 wide"""
-    if game == 1:
-        cw = min(max(480 * W // H, 100), 640)
-        ch = cw * H // W
-    else:
-        cw, ch = 640, 640 * H // W
+    """client rect of the whole-map view: FS1 0x43edab = FS2 0x44709b (width 480 W / H in 100..640, height from the width, centred)"""
+    cw = min(max(480 * W // H, 100), 640)
+    ch = cw * H // W
     return int((640 - cw) / 2), int((480 - ch) / 2), cw, ch
 
 
 def flow_f3_map(s):
     """1-4 / 1-22: F3 whole-map view: one blue dot per own unit, one red dot per enemy, all on one uniform projection of the unit
     tiles; a click on a unit's dot centres the view on that unit (docs/system-ui.md 10: F3; exe camera clamp 0x415395).
-    FS1 as the original's paint 0x413afa (measured on map 2): the map's aspect, 4 x 4 dots (party slots blue, chests yellow, the
-    rest red (252, 0, 68)) for every record but state 10, no drawn cross (the cross is the pointer). FS2: 640 wide, cross at the view
-    centre, dots of living units."""
+    As the originals' paints (FS1 0x413afa measured on map 2, FS2 0x41a37a on map 49): the map's aspect, 4 x 4 dots (party slots
+    blue, chests yellow, the rest red (252, 0, 68)), no drawn cross (the cross is the pointer). Records shown: FS1 all but state 10,
+    FS2 all but state 9 and mode 7 (except id 8)."""
     import numpy as np
     start_idle(s)
     d0 = s.cur
@@ -49,15 +46,12 @@ def flow_f3_map(s):
     if P(s.cur)["sat"] != 1:
         return
     im = s.image("f3")
-    fs1 = s.game == 1
-    if fs1:
-        mine = [u for u in s.units() if u["slot"] < 10 and u["md"] != 7 and u["st"] != 10]
-        foes = [u for u in s.units() if u["slot"] >= 10 and u["md"] != 7 and u["st"] != 10 and not (u["race"] == 68 and u["md"] == 1)]
-    else:
-        mine = [u for u in s.units() if u["md"] == 0 and u["hp"] > 0 and u["slot"] < 10 and not u.get("hid")]
-        foes = [u for u in s.units() if u["md"] not in (0, 7) and u["hp"] > 0 and not u.get("hid")]
+    gone = 10 if s.game == 1 else 9
+    shown = [u for u in s.units() if u["md"] != 7 and u["st"] != gone and u["id"] != 0 and not (s.game == 1 and u["race"] == 68 and u["md"] == 1)]
+    mine = [u for u in shown if u["slot"] < 10]
+    foes = [u for u in shown if u["slot"] >= 10]
     bl = sat_dots(im, (0, 0, 192))
-    rd = sat_dots(im, (252, 0, 68) if fs1 else (224, 0, 32))
+    rd = sat_dots(im, (252, 0, 68))
     s.check("F3-blue-count", len(bl) >= 1 and len(bl) <= len(mine), "blue dots %d, party units %d" % (len(bl), len(mine)), "one blue dot per living own unit")
     s.check("F3-red-count", len(rd) <= len(foes) and len(rd) >= min(1, len(foes)), "red dots %d, enemy units %d" % (len(rd), len(foes)), "one red dot per living enemy")
     x0, y0, cw, ch = sat_rect(s.game, W, H)
@@ -66,30 +60,25 @@ def flow_f3_map(s):
     n_vis = [0]
     for u in mine + foes:
         wx, wy = u["sx"] + cam[0], u["sy"] + cam[1]
-        if fs1:  # the 4 x 4 dot starts at the projected point: its 3 x 3 centre is 1.5 px further
-            ex, ey = x0 + wx * cw // W + 1.5, y0 + wy * ch // H + 1.5
-        else:
-            ex, ey = wx * a, y0 + wy * a
+        # the 4 x 4 dot starts at the projected point: its 3 x 3 centre is 1.5 px further
+        ex, ey = x0 + wx * cw // W + 1.5, y0 + wy * ch // H + 1.5
         pool = bl if u in mine else rd
-        if not (3 <= ex <= 636 and 3 <= ey <= 476) or (not fs1 and abs(ex - (cam[0] + 320) * a) < 8 and abs(ey - (y0 + (cam[1] + 240) * a)) < 8):
-            continue  # (a dot under the view-centre cross is hidden by it)  # the map is taller than the screen: dots below / above the letterbox are cut off
+        if not (3 <= ex <= 636 and 3 <= ey <= 476):
+            continue
         n_vis[0] += 1
         if not [p for p in pool if abs(p[0] - ex) <= 3 and abs(p[1] - ey) <= 3]:
             bad.append((u["id"], round(ex), round(ey)))
     s.check("F3-dot-positions", len(bad) <= 0, "no dot at the projected position of units %s (blue %s red %s, scale %.4f, y0 %d)" % (bad[:5], bl[:6], rd[:6], a, y0),
             "every unit's dot sits at its position scaled to the screen width")
     s.check("F3-some-dots", n_vis[0] >= 1, "no unit projects inside the screen")
-    cx, cy = int((cam[0] + 320) * a), int(y0 + (cam[1] + 240) * a)
+    cx, cy = int(x0 + (cam[0] + 320) * a), int(y0 + (cam[1] + 240) * a)
     A = np.asarray(im.convert("RGB")).astype(int)
     cross = 0
     if 0 <= cy < 480:
         row = A[cy, max(0, cx - 6):cx + 7]
         cross = int((np.abs(row - np.array((0x60, 0xA0, 0xFF))).max(axis=1) <= 12).sum())
-    if fs1:
-        s.check("F3-cross", cross == 0, "a drawn cross at %s,%s (%d pixels): the original draws none, its cross is the pointer" % (cx, cy, cross),
-                "no cross is drawn (the original's cross is the pointer)")
-    else:
-        s.check("F3-cross", cross >= 9 or not (0 <= cy < 480), "no view-centre cross at %s,%s (%d matching pixels)" % (cx, cy, cross), "the cross marks the view centre")
+    s.check("F3-cross", cross == 0, "a drawn cross at %s,%s (%d pixels): the original draws none, its cross is the pointer" % (cx, cy, cross),
+            "no cross is drawn (the original's cross is the pointer)")
     # a click on a unit's dot centres the view on that unit (a unit far enough from the map edges so that the clamp does not act)
     tgt = None
     for u in mine + foes:
@@ -192,20 +181,19 @@ def flow_scroll_limits(s):
         corners.add(tuple(a))
     s.check("SCR-four-corners", len(corners) == 4, "the four drags reached the corners %s" % sorted(corners), "dragging in the four directions reaches the four corners")
     # whole-map click at the extreme corners lands on the clamp as well
-    sh = 640 * H // W
-    y0 = int((480 - sh) / 2)
+    x0, y0, sw, sh = sat_rect(s.game, W, H)
     if sh > 480:  # the whole-map picture is cut off top and bottom: its corners cannot be clicked
         reset_idle(s)
         return
     s.key("F3")
     s.run(2)
-    s.click(0, max(y0, 0), settle=3)
+    s.click(x0, max(y0, 0), settle=3)
     nw = s.cur["cam"][:]
     s.check("SCR-f3-corner-nw", nw[0] == 0 and nw[1] == 0, "whole-map click at the north-west corner -> %s, expected 0,0" % nw, "a whole-map click at the corner stops at the exe clamp")
     s.key("F3")
     s.run(2)
     s.check("SCR-f3-reopen", P(s.cur)["sat"] == 1, "F3 did not reopen the whole map")
-    s.click(639, min(y0 + sh - 1, 479), settle=3)
+    s.click(min(x0 + sw - 1, 639), min(y0 + sh - 1, 479), settle=3)
     se = s.cur["cam"][:]
     s.check("SCR-f3-corner-se", se[0] == W - 640 and se[1] == H - 480, "whole-map click at the south-east corner -> %s, expected %s" % (se, (W - 640, H - 480)),
             "a whole-map click at the opposite corner stops at the exe clamp")
