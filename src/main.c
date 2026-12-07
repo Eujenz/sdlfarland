@@ -868,8 +868,9 @@ static void run_event(int game_no, int event_no, const char *label, int autoplay
         } else if (shots_dir && (Sint32)(now - next_shot) >= 0) {
             char path[512];
             snprintf(path, sizeof(path), "%s/ev_%04d.bmp", shots_dir, shot_no++);
-            /* bake brightness into the saved frame */
-            if (g.brightness < 256) {
+            /* bake brightness into the saved frame; scenes fade themselves (video_present gets 256), so the script
+             * brightness left by the FADE_OUT before STAFF_ROLL must not black out the scene frames */
+            if (g.brightness < 256 && !g.scene) {
                 SDL_Surface *tmp = SDL_ConvertSurface(scr, scr->format, 0);
                 SDL_Surface *black = SDL_CreateRGBSurfaceWithFormat(0, scr->w, scr->h, 32, SDL_PIXELFORMAT_ARGB8888);
                 SDL_FillRect(black, NULL, SDL_MapRGBA(black->format, 0, 0, 0, (Uint8)(255 - SDL_min(255, g.brightness))));
