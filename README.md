@@ -4,14 +4,14 @@
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--or--later-blue?style=for-the-badge&logo=gnu&logoColor=white" alt="License: GPL-3.0-or-later"></a>
-  <a href="https://github.com/Eujenz/sdlfarland/releases"><img src="https://img.shields.io/badge/release-v1.0.4-blue?style=for-the-badge&logo=github&logoColor=white" alt="Release: v1.0.4"></a>
+  <a href="https://github.com/Eujenz/sdlfarland/releases"><img src="https://img.shields.io/badge/release-v1.0.5-blue?style=for-the-badge&logo=github&logoColor=white" alt="Release: v1.0.5"></a>
   <img src="https://img.shields.io/badge/language-C99-A8B9CC?style=for-the-badge&logo=c&logoColor=white" alt="Language: C99">
   <img src="https://img.shields.io/badge/library-SDL2%20(sdl2--compat%20on%20SDL3)-1d4f91?style=for-the-badge" alt="Library: SDL2 (sdl2-compat on SDL3)">
   <a href="docs/DEVELOPMENT.md"><img src="https://img.shields.io/badge/build-CMake%20%2B%20Ninja-064F8C?style=for-the-badge&logo=cmake&logoColor=white" alt="Build: CMake + Ninja"></a>
   <img src="https://img.shields.io/badge/platform-Windows%2064--bit%20(tested)-0078D6?style=for-the-badge" alt="Platform: Windows 64-bit (tested)">
   <img src="https://img.shields.io/badge/Linux-%E5%8F%AF%E7%B7%A8%E8%AD%AF-blue?style=for-the-badge&logo=linux&logoColor=white" alt="Linux: builds (CI), not play-tested">
   <img src="https://img.shields.io/badge/macOS-%E5%8F%AF%E7%B7%A8%E8%AD%AF-blue?style=for-the-badge&logo=apple&logoColor=white" alt="macOS: builds (CI), not play-tested">
-  <a href="docs/ROADMAP.md"><img src="https://img.shields.io/badge/tests-3632%20rules%20%C2%B7%2068%20regress%20%C2%B7%20492%20UI-brightgreen?style=for-the-badge" alt="Tests: 3632 rules, 68 regress, 492 UI"></a>
+  <a href="docs/ROADMAP.md"><img src="https://img.shields.io/badge/tests-3632%20rules%20%C2%B7%2068%20regress%20%C2%B7%20495%20UI-brightgreen?style=for-the-badge" alt="Tests: 3632 rules, 68 regress, 495 UI"></a>
 </p>
 
 讓《神奇傳說》（*Farland Saga*，TGL，2001）1、2 代在新版 Windows 上重玩的免費引擎，做法參考 [SDLPAL](https://github.com/sdlpal/sdlpal)。
@@ -92,7 +92,7 @@
 ## 已驗證
 
 讓原版（在 DOSBox 執行）和本引擎做同樣的事，逐項比對：登場人物與位置、2 代城鎮畫面（逐像素一致）、傷害／命中／經驗與升級、法術與道具、敵人開頭幾回合的移動、Game Over、劇情特效、對話文字的排版與位置（大小字混排、行距，與原版擷圖逐點量測）、片頭片尾與工作人員名單的時間與畫面。
-自動測試：1 代 50 話、2 代 18 話都能打通，介面流程 492 項全過。詳見 [docs/ROADMAP.md](docs/ROADMAP.md) 與 `docs/verify/`。
+自動測試：1 代 50 話、2 代 18 話都能打通，介面流程 495 項全過。詳見 [docs/ROADMAP.md](docs/ROADMAP.md) 與 `docs/verify/`。
 
 ## 已知差異
 

@@ -2,7 +2,7 @@
 
 各版的重點，新版在上。完整的發佈說明與下載檔在 [Releases](https://github.com/Eujenz/sdlfarland/releases)。
 
-## 未發佈
+## [v1.0.5] - 2026-12-07
 
 ### 額外功能（原版沒有，預設關閉，F11 選項開啟）
 - 快速存讀檔：戰鬥我方回合與二代城鎮中 F6 存、F9 讀（`SAVE/QUICK.DAT`）。
