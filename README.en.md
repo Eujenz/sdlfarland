@@ -41,6 +41,7 @@ This project contains **none** of the original game's programs or data (pictures
   cmake -S . -B build -G Ninja && cmake --build build
   ```
 
+- **Changelog**: what changed in each version is in [CHANGELOG.md](CHANGELOG.md) (Chinese).
 - **Linux, macOS**: builds, but **untested**; steps in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
 ## Running
@@ -85,7 +86,7 @@ Common `farland.cfg` entries (full description in [farland.cfg.example](farland.
 
 ## Verified
 
-The original (running in DOSBox) and this engine were made to do the same things and compared item by item: characters and positions on entry, the part 2 town screen (pixel-identical), damage / hit / experience and level-ups, spells and items, enemy movement in the first turns, Game Over, story effects, the layout and position of dialogue text (mixed text sizes and line spacing, measured point by point against screenshots of the original), and the timing of the opening, ending and staff credits.
+The original (running in DOSBox) and this engine were made to do the same things and compared item by item: characters and positions on entry, the part 2 town screen (pixel-identical), damage / hit / experience and level-ups, spells and items, enemy movement in the first turns, Game Over, story effects, the layout and position of dialogue text (mixed text sizes and line spacing, measured point by point against screenshots of the original), and the timing and pictures of the opening, ending and staff credits.
 Automatic tests: all 50 chapters of part 1 and 18 of part 2 can be played through, and all 492 interface-flow tests pass. Details in [docs/ROADMAP.md](docs/ROADMAP.md) and `docs/verify/`.
 
 ## Known differences
@@ -94,7 +95,7 @@ Automatic tests: all 50 chapters of part 1 and 18 of part 2 can be played throug
 - Some targeted spells of part 2 are not yet fully compared with the original; the values of the other spells and items match.
 - Enemies act as in the original for the first turns, then diverge because the random numbers differ.
 - A new voice line interrupts the one playing (the original overlaps them; deliberately not copied).
-- The options screen and some lists are this engine's own design; part 2's save and shop windows are not compared pixel by pixel; small details such as some part 2 ending pictures are unfinished.
+- The options screen and some lists are this engine's own design; part 2's save and shop windows are not compared pixel by pixel.
 
 Please report problems, ideally with a save and the steps.
 

@@ -89,6 +89,7 @@ $cfg = $cfg -replace "\r?\n", "`r`n"
 Write-Host '== Copy LICENSE, write README.md (player part) and LICENSE-NOTE.txt'
 Copy-Item -LiteralPath (Join-Path $Root 'LICENSE') -Destination (Join-Path $Out 'LICENSE') -Force
 Copy-Item -LiteralPath (Join-Path $Root 'AUTHORS.md') -Destination (Join-Path $Out 'AUTHORS.md') -Force
+Copy-Item -LiteralPath (Join-Path $Root 'CHANGELOG.md') -Destination (Join-Path $Out 'CHANGELOG.md') -Force
 # README.md / README.en.md / README.ja.md: drop the developer section, point docs/ links at the repository
 foreach ($name in 'README.md', 'README.en.md', 'README.ja.md') {
     $readme = [IO.File]::ReadAllText((Join-Path $Root $name), (New-Object System.Text.UTF8Encoding($false)))
