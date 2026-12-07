@@ -177,9 +177,11 @@ static void say_op(Game *g, const char *text)
                     continue;
                 }
             }
-            int e = i + 1;
+            /* the run ends at a '[' that starts a character: both originals step with CharNextA (FS1 0x40cd7c, FS2 0x4111da),
+             * and a Big5 trail byte can be 0x5b (久 a4 5b, 加 a5 5b, 觀 c6 5b) */
+            int e = i + (s[i] >= 0x81 && i + 1 < n ? 2 : 1);
             while (e < n && s[e] != '[')
-                e++;
+                e += s[e] >= 0x81 && e + 1 < n ? 2 : 1;
             int w = say_draw(g, x, y, s + i, e - i, &st);
             have = 1;
             rtop = y;
