@@ -13,7 +13,7 @@
 | 2 代劇本 SYS 子指令 | 完成；調色盤依原版索引範圍漸變 |
 | 音樂 | Windows：winmm（MIDI、CD）；其他平台：SDL2_mixer |
 | 打包 | `win32/package.ps1` → `dist/farland/` 與 `dist/farland-win64-<日期>.zip`（Windows，只含引擎與必要 DLL，不含遊戲資料）；解壓後在不含 MSYS2 的 PATH 下實測可啟動 FS1／FS2 |
-| 自動回歸 | `tools/regress.py --full`：1 代 50 話＋2 代 18 話共 68 個起始事件 68/68 通過，約 20 秒（原 66 分鐘）；系統畫面流程測試（`tools/uiflow`）486 格通過／0 失敗 |
+| 自動回歸 | `tools/regress.py --full`：1 代 50 話＋2 代 18 話共 68 個起始事件 68/68 通過，約 20 秒（原 66 分鐘）；系統畫面流程測試（`tools/uiflow`）492 格通過／0 失敗 |
 | 原版交叉驗證 | V1–V26 已執行（結果見下表與 `docs/verify/`）；擁有者回報的 2 代存檔欄位 2 錯誤已修（`docs/verify/v12-owner-slot2.md`）；剩餘差異列於下方「剩餘工作」 |
 | 測試工具 | 規則測試（3632 項）、`--autoplay --autobattle`、`--turbo` 加速（固定 16 ms 步進，結果與即時一致） |
 | 程式碼規模 | 追蹤的文字檔 57,849 行（2026-12-03 統計）：src 27,866、tools 19,727、tests 1,267、docs 8,989 |

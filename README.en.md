@@ -11,7 +11,7 @@
   <img src="https://img.shields.io/badge/platform-Windows%2064--bit%20(tested)-0078D6?style=for-the-badge" alt="Platform: Windows 64-bit (tested)">
   <img src="https://img.shields.io/badge/Linux-builds-blue?style=for-the-badge&logo=linux&logoColor=white" alt="Linux: builds (CI), not play-tested">
   <img src="https://img.shields.io/badge/macOS-builds-blue?style=for-the-badge&logo=apple&logoColor=white" alt="macOS: builds (CI), not play-tested">
-  <a href="docs/ROADMAP.md"><img src="https://img.shields.io/badge/tests-3632%20rules%20%C2%B7%2068%20regress%20%C2%B7%20486%20UI-brightgreen?style=for-the-badge" alt="Tests: 3632 rules, 68 regress, 486 UI"></a>
+  <a href="docs/ROADMAP.md"><img src="https://img.shields.io/badge/tests-3632%20rules%20%C2%B7%2068%20regress%20%C2%B7%20492%20UI-brightgreen?style=for-the-badge" alt="Tests: 3632 rules, 68 regress, 492 UI"></a>
 </p>
 
 > Translated from [README.md](README.md) (Traditional Chinese), which is authoritative if the two differ. See [docs/TRANSLATING.md](docs/TRANSLATING.md).
@@ -85,8 +85,8 @@ Common `farland.cfg` entries (full description in [farland.cfg.example](farland.
 
 ## Verified
 
-The original (running in DOSBox) and this engine were made to do the same things and compared item by item: characters and positions on entry, the part 2 town screen (pixel-identical), damage / hit / experience and level-ups, spells and items, enemy movement in the first turns, Game Over, story effects, and the timing of the opening, ending and staff credits.
-Automatic tests: all 50 chapters of part 1 and 18 of part 2 can be played through, and all 486 interface-flow tests pass. Details in [docs/ROADMAP.md](docs/ROADMAP.md) and `docs/verify/`.
+The original (running in DOSBox) and this engine were made to do the same things and compared item by item: characters and positions on entry, the part 2 town screen (pixel-identical), damage / hit / experience and level-ups, spells and items, enemy movement in the first turns, Game Over, story effects, the layout and position of dialogue text (mixed text sizes and line spacing, measured point by point against screenshots of the original), and the timing of the opening, ending and staff credits.
+Automatic tests: all 50 chapters of part 1 and 18 of part 2 can be played through, and all 492 interface-flow tests pass. Details in [docs/ROADMAP.md](docs/ROADMAP.md) and `docs/verify/`.
 
 ## Known differences
 
