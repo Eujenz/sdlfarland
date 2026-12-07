@@ -1,7 +1,10 @@
 name: lint
 on:
+  # not on every push: release tags, pull requests, and by hand (Actions tab, Run workflow)
   push:
+    tags: ['v*']
   pull_request:
+  workflow_dispatch:
 jobs:
   lint:
     runs-on: ubuntu-latest

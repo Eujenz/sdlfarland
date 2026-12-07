@@ -1,8 +1,11 @@
 name: build
 # Compiles the engine and the headless tests on Linux and macOS (no game data here, so only the data-free tests run).
 on:
+  # not on every push: release tags, pull requests, and by hand (Actions tab, Run workflow)
   push:
+    tags: ['v*']
   pull_request:
+  workflow_dispatch:
 jobs:
   build:
     strategy:
