@@ -169,3 +169,13 @@ The window of FS2 19 (the original's cast pose lasts 8.2 s, CAST1A 1.1 s + CAST1
 - `bash tools/check_all.sh` PASS.
 - `python tools/regress.py --full --exe build3/farland.exe`: 68 runs, 0 not-ok, no differences against a build of the previous commit (the fade fix only changes waits, not outcomes).
 - `python tools/uiflow/run_all.py`: 466 passed, 0 failed.
+
+### FS1 n11 (EVENT50 staff list) is black in the original: an original bug (2026-12-07)
+
+Eight Ctrl+F5 captures of the original during STAFF_ROLL 11 (injected after `FADE_OUT 32`, as in EVENT50) are all-zero frames for the whole 121 s; only BGM 25 plays.
+Not the script fade: with `FADE_IN 0` before the scene the frames stay black. Palette entries 244 / 245 hold the text colours (FD FD FD / 05 06 06) in
+the current, base and target palettes all along. Cause: the g7 setup (`0x445ecf`) calls the layer-order routine `0x43f81e` with the single argument 1
+and no `-1` terminator; the routine walks the caller's stack for up to four entries and only writes the terminator after them, so the order list
+`0x463498` read live is `1, 1, 2, 0, -1`: the stale layer 0 (black page) is composited last, over the text layer. Writing `1, -1` there in the guest
+during the scene makes the STAFFLST.TXT crawl appear (3.5k / 8k lit pixels at 8 / 23 s). The port draws the crawl (the designed screen); listed in the
+README as a deliberate difference.

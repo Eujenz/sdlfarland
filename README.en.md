@@ -95,6 +95,7 @@ Automatic tests: all 50 chapters of part 1 and 18 of part 2 can be played throug
 - Some targeted spells of part 2 are not yet fully compared with the original; the values of the other spells and items match.
 - Enemies act as in the original for the first turns, then diverge because the random numbers differ.
 - A new voice line interrupts the one playing (the original overlaps them; deliberately not copied).
+- The staff list at the end of part 1's hidden chapters (chapter 50) is shown. The original shows only a black screen with music because of a bug (an incomplete layer order puts the black layer over the text); deliberately not copied.
 - The options screen and some lists are this engine's own design; part 2's save and shop windows are not compared pixel by pixel.
 
 Please report problems, ideally with a save and the steps.
