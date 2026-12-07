@@ -6612,7 +6612,9 @@ static void shake_draw(SDL_Surface *dst, int dx, int dy)
  * FS2 (paint 0x41a37a, window size 0x44709b = FS1's rule): each 640 x 480 block of the map (background, then the
  * keyed pages) is stretched on its own to (x * cw / W, y * ch / H) with one extra row and column, so the picture
  * reaches one pixel past cw x ch (V1 FS2 map 49: rows 40..440). Dots as FS1, for records with an id, not state 9 and
- * not mode 7 unless the id is 8. Maps 26 35..37 42 52 54 57 69 have their own backdrops there (not done). */
+ * not mode 7 unless the id is 8. Maps 26 35..37 42 52 54 57 69 first draw their own backdrop (weather_sat_fs2), and
+ * 26 52 54 69 then leave their background picture out of the blocks. That backdrop starts at the top of the screen,
+ * not of the client (V1 maps 37 and 52: it sits y0 higher than the map and fills the bar above it). */
 static SDL_Surface *g_sat;
 
 static void free_satellite(void)
@@ -6653,39 +6655,18 @@ static int sat_backdrop(int map_no)
     }
 }
 
-/* nearest-pixel (rounded) stretch of src rect s onto dst rect d (clipped to dst's clip rect), 32-bit surfaces */
-static void sat_stretch(SDL_Surface *src, SDL_Rect s, SDL_Surface *dst, SDL_Rect d)
-{
-    if (s.w <= 0 || s.h <= 0 || d.w <= 0 || d.h <= 0)
-        return;
-    const SDL_Rect *c = &dst->clip_rect;
-    for (int y = 0; y < d.h; y++) {
-        int dy = d.y + y;
-        if (dy < c->y || dy >= c->y + c->h)
-            continue;
-        int sy = s.y + (y * s.h + d.h / 2) / d.h; /* rounded: closest to the original's sampling */
-        if (sy < 0 || sy >= src->h)
-            continue;
-        const Uint32 *sp = (const Uint32 *)((const Uint8 *)src->pixels + sy * src->pitch);
-        Uint32 *dp = (Uint32 *)((Uint8 *)dst->pixels + dy * dst->pitch);
-        for (int x = 0; x < d.w; x++) {
-            int dx = d.x + x, sx = s.x + (x * s.w + d.w / 2) / d.w;
-            if (dx < c->x || dx >= c->x + c->w || sx < 0 || sx >= src->w)
-                continue;
-            dp[dx] = sp[sx] | 0xFF000000u;
-        }
-    }
-}
-
-/* FS2 0x41aa4a: every 640 x 480 block of the map stretched on its own, one row and column more than its share */
-static void sat_blocks_fs2(SDL_Surface *big, SDL_Surface *out, int W, int H, int cw, int ch)
+/* FS2 0x41aa4a: every 640 x 480 block of the map stretched on its own, one row and column more than its share: the
+ * background picture (at the world origin, opaque) when there is one, then the map pages (keyed) */
+static void sat_blocks_fs2(SDL_Surface *bgw, SDL_Surface *pages, SDL_Surface *out, int x0, int y0, int W, int H, int cw, int ch)
 {
     for (int by = 0; by < H; by += 480)
         for (int bx = 0; bx < W; bx += 640) {
             int bh = H - by > 480 ? 480 : H - by, bw = W - bx > 640 ? 640 : W - bx;
             int dw = bw * cw / W + 1, dh = bh * ch / H + 1;
-            SDL_Rect s = {bx, by, bw, bh}, d = {bx * cw / W, by * ch / H, dw > 640 ? 640 : dw, dh > 480 ? 480 : dh};
-            sat_stretch(big, s, out, d);
+            SDL_Rect s = {bx, by, bw, bh}, d = {x0 + bx * cw / W, y0 + by * ch / H, dw > 640 ? 640 : dw, dh > 480 ? 480 : dh};
+            if (bgw)
+                video_stretch(bgw, s, out, d, 0);
+            video_stretch(pages, s, out, d, 1);
         }
 }
 
@@ -6701,10 +6682,29 @@ static void draw_satellite(Game *g, SDL_Surface *dst)
         g_sat = fs1 ? SDL_CreateRGBSurfaceWithFormat(0, cw, ch, 32, SDL_PIXELFORMAT_ARGB8888)
                     : SDL_CreateRGBSurfaceWithFormat(0, 640, 480, 32, SDL_PIXELFORMAT_ARGB8888);
         if (big && g_sat && !fs1) {
-            SDL_FillRect(big, NULL, 0xFF000000u);
+            SDL_Surface *bg = m->bg, *bgw = NULL;
+            m->bg = NULL; /* the pages hold the map only */
+            SDL_FillRect(big, NULL, 0x00000000u);
             map_draw(m, big, 0, 0, sat_nop, NULL);
-            SDL_FillRect(g_sat, NULL, 0xFF000000u);
-            sat_blocks_fs2(big, g_sat, m->world_w, m->world_h, cw, ch);
+            m->bg = bg;
+            SDL_FillRect(g_sat, NULL, 0xFF000000u); /* FS2: g_sat is the whole screen */
+            int own = 0;
+            SDL_Surface *bd = SDL_CreateRGBSurfaceWithFormat(0, 640, 480, 32, SDL_PIXELFORMAT_ARGB8888);
+            if (bd) { /* the backdrop's origin is the screen's top, not the client's (V1 FS2 maps 37 / 52: up by y0) */
+                SDL_FillRect(bd, NULL, 0xFF000000u);
+                own = weather_sat_fs2(bd, m, f->map_no, cw, ch);
+                SDL_SetSurfaceBlendMode(bd, SDL_BLENDMODE_NONE);
+                SDL_Rect d = {x0, 0, 0, 0};
+                SDL_BlitSurface(bd, NULL, g_sat, &d);
+                SDL_FreeSurface(bd);
+            }
+            if (bg && !own && (bgw = SDL_CreateRGBSurfaceWithFormat(0, m->world_w, m->world_h, 32, SDL_PIXELFORMAT_ARGB8888))) {
+                SDL_FillRect(bgw, NULL, 0xFF000000u);
+                weather_sat_bg(bgw, m);
+            }
+            sat_blocks_fs2(bgw, big, g_sat, x0, y0, m->world_w, m->world_h, cw, ch);
+            if (bgw)
+                SDL_FreeSurface(bgw);
         } else if (big && g_sat) {
             SDL_Surface *bg = m->bg;
             if (fs1)
@@ -6720,7 +6720,8 @@ static void draw_satellite(Game *g, SDL_Surface *dst)
             SDL_FreeSurface(big);
     }
     SDL_FillRect(dst, NULL, 0xFF000000u);
-    SDL_Rect client = {x0, y0, fs1 ? cw : cw + 1, fs1 ? ch : ch + 1};
+    /* FS2: the picture reaches one pixel past the client, and its backdrop up to the top of the screen */
+    SDL_Rect client = fs1 ? (SDL_Rect){x0, y0, cw, ch} : (SDL_Rect){x0, 0, cw + 1, y0 + ch + 1};
     SDL_SetClipRect(dst, &client);
     if (kind == 1 && m->bg) {
         SDL_Rect d = {x0, y0, 0, 0};
@@ -6737,7 +6738,7 @@ static void draw_satellite(Game *g, SDL_Surface *dst)
         }
     }
     if (g_sat && kind != 2) {
-        SDL_Rect dr = {x0, y0, 0, 0};
+        SDL_Rect dr = {fs1 ? x0 : 0, fs1 ? y0 : 0, 0, 0};
         SDL_BlitSurface(g_sat, NULL, dst, &dr);
     }
     if (kind == 3)

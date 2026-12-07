@@ -61,7 +61,7 @@ Status as of 2026-12-03: 4 resolved, 1 open.
 1. RESOLVED: +0x10 = background picture name; +0x20/+0x24 = parallax divisors, +0x28/+0x2C = bg anchor (tiles); +0x30..0x3C = (L,T,R,B) corner cells -> world origin/size and scroll clamp.
 2. RESOLVED: attr0 = move cost 99 (water/rough), attr1 = no entry / not selectable; terrain (0..7) indexes table `0x44eb98`, and the per-race move cost is RACE.DAT word `+0x3E + 2*terrain` (`docs/engine-exe.md` M1 answers, Q1; `step_cost` in `src/rules.c`). OPEN（不影響遊戲）: LAY.LST mapping unconfirmed (the port never reads LAY.LST and works from the terrain index alone). Needed to close: whether `FS.EXE` opens `LAY.LST` at all (a file-name search or a file-open trace in DOSBox).
 3. RESOLVED: height is applied, `wy -= 8*height`, to terrain parts and unit sprites.
-4. RESOLVED: sheet colour key = top-left pixel of the sheet; part `flag` = layer (0 behind / 1 in front of units on the same x+y diagonal).
+4. RESOLVED: sheet colour key = top-left pixel of the sheet (FS1); FS2 (`0x420531`): that pixel when it is a system colour (index < 0x0a or >= 0xf6), else 0xf9 (the system red, used for holes: maps 26 42); part `flag` = layer (0 behind / 1 in front of units on the same x+y diagonal).
 5. RESOLVED: every cell is a tile `(a,b)` = unit `(x,y)`; screen `(32(a-b)+OX, 16(a+b)+OY-8h)`. **The Geometry section above (diamond lattice, 16/8 steps) is superseded; use the engine layout.** `tools/render_map.py` still uses the old layout; `tools/m1_debug_units.py` uses the correct one.
 
 ## Cross-check with FS.EXE (docs/engine-exe.md)

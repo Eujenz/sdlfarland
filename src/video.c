@@ -545,5 +545,28 @@ int video_save(const char *path)
     return SDL_SaveBMP(g_screen, path);
 }
 
+void video_stretch(SDL_Surface *src, SDL_Rect s, SDL_Surface *dst, SDL_Rect d, int keyed)
+{
+    if (!src || !dst || s.w <= 0 || s.h <= 0 || d.w <= 0 || d.h <= 0)
+        return;
+    const SDL_Rect *c = &dst->clip_rect;
+    for (int y = 0; y < d.h; y++) {
+        int dy = d.y + y;
+        int sy = s.y + (y * s.h + d.h / 2) / d.h; /* rounded: the closest to the originals' stretch (FS2 map 49) */
+        if (dy < c->y || dy >= c->y + c->h || sy < 0 || sy >= src->h)
+            continue;
+        const Uint32 *sp = (const Uint32 *)((const Uint8 *)src->pixels + sy * src->pitch);
+        Uint32 *dp = (Uint32 *)((Uint8 *)dst->pixels + dy * dst->pitch);
+        for (int x = 0; x < d.w; x++) {
+            int dx = d.x + x, sx = s.x + (x * s.w + d.w / 2) / d.w;
+            if (dx < c->x || dx >= c->x + c->w || sx < 0 || sx >= src->w)
+                continue;
+            Uint32 v = sp[sx];
+            if (!keyed || (v >> 24))
+                dp[dx] = v | 0xFF000000u;
+        }
+    }
+}
+
 /* The FS2 palette emulation lives in video.c's translation unit so that tests linking video.c (rules_test) resolve it. */
 #include "palfx.c"

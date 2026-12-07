@@ -43,6 +43,10 @@ SDL_Surface *video_load_bmp(const char *relpath);
  * (key < 0: opaque). Does not free the source. */
 SDL_Surface *video_to_argb(SDL_Surface *src, int key);
 
+/* Nearest-pixel (rounded) stretch of src rect s onto dst rect d, clipped to dst's clip rect; both 32-bit ARGB. keyed: source
+ * pixels with alpha 0 are skipped (a colour-keyed DirectDraw Blt), else the copy is opaque. */
+void video_stretch(SDL_Surface *src, SDL_Rect s, SDL_Surface *dst, SDL_Rect d, int keyed);
+
 /* Re-render an ARGB surface made by video_to_argb from its (re-graded) 8-bit source. */
 void video_bake_argb(SDL_Surface *dst, SDL_Surface *src, int key);
 

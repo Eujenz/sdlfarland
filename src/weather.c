@@ -829,3 +829,122 @@ void weather_sat_sprites(SDL_Surface *dst, const Map *m, int x0, int y0, int cw,
         SDL_BlitScaled(W.pic.img, &src, dst, &d);
     }
 }
+
+/* the background picture at (x, y), its columns rotated like the field's (FS2 maps 23 / 26 / 52 turn the picture itself) */
+static void bg_blit(SDL_Surface *bg, SDL_Surface *dst, int x, int y)
+{
+    int sh = weather_bg_shift(bg->w);
+    SDL_Rect s1 = {sh, 0, bg->w - sh, bg->h}, d1 = {x, y, 0, 0};
+    SDL_BlitSurface(bg, &s1, dst, &d1);
+    if (sh > 0) {
+        SDL_Rect s2 = {0, 0, sh, bg->h}, d2 = {x + bg->w - sh, y, 0, 0};
+        SDL_BlitSurface(bg, &s2, dst, &d2);
+    }
+}
+
+void weather_sat_bg(SDL_Surface *dst, const Map *m)
+{
+    if (m && m->bg)
+        bg_blit(m->bg, dst, 0, 0);
+}
+
+/* FS2 0x41a37a, cases of table 0x41ae42. The pieces are the field's own images at their first frame: 0x46ec98[] = W.a
+ * (maps 35..37), the sea frame c (42) / f (57), St52c / St52d (52), the rails St54c with the ground St54d = 0x46e324 (54),
+ * the sky strips St69c..h (69). Most cases build a 640-wide scratch picture and stretch its top 640 x (h * 640 / w) to the
+ * client; the sea is tiled 340 x 170 straight onto the client; map 69 stretches the centre of its picture and lays the
+ * strips over it at the client's own scale (w / 720). */
+int weather_sat_fs2(SDL_Surface *out, const Map *m, int map_no, int cw, int ch)
+{
+    SDL_Surface *bg = m ? m->bg : NULL;
+    SDL_Rect client = {0, 0, cw, ch};
+    if (map_no == 42 || map_no == 57) { /* cases 2 / 5 (0x41a59d / 0x41a7dd) */
+        WImg *w = &W.wf[0];
+        if (W.kind == WX_WATER && w->img) {
+            wimg_regrade(w);
+            for (int y = 0; y < ch; y += 0xaa)
+                for (int x = 0; x < cw; x += 0x154) {
+                    SDL_Rect d = {x, y, 0, 0};
+                    SDL_BlitSurface(w->img, NULL, out, &d);
+                }
+        }
+        return 0;
+    }
+    if (map_no == 69) { /* case 6 (0x41a84e) */
+        if (bg) {
+            SDL_Rect s = {(bg->w - 640) / 2, 0, 640, bg->h}, d = {0, 0, cw, cw * bg->h / 640};
+            video_stretch(bg, s, out, d, 0);
+        }
+        if (W.kind != WX_SKY)
+            return 1;
+        for (int i = 2; i >= 0; i--) {
+            int sh = i ? 0x70 : 0x50, dw = 480 * cw / 720, dh = sh * cw / 720;
+            int y = ch - cw * 80 / 720 - i * (dh * 4 / 7);
+            WImg *a = &W.wf[2 * i], *b = &W.wf[2 * i + 1];
+            if (a->img) {
+                wimg_regrade(a);
+                SDL_Rect s = {0, 0, 480, sh}, d = {0, y, dw, dh};
+                video_stretch(a->img, s, out, d, 1);
+            }
+            if (b->img) {
+                wimg_regrade(b);
+                SDL_Rect s = {0, 0, 480 * (cw - dw) / dw, sh}, d = {dw, y, cw - dw, dh};
+                video_stretch(b->img, s, out, d, 1);
+            }
+        }
+        return 1;
+    }
+    if (map_no != 26 && map_no != 52 && map_no != 54 && !(map_no >= 35 && map_no <= 37))
+        return 0;
+    SDL_Surface *sc = SDL_CreateRGBSurfaceWithFormat(0, 640, 480, 32, SDL_PIXELFORMAT_ARGB8888);
+    if (!sc)
+        return map_no != 35 && map_no != 36 && map_no != 37;
+    SDL_FillRect(sc, NULL, 0xFF000000u);
+    SDL_Rect s = {0, 0, 640, ch * 640 / cw};
+    if (map_no == 26) { /* case 0 (0x41a3ee): the picture on the bottom of the stretched rows */
+        if (bg)
+            bg_blit(bg, sc, 0, s.h - bg->h);
+    } else if (map_no == 52) { /* case 3 (0x41a60f): the picture, St52c at 0 and St52d at 400 (keyed) */
+        if (bg)
+            bg_blit(bg, sc, 0, 0);
+        for (int i = 0; i < 2; i++)
+            if (W.kind == WX_ROTBG && W.wf[i].img) {
+                wimg_regrade(&W.wf[i]);
+                SDL_Rect d = {400 * i, 0, 0, 0};
+                SDL_BlitSurface(W.wf[i].img, NULL, sc, &d);
+            }
+    } else if (map_no == 54) { /* case 4 (0x41a6d1): the ground window at its start (0x180, 0x140), the rails from (0, 0x120) */
+        s.h = 480;
+        if (W.kind == WX_CART && W.big.img && W.wf[0].img) {
+            wimg_regrade(&W.big);
+            wimg_regrade(&W.wf[0]);
+            SDL_Rect gs = {0x180, 0x140, 0x280, 0x1e0}, gd = {0, 0, 0, 0};
+            SDL_BlitSurface(W.big.img, &gs, sc, &gd);
+            for (int x = 0, y = 0x120; x < 0x280; x += 0xc0, y -= 0x60) {
+                SDL_Rect d = {x, y, 0, 0};
+                SDL_BlitSurface(W.wf[0].img, NULL, sc, &d);
+            }
+        } else {
+            SDL_FreeSurface(sc);
+            return 1;
+        }
+    } else { /* case 1 (0x41a46a), maps 35..37: colour 0x8f, then the 11 cloud strips without their drift */
+        SDL_Color pal[256];
+        memset(pal, 0, sizeof(pal));
+        map_shared_palette_apply(pal, 256);
+        fill_idx(sc, 0x8f, pal[0x8f].r, pal[0x8f].g, pal[0x8f].b);
+        if (W.kind == WX_STORM && W.a.img) {
+            wimg_regrade(&W.a);
+            for (int i = 10; i >= 0; i--) {
+                int w = 0x280 - 32 * i, h = i >= 5 ? 0x20 : 0x30;
+                SDL_Rect src = {0, 32 * i + 16 * (i < 5 ? i : 5), w, h};
+                for (int x = 0; x < 0x280; x += w) {
+                    SDL_Rect d = {x, 16 * i, 0, 0};
+                    SDL_BlitSurface(W.a.img, &src, sc, &d);
+                }
+            }
+        }
+    }
+    video_stretch(sc, s, out, client, 0);
+    SDL_FreeSurface(sc);
+    return map_no == 26 || map_no == 52 || map_no == 54;
+}

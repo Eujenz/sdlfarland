@@ -6,6 +6,7 @@
 #include <string.h>
 
 #include "res.h"
+#include "rules.h"
 #include "video.h"
 
 static int32_t rd32(const uint8_t *p)
@@ -73,7 +74,15 @@ void map_shared_palette_fix(SDL_Surface *raw)
 /* colour key = palette index of the top-left pixel (FS.EXE 0x418fd6) */
 static int sheet_key(const SDL_Surface *raw)
 {
-    return raw->format->BitsPerPixel == 8 && raw->w > 0 && raw->h > 0 ? ((const uint8_t *)raw->pixels)[0] : -1;
+    if (raw->format->BitsPerPixel != 8 || raw->w <= 0 || raw->h <= 0)
+        return -1;
+    int k = ((const uint8_t *)raw->pixels)[0];
+    /* FS2 0x420531: when the top-left pixel is a palette colour (0x0a..0xf5) the key is 0xf9, the system red the sheets
+     * paint their holes with (map 42: the hold's windows and hatch show the sea, the black around it is opaque; map 26:
+     * the sky under the cliff); only a system colour there is the key itself. FS1 keys the top-left pixel. */
+    if (tables_game() == 2 && k >= 0x0a && k < 0xf6)
+        k = 0xf9;
+    return k;
 }
 
 Map *map_load(int map_no)

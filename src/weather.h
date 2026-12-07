@@ -38,5 +38,10 @@ int  weather_bg_shift(int w);              /* FS2 maps 23 / 26 / 52: columns the
 void weather_draw_stars(SDL_Surface *dst); /* map_draw hook: after the background, before tiles and sprites */
 void weather_sat_backdrop(SDL_Surface *dst, int map_no); /* FS1 whole-map view, maps 30..32: the fill colour */
 void weather_sat_sprites(SDL_Surface *dst, const Map *m, int x0, int y0, int cw, int ch); /* ... and the two sprites */
+/* FS2 whole-map view: the backdrop of maps 26 35..37 42 52 54 57 69 into out (client at (0, 0), cw x ch); returns 1 when the
+ * map's background picture is not drawn again under the map pages (maps 26 52 54 69) */
+int  weather_sat_fs2(SDL_Surface *out, const Map *m, int map_no, int cw, int ch);
+/* the background picture at the world origin (as rotated now), for the FS2 whole-map view */
+void weather_sat_bg(SDL_Surface *dst, const Map *m);
 
 #endif
