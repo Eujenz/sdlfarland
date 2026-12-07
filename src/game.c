@@ -53,10 +53,12 @@ static void face_op(Game *g, int top, int face, const char *letter, Uint32 now)
     g->cur_top = top;
     g->cur_face = face;
     g->line = 0;
+    /* FS2 0x410bae / 0x410d92: the text y restarts; a page without a speaker has no frame and starts at 80 / 344 */
+    g->say_y = face == 0 ? (top ? 0x50 : 0x158) : 0;
     if (face == 0)
         return;
     game_draw_frame(g->ui, 8, top ? 0x14 : 0x144, 37, 7);
-    g->text_x_mode = 34;
+    g->text_x_mode = g->game == 2 && top ? 35 : 34; /* FS2 0x410ba4: 0x23 at the top, 0x22 at the bottom */
     int expr = letter && letter[0] && letter[0] != '*' ? tolower((unsigned char)letter[0]) - 'a' : -1;
     if (expr >= 0 && (top || face < 30)) {
         char path[64];
@@ -89,6 +91,10 @@ static void face_op(Game *g, int top, int face, const char *letter, Uint32 now)
     }
 }
 
+/* FS2 0x4457a4 returns the font's otmAscent (GetOutlineTextMetricsA) next to the run rectangle; for the 細明體 of the
+ * dialogue it is round(0.8 * height) at every size the scripts use (12..48, measured with GDI) */
+static int fs2_ascent(int size) { return (size * 8 + 5) / 10; }
+
 static void say_op(Game *g, const char *text)
 {
     if (g->say_fresh) { /* first line of a new page: the text of earlier pages is gone */
@@ -98,67 +104,87 @@ static void say_op(Game *g, const char *text)
     if (g->last_say[0])
         strncat(g->last_say, "\n", sizeof g->last_say - strlen(g->last_say) - 1);
     strncat(g->last_say, text, sizeof g->last_say - strlen(g->last_say) - 1);
+    int fs2 = g->game == 2;
     int x0 = g->cur_top ? (38 - g->text_x_mode) * 16 : 48;
     int base = g->cur_top ? 40 : 344;
+    if (fs2 && g->cur_face == 0)
+        x0 = 64; /* FS2 0x410f09: a line without a speaker starts at column 4 */
     TextStyle st = text_style_default();
     st.size = 16;
     st.color = COL_TEXT;
     st.effect = TEXT_SHADOW;
     st.effect_color = COL_SHADOW;
-    if (g->cur_face != 0 && g->line == 0) {
-        const char *name = g->game == 2 ? fs2_speaker_name(g, g->cur_face) : exe_speaker_name(g->cur_face);
-        if (!name && g->have_field) {
-            (void)0; /* ids >= 30: unit names (needs RACE names; later) */
-        }
-        if (name) {
-            TextStyle ns = st;
-            ns.color = COL_NAME;
-            text_draw(g->ui, x0 - 18, base, (const uint8_t *)name, (int)strlen(name), &ns);
-        }
-        g->line++;
-        static const uint8_t bracket[] = {0xA1, 0x75}; /* Big5 「 (FS.EXE string 0x44d348) */
-        text_draw(g->ui, x0 - 18, base + 20 * g->line, bracket, 2, &st);
+    if (fs2) { /* FS2: size and colour are globals of the text setter 0x445773; only the speaker name resets them */
+        st.size = g->say_size ? g->say_size : 16;
+        st.color = text_palette_color(g->say_color ? g->say_color : 30);
     }
+    int y;
+    if (g->cur_face != 0 && (fs2 ? g->say_y == 0 : g->line == 0)) {
+        const char *name = fs2 ? fs2_speaker_name(g, g->cur_face) : exe_speaker_name(g->cur_face);
+        TextStyle ns = st;
+        ns.size = 16;
+        ns.color = COL_NAME;
+        if (name)
+            text_draw(g->ui, x0 - 18, base, (const uint8_t *)name, (int)strlen(name), &ns);
+        g->line++;
+        st.size = 16;
+        st.color = COL_TEXT;
+        if (fs2) {
+            g->say_y = base + 21; /* 0x41105c: y + 1, then + 20 */
+            g->say_color = 30;
+        }
+        static const uint8_t bracket[] = {0xA1, 0x75}; /* Big5 「 (FS.EXE string 0x44d348) */
+        text_draw(g->ui, x0 - 18, fs2 ? g->say_y : base + 20 * g->line, bracket, 2, &st);
+    }
+    y = fs2 ? g->say_y : base + 20 * g->line;
     {
         /* the originals draw the line with TextOutA in a CHINESEBIG5 face on code page 950 (FS1 0x43d871, FS2 0x40d3c9): the
          * Shift-JIS leftovers of the Japanese script are blank cells there, not kana (text_cp950_blank) */
         char shown[512];
         snprintf(shown, sizeof shown, "%s", text);
         text_cp950_blank(shown);
-        if (g->game == 2) {
-            text_draw(g->ui, x0, base + 20 * g->line, (const uint8_t *)shown, (int)strlen(shown), &st);
-        } else {
-            /* FS.EXE 0x40cc55: the line is drawn run by run (a run ends at '[' or the end). Each run's rectangle is
-             * (x, y, x + cx + 3, y + cy + 3) with cy = the font height; the next run starts at right - 4, and an [Snn]
-             * after a run moves y to bottom - nn - 2, so a size change keeps the run bottoms in line ([S32]哈哈[S12]咳咳). */
-            const uint8_t *s = (const uint8_t *)shown;
-            int n = (int)strlen(shown), i = 0, x = x0, y = base + 20 * g->line, bottom = 0;
-            while (i < n) {
-                if (s[i] == '[') {
-                    int j = i + 1, v = 0;
-                    uint8_t letter = j < n ? s[j++] : 0;
-                    while (j < n && s[j] >= '0' && s[j] <= '9')
-                        v = v * 10 + (s[j++] - '0');
-                    if (j < n && s[j] == ']') {
-                        if (letter == 'S') {
-                            st.size = v ? v : 16;
-                            if (bottom)
-                                y = bottom - st.size - 2;
-                        } else if (letter == 'C') {
-                            st.color = text_palette_color(v ? v : 30);
-                        }
-                        i = j + 1;
-                        continue;
+        /* FS.EXE 0x40cc55 / FS2 0x4110ad: the line is drawn run by run (a run ends at '[' or the end). A run's rectangle is
+         * (x, y, x + cx + 3, y + cy + 3) with cy = the font height; the next run starts at right - 4. An [Snn] after a run
+         * moves y so the runs line up: FS1 to bottom - nn - 2 (bottoms in line: [S32]哈哈[S12]咳咳), FS2 to top + ascent
+         * + 3 - nn. FS2 then moves to the next line by the tallest ascent of the line + 5 (0x411308): big text pushes the
+         * following lines down; FS1 keeps its 20 px pitch. */
+        const uint8_t *s = (const uint8_t *)shown;
+        int n = (int)strlen(shown), i = 0, x = x0, have = 0, rtop = 0, rasc = 0, maxasc = 0;
+        while (i < n) {
+            if (s[i] == '[') {
+                int j = i + 1, v = 0;
+                uint8_t letter = j < n ? s[j++] : 0;
+                while (j < n && s[j] >= '0' && s[j] <= '9')
+                    v = v * 10 + (s[j++] - '0');
+                if (j < n && s[j] == ']') {
+                    if (letter == 'S') {
+                        st.size = v ? v : 16;
+                        if (have)
+                            y = fs2 ? rtop + rasc + 3 - st.size : rtop + rasc + 3 - st.size - 2;
+                    } else if (letter == 'C') {
+                        st.color = text_palette_color(v ? v : 30);
+                        if (fs2)
+                            g->say_color = v ? v : 30;
                     }
+                    i = j + 1;
+                    continue;
                 }
-                int e = i + 1;
-                while (e < n && s[e] != '[')
-                    e++;
-                int w = text_draw(g->ui, x, y, s + i, e - i, &st);
-                bottom = y + st.size + 3;
-                x += w + 3 - 4;
-                i = e;
             }
+            int e = i + 1;
+            while (e < n && s[e] != '[')
+                e++;
+            int w = text_draw(g->ui, x, y, s + i, e - i, &st);
+            have = 1;
+            rtop = y;
+            rasc = fs2 ? fs2_ascent(st.size) : st.size; /* FS1 uses the rectangle bottom: y + cy + 3 */
+            if (rasc > maxasc)
+                maxasc = rasc;
+            x += w + 3 - 4;
+            i = e;
+        }
+        if (fs2) {
+            g->say_size = st.size;
+            g->say_y = y + maxasc + 5;
         }
     }
     g->line++;

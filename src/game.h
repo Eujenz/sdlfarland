@@ -57,6 +57,7 @@ typedef struct Game {
     /* dialogue: one ARGB UI layer (colour 0 = transparent), as the original */
     SDL_Surface *ui;
     int cur_face, cur_top, line;
+    int say_y, say_size, say_color; /* FS2 dialogue: next line y (0x465db0), text setter size / colour globals */
     int text_x_mode; /* 34 no portrait, 20 with portrait */
     SDL_Surface *picture; /* op 32 full-screen picture */
     SDL_Surface *picture_raw; /* FS2: its 8-bit source, re-graded through palfx */
