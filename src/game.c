@@ -125,7 +125,41 @@ static void say_op(Game *g, const char *text)
         char shown[512];
         snprintf(shown, sizeof shown, "%s", text);
         text_cp950_blank(shown);
-        text_draw(g->ui, x0, base + 20 * g->line, (const uint8_t *)shown, (int)strlen(shown), &st);
+        if (g->game == 2) {
+            text_draw(g->ui, x0, base + 20 * g->line, (const uint8_t *)shown, (int)strlen(shown), &st);
+        } else {
+            /* FS.EXE 0x40cc55: the line is drawn run by run (a run ends at '[' or the end). Each run's rectangle is
+             * (x, y, x + cx + 3, y + cy + 3) with cy = the font height; the next run starts at right - 4, and an [Snn]
+             * after a run moves y to bottom - nn - 2, so a size change keeps the run bottoms in line ([S32]哈哈[S12]咳咳). */
+            const uint8_t *s = (const uint8_t *)shown;
+            int n = (int)strlen(shown), i = 0, x = x0, y = base + 20 * g->line, bottom = 0;
+            while (i < n) {
+                if (s[i] == '[') {
+                    int j = i + 1, v = 0;
+                    uint8_t letter = j < n ? s[j++] : 0;
+                    while (j < n && s[j] >= '0' && s[j] <= '9')
+                        v = v * 10 + (s[j++] - '0');
+                    if (j < n && s[j] == ']') {
+                        if (letter == 'S') {
+                            st.size = v ? v : 16;
+                            if (bottom)
+                                y = bottom - st.size - 2;
+                        } else if (letter == 'C') {
+                            st.color = text_palette_color(v ? v : 30);
+                        }
+                        i = j + 1;
+                        continue;
+                    }
+                }
+                int e = i + 1;
+                while (e < n && s[e] != '[')
+                    e++;
+                int w = text_draw(g->ui, x, y, s + i, e - i, &st);
+                bottom = y + st.size + 3;
+                x += w + 3 - 4;
+                i = e;
+            }
+        }
     }
     g->line++;
 }
