@@ -160,7 +160,7 @@ static void layout_rich(Credits *c, const uint8_t *b, int n)
             else if (!strcmp(name, "SPACESIZE") && has) spacesize = val;
             else if (!strcmp(name, "MINCHO")) gothic = 0;
             else if (!strcmp(name, "GOTIC") || !strcmp(name, "GOTHIC")) gothic = 1;
-            else if (!strcmp(name, "SPACE")) y += spacesize;
+            else if (!strcmp(name, "SPACE")) y += spacesize + linespace; /* measured: 18 px with SPACESIZE 12, LINESPACE 6 */
             /* BOLD, DECOCOL: no visible change here (always bold, shadow colour fixed) */
             i = k;
         }
@@ -184,9 +184,10 @@ static void layout_rich(Credits *c, const uint8_t *b, int n)
                     k++;
                 }
             }
-            add_line(c, lb, n, y, size, posx, rich_color(fontcol), 0, 0, gothic);
+            /* the port's font puts the ink size * 3 / 16 px lower than MingLiU (as in the dialogue, game.c say_draw) */
+            add_line(c, lb, n, y - (size * 3 + 8) / 16, size, posx, rich_color(fontcol), 0, 0, gothic);
         }
-        y += size + linespace;
+        y += size + linespace + 3; /* measured on the original n32 crawl: 33 px per 24 px line, 25 per 16 px line */
     }
     c->total_h = y;
     c->dist = y + SCREEN_H;

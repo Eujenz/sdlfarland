@@ -37,6 +37,17 @@ Before the pass, n32's crawl and its pan table started at 33000 ms. The original
 
 The original's wall clock for the whole ending is 201.8 s (1.94 s load of the VED pictures before the engine clock exists + 200.0 s), which is where the earlier 200.6 s came from.
 
+### n32 frames (2026-12-07)
+
+18 Ctrl+F5 captures of the original (`v14scene.py --shots`, scene-engine times 6 .. 195 s) against `scenesdump 32 -t<ms>` at the same times:
+VED00A / B / C (6 - 28 s) and VED01H / I (178 - 195 s) mean |diff| 0.00 - 0.03 (195 s: 1.9 from the font of the last lines).
+The STAFF.LST crawl was too dense: the original advances **size + LINESPACE + 3** per text line (33 px for 24 px, 25 for 16 px) and
+`/SPACE/` is **SPACESIZE + LINESPACE** (18 px); blank lines add nothing. The port used size + LINESPACE and SPACESIZE, so at 85 s its text
+was about 100 px off. **Fixed** in `credits.c layout_rich`, plus the dialogue's glyph offset (size * 3 / 16 up): every heading and name row
+now starts within 1 px of the original's. The scroll speed (24 px/s = (text height + 480) / 145 s) follows from the layout and matched.
+The panned pictures VED01A..G are at the same place (0 px at 45 - 125 s, 1 px at 145 - 172 s, one frame of capture latency). What remains
+is the glyph shapes (MingLiU in the original, the system font here).
+
 ## V10 - FS1 (all scenes of EVENT26 / EVENT50, chained injection, 300 Hz poll of the sub-scene timer)
 
 | STAFF_ROLL | original after load (ms) | port (ms) | load (original) |
