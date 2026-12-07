@@ -96,6 +96,7 @@ Automatic tests: all 50 chapters of part 1 and 18 of part 2 can be played throug
 - Enemies act as in the original for the first turns, then diverge because the random numbers differ.
 - A new voice line interrupts the one playing (the original overlaps them; deliberately not copied).
 - The staff list at the end of part 1's hidden chapters (chapter 50) is shown. The original shows only a black screen with music because of a bug (an incomplete layer order puts the black layer over the text); deliberately not copied.
+- Of the well-known part 1 cheats, item transfer, infinite items and infinite money rely on bugs of the original and do not work here: the load dialog's New Game (重新開始) does not clear the items; removing items uses the limit check of adding them, so nothing is removed at 99 (or whenever the count plus the amount exceeds 99) and selling still pays. Deliberately not copied. The secret treasure chests and the hidden chapters are ordinary game content and work as usual.
 - The options screen and some lists are this engine's own design; part 2's save and shop windows are not compared pixel by pixel.
 
 Please report problems, ideally with a save and the steps.
