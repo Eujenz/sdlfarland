@@ -95,6 +95,13 @@ static void face_op(Game *g, int top, int face, const char *letter, Uint32 now)
  * dialogue it is round(0.8 * height) at every size the scripts use (12..48, measured with GDI) */
 static int fs2_ascent(int size) { return (size * 8 + 5) / 10; }
 
+/* The originals draw with TextOutA at the cell top (FS1 中黑體 bold, FS2 細明體); the port's CJK font puts its ink lower in
+ * the cell by size * 3 / 16 (measured on original captures: 3 px at 16 px, 6 px at 32 px, name, bracket and text alike). */
+static int say_draw(Game *g, int x, int y, const uint8_t *s, int n, const TextStyle *st)
+{
+    return text_draw(g->ui, x, y - (st->size * 3 + 8) / 16, s, n, st);
+}
+
 static void say_op(Game *g, const char *text)
 {
     if (g->say_fresh) { /* first line of a new page: the text of earlier pages is gone */
@@ -125,7 +132,7 @@ static void say_op(Game *g, const char *text)
         ns.size = 16;
         ns.color = COL_NAME;
         if (name)
-            text_draw(g->ui, x0 - 18, base, (const uint8_t *)name, (int)strlen(name), &ns);
+            say_draw(g, x0 - 18, base, (const uint8_t *)name, (int)strlen(name), &ns);
         g->line++;
         st.size = 16;
         st.color = COL_TEXT;
@@ -134,7 +141,7 @@ static void say_op(Game *g, const char *text)
             g->say_color = 30;
         }
         static const uint8_t bracket[] = {0xA1, 0x75}; /* Big5 「 (FS.EXE string 0x44d348) */
-        text_draw(g->ui, x0 - 18, fs2 ? g->say_y : base + 20 * g->line, bracket, 2, &st);
+        say_draw(g, x0 - 18, fs2 ? g->say_y : base + 20 * g->line, bracket, 2, &st);
     }
     y = fs2 ? g->say_y : base + 20 * g->line;
     {
@@ -173,7 +180,7 @@ static void say_op(Game *g, const char *text)
             int e = i + 1;
             while (e < n && s[e] != '[')
                 e++;
-            int w = text_draw(g->ui, x, y, s + i, e - i, &st);
+            int w = say_draw(g, x, y, s + i, e - i, &st);
             have = 1;
             rtop = y;
             rasc = fs2 ? fs2_ascent(st.size) : st.size; /* FS1 uses the rectangle bottom: y + cy + 3 */
