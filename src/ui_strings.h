@@ -125,6 +125,8 @@
 #define UI_OPT_SKIP_FRIEND "\xa4" "\xa3" "\xb0" "\xf5" "\xa6" "\xe6" "\xa7" "\xda" "\xa4" "\xe8" "\xbe" "\xd4" "\xb0" "\xab" "\xae" "\xc4" "\xaa" "G" /* 不執行我方戰鬥效果 */
 #define UI_OPT_SKIP_ENEMY "\xa4" "\xa3" "\xb0" "\xf5" "\xa6" "\xe6" "\xbc" "\xc4" "\xa4" "H" "\xbe" "\xd4" "\xb0" "\xab" "\xae" "\xc4" "\xaa" "G" /* 不執行敵人戰鬥效果 */
 #define UI_OPT_SEETHRU "\xa7" "Y" "\xa8" "\xcf" "\xb3" "Q" "\xbb" "\xd9" "\xc3" "\xaa" "\xaa" "\xab" "\xbe" "B" "\xa6" "\xed" "\xa4" "]" "\xac" "\xdd" "\xb1" "o" "\xa8" "\xa3" /* 即使被障礙物遮住也看得見 */
+#define UI_OPT_QUICKSAVE "\xa7" "\xd6" "\xb3" "t" "\xa6" "s" "\xc5" "\xaa" "\xc0" "\xc9" " " "F" "6" "/" "F" "9" /* 快速存讀檔 F6/F9 */
+#define UI_OPT_EXP2 "\xbe" "\xd4" "\xb0" "\xab" "\xb8" "g" "\xc5" "\xe7" "\xad" "\xc8" " " "2" " " "\xad" "\xbf" /* 戰鬥經驗值 2 倍 */
 #define UI_OPT_HINT "\xa4" "W" "\xa4" "U" "\xbf" "\xef" "\xbe" "\xdc" "\xa1" "@" "\xa5" "\xaa" "\xa5" "k" "\xbd" "\xd5" "\xbe" "\xe3" "\xa1" "@" "E" "s" "c" "\xa8" "\xfa" "\xae" "\xf8" /* 上下選擇　左右調整　Esc取消 */
 #define UI_H_MOVE "\xb2" "\xbe" "\xb0" "\xca" "\xa5" "\xd8" "\xaa" "\xba" "\xa6" "a" /* 移動目的地 */
 #define UI_H_OR "\xa9" "\xce" /* 或 */

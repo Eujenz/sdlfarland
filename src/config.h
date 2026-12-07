@@ -23,6 +23,8 @@ typedef struct Config {
     int  disable_zoom;    /* DisableZoom */
     int  skip_battle_anim_friend, skip_battle_anim_enemy;
     int  disable_palette_fx, disable_effect_anim;
+    int  quick_save;      /* port convenience option (not in the original): F6 quick save / F9 quick load, SAVE/QUICK.DAT */
+    int  exp_double;      /* port convenience option (not in the original): battle EXP x2 */
     int  see_through;     /* FS2 `EnablePermiation`: front map parts over units are drawn dithered (0x41b51a flag 4) */
     char font[512];       /* TTF path ("" = built-in search) */
     char ui_font[512];    /* Win95 UI face: "" / "auto" = MingLiU from the system (Windows), "off" = game font, or a TTF/TTC path */

@@ -11,6 +11,7 @@
 #define SAVE_SLOTS 32          /* 0..29 manual, 30 = script autosave (op 0x35), 31 = per-turn autosave */
 #define SAVE_SLOT_AUTO_SCRIPT 30
 #define SAVE_SLOT_AUTO_TURN 31
+#define SAVE_SLOT_QUICK 99     /* port option: SAVE/QUICK.DAT (F6 / F9), never listed in the slot dialogs */
 #define SAVE_NUM_VARS 25       /* script variables a..y: the exe saves only 0x32 bytes of 0x46d240 */
 #define SAVE_INV_SLOTS 80      /* inventory entries at 0x462c98 */
 #define SAVE_MAX_COUNT 99

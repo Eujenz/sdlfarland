@@ -387,6 +387,8 @@ static void apply_cfg(const Config *c, void *ud)
     audio_set_sfx_volume(c->sfx ? c->sfx_volume / 100.f : 0.f);
     weather_set_disabled(c->disable_effect_anim);
     battle_set_zoom_enabled(!c->disable_zoom);
+    battle_set_exp_double(c->exp_double);
+    game_set_quick_save(c->quick_save);
     field_set_see(c->game == 2, c->see_through);
     video_set_fullscreen(c->fullscreen);
     video_set_display(c->keep_aspect, c->scale_filter, c->border);
@@ -754,6 +756,8 @@ static void run_event(int game_no, int event_no, const char *label, int autoplay
                     game_open_ui(&g, UIK_LOAD, NULL, 0);
                     continue;
                 }
+                if (game_quick_key(&g, fk))
+                    continue;
             }
             if (e.type == SDL_QUIT)
                 g_quit = 1;

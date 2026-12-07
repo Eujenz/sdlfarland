@@ -136,17 +136,27 @@ static void unit_from_disk(Unit *u, const uint8_t *r)
     u->persist = get32(r + 0x68);
 }
 
-static int slot_ok(int slot) { return slot >= 0 && slot < SAVE_SLOTS; }
+static int slot_ok(int slot) { return slot >= 0 && (slot < SAVE_SLOTS || slot == SAVE_SLOT_QUICK); }
+
+/* SAVE/SAVExx.DAT; the port's quick slot (not in the original's list) is SAVE/QUICK.DAT, same format */
+static void slot_name(int slot, char *out, size_t cap)
+{
+    if (slot == SAVE_SLOT_QUICK)
+        snprintf(out, cap, "QUICK.DAT");
+    else
+        snprintf(out, cap, "SAVE%02d.DAT", slot);
+}
 
 /* The shipped files are named inconsistently (SAVE00.DAT .. Save13.dat); reuse an existing
  * spelling so case-sensitive file systems do not get duplicates. */
 static void slot_path(int slot, char *out, size_t cap)
 {
-    char rel[32];
-    snprintf(rel, sizeof rel, "SAVE/SAVE%02d.DAT", slot);
+    char rel[32], nm[16];
+    slot_name(slot, nm, sizeof nm);
+    snprintf(rel, sizeof rel, "SAVE/%s", nm);
     const char *sd = getenv("FARLAND_SAVE_DIR"); /* test aid: saves in this directory instead of <root>/SAVE */
     if (sd && sd[0]) {
-        snprintf(out, cap, "%s/SAVE%02d.DAT", sd, slot);
+        snprintf(out, cap, "%s/%s", sd, nm);
         return;
     }
     if (res_resolve(rel, out, cap) != 0)
@@ -267,8 +277,9 @@ write_file:;
 
 static uint8_t *load_slot(int slot, size_t *n, uint32_t *hdr)
 {
-    char rel[64];
-    snprintf(rel, sizeof rel, "SAVE/SAVE%02d.DAT", slot);
+    char rel[64], nm[16];
+    slot_name(slot, nm, sizeof nm);
+    snprintf(rel, sizeof rel, "SAVE/%s", nm);
     uint8_t *b = NULL;
     if (getenv("FARLAND_SAVE_DIR") && getenv("FARLAND_SAVE_DIR")[0]) { /* test aid: read from the same directory slot_path writes to */
         char sp[1300];

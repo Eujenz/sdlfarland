@@ -122,6 +122,10 @@ void game_inventory_take(Game *g, int item);
 int game_save(Game *g, int slot);
 void game_clear_faces(Game *g); /* FS2: drop the two dialogue portrait layers */
 int game_load(Game *g, int slot); /* then runs label Restart of the saved event */
+/* Port option quick_save (not in the original): F6 saves and F9 loads SAVE/QUICK.DAT wherever F5 / F1 work.
+ * Returns 1 when the key was used. */
+void game_set_quick_save(int on);
+int game_quick_key(Game *g, int key);
 
 /* Open a modal system screen (UIK_*); shops pass the item list. */
 void game_open_ui(Game *g, int kind, const int *items, int n);

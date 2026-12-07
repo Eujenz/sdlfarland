@@ -998,6 +998,8 @@ int fs2_town_event(Game *g, const SDL_Event *e)
                 game_open_ui(g, UIK_SAVE, NULL, 0);
             else if (k == SDLK_F1)
                 game_open_ui(g, UIK_LOAD, NULL, 0);
+            else
+                game_quick_key(g, k);
             return 1;
         }
         return 0;

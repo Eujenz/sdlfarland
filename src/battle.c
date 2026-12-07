@@ -2332,6 +2332,8 @@ static int wave_gate_open(Battle *b, Uint32 now)
 
 static int g_zoom_enabled = 1; /* DisableZoom (不執行縮放處理) clears it (0x414a62) */
 void battle_set_zoom_enabled(int on) { g_zoom_enabled = on != 0; }
+static int g_exp_double = 0; /* port option exp_double: battle EXP x2 (not in the original) */
+void battle_set_exp_double(int on) { g_exp_double = on != 0; }
 
 /* Execute 0x403f3a, evaluated on the planned path before the walk (the walk then stops 2 tiles short, 0x427f51): a party unit
  * that runs >= 3 steps in a straight line, starting in the direction it will face at the end, height steps <= 2, with targets
@@ -3749,6 +3751,8 @@ static void act_update(Game *g, Uint32 now)
         /* EXP for party attackers */
         if (u->mode == 0) {
             int e = exp_for_results(u, b->act.res, b->act.nres);
+            if (g_exp_double)
+                e *= 2;
             if (e > 0) {
                 int exp_old = u->exp % 100;
                 int gained_lv = unit_gain_exp(u, e);

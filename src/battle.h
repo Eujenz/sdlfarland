@@ -245,6 +245,7 @@ void battle_mouse_up(struct Game *g, int x, int y, int button, Uint32 now);
 /* Shift key down / up (map drag mode: hand cursor, a click starts the drag). */
 void battle_set_shift(struct Game *g, int down);
 void battle_set_zoom_enabled(int on); /* option DisableZoom (不執行縮放處理) */
+void battle_set_exp_double(int on);  /* port option exp_double */
 /* The cursor FS.EXE shows now (CUR_* of cursors.h). */
 int battle_cursor(struct Game *g);
 

@@ -74,6 +74,13 @@ When started by double-click, the original's settings dialog appears first (full
 | F11 | Options |
 | F12, Alt+F4 | Quit (Esc only closes dialogs) |
 
+### Extras of this engine (not in the original, off by default)
+
+Turn them on in the F11 options or in `farland.cfg`:
+
+- Quick save / load (`quick_save=1`): during your battle turn and in the FS2 towns, F6 saves and F9 loads `SAVE/QUICK.DAT`. That file is not shown in the save / load lists, and the original cannot read it.
+- Double battle experience (`exp_double=1`).
+
 ## Settings
 
 Common `farland.cfg` entries (full description in [farland.cfg.example](farland.cfg.example)):

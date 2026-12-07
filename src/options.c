@@ -17,16 +17,16 @@
 #define COL_HI 0x3050B0u
 
 enum { R_MUSIC, R_SFX, R_VMASTER, R_VBGM, R_VVOICE, R_VSFX, R_FULL, R_SCALE, R_CURSOR, R_SWAP, R_NOZOOM, R_NOPAL, R_NOFX,
-       R_SKIPF, R_SKIPE, R_SEE, R_COUNT };
+       R_SKIPF, R_SKIPE, R_SEE, R_QUICK, R_EXP2, R_COUNT };
 enum { B_OK = R_COUNT, B_CANCEL, N_FOCUS };
 enum { K_CHOICE, K_TOGGLE, K_SLIDER };
 
 #define PX 96
-#define PY 14
+#define PY 6
 #define PW 448
-#define PH 452
-#define ROW_Y0 50
-#define ROW_H 22
+#define PH 468
+#define ROW_Y0 46
+#define ROW_H 20
 #define LBL_X 124
 #define CTL_X 340
 #define SL_W 120
@@ -150,6 +150,8 @@ static const char *row_label(int r)
     case R_NOFX: return UI_OPT_NOFX;
     case R_SKIPF: return UI_OPT_SKIP_FRIEND;
     case R_SEE: return UI_OPT_SEETHRU;
+    case R_QUICK: return UI_OPT_QUICKSAVE;
+    case R_EXP2: return UI_OPT_EXP2;
     default: return UI_OPT_SKIP_ENEMY;
     }
 }
@@ -172,6 +174,8 @@ static int *row_int(Config *c, int r)
     case R_NOFX: return &c->disable_effect_anim;
     case R_SKIPF: return &c->skip_battle_anim_friend;
     case R_SEE: return &c->see_through;
+    case R_QUICK: return &c->quick_save;
+    case R_EXP2: return &c->exp_double;
     default: return &c->skip_battle_anim_enemy;
     }
 }

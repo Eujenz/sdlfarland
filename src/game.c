@@ -1430,6 +1430,21 @@ int game_save(Game *g, int slot)
     return r;
 }
 
+static int g_quick_save;
+void game_set_quick_save(int on) { g_quick_save = on != 0; }
+
+int game_quick_key(Game *g, int key)
+{
+    if (!g_quick_save || (key != SDLK_F6 && key != SDLK_F9))
+        return 0;
+    if (key == SDLK_F6) {
+        if (game_save(g, SAVE_SLOT_QUICK) == 0)
+            audio_play_sfx("WAVE/FIND.WAV"); /* the save dialog's "saved" sound */
+    } else
+        game_load(g, SAVE_SLOT_QUICK); /* no QUICK.DAT yet: does nothing (save_read fails before any change) */
+    return 1;
+}
+
 int game_load(Game *g, int slot)
 {
     static SaveGame s;

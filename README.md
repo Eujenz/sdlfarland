@@ -72,6 +72,13 @@
 | F11 | 選項 |
 | F12、Alt+F4 | 結束遊戲（Esc 只關對話框） |
 
+### 本引擎額外功能（原版沒有，預設關閉）
+
+在 F11 選項裡打開，或寫進 `farland.cfg`：
+
+- 快速存讀檔（`quick_save=1`）：戰鬥我方回合與 2 代城鎮中，F6 存檔、F9 讀檔，存在 `SAVE/QUICK.DAT`。這個檔不會出現在存讀檔清單，原版也讀不到。
+- 戰鬥經驗值 2 倍（`exp_double=1`）。
+
 ## 設定
 
 常用的 `farland.cfg` 項目（完整說明見 [farland.cfg.example](farland.cfg.example)）：
