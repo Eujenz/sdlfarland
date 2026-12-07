@@ -41,8 +41,8 @@
   cmake -S . -B build -G Ninja && cmake --build build
   ```
 
-- **更新履歴**：各バージョンの変更点は [CHANGELOG.md](CHANGELOG.md)（中国語）にあります。
-- **Linux、macOS**：ビルドはできますが**未検証**です。手順は [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)（中国語）にあります。
+- **更新履歴**：各バージョンの変更点は [CHANGELOG.md](CHANGELOG.md)（台湾華語〔たいわんかご〕）にあります。
+- **Linux、macOS**：ビルドはできますが**未検証**です。手順は [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)（台湾華語）にあります。
 
 ## 起動
 
@@ -76,7 +76,7 @@ CD イメージはゲームのフォルダか `ISO` サブフォルダに置き�
 
 ## 設定
 
-`farland.cfg` のよく使う項目です（詳細は [farland.cfg.example](farland.cfg.example)、中国語）。
+`farland.cfg` のよく使う項目です（詳細は [farland.cfg.example](farland.cfg.example)、台湾華語）。
 
 - `music`：`cd`、`midi`、`off`。MIDI はシステムの音源で鳴らすため、音色は PC によって異なります。
 - `fullscreen`、`window_scale`（1～4）、`keep_aspect`（4:3 を保つ）。
@@ -101,7 +101,7 @@ CD イメージはゲームのフォルダか `ISO` サブフォルダに置き�
 
 ## 開発と貢献
 
-- **不具合の報告**：[GitHub](https://github.com/Eujenz/sdlfarland) で Issue を作成してください。中国語または英語でお願いします。
+- **不具合の報告**：[GitHub](https://github.com/Eujenz/sdlfarland) で Issue を作成してください。台湾華語または英語でお願いします。
 - **コードの貢献**：Pull Request を歓迎します。ライセンスは GPL-3.0-or-later と互換である必要があります。**オリジナル版のデータは絶対に含めないでください。**
-- **ビルド、テスト、ディレクトリ構成**：[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)（中国語）。提出前に MSYS2 UCRT64 で `bash tools/check_all.sh` を実行してください。`tools/` は開発者向けの比較ツールで、プレイヤーには不要です。
+- **ビルド、テスト、ディレクトリ構成**：[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)（台湾華語）。提出前に MSYS2 UCRT64 で `bash tools/check_all.sh` を実行してください。`tools/` は開発者向けの比較ツールで、プレイヤーには不要です。
 - **README の翻訳**：[docs/TRANSLATING.md](docs/TRANSLATING.md) を参照してください。
