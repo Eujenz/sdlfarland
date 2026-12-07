@@ -22,10 +22,22 @@ def sat_dots(im, col, tol=10):
     return out
 
 
+def sat_rect(game, W, H):
+    """client rect of the whole-map view: FS1 0x43edab (width 480 W / H in 100..640, height from the width, centred); FS2 640 wide"""
+    if game == 1:
+        cw = min(max(480 * W // H, 100), 640)
+        ch = cw * H // W
+    else:
+        cw, ch = 640, 640 * H // W
+    return int((640 - cw) / 2), int((480 - ch) / 2), cw, ch
+
+
 def flow_f3_map(s):
-    """1-4 / 1-22: F3 whole-map view: one blue dot per living own unit, one red dot per living enemy, all on one uniform projection of
-    the unit tiles (640 / world width, letterboxed), the cross at the view centre; a click on a unit's dot centres the view on that
-    unit (docs/system-ui.md 10: F3; exe camera clamp 0x415395)."""
+    """1-4 / 1-22: F3 whole-map view: one blue dot per own unit, one red dot per enemy, all on one uniform projection of the unit
+    tiles; a click on a unit's dot centres the view on that unit (docs/system-ui.md 10: F3; exe camera clamp 0x415395).
+    FS1 as the original's paint 0x413afa (measured on map 2): the map's aspect, 4 x 4 dots (party slots blue, chests yellow, the
+    rest red (252, 0, 68)) for every record but state 10, no drawn cross (the cross is the pointer). FS2: 640 wide, cross at the view
+    centre, dots of living units."""
     import numpy as np
     start_idle(s)
     d0 = s.cur
@@ -37,21 +49,29 @@ def flow_f3_map(s):
     if P(s.cur)["sat"] != 1:
         return
     im = s.image("f3")
-    mine = [u for u in s.units() if u["md"] == 0 and u["hp"] > 0 and u["slot"] < 10 and not u.get("hid")]
-    foes = [u for u in s.units() if u["md"] not in (0, 7) and u["hp"] > 0 and not u.get("hid")]
+    fs1 = s.game == 1
+    if fs1:
+        mine = [u for u in s.units() if u["slot"] < 10 and u["md"] != 7 and u["st"] != 10]
+        foes = [u for u in s.units() if u["slot"] >= 10 and u["md"] != 7 and u["st"] != 10 and not (u["race"] == 68 and u["md"] == 1)]
+    else:
+        mine = [u for u in s.units() if u["md"] == 0 and u["hp"] > 0 and u["slot"] < 10 and not u.get("hid")]
+        foes = [u for u in s.units() if u["md"] not in (0, 7) and u["hp"] > 0 and not u.get("hid")]
     bl = sat_dots(im, (0, 0, 192))
-    rd = sat_dots(im, (224, 0, 32))
+    rd = sat_dots(im, (252, 0, 68) if fs1 else (224, 0, 32))
     s.check("F3-blue-count", len(bl) >= 1 and len(bl) <= len(mine), "blue dots %d, party units %d" % (len(bl), len(mine)), "one blue dot per living own unit")
     s.check("F3-red-count", len(rd) <= len(foes) and len(rd) >= min(1, len(foes)), "red dots %d, enemy units %d" % (len(rd), len(foes)), "one red dot per living enemy")
-    a = 640.0 / W
-    y0 = int((480 - 640 * H // W) / 2)  # C division truncates toward zero
+    x0, y0, cw, ch = sat_rect(s.game, W, H)
+    a = cw / W
     bad = []
     n_vis = [0]
     for u in mine + foes:
         wx, wy = u["sx"] + cam[0], u["sy"] + cam[1]
-        ex, ey = wx * a, y0 + wy * a
+        if fs1:  # the 4 x 4 dot starts at the projected point: its 3 x 3 centre is 1.5 px further
+            ex, ey = x0 + wx * cw // W + 1.5, y0 + wy * ch // H + 1.5
+        else:
+            ex, ey = wx * a, y0 + wy * a
         pool = bl if u in mine else rd
-        if not (3 <= ex <= 636 and 3 <= ey <= 476) or (abs(ex - (cam[0] + 320) * a) < 8 and abs(ey - (y0 + (cam[1] + 240) * a)) < 8):
+        if not (3 <= ex <= 636 and 3 <= ey <= 476) or (not fs1 and abs(ex - (cam[0] + 320) * a) < 8 and abs(ey - (y0 + (cam[1] + 240) * a)) < 8):
             continue  # (a dot under the view-centre cross is hidden by it)  # the map is taller than the screen: dots below / above the letterbox are cut off
         n_vis[0] += 1
         if not [p for p in pool if abs(p[0] - ex) <= 3 and abs(p[1] - ey) <= 3]:
@@ -65,7 +85,11 @@ def flow_f3_map(s):
     if 0 <= cy < 480:
         row = A[cy, max(0, cx - 6):cx + 7]
         cross = int((np.abs(row - np.array((0x60, 0xA0, 0xFF))).max(axis=1) <= 12).sum())
-    s.check("F3-cross", cross >= 9 or not (0 <= cy < 480), "no view-centre cross at %s,%s (%d matching pixels)" % (cx, cy, cross), "the cross marks the view centre")
+    if fs1:
+        s.check("F3-cross", cross == 0, "a drawn cross at %s,%s (%d pixels): the original draws none, its cross is the pointer" % (cx, cy, cross),
+                "no cross is drawn (the original's cross is the pointer)")
+    else:
+        s.check("F3-cross", cross >= 9 or not (0 <= cy < 480), "no view-centre cross at %s,%s (%d matching pixels)" % (cx, cy, cross), "the cross marks the view centre")
     # a click on a unit's dot centres the view on that unit (a unit far enough from the map edges so that the clamp does not act)
     tgt = None
     for u in mine + foes:
@@ -75,10 +99,10 @@ def flow_f3_map(s):
             break
     if tgt:
         u, wx, wy = tgt
-        px, py = int(round(wx * a)), int(round(y0 + wy * a))
+        px, py = int(round(x0 + wx * cw / W)), int(round(y0 + wy * ch / H))
         s.click(px, py, settle=3)
         c = s.cur["cam"]
-        exp = (min(max(px * W // 640 - 320, 0), W - 640), min(max(int((py - y0) * W / 640) - 240, 0), H - 480))
+        exp = (min(max((px - x0) * W // cw - 320, 0), W - 640), min(max((py - y0) * H // ch - 240, 0), H - 480))
         s.check("F3-click-centres", P(s.cur)["sat"] == 0 and abs(c[0] - exp[0]) <= 1 and abs(c[1] - exp[1]) <= 1,
                 "click at the dot of unit %d: view %s, expected %s" % (u["id"], c, exp), "a click on the whole map centres the view there")
         uu = s.unit(u["id"])

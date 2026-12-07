@@ -4,6 +4,7 @@
 #include "exe.h"
 #include "fs2.h"
 #include "video.h"
+#include "weather.h"
 
 #include <ctype.h>
 #include <math.h>
@@ -5881,6 +5882,8 @@ static int pan_state(const Battle *b)
 
 static int shift_down(const Battle *b) { return b->shift || (SDL_GetModState() & KMOD_SHIFT); }
 
+static void sat_rect(const Map *m, int *x0, int *y0, int *cw, int *ch);
+
 int battle_cursor(Game *g)
 {
     Battle *b = &g->battle;
@@ -5890,8 +5893,10 @@ int battle_cursor(Game *g)
         return CUR_SYSTEM; /* Windows' own menus and dialogs */
     if (b->satellite) {
         const Map *m = g->field.map;
-        int h = m ? 640 * m->world_h / m->world_w : 480, y0 = (480 - h) / 2;
-        return b->my >= y0 && b->my < y0 + h && b->mx >= 0 && b->mx < 640 ? CUR_CROSS : CUR_NO; /* 0x43e8f4 */
+        int x0 = 0, y0 = 0, cw = 640, ch = 480;
+        if (m)
+            sat_rect(m, &x0, &y0, &cw, &ch);
+        return b->my >= y0 && b->my < y0 + ch && b->mx >= x0 && b->mx < x0 + cw ? CUR_CROSS : CUR_NO; /* 0x43e8f4 */
     }
     if (pan_state(b) && (b->drag || shift_down(b)))
         return CUR_PAN; /* 0x41733e..0x417393 */
@@ -6029,9 +6034,10 @@ void battle_mouse(Game *g, int x, int y, int button, Uint32 now)
     if (b->satellite) {
         if (button == 1 && b->satellite) { /* a click centres the view there */
             Field *f = &g->field;
-            int vy = y - (480 - 640 * f->map->world_h / f->map->world_w) / 2;
-            f->scroll_x = x * f->map->world_w / 640 - 320;
-            f->scroll_y = vy * f->map->world_w / 640 - 240;
+            int x0, y0, cw, ch;
+            sat_rect(f->map, &x0, &y0, &cw, &ch);
+            f->scroll_x = (x - x0) * f->map->world_w / cw - 320;
+            f->scroll_y = (y - y0) * f->map->world_h / ch - 240;
             map_clamp_scroll(f->map, &f->scroll_x, &f->scroll_y);
         }
         b->satellite = 0;
@@ -6593,7 +6599,17 @@ static void shake_draw(SDL_Surface *dst, int dx, int dy)
     SDL_BlitSurface(tmp, NULL, dst, &d);
 }
 
-/* Whole-map view (F3, 0x41418a): the map scaled to the screen width, letterboxed, with a dot per unit. */
+/* Whole-map view (F3, FS1 0x41418a / paint 0x413afa): its own window whose client keeps the map's aspect, here the
+ * largest such rect centred in the 640 x 480 screen (V1 FS1 map 2: 590 x 479 at x 25, 0x43edab). The paint, in order:
+ * - a backdrop by map (0x41415c table): maps 2 15 16 22 29 47 the background picture unscaled at the client origin,
+ *   map 25 its 640 x 480 top-left stretched over the client (and no map pages), maps 30 31 32 a palette colour,
+ *   the rest black;
+ * - the 640 x 480 map pages (the map without its background, colour keyed) stretched to the client;
+ * - maps 30..32: the two sheet sprites (frame 0) at tiles (12, 15) / (16, 15), stretched alike;
+ * - a dot per unit record except state 10: 4 x 4 in palette colour 0x18 (party slots 0..9), 0x1a (mode 7: chest)
+ *   or 0x14, with a black rim one pixel around each side (corners open).
+ * The cross is the mouse pointer (CUR_CROSS), nothing is drawn for the camera. FS2 keeps the older width-fit view
+ * (its whole-map paint is not checked against the original yet). */
 static SDL_Surface *g_sat;
 
 static void free_satellite(void)
@@ -6613,34 +6629,96 @@ static void sat_nop(void *ud, int diagonal, SDL_Surface *dst, int sx, int sy)
     (void)sy;
 }
 
+/* client rect of the whole-map view on the screen */
+static void sat_rect(const Map *m, int *x0, int *y0, int *cw, int *ch)
+{
+    if (tables_game() != 1) {
+        *cw = 640;
+        *ch = 640 * m->world_h / m->world_w;
+    } else { /* 0x43edab: width from the 480 px height (100 .. 640), then the height from that width */
+        *cw = 480 * m->world_w / m->world_h;
+        *cw = *cw < 100 ? 100 : *cw > 640 ? 640 : *cw;
+        *ch = *cw * m->world_h / m->world_w;
+    }
+    *x0 = (640 - *cw) / 2;
+    *y0 = (480 - *ch) / 2;
+}
+
+static int sat_backdrop(int map_no)
+{
+    switch (map_no) {
+    case 2: case 15: case 16: case 22: case 29: case 47: return 1; /* the picture, unscaled */
+    case 25: return 2;                                              /* the picture, stretched; no pages */
+    case 30: case 31: case 32: return 3;                            /* a colour + two sprites */
+    default: return 0;
+    }
+}
+
 static void draw_satellite(Game *g, SDL_Surface *dst)
 {
     Field *f = &g->field;
     Map *m = f->map;
-    int sh = 640 * m->world_h / m->world_w;
-    int y0 = (480 - sh) / 2;
+    int x0, y0, cw, ch;
+    sat_rect(m, &x0, &y0, &cw, &ch);
+    int fs1 = tables_game() == 1, kind = fs1 ? sat_backdrop(f->map_no) : 0;
     if (!g_sat) {
         SDL_Surface *big = SDL_CreateRGBSurfaceWithFormat(0, m->world_w, m->world_h, 32, SDL_PIXELFORMAT_ARGB8888);
-        g_sat = SDL_CreateRGBSurfaceWithFormat(0, 640, sh, 32, SDL_PIXELFORMAT_ARGB8888);
+        g_sat = SDL_CreateRGBSurfaceWithFormat(0, cw, ch, 32, SDL_PIXELFORMAT_ARGB8888);
         if (big && g_sat) {
-            SDL_FillRect(big, NULL, 0xFF000000u);
+            SDL_Surface *bg = m->bg;
+            if (fs1)
+                m->bg = NULL; /* the pages hold the map only; the backdrop is the view's own */
+            SDL_FillRect(big, NULL, fs1 ? 0x00000000u : 0xFF000000u);
             map_draw(m, big, 0, 0, sat_nop, NULL);
+            m->bg = bg;
+            SDL_SetSurfaceBlendMode(big, SDL_BLENDMODE_NONE);
             SDL_BlitScaled(big, NULL, g_sat, NULL);
+            SDL_SetSurfaceBlendMode(g_sat, SDL_BLENDMODE_BLEND);
         }
         if (big)
             SDL_FreeSurface(big);
     }
     SDL_FillRect(dst, NULL, 0xFF000000u);
-    if (g_sat) {
-        SDL_Rect dr = {0, y0, 0, 0};
+    SDL_Rect client = {x0, y0, cw, ch};
+    SDL_SetClipRect(dst, &client);
+    if (kind == 1 && m->bg) {
+        SDL_Rect d = {x0, y0, 0, 0};
+        SDL_BlitSurface(m->bg, NULL, dst, &d);
+    } else if (kind == 2 && m->bg) {
+        SDL_Rect s = {0, 0, 640, 480};
+        SDL_BlitScaled(m->bg, &s, dst, &client);
+    } else if (kind == 3) {
+        SDL_Surface *c = SDL_CreateRGBSurfaceWithFormat(0, cw, ch, 32, SDL_PIXELFORMAT_ARGB8888);
+        if (c) {
+            weather_sat_backdrop(c, f->map_no);
+            SDL_BlitSurface(c, NULL, dst, &client);
+            SDL_FreeSurface(c);
+        }
+    }
+    if (g_sat && kind != 2) {
+        SDL_Rect dr = {x0, y0, 0, 0};
         SDL_BlitSurface(g_sat, NULL, dst, &dr);
     }
+    if (kind == 3)
+        weather_sat_sprites(dst, m, x0, y0, cw, ch);
+    SDL_SetClipRect(dst, NULL);
     for (int k = 0; k < BATTLE_SLOTS; k++) {
         const Unit *u = &f->stage.units[k];
-        if (!u->used || u->hidden || u->mode == 7 || u->hp <= 0)
+        if (fs1) {
+            if (!u->used || u->state == 10 || UNIT_IS_PLACEHOLDER(u))
+                continue;
+        } else if (!u->used || u->hidden || u->mode == 7 || u->hp <= 0)
             continue;
         int wx, wy;
         map_tile_world(m, u->x, u->y, &wx, &wy);
+        if (fs1) {
+            int x = x0 + wx * cw / m->world_w, y = y0 + wy * ch / m->world_h;
+            SDL_Rect r1 = {x - 1, y, 6, 4}, r2 = {x, y - 1, 4, 6}, r = {x, y, 4, 4};
+            SDL_FillRect(dst, &r1, 0xFF000000u);
+            SDL_FillRect(dst, &r2, 0xFF000000u);
+            SDL_FillRect(dst, &r, u->mode == 7 ? 0xFFFCDC98u : k < 10 ? 0xFF0000C0u : 0xFFFC0044u);
+            continue;
+        }
         SDL_Rect r = {wx * 640 / m->world_w - 2, y0 + wy * 640 / m->world_w - 2, 5, 5};
         SDL_FillRect(dst, &r, 0xFF000000u);
         r.x++;
@@ -6648,10 +6726,12 @@ static void draw_satellite(Game *g, SDL_Surface *dst)
         r.w = r.h = 3;
         SDL_FillRect(dst, &r, u->mode == 0 ? 0xFF0000C0u : 0xFFE00020u);
     }
-    int cx = (f->scroll_x + 320) * 640 / m->world_w, cy = y0 + (f->scroll_y + 240) * 640 / m->world_w;
-    SDL_Rect h1 = {cx - 6, cy, 13, 1}, v1 = {cx, cy - 6, 1, 13};
-    SDL_FillRect(dst, &h1, 0xFF60A0FFu);
-    SDL_FillRect(dst, &v1, 0xFF60A0FFu);
+    if (!fs1) {
+        int cx = (f->scroll_x + 320) * 640 / m->world_w, cy = y0 + (f->scroll_y + 240) * 640 / m->world_w;
+        SDL_Rect h1 = {cx - 6, cy, 13, 1}, v1 = {cx, cy - 6, 1, 13};
+        SDL_FillRect(dst, &h1, 0xFF60A0FFu);
+        SDL_FillRect(dst, &v1, 0xFF60A0FFu);
+    }
 }
 
 void battle_draw(Game *g, SDL_Surface *dst, Uint32 now)

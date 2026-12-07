@@ -852,7 +852,13 @@ static void draw_sprites(void *ud, int diagonal, SDL_Surface *dst, int sx, int s
                 int ox = 0, oy = 0;
                 if (u->moving)
                     apd_player_offset(&u->anim, c->now, &ox, &oy);
-                else if (u->jstage == 4) { /* dash leap: the shadow runs along the ground under the arc */
+                else if (u->shadow_anim && u->anim.anim == u->shadow_anim - 1 && u->anim.apd == u->apd) {
+                    /* FS2 SYS 26 effect anim: the copy's shadow slides along the ground under it, the lift in the M steps
+                     * does not move it. Measured on the original (V1 FS2 EVENT00 kick, caught at dx -51: the shadow
+                     * 25 px up, 10 px below the body's own offset): dy follows the 2:1 ground line of dx. */
+                    apd_player_offset(&u->anim, c->now, &ox, &oy);
+                    oy = -(ox < 0 ? -ox : ox) / 2;
+                } else if (u->jstage == 4) { /* dash leap: the shadow runs along the ground under the arc */
                     ox = u->jdx;
                     oy = u->jdy;
                 }

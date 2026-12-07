@@ -802,3 +802,30 @@ void weather_draw_front(SDL_Surface *dst)
         }
     }
 }
+
+/* FS1 whole-map view of maps 30..32 (0x413c00..0x413c2a, 0x413df6..0x413fba): the client filled like the field layer,
+ * then the two sheet sprites (frame 0) of tiles (12, 15) / (16, 15) stretched by the view's scale (+2 px each way). */
+void weather_sat_backdrop(SDL_Surface *dst, int map_no)
+{
+    int idx = map_no == 30 ? 0x20 : map_no == 31 ? 0x3f : 0x31;
+    if (idx == 0x20)
+        fill_idx(dst, idx, 1, 1, 1);
+    else
+        fill_idx(dst, idx, 0, 0, 0);
+}
+
+void weather_sat_sprites(SDL_Surface *dst, const Map *m, int x0, int y0, int cw, int ch)
+{
+    if (W.kind != WX_TWIN || !W.pic.img || !m)
+        return;
+    static const int TX[2] = {12, 16}, DY[2] = {0x70, 0x88};
+    for (int k = 0; k < 2; k++) {
+        int wx, wy;
+        map_tile_world(m, TX[k], 15, &wx, &wy);
+        wx -= 0x20;
+        wy -= DY[k];
+        SDL_Rect src = {0, k * 80, 64, 80};
+        SDL_Rect d = {x0 + wx * cw / m->world_w, y0 + wy * ch / m->world_h, 64 * cw / m->world_w + 2, 80 * ch / m->world_h + 2};
+        SDL_BlitScaled(W.pic.img, &src, dst, &d);
+    }
+}

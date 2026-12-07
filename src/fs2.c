@@ -612,6 +612,7 @@ void fs2_sys(Game *g, const Inst *in, Uint32 now)
              * (owner, original). The unit record's own sx / sy stay, which the earlier trace measured. */
             apd_play(&u->anim, u->apd, ai, APD_RUN | (u->facing == 1 || u->facing == 2 ? APD_HFLIP : 0), now);
             u->anim_base[0] = 0;
+            u->shadow_anim = ai + 1; /* the copy's shadow lands with it (V1 FS2 EVENT00: no shadow left at the kick spot) */
         }
         break;
     }
