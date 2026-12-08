@@ -58,6 +58,8 @@ class Instance:
         os.makedirs(self.capture, exist_ok=True)
         shutil.copyfile(PRISTINE_IMG, self.img)           # fresh copy: killed instances leave Win95 "unclean"
         conf = open(os.path.join(HERE, 'dosbox_base.conf'), encoding='utf-8').read().replace('@CAPTURE@', self.capture)
+        if os.environ.get('ORIG_CYCLES'):   # e.g. 'max 50%': a slower guest machine (timing tests)
+            conf = conf.replace('cycles=max 105%', 'cycles=' + os.environ['ORIG_CYCLES'])
         ae = ['[autoexec]',
               'imgmount c "%s" -t hdd -ide 1m' % self.img,
               'imgmount d "%s" -t cdrom -ide 2m' % CUE[self.game]]
