@@ -38,6 +38,7 @@ shot PATH         save the screen as BMP          textlog 0|1   record text / co
 tile X Y          screen centre of a tile ("@ T sx sy")
 set SLOT FIELD V  test hook: hp mp st x y f moved acted charged (also in the town; the pose is refreshed when a map is up)    quit
 dclick L|R X Y    double click (the second press has clicks = 2)       cam X Y   put the view at scroll X Y (clamped like the exe)
+dump              test hook: vars, stock and the party records' moved / acted / pack ("@ vars ... inv ... units ...")
 hook LABEL        test hook: run a battle hook label now, like the exe's 0x40c0f0 (event, label) ("@ 1" when it exists); hook EV:LABEL runs another event's label (FS2: leaves the town map first, as a location click)
 ```
 

@@ -35,7 +35,7 @@ byte except event98** with 0 boundary mismatches (`tools/re` style check; 1535 S
 |---|---|---|---|---|
 | 1 | - | 41329b | free every record of slots >= 10 whose mode word (`+0x12`) is 1: script sprites and the stage's mode-1 guests / NPCs (the first battle's guest, unit 11 race 62, is gone at the next hub; port fixed in the V1 FS2 pass); precedes `CLEAR_SCENE` | 71 |
 | 2 | U I | 4132d7 | create a "LARGE.M" shadow sprite at +0x74 if there is none; I=0 frees +0x74 (a character's own ground shadow too) | 60 |
-| 3 | U I | 41339c | set unit flag `+0x5c`/`+0x60` := I, redraw | 0 |
+| 3 | U I | 41339c | acted `+0x60` := moved `+0x5c` := I, redraw; the unit is found in the table with or without a map (unused in the data; traced in the original (script injected from the town / a battle save, 2026-12-09); the port the same) | 0 |
 | 4 | I I | 4133e7 | **town location enable: `[0x45fd40 + 4*a] := b`** | 197 |
 | 5 | U | 413416 | solo scene: free sprites of the other party slots 0..9, refresh U | 102 |
 | 6 | I | 4134f8 | **episode number `0x46f184` := Flag[I]** | 18 |
@@ -51,9 +51,9 @@ byte except event98** with 0 boundary mismatches (`tools/re` style check; 1535 S
 | 16 | U | 413a17 | party slots 0..9 turn to face unit U | 67 |
 | 17 | U | 413ac9 | knocked out: id := 8, hp 0, state 1, redraw (the `complete` SYS 12 then clears it) | 13 |
 | 18 | I | 413b0f | per-unit state loop (I = flag) | 30 |
-| 19 | - | 413bd3 | chapter clear (**event99 only, never run**): `CompleteFlag` registry, `PostMessage(WM_DESTROY)` = the game exits, screen filled with colour 0 | 3 |
+| 19 | - | 413bd3 | chapter clear (**event99 only, never run**): message "遊戲結束。謝謝您購買本遊戲" (`0x45e560`, click only), then `CompleteFlag` registry, `PostMessage(WM_DESTROY)` = the game exits, screen black (traced in the original (script injected from the town / a battle save, 2026-12-09); the port the same) | 3 |
 | 20 | - | 413c25 | `0x408df0`(NULL, `0x10`, `0x10`) + (NULL, `0x90`, `0x40`) both speed 0: UI and face palettes back to the master; **`0x46f184` := 0**; ends a game over (script then goes to the title) | 4 |
-| 21 | - | 413c5b | back buffer filled with colour 0 + flip (**event98 only, never run**) | 1 |
+| 21 | - | 413c5b | back buffer filled with colour 0 + flip (**event98 only, never run**): black until the next redraw (traced in the original (script injected from the town / a battle save, 2026-12-09); the port the same) | 1 |
 | 22 | I | 413c78 | **`0x408df0`(white palette `0x481220`, `0xa`, `0xec`, speed I)**: every managed entry fades to white (`0x481620` = the black palette FADE_OUT uses) | 29 |
 | 23 | I | 413caa | earthquake: `[0x46f1a4] := I`; every frame (0x4222b1) scrolls the map by x rand(I+1)-I/2, y rand(2I+1)-I inside the map and back after the frame; 0 stops | 10 |
 | 24 | I | 413cc1 | screen filled with entry `0x10` (SetRect `640x480` + `0x408fd3`, flip), then `0x408df0`(NULL, `0x10`, `0x10`, speed I): only the UI palette comes back | 41 |
@@ -101,7 +101,7 @@ Notes:
 | op | handler | args | behaviour |
 |---|---|---|---|
 | `0x36` | 412aa4 | - | **town-map mode**: free script buffer, mode word `0x47020c` := 9, repaint town (`0x43cf45`(1)); script resumes only via a location click |
-| `0x37` / `0x38` / `0x39` / `0x3A` | 412b1d / 412b8d / 412bff / 412c6f | I idx, I bit | `Flag[idx]` set bit / clear bit / toggle bit / **test bit -> EQ**; (data uses 37 and 3A only, idx 3 and 4, bits 0..6) |
+| `0x37` / `0x38` / `0x39` / `0x3A` | 412b1d / 412b8d / 412bff / 412c6f | I idx, I bit | `Flag[idx]` set bit / clear bit / toggle bit / **test bit -> EQ**; 38 / 39 traced in the original (script injected from the town / a battle save, 2026-12-09); the port the same; (data uses 37 and 3A only, idx 3 and 4, bits 0..6) |
 | `0x3B` | 412ced | S title, I show | copy title to `0x481100` (`Episode:%s` debug print); I != 0 -> `0x416ff9` draws "第%d天%s " (day `0x46f184`, "(Judgement Day)" for 17; 48 px at (64,120)) and "「%s」 " (60 px, centred), italic with the style-1 outline |
 | `0x3C` | 412dd2 | I ev, S label | free script buffer, **RunEvent(ev, label)** (episode number unchanged) |
 | `0x3D` | 412d5e | S | speaker name -> `0x465e48`; SAY draws it when the portrait id is **14** (ids 1..29 use the table `0x45fb0c`, >= 30 the unit name) |

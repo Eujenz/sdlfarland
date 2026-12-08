@@ -124,6 +124,7 @@ int game_hook(Game *g, const char *label);
 /* Inventory: add `count` of item (cap 99 each); remove one consumable. */
 void game_inventory_add(Game *g, int item, int count);
 void game_inventory_take(Game *g, int item);
+void game_inventory_remove(Game *g, int item, int count);
 
 /* Save/load in the original SAVE/saveNN.dat format (docs/formats/save.md). */
 int game_save(Game *g, int slot);

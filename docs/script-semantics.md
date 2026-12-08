@@ -388,7 +388,7 @@ Implemented in the port (`game.c` sys_op, FS1): **every sub-command the FS1 scri
 
 | n | behaviour (handler) | where |
 |---|---|---|
-| 7 | party units: flags 0, reload (`0x40fd3f`); not in the scripts | - |
+| 7 | party slots 0..9 with an id: acted `+0x60` := moved `+0x5c` := 0, pose reloaded, sprite drawn normally (`0x40fd3f`); not in the scripts, traced in the original (script injected from a battle save, 2026-12-09); the port the same | - |
 | 10 | line counter -= 1 (`0x40febe`; the next SAY overwrites the last line); also clears `0x453e74` | EV06 x2 |
 | 12 | `0x40a320(1)`: resets the enemy-phase iterator `0x453df0` (battle driver internal, nothing visible) | EV99 x3 |
 | 13 | shop clerk U: anim `sale1` (system date before 1996-11-22) / `sale2` (`0x40ff08`, constant date at `0x44d330`); body + shadow shown | EV99 |
@@ -411,6 +411,8 @@ Implemented in the port (`game.c` sys_op, FS1): **every sub-command the FS1 scri
 | 50 | unit 7: race := 15 | EV26 |
 | 51 | message frame (DrawFrame at y 210, text 18 px inside, `0x43e614(0, str)`), waits for a click | EV19, EV27 |
 | 53 / 54 | 53: entries `0xe0..0xef` night grade, instant; 54: `0xd0..0xdf` R/G x0.3, B x0.6 at speed I | EV50 |
+
+Ops and sub-commands the data never uses, traced in the original on 2026-12-09 (a script written into guest memory from the FS2 town hub / an FS1 or FS2 battle save; the port runs the same bytes through a scratch data copy with the label re-pointed; `--ctl dump`): FS1 `2B` VAR_SUB, `16`/`17` item add / take (`17` = `0x436b89` / FS2 `0x43e7ea`: equipment untouched, the first stack loses the count, refused when stack + count passes the cap), FS1 SYS 7; FS2 `16`, `17`, `1A`, `1E`, `26`, `2B`, `2D`, `38`, `39`, SYS 3, 19, 21, 99 (SYS 99 reads no argument and the script goes on at the next `FF`). Port and original end in the same variables, stock, unit flags and screens.
 
 Done in the V6 pass (docs/verify/v6-v11.md): op `0x26` SPR_OFFSET (`0x433a96`) sets the sprite instance's screen position (`Unit.px_*`, valid while the unit stays on the tile it had; used by the EVENT99 sign-board title sprites `26 SPR_OFFSET 90 320 72` ... and the EVENT02 take-off bird), SYS 16/17 at unit 9's pixel position, the SYS 40 star field.
 

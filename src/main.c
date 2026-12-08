@@ -341,6 +341,22 @@ static void ctl_frame(Game *g, SDL_Surface *scr, Uint32 now, int *quit)
                 map_tile_world(g->field.map, x, y, &wx, &wy);
             printf("@ T %d %d\n", wx - g->field.scroll_x, wy == -9999 ? wy : wy - g->field.scroll_y);
             fflush(stdout);
+        } else if (!strcmp(cmd, "dump")) { /* dump: vars, stock and the party records' moved / acted / pack (test aid) */
+            printf("@ vars");
+            for (int k = 0; k < 26; k++)
+                printf(" %d", g->vars[k]);
+            printf(" inv");
+            for (int k = 0; k < 80; k++)
+                if (g->inv[k].item)
+                    printf(" %d:%d", g->inv[k].item, g->inv[k].count);
+            printf(" units");
+            for (int k = 0; k < 10; k++) {
+                const Unit *u = &g->field.stage.units[k];
+                if (u->used)
+                    printf(" %d:%d/%d/%d/%d,%d,%d,%d", k, u->id, u->moved, u->acted, u->pack[0], u->pack[1], u->pack[2], u->pack[3]);
+            }
+            printf("\n");
+            fflush(stdout);
         } else if (!strcmp(cmd, "hook")) { /* hook LABEL: run a battle hook label now, as the exe's 0x40c0f0 (event, label) */
             sscanf(rest, "%47s", a1);
             char *colon = strchr(a1, ':'); /* EV:LABEL runs another event's label (FS2: leaves the town map first) */

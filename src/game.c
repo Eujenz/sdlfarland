@@ -597,7 +597,16 @@ static void sys_op(Game *g, const Inst *in, Uint32 now)
     case 53: /* 0x411385: effect entries 0xe0..0xf0 night grade, immediate */
         palfx_set_all(0xe0, 0x10, palfx_op_scale(60, 60, 90), 0, now);
         break;
-    case 7: /* 0x40fd3f: party units flags 0, reload (no visible state in the port) */
+    case 7: /* 0x40fd3f (unused in the data): party slots 0..9 with an id: acted (+0x60) := moved (+0x5c) := 0, pose
+             * reloaded (0x4366a8) and the sprite drawn normally again (0x433cb2(spr, 0x80)) */
+        for (int k = 0; k < PARTY_SLOTS && k < f->stage.nunits; k++) {
+            Unit *u = &f->stage.units[k];
+            if (!u->used || !u->id)
+                continue;
+            u->acted = u->moved = 0;
+            if (g->have_field)
+                unit_refresh(u, now);
+        }
         break;
     case 10: /* 0x40febe: the line counter goes back by one (the next SAY overwrites the last line) */
         if (g->line > 0)
@@ -1444,6 +1453,9 @@ static void run(Game *g, Uint32 now)
         case OP_16: /* 16 item count: add to the party (0x436a43) */
             game_inventory_add(g, a[0], a[1]);
             break;
+        case OP_17: /* 17 item count: take from the stock (FS1 0x436b89, FS2 0x43e7ea; unused in the data) */
+            game_inventory_remove(g, a[0], a[1]);
+            break;
         case OP_RESET:
             g->reset_flag = 1;
             memset(g->vars, 0, sizeof(g->vars));
@@ -1697,7 +1709,7 @@ void game_inventory_add(Game *g, int item, int count)
     if (item_w(item, 0x2E) < 3) {
         /* equipment (class 0-2) goes into the first party unit's pack
          * (AddItem 0x436a43 via op 16; fails silently when full) */
-        Unit *u = g->have_field ? &g->field.stage.units[0] : NULL;
+        Unit *u = &g->field.stage.units[0]; /* the table outlives the map: FS2 op 16 in the town fills it too (traced) */
         if (u && u->used)
             for (int n = 0; n < count; n++)
                 for (int k = 0; k < 4; k++)
@@ -1721,6 +1733,24 @@ void game_inventory_add(Game *g, int item, int count)
         g->inv[free_slot].item = (int16_t)item;
         g->inv[free_slot].count = (int16_t)SDL_min(cap, count);
     }
+}
+
+/* FS1 0x436b89 / FS2 0x43e7ea: equipment (class 0-2) is never taken; the first stack of the item loses `count`
+ * (emptied at <= 0). The exe refuses when count + stack would pass the stack cap, as if adding (kept as the original) */
+void game_inventory_remove(Game *g, int item, int count)
+{
+    if (item <= 0 || item_w(item, 0x2E) < 3)
+        return;
+    const int cap = g->game == 2 ? 9999 : 99;
+    for (int k = 0; k < 80; k++)
+        if (g->inv[k].item == item) {
+            if (g->inv[k].count + count > cap)
+                return;
+            g->inv[k].count = (int16_t)(g->inv[k].count - count);
+            if (g->inv[k].count <= 0)
+                g->inv[k].item = g->inv[k].count = 0;
+            return;
+        }
 }
 
 void game_inventory_take(Game *g, int item)

@@ -80,7 +80,8 @@ static struct {
     Uint32 anim_t;
     Uint32 stamp;              /* SYS 27 timeGetTime stamp (0x465e90) */
     int stamp_set;
-    int complete;              /* registry CompleteFlag */
+    int quit_after_msg;        /* SYS 19: the game ends once its message is clicked away */
+    int complete;             /* registry CompleteFlag */
     char speaker[48];          /* op 3D */
     char title[64];            /* op 3B */
     char msg[256];             /* modal text (Big5 bytes) */
@@ -189,8 +190,19 @@ static void modal_close(Game *g)
         g->wait = WAIT_NONE;
     if (was == M_MSG)
         SDL_FillRect(g->ui, NULL, 0);
+    if (was == M_MSG && S.quit_after_msg) { /* SYS 19 (0x413bdf..): CompleteFlag, WM_DESTROY, screen black */
+        S.quit_after_msg = 0;
+        fs2_complete(g);
+        g->blank = 1;
+        g->blank_idx = 0;
+        g->quit_request = 1;
+        return;
+    }
     exp_after_modal(g, was);
 }
+
+/* 遊戲結束。謝謝您購買本遊戲 (SYS 19, 0x45e560) */
+#define GAME_END_MSG "\xb9" "C\xc0\xb8\xb5\xb2\xa7\xf4\xa1" "C\xc1\xc2\xc1\xc2\xb1z\xc1\xca\xb6R\xa5\xbb\xb9" "C\xc0\xb8"
 
 static void show_message(Game *g, Uint32 now, const char *fmt_bytes, int arg)
 {
@@ -380,10 +392,13 @@ void fs2_sys(Game *g, const Inst *in, Uint32 now)
             sys_dissolve(u, in->sub == 14, a[1], now);
         break;
     }
-    case 3: { /* U I: unit flag (+0x5c/+0x60), redraw */
-        Unit *u = unit_of(g, a[0]);
-        if (u)
-            unit_refresh(u, now);
+    case 3: { /* U I (0x41339c, unused in the data): acted (+0x60) := moved (+0x5c) := I, refresh (0x43e311) */
+        Unit *u = a[0] == 24 ? hook_unit(g) : field_unit(&g->field, a[0]); /* 0x413225: the table, map or not */
+        if (u) {
+            u->acted = u->moved = a[1];
+            if (g->have_field)
+                unit_refresh(u, now);
+        }
         break;
     }
     case 4: /* town location a[0] enabled := a[1] (array 0x45fd40) */
@@ -677,11 +692,10 @@ void fs2_sys(Game *g, const Inst *in, Uint32 now)
     case 38: /* I: 0x44602e(0x20, 0x70, 0, speed I): the map palette 0x20..0x90 fades to black (units / UI stay) */
         grade_range(0x20, 0x70, 0, a[0], now);
         break;
-    case 19: /* 0x413bd3 (event98 only): chapter clear: CompleteFlag, WM_DESTROY (the game exits), screen black */
-        fs2_complete(g);
-        g->blank = 1;
-        g->blank_idx = 0;
-        g->quit_request = 1;
+    case 19: /* 0x413bd3 (event99 only): message 遊戲結束。謝謝您購買本遊戲 (0x45e560, click only), then CompleteFlag,
+              * WM_DESTROY (the game exits) and the screen black; traced in the original (injected from the town) */
+        show_message(g, now, exe_fmt(0x45e560, "", GAME_END_MSG), 0);
+        S.quit_after_msg = 1;
         break;
     case 21: /* 0x413c5b (event98 only): the back buffer is filled with colour 0 and flipped */
         g->blank = 1;
@@ -898,13 +912,20 @@ int fs2_op(Game *g, const Inst *in, Uint32 now)
         enter_town(g, now);
         return 1;
     case OP_FS2_37:
+    case OP_FS2_38:
+    case OP_FS2_39:
     case OP_FS2_3A: {
-        /* 37: Flag[a0] |= 1<<a1 ; 3A: EQ := Flag[a0] bit a1 set (38/39 clear/toggle exist in the exe, unused) */
+        /* 37: Flag[a0] |= 1<<a1 ; 38 (0x412b8d): &= ~(1<<a1) ; 39 (0x412bff): ^= 1<<a1 ; 3A: EQ := Flag[a0] bit a1 set
+         * (38 / 39 are unused in the data) */
         int idx = a[0], bit = a[1];
         if (idx < 0 || idx >= 26 || bit < 0 || bit > 15)
             return 1;
         if (in->op == OP_FS2_37)
             g->vars[idx] = (int16_t)(g->vars[idx] | (1 << bit));
+        else if (in->op == OP_FS2_38)
+            g->vars[idx] = (int16_t)(g->vars[idx] & ~(1 << bit));
+        else if (in->op == OP_FS2_39)
+            g->vars[idx] = (int16_t)(g->vars[idx] ^ (1 << bit));
         else
             g->flag_eq = (g->vars[idx] >> bit) & 1;
         return 1;
