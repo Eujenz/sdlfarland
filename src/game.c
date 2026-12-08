@@ -61,6 +61,25 @@ static int ui_graded(Game *g)
     return g->game == 2 && g->mode == 0 && !fs2_town_active(g);
 }
 
+/* mirror a surface left to right in place (any pixel size) */
+static void flip_h(SDL_Surface *s)
+{
+    int bpp = s->format->BytesPerPixel;
+    if (SDL_MUSTLOCK(s))
+        SDL_LockSurface(s);
+    for (int y = 0; y < s->h; y++) {
+        Uint8 *row = (Uint8 *)s->pixels + (size_t)y * s->pitch;
+        for (int a = 0, b = s->w - 1; a < b; a++, b--)
+            for (int k = 0; k < bpp; k++) {
+                Uint8 t = row[a * bpp + k];
+                row[a * bpp + k] = row[b * bpp + k];
+                row[b * bpp + k] = t;
+            }
+    }
+    if (SDL_MUSTLOCK(s))
+        SDL_UnlockSurface(s);
+}
+
 static void face_op(Game *g, int top, int face, const char *letter, Uint32 now)
 {
     SDL_Rect half = {0, top ? 0 : 240, SCREEN_W, 240};
@@ -85,6 +104,10 @@ static void face_op(Game *g, int top, int face, const char *letter, Uint32 now)
         snprintf(path, sizeof(path), "BMP/FACE%02d%c.BMP", face, 'A' + expr);
         SDL_Surface *raw = video_load_bmp(path);
         if (raw) {
+            /* FS2 0x410c8c: the top face is blitted with DDBLT_DDFX, DDBLTFX_MIRRORLEFTRIGHT (the only mirrored Blt of the
+             * exe); the bottom face and FS1 are drawn as stored */
+            if (g->game == 2 && top)
+                flip_h(raw);
             SDL_Surface *p = video_to_argb(raw, raw->format->BitsPerPixel == 8 ? 255 : -1);
             if (g->game == 2 && raw->format->palette) {
                 /* FS2: a separate layer, graded with the character palette range 0x90..0xd0 */
@@ -291,6 +314,7 @@ int game_run_event(Game *g, int no, const char *label)
     g->finished = 0;
     g->reset_flag = 0;
     g->no_map = 0;
+    g->shake = 0;
     return 0;
 }
 
@@ -415,6 +439,15 @@ static void fs1_dir_anim(Game *g, Unit *u, const char *name, int loop, Uint32 no
     }
     u->hidden = 0;
     (void)g;
+}
+
+/* SYS 47 / 55 (0x41107c / 0x4114fe): only the UI 0x10..0x1f and the characters 0x90..0xcf come back, from the copy SYS 42
+ * took (0x453e94, the stage's own colours); the map keeps its state, so after EV50's FADE_OUT 32 the last frame stays dark
+ * behind the "game ends" box */
+static void fs1_restore_ui_chars(Uint32 now)
+{
+    palfx_set_all(0x10, 0x10, palfx_op_master(), 0, now);
+    palfx_set_all(0x90, 0x40, palfx_op_master(), 0, now);
 }
 
 /* corpse / defeated record used by SYS 20 / 27 / 32 / 43 (state 1, hp 0) */
@@ -623,7 +656,10 @@ static void sys_op(Game *g, const Inst *in, Uint32 now)
         if (u) {
             u->mode = 0;
             fs1_defeat(u);
+            int sm = g_unit_script_mode;
+            g_unit_script_mode = 0; /* 0x4103c2: mode word 1 for the reload, so the pose is DOWN, not the script SET */
             unit_refresh(u, now);
+            g_unit_script_mode = sm;
         }
         break;
     }
@@ -678,7 +714,10 @@ static void sys_op(Game *g, const Inst *in, Uint32 now)
         Unit *u = unit_of(g, a[0]);
         if (u) {
             fs1_defeat(u);
+            int sm = g_unit_script_mode;
+            g_unit_script_mode = 0; /* 0x4108a4: mode word 1 for the reload (DOWN pose, EV13 Lucia) */
             unit_set_variant(&g->field, u, 'a', now);
+            g_unit_script_mode = sm;
         }
         break;
     }
@@ -707,7 +746,7 @@ static void sys_op(Game *g, const Inst *in, Uint32 now)
         break;
     case 47: /* 0x41107c: palette reset, SaveGame(-1) = the save dialog (the player saves after the ending, V1 D6),
               * then the "game ends" message; the window is destroyed after the click */
-        palfx_set_all(0xa, 0xec, palfx_op_master(), 0, now);
+        fs1_restore_ui_chars(now);
         if (!g->autoplay) {
             g->sys47_save = 1;
             game_open_ui(g, UIK_SAVE, NULL, 0);
@@ -728,10 +767,13 @@ static void sys_op(Game *g, const Inst *in, Uint32 now)
     case 51: /* S: message frame with the string, click to continue (0x411227) */
         fs1_message(g, in->strs[0], 0, now);
         break;
-    case 52: { /* I: like 28 (0x411259) */
+    case 52: { /* I (0x411259): like 28, and 0x411298 sets 0xd0..0xdf to the fixed dark blue (0, 0, 30): EV50 npc_13 starts
+                * as a silhouette that SYS 54 then brings out */
         PalOp ops[0xe0];
         for (int i = 0; i < 0xe0; i++)
-            ops[i] = 0x10 + i >= 0x90 && 0x10 + i < 0xd0 ? palfx_op_scale(60, 60, 90) : palfx_op_master();
+            ops[i] = 0x10 + i >= 0x90 && 0x10 + i < 0xd0 ? palfx_op_scale(60, 60, 90)
+                     : 0x10 + i >= 0xd0 && 0x10 + i < 0xe0 ? palfx_op_rgb(0, 0, 30)
+                                                          : palfx_op_master();
         palfx_set(0x10, 0xe0, ops, a[0], now);
         break;
     }
@@ -739,7 +781,7 @@ static void sys_op(Game *g, const Inst *in, Uint32 now)
         palfx_set_all(0xd0, 0x10, palfx_op_scale(30, 30, 60), a[0], now);
         break;
     case 55: /* 0x4114fe: palette reset, "game ends" message, CompleteFlag := 1 (SAVE/COMPLETE.FLG), quit after the click */
-        palfx_set_all(0xa, 0xec, palfx_op_master(), 0, now);
+        fs1_restore_ui_chars(now);
         save_complete_flag(1);
         fs1_message(g, "\xb9\x43\xc0\xb8\xb5\xb2\xa7\xf4\xa1\x43\xa8\xaf\xad\x57\xa4\x46", 1, now);
         break;
@@ -1289,11 +1331,12 @@ static void run(Game *g, Uint32 now)
                 } else {
                     SDL_FreeSurface(raw);
                 }
-                g->brightness = 0;
-                if (g->game == 2) {
+                /* FS1 0x40e460 (0x4087e6(pal, 0xa, 0xec, I)) / FS2 0x4129d9 (0x408df0): the picture's palette is faded in
+                 * from the palette on screen, not from black: black after a FADE_OUT, white after FS2 SYS 22 0, no
+                 * visible fade when the same picture comes back (FS2 event00 begin, event03 next), and FS1 EVENT26's
+                 * `PICTURE v_ed3_bg 16; FADE_OUT 16` fades the lit picture out over 2 s */
+                if (g->game == 2)
                     g->brightness = 256;
-                    palfx_set_all(0xa, 0xec, palfx_op_scale(0, 0, 0), 0, now); /* the picture fades in from black */
-                }
                 start_fade(g, 256, a[0], now);
             }
             break;
@@ -1900,6 +1943,7 @@ static void blit_ui_graded(Game *g, SDL_Surface *dst)
 
 void game_draw(Game *g, SDL_Surface *dst, Uint32 now)
 {
+    int shaken = 0, shake_sx = 0, shake_sy = 0;
     if (g->scene) {
         scene_draw(g->scene, dst, now - g->scene_t0);
         return;
@@ -1923,10 +1967,24 @@ void game_draw(Game *g, SDL_Surface *dst, Uint32 now)
         SDL_Rect d = {(SCREEN_W - g->picture->w) / 2, (SCREEN_H - g->picture->h) / 2, 0, 0};
         SDL_BlitSurface(g->picture, NULL, dst, &d);
     } else if (g->have_field) {
+        /* FS2 SYS 23 (0x4222b1..0x4225ca): each frame scrolls by x rand(I + 1) - I / 2, y rand(2I + 1) - I, kept inside
+         * the map, and the scroll comes back after the frame (EVENT07 / EVENT16 earthquakes) */
+        if (g->game == 2 && g->shake > 0 && g->field.map) {
+            shake_sx = g->field.scroll_x;
+            shake_sy = g->field.scroll_y;
+            shaken = 1;
+            g->field.scroll_x += rand() % (g->shake + 1) - g->shake / 2;
+            g->field.scroll_y += rand() % (2 * g->shake + 1) - g->shake;
+            map_clamp_scroll(g->field.map, &g->field.scroll_x, &g->field.scroll_y);
+        }
         field_draw(&g->field, dst, now);
     }
     if (g->mode == 1 && !g->blank)
         battle_draw(g, dst, now);
+    if (shaken) {
+        g->field.scroll_x = shake_sx;
+        g->field.scroll_y = shake_sy;
+    }
     if (g->game == 2 && !g->blank && fs2_town_active(g))
         fs2_town_draw(g, dst, now);
     if (ui_graded(g))

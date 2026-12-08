@@ -395,7 +395,7 @@ Implemented in the port (`game.c` sys_op, FS1): **every sub-command the FS1 scri
 | 21 / 22 | 21: unit 15 plays directional anim `event`; 22: unit 14 shown and dissolves in over 200 ms | EV09 |
 | 25 | white flash `0x10..0xef`, characters `0x90..0xcf` to 20 %, WAVE `magic04` (`0x4105c1`) | EV14 x2 |
 | 27 / 32 / 43 | 27: unit 9 hp := 0; 32 U: defeated record + variant `a` + reload; 43: units 26, 27 defeated (hp 0, state 1) | EV06, EV13/20/21, EV25 |
-| 28 / 52 | night grade of characters `0x90..0xcf` (R,G x0.6, B x0.9), the rest from the master, speed I (52 is the same with a copy of the `0xd0`.. entries) | EV16, EV50 |
+| 28 / 52 | night grade of characters `0x90..0xcf` (R,G x0.6, B x0.9), the rest from the master, speed I (52 also sets `0xd0..0xdf` to the fixed dark blue (0, 0, 30): the EV50 silhouette SYS 54 brings out) | EV16, EV50 |
 | 29 | unit 7: race 13, level += 2, exp += 200, two level-up growths (`0x4376de(unit,1,0)` = `unit_level_up`) | EV16 |
 | 30 | master palette `0xa..0xf5` at once (+ save/restore of `0x70..0x8f`) | EV99 |
 | 31 / 34 | 31: unit U shown with its shadow, then dissolved out over 200 ms (0x4107f3, like SYS 17 / 19); 34: dusk grade of `0x20..0xcf` at speed I, then unit 16 shown and dissolved in over 200 ms (0x410b36) | EV19..EV26 |

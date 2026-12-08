@@ -35,13 +35,13 @@ byte except event98** with 0 boundary mismatches (`tools/re` style check; 1535 S
 |---|---|---|---|---|
 | 1 | - | 41329b | free every record of slots >= 10 whose mode word (`+0x12`) is 1: script sprites and the stage's mode-1 guests / NPCs (the first battle's guest, unit 11 race 62, is gone at the next hub; port fixed in the V1 FS2 pass); precedes `CLEAR_SCENE` | 71 |
 | 2 | U I | 4132d7 | create a "LARGE.M" shadow sprite at +0x74 if there is none; I=0 frees +0x74 (a character's own ground shadow too) | 60 |
-| 3 | U I | 41339c | set unit flag `+0x5c`/`+0x60` := I, redraw | 4 |
+| 3 | U I | 41339c | set unit flag `+0x5c`/`+0x60` := I, redraw | 0 |
 | 4 | I I | 4133e7 | **town location enable: `[0x45fd40 + 4*a] := b`** | 197 |
 | 5 | U | 413416 | solo scene: free sprites of the other party slots 0..9, refresh U | 102 |
 | 6 | I | 4134f8 | **episode number `0x46f184` := Flag[I]** | 18 |
 | 7 | I | 413518 | **`0x44602e`(`0x20`, `0xb0`, 60, speed I, flag I)**: shared-palette entries `0x20..0xd0` (map, objects, party characters, faces) to 60 % of the master | 41 |
 | 8 | S | 41354b | **confirm box** (text, `+` prefix = narrow dialog 163, else 126, both 是/否); **EQ := answer != No** | 8 |
-| 9 | I I | 413597 | **reward**: gold += a, wave `find`, message "獲得%dGold的報酬" (`0x45e52c`), then the **EXP split dialog 162** (`分配經驗值`, proc `0x414e4a`, see below) shares the pool b between the party records; afterwards every record with exp >= level * 100 levels up (wave `levelup`, message "%s等級提升到%d" `0x45e548`). Fixed in the V1 FS2 fix pass (was: b to every unit) | 11 |
+| 9 | I I | 413597 | **reward**: gold += a, wave `find`, message "獲得%dGold的報酬" (`0x45e52c`), then the **EXP split dialog 162** (`分配經驗值`, proc `0x414e4a`, see below) shares the pool b between the party records; afterwards every record with exp >= level * 100 levels up one level at a time, each level with its wave `levelup` and its own message "%s等級提升到%d" (`0x45e548`, 0x44690e(4, ..): it closes by itself after 4 s). Fixed in the V1 FS2 fix pass (was: b to every unit) | 11 |
 | 10 | I | 4136bd | **time of day** `0x43cec0`(I): 0 keep, 2 night (`0x45fd90`), 3 dark (`0x45fd98`), else day; resets the map animation clock | 32 |
 | 11 | U | 4136d8 | sweat-drop effect sprite on the unit | 45 |
 | 12 | - | 4137e6 | free every record of slots 10..49 with id 8, `0x18` or > `0x1e` unless it has hp and state 1 (`complete`, the boss `beat` hooks): the story enemies leave the field. Port: `fs2_sys` case 12 (was a no-op) | 43 |
@@ -51,11 +51,11 @@ byte except event98** with 0 boundary mismatches (`tools/re` style check; 1535 S
 | 16 | U | 413a17 | party slots 0..9 turn to face unit U | 67 |
 | 17 | U | 413ac9 | knocked out: id := 8, hp 0, state 1, redraw (the `complete` SYS 12 then clears it) | 13 |
 | 18 | I | 413b0f | per-unit state loop (I = flag) | 30 |
-| 19 | - | 413bd3 | chapter clear (**event98 only, never run**): `CompleteFlag` registry, `PostMessage(WM_DESTROY)` = the game exits, screen filled with colour 0 | 3 |
+| 19 | - | 413bd3 | chapter clear (**event99 only, never run**): `CompleteFlag` registry, `PostMessage(WM_DESTROY)` = the game exits, screen filled with colour 0 | 3 |
 | 20 | - | 413c25 | `0x408df0`(NULL, `0x10`, `0x10`) + (NULL, `0x90`, `0x40`) both speed 0: UI and face palettes back to the master; **`0x46f184` := 0**; ends a game over (script then goes to the title) | 4 |
 | 21 | - | 413c5b | back buffer filled with colour 0 + flip (**event98 only, never run**) | 1 |
 | 22 | I | 413c78 | **`0x408df0`(white palette `0x481220`, `0xa`, `0xec`, speed I)**: every managed entry fades to white (`0x481620` = the black palette FADE_OUT uses) | 29 |
-| 23 | I | 413caa | `[0x46f1a4] := I` (flag) | 10 |
+| 23 | I | 413caa | earthquake: `[0x46f1a4] := I`; every frame (0x4222b1) scrolls the map by x rand(I+1)-I/2, y rand(2I+1)-I inside the map and back after the frame; 0 stops | 10 |
 | 24 | I | 413cc1 | screen filled with entry `0x10` (SetRect `640x480` + `0x408fd3`, flip), then `0x408df0`(NULL, `0x10`, `0x10`, speed I): only the UI palette comes back | 41 |
 | 25 | I | 413d1f | `0x20..0xd0` R x1.2 (clamped), G / B x0.8 from the master, `0x10..0x20` and `0xd0..0xf0` rewritten from the master (one `0x408df0` call over `0x10..0xf0`, speed I) | 1 |
 | 26 | U S | 413e23 | play named animation S on unit (`0x418f82`/`0x419377`); the effect engine takes the unit's facing (+6) from `0x419222`: facing 1 / 2 draw the anim mirrored (Karen in EVENT00 has facing 1: `F.EVENT04`, flip 1) the anim runs on an effect copy of the unit (`0x418721` / `0x418fdf` / `0x4183b7`): the unit record's own sx / sy stay (traced (352,240) for the whole anim), but the copy moves by the anim's M steps, so the kicked boy flies back about two tiles (owner, original); the copy's ground shadow goes with it along the 2:1 ground line of the M steps' dx (measured on the original: no shadow left at the kick spot, the landed shadow 10 px below the body's own offset); port: `APD_HFLIP` by facing, M steps applied (the earlier `APD_STILL` read the trace as "no movement"). Only use: EVENT00 | 1 |

@@ -185,6 +185,11 @@ static int decode_one(Rd *r, Inst *in, int game)
         return r->err ? -1 : 0;
     }
     for (const char *k = g; *k; k++) {
+        /* SET_SIDE of unit 0: the handler finds no unit and returns before it reads I, so the next command starts
+         * right there (FS2 EVENT15 rush@6902 `ff 1f 00 ff 01 ..`: the WAIT 500 after it runs) */
+        if (op == 0x1F && k > g && in->nargs == 1 && in->args[0] == 0 && r->p + 1 < r->n && r->d[r->p] == 0xFF &&
+            valid_op(r->d[r->p + 1]))
+            break;
         if (*k == 'I')
             push_int(in, rnum(r));
         else if (*k == 'S')

@@ -59,6 +59,7 @@ enum { M_NONE, M_TOWN, M_MSG, M_CONFIRM, M_EXP };
 static void exp_begin(Game *g, int pool);
 static int exp_event(Game *g, const SDL_Event *e);
 static void exp_commit(Game *g);
+static void exp_next_msg(Game *g, Uint32 now);
 static void exp_after_modal(Game *g, int was); /* SYS 9 reward chain (gold message -> EXP split dialog -> level-up messages) */
 
 static struct {
@@ -83,6 +84,7 @@ static struct {
     char speaker[48];          /* op 3D */
     char title[64];            /* op 3B */
     char msg[256];             /* modal text (Big5 bytes) */
+    Uint32 msg_ms;             /* M_MSG closes by itself after this many ms (0x44690e's seconds argument), 0 = click only */
     int confirm_result;
     int ask_small, ask_focus, ask_pressed; /* M_CONFIRM: dialog 163 ('+'), the focused button (0 是, 1 否), the held one */
     int hot_loaded;
@@ -173,6 +175,7 @@ static void modal(Game *g, int mode, Uint32 now)
 {
     S.mode = mode;
     S.t0 = now;
+    S.msg_ms = 0;
     g->wait = WAIT_UI;
     if (mode == M_MSG)
         SDL_FillRect(g->ui, NULL, 0); /* 0x44690e clears the UI surface before the box and again after it */
@@ -605,6 +608,9 @@ void fs2_sys(Game *g, const Inst *in, Uint32 now)
         }
         break;
     }
+    case 23: /* I: earthquake amplitude (0x413caa: [0x46f1a4] := I, 0 stops); game_draw shakes the scroll */
+        g->shake = a[0] > 0 ? a[0] : 0;
+        break;
     case 22: /* I: 0x408df0(white palette 0x481220, 0xa, 0xec, speed I): every managed entry fades to white */
         palfx_set_all(0xa, 0xec, palfx_op_white(), a[0], now);
         break;
@@ -1183,7 +1189,7 @@ void fs2_town_update(Game *g, Uint32 now)
         break;
     }
     case M_MSG:
-        if (g->fast || (g->autoplay && now - S.t0 > 1200))
+        if (g->fast || (g->autoplay && now - S.t0 > 1200) || (S.msg_ms && now - S.t0 >= S.msg_ms))
             modal_close(g);
         break;
     case M_EXP: /* autoplay: Enter on the dialog's default (the balanced split) */
@@ -1394,10 +1400,8 @@ static void exp_open(Game *g, Uint32 now)
             X.alloc[k] = X.pool;
         X.pending = 0;
         exp_commit(g);
-        if (X.msgpos < X.nmsg) {
-            snprintf(S.msg, sizeof(S.msg), "%s", X.msg[X.msgpos++]);
-            modal(g, M_MSG, now);
-        }
+        if (X.msgpos < X.nmsg)
+            exp_next_msg(g, now);
         return;
     }
     exp_balance(); /* 0x4150b1 presses balance (0x455) right after the dialog opens: Enter alone takes the balanced split */
@@ -1408,7 +1412,6 @@ static void exp_open(Game *g, Uint32 now)
 static void exp_commit(Game *g)
 {
     X.nmsg = X.msgpos = 0;
-    int lvup = 0;
     for (int i = 0; i < X.n; i++) {
         Unit *u = &g->field.stage.units[X.unit[i]];
         int lv0 = u->level;
@@ -1416,16 +1419,19 @@ static void exp_commit(Game *g)
         if (SDL_getenv("FARLAND_DEBUG"))
             fprintf(stderr, "[fs2] exp split: unit %d exp %d +%d level %d -> %d (pool %d)\n", u->id, X.exp0[i], X.alloc[i],
                     lv0, u->level, X.pool);
-        if (gained > 0) {
-            lvup = 1;
-            if (X.nmsg < (int)(sizeof(X.msg) / sizeof(X.msg[0]))) {
-                const char *nm = exp_name(u);
-                snprintf(X.msg[X.nmsg++], sizeof(X.msg[0]), exe_fmt(0x45e548, "sd", EXP_LV_FMT), nm, lv0 + gained);
-            }
-        }
+        /* 0x41361d..0x4136b1: one level at a time, each with its levelup sound and its own box */
+        for (int l = 1; l <= gained && X.nmsg < (int)(sizeof(X.msg) / sizeof(X.msg[0])); l++)
+            snprintf(X.msg[X.nmsg++], sizeof(X.msg[0]), exe_fmt(0x45e548, "sd", EXP_LV_FMT), exp_name(u), lv0 + l);
     }
-    if (lvup)
-        play_sfx("levelup");
+}
+
+/* the next level-up box: 0x44690e(4, ...) closes by itself after 4 s (or at a click), after the levelup sound */
+static void exp_next_msg(Game *g, Uint32 now)
+{
+    snprintf(S.msg, sizeof(S.msg), "%s", X.msg[X.msgpos++]);
+    play_sfx("levelup");
+    modal(g, M_MSG, now);
+    S.msg_ms = 4000;
 }
 
 static void exp_begin(Game *g, int pool)
@@ -1447,10 +1453,8 @@ static void exp_after_modal(Game *g, int was)
         exp_commit(g);
         was = M_MSG;
     }
-    if (was == M_MSG && X.msgpos < X.nmsg && S.mode == M_NONE) {
-        snprintf(S.msg, sizeof(S.msg), "%s", X.msg[X.msgpos++]);
-        modal(g, M_MSG, now);
-    }
+    if (was == M_MSG && X.msgpos < X.nmsg && S.mode == M_NONE)
+        exp_next_msg(g, now);
 }
 
 static int exp_event(Game *g, const SDL_Event *e)
