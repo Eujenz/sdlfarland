@@ -173,7 +173,7 @@ loads its own images.
 - Episode number for the hub = `g->vars[0]`.
 - **Save / load (FS2 layout, `src/save.c`)**: SaveGame `0x444417` / LoadGame `0x4445e2` write header `0x1d4` = `+0` size,
   `+4` episode (`0x46f184`), `+6` Episode title string (`0x481100`, `0x20`), `+0x26` i16 stage `0x45e6d4` (battle stage in
-  progress, **-1 in the town hub**), `+0x28` Flag[] as i16 (`0x481140`, 100 entries), `+0x5a` SYSTEMTIME, `+0x6a` BGM,
+  progress, **-1 in the town hub**), `+0x28` Flag[] as i16 (`0x481140`; the exe copies 100 entries = `0xc8` bytes both ways, but the field holds 25 before the SYSTEMTIME, so after a load Flag[25..] hold the time, BGM, gold and stock bytes (traced: Flag[25] = the save year 2026). The data reads Flag[0..10] only, so the port keeps 25 and leaves the rest 0), `+0x5a` SYSTEMTIME, `+0x6a` BGM,
   `+0x6c` gold, `+0x70` inventory (`0x4752c0`, `0x144`), `+0x1b4` string (`0x4810c0`); then 50 x `0x7c` units (`0x477360`) and the
   **town block** `0x45fce8` (size dword `0xb4`; `+4` all-names toggle `0x45fcec`, `+0x58` the 16 SYS 4 enable dwords
   `0x45fd40`, `+0xa8` night `0x45fd90`, `+0xac` lamp `0x45fd94`, `+0xb0` dark `0x45fd98`). Load runs `RunEvent(stage < 0 ? 0 :
