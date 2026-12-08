@@ -315,6 +315,7 @@ int game_run_event(Game *g, int no, const char *label)
     g->reset_flag = 0;
     g->no_map = 0;
     g->shake = 0;
+    g->hg_timed = 0;
     return 0;
 }
 
@@ -964,6 +965,10 @@ static void run(Game *g, Uint32 now)
         case OP_HOURGLASS:
             g->wait = WAIT_CLICK;
             g->click_since = now;
+            /* FS2 0x411d51 / 0x410989: with I > 0 the wait also ends at now + I ms (event05 macdogal HOURGLASS 4000). The
+             * original leaves its click flag 0x465e3c set and waits for a click again on the next frame: not kept */
+            g->hg_timed = g->game == 2 && a[0] > 0;
+            g->hg_until = now + (Uint32)(a[0] > 0 ? a[0] : 0);
             break;
         case OP_WAVE: {
             /* FS2 0x40e010 (script handler 0x4117f6): 16 buffer slots, the slot logic and its 1 s release ticks live in audio_script_wave (V23 / V25:
@@ -1492,6 +1497,7 @@ void game_click(Game *g)
 {
     if (g->wait == WAIT_CLICK) {
         g->wait = WAIT_NONE;
+        g->hg_timed = 0;
         g->say_fresh = 1;
     }
     /* FS2 opening: any key or click ends it at once (window proc 0x4563a0 sets the scene-abort flag 0x477114 = 2) */
@@ -1788,17 +1794,21 @@ void game_update(Game *g, Uint32 now)
     }
     /* (2) camera pan */
     if (g->pan_period && g->have_field) {
+        /* FS1 0x40c3d2..0x40c59a (FS2 the same): a step once now > last + period, then last := now; the target test
+         * measures the centre before this step and stops once it grows. The original runs this from a PeekMessage busy
+         * loop (0x421d3c, no sleep, 1 ms timeGetTime), so a step comes every period + 1 ms; the port's 60 Hz update takes
+         * the steps that fell due since the last frame */
         while (g->pan_period && (Sint32)(now - (g->pan_last + (Uint32)g->pan_period)) > 0) {
             int ox = g->field.scroll_x, oy = g->field.scroll_y;
             g->field.scroll_x += g->pan_dx;
             g->field.scroll_y += g->pan_dy;
             map_clamp_scroll(g->field.map, &g->field.scroll_x, &g->field.scroll_y);
-            g->pan_last += (Uint32)g->pan_period;
+            g->pan_last += (Uint32)g->pan_period + 1;
             if (g->field.scroll_x == ox && g->field.scroll_y == oy)
                 g->pan_period = 0;
             else if (g->pan_has_target) {
-                long cx = g->field.scroll_x + SCREEN_W / 2 - g->pan_tx;
-                long cy = g->field.scroll_y + SCREEN_H / 2 - g->pan_ty;
+                long cx = ox + SCREEN_W / 2 - g->pan_tx;
+                long cy = oy + SCREEN_H / 2 - g->pan_ty;
                 long d2 = cx * cx + cy * cy;
                 if (g->pan_prev_d2 && d2 > g->pan_prev_d2)
                     g->pan_period = 0;
@@ -1849,9 +1859,9 @@ void game_update(Game *g, Uint32 now)
 
     /* (3) Ctrl fast-forward / autoplay */
     if (g->wait == WAIT_CLICK) {
-        if (g->fast)
+        if (g->fast || (g->hg_timed && (Sint32)(now - g->hg_until) >= 0))
             game_click(g);
-        else if (g->autoplay && now - g->click_since > (Uint32)(audio_voice_playing() ? (g->game == 2 ? 1500 : 2500) : 800))
+        else if (g->autoplay && !g->hg_timed && now - g->click_since > (Uint32)(audio_voice_playing() ? (g->game == 2 ? 1500 : 2500) : 800))
             game_click(g);
     }
     /* (4) waits */

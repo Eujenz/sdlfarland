@@ -119,7 +119,7 @@ Per call, with `line` = current line counter:
   touch `0x10..0xef`). No code writes entry 30 individually (the only writers of single entries are the PICTURE / FACE palette loaders, which relocate image indices `0xa`.. into `0x20`.. / `0x90`.. / `0x10`.., never `0x1e` from another image). [M]
 - In picture mode (op 32 active) the UI surface is blitted onto the picture at the end of every SAY and presented immediately. [H]
 
-### 1.5 HOURGLASS (18): `I ms` (always 0 in data; handler `0x40d7f1`)
+### 1.5 HOURGLASS (18): `I ms` (always 0 in FS1 data; handler `0x40d7f1`. FS2 `0x411d51`: I > 0 also ends the wait at now + I ms, event05 `HOURGLASS 4000`; the original then leaves its flag set and waits for a click again, not kept)
 
 - Sets `hourglass = 1`, starts a 600 ms Windows timer (id `0x190`), sets the mouse cursor to cursor resource **132 (RT_CURSOR id 3)**,
   and **yields**. Each timer tick (`0x41165b`) swaps the cursor between resource 132 and 141 (RT_CURSOR ids 3 and 4), but only while the
@@ -291,7 +291,7 @@ Computes direction from b to a: `dx = a.x-b.x, dy = a.y-b.y`; `|dx| > |dy|` -> (
 CAM_PAN: stores `dx,dy` (px), target tile `(x,y)` -> target world centre (if x==0 and y==0: **no target**), prev-distance = 0,
 `period = dur` (ms), `last_tick = now`. The step function (top of `0x40c3b1`) runs, whenever `period != 0 && now > last_tick + period`:
 current centre += (dx,dy), re-clamp (as SCROLL), `last_tick = now`. The pan **stops** (`period = 0`) when the clamped centre did not change
-in both axes, or (with a target) when the squared distance to the target grows compared with the previous step.
+in both axes, or (with a target) when the squared distance to the target, measured from the centre **before** this step, grows compared with the previous step (so the step that overshoots is taken). The script tick runs from a PeekMessage busy loop (`0x421d3c`, no sleep), so with 1 ms timeGetTime a step comes every `dur + 1` ms; the port takes every step due since its last 60 Hz update.
 So **`dur` is the interval in ms between steps of (dx,dy) px, not a total duration**; the pan never snaps to the target.
 EVENT01: `12 -2 1 0 0 10` = every ~10 ms move the camera (-2,+1) px, i.e. about (-200,+100) px/s (frame-quantised, strict `>`
 so ~10-17 ms), no target, until the world edge stops it or `12 0 0 0 0 0` (period 0) cancels it. Pan stepping only runs while the script
