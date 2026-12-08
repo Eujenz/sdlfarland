@@ -91,8 +91,10 @@ static void face_op(Game *g, int top, int face, const char *letter, Uint32 now)
     g->line = 0;
     /* FS2 0x410bae / 0x410d92: the text y restarts; a page without a speaker has no frame and starts at 80 / 344 */
     g->say_y = face == 0 ? (top ? 0x50 : 0x158) : 0;
-    if (face == 0)
+    if (face == 0) {
+        g->face_prev[top ? 0 : 1] = 0;
         return;
+    }
     if (ui_graded(g))
         game_draw_frame_ungraded(g->ui, 8, top ? 0x14 : 0x144, 37, 7);
     else
@@ -104,6 +106,7 @@ static void face_op(Game *g, int top, int face, const char *letter, Uint32 now)
         snprintf(path, sizeof(path), "BMP/FACE%02d%c.BMP", face, 'A' + expr);
         SDL_Surface *raw = video_load_bmp(path);
         if (raw) {
+            g->face_prev[top ? 0 : 1] = face;
             /* FS2 0x410c8c: the top face is blitted with DDBLT_DDFX, DDBLTFX_MIRRORLEFTRIGHT (the only mirrored Blt of the
              * exe); the bottom face and FS1 are drawn as stored */
             if (g->game == 2 && top)
@@ -947,6 +950,8 @@ static void run(Game *g, Uint32 now)
                 g->titlecard = 0;
             }
             start_fade(g, 256, a[0], now);
+            if (g->game == 2)
+                g->wait = WAIT_FRAME; /* FS2 0x410ac5 leaves through the yield exit 0x41306c, FS1 0x40c734 goes on */
             break;
         case OP_FADE_OUT:
             start_fade(g, 0, a[0], now);
@@ -956,9 +961,23 @@ static void run(Game *g, Uint32 now)
                 g->wait = WAIT_FX;
             break;
         case OP_FACE_TOP:
-        case OP_FACE_BOTTOM:
+        case OP_FACE_BOTTOM: {
+            /* FS1 0x40c845 / 0x40c9e4, FS2 0x410bf3 / 0x410dd6: another speaker in a box that shows a portrait first
+             * clears the box and yields one frame with it blank, then the op runs again */
+            int bi = in->op == OP_FACE_TOP ? 0 : 1;
+            if (a[0] != 0 && g->face_prev[bi] != 0 && g->face_prev[bi] != a[0]) {
+                SDL_Rect half = {0, bi ? 240 : 0, SCREEN_W, 240};
+                titlecard_clear(g);
+                SDL_FillRect(g->ui, &half, 0);
+                face_free(g, bi);
+                g->face_prev[bi] = 0;
+                g->pc--;
+                g->wait = WAIT_FRAME;
+                break;
+            }
             face_op(g, in->op == OP_FACE_TOP, a[0], in->nstrs ? in->strs[0] : NULL, now);
             break;
+        }
         case OP_SAY:
             say_op(g, in->strs[0]);
             break;
@@ -1067,12 +1086,13 @@ static void run(Game *g, Uint32 now)
                  * one, 'a' otherwise), the rest of the race shares it (V1 P3: party / story actors are `..V` again
                  * after a battle or a CLEAR_SCENE). FS2 (0x43e311) uses the same rule with its own plain races. */
                 field_rows_clear(0);
-                /* FIELD_UI (op 0x30, FS2 0x412823) sets the mode word to 1 before the reload-all (FS1 0x40e2bf restores the
-                 * caller's mode): the rows load with the non-script letter 'a', so the party / actors stand as `..A` in the
+                /* FIELD_UI (op 0x30, FS2 0x412823) sets the mode word to 1 before the reload-all; FS1 0x40e2bf sets the
+                 * caller's mode saved at script start ([0x454294], never 4: 0x40e594 restores it before the next event's
+                 * start runs, 0x421d08 sets 1 for the first one): the rows load with the non-script letter 'a', so the party / actors stand as `..A` in the
                  * battle-field pose from here to the battle (V1 FS2 a11: after FIELD_UI at pc 10964 the original shows
                  * [25,30] sprites, the port showed the script variants) */
                 int sm_saved = f->script_mode;
-                if (g->game == 2 && in->op == OP_FIELD_UI)
+                if (in->op == OP_FIELD_UI)
                     f->script_mode = 0;
                 for (int k = 0; k < BATTLE_SLOTS && k < f->stage.nunits; k++) {
                     Unit *u = &f->stage.units[k];
@@ -1084,7 +1104,7 @@ static void run(Game *g, Uint32 now)
                 }
                 f->script_mode = sm_saved;
                 int gm_saved = g_unit_script_mode;
-                if (g->game == 2 && in->op == OP_FIELD_UI)
+                if (in->op == OP_FIELD_UI)
                     g_unit_script_mode = 0; /* the SET pose rule needs mode word 4: the reload poses are the battle ones */
                 for (int k = 0; k < f->stage.nunits; k++) {
                     Unit *u = &f->stage.units[k];
@@ -1270,10 +1290,8 @@ static void run(Game *g, Uint32 now)
             g->pan_prev_d2 = 0;
             g->pan_last = now;
             break;
-        case OP_WAIT_PAN:
-            if (g->pan_period) {
-                g->wait = WAIT_PAN;
-            }
+        case OP_WAIT_PAN: /* 0x40de6c / FS2 0x412462 rewind while the pan runs and then still yield one frame */
+            g->wait = g->pan_period ? WAIT_PAN : WAIT_FRAME;
             break;
         case OP_GOTO:
             jump(g, in->strs[0]);
@@ -1393,6 +1411,9 @@ static void run(Game *g, Uint32 now)
         case OP_RESET:
             g->reset_flag = 1;
             memset(g->vars, 0, sizeof(g->vars));
+            /* FS1 0x40dc68: every record of slots 10..49 (0x463d18..0x465078) is freed (0x437f1c) */
+            for (int k = PARTY_SLOTS; g->game == 1 && g->have_field && k < BATTLE_SLOTS && k < f->stage.nunits; k++)
+                f->stage.units[k].used = 0;
             break;
         case OP_AUTOSAVE:
             /* 0x40db7a does the same per-unit refill as 1D (HP := max, MP := max / 2, state := 0, flags cleared)
@@ -1885,7 +1906,7 @@ void game_update(Game *g, Uint32 now)
     }
     case WAIT_PAN:
         if (!g->pan_period)
-            g->wait = WAIT_NONE;
+            g->wait = WAIT_FRAME; /* the re-run op finds the pan done and yields once more */
         break;
     case WAIT_SCENE:
         if (g->fast)

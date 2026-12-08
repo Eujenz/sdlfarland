@@ -5288,13 +5288,14 @@ static void begin_targeting(Game *g, int action)
 /* ---------------------------------------------------------------------- */
 
 /* SYS 6 (script-semantics.md 8; used by the beat99 hooks of EV02-04, 06-11, ...): the boss is down,
- * every generic (id 10) or scripted (id > 30) enemy-side unit that is not defeated leaves the
- * field, so the victory check passes. Chests and pickups (mode 7) stay. */
+ * every generic (id 10) or scripted (id > 30) unit of slots 10..49 that is not defeated leaves the
+ * field, so the victory check passes (0x40fce9 looks at id and state only: an unopened chest, mode 7
+ * id 10, goes too; all 17 calls are boss-beaten / after hooks, the battle is over). */
 void battle_purge_generic(Stage *st)
 {
     for (int k = PARTY_SLOTS; k < BATTLE_SLOTS && k < st->nunits; k++) {
         Unit *u = &st->units[k];
-        if (u->used && u->mode != 0 && u->mode != 7 && u->state != ST_DEAD && (u->id == generic_id() || u->id > 30))
+        if (u->used && u->state != ST_DEAD && (u->id == generic_id() || u->id > 30))
             u->used = 0;
     }
 }

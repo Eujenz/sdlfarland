@@ -341,7 +341,7 @@ void fs2_sys(Game *g, const Inst *in, Uint32 now)
              * precedes CLEAR_SCENE nearly everywhere */
         for (int k = 0; g->have_field && k < f->stage.nunits; k++) {
             Unit *u = &f->stage.units[k];
-            if (u->used && (!u->is_char || (k >= PARTY_SLOTS && u->mode == 1)))
+            if (u->used && k >= PARTY_SLOTS && (k >= BATTLE_SLOTS || u->mode == 1)) /* our slots >= 50 = the script sprites */
                 u->used = 0;
         }
         break;

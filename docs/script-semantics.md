@@ -319,7 +319,7 @@ While a palette fade is running (progress != 128) rewind and yield. Does not wai
 
 CLEAR_SCENE: frees all unit sprites and the cached race sprites, frees the 20 script sprite slots, sets every existing unit's turn-flags (`+0x5c`,`+0x60`)=1
 (so they show `SET` in script mode), reloads all unit sprites (each race row with the script-mode letter `v`/`a`, see 2.1: V1 P3). It does not change map or units (LOAD_MAP / LOAD_UNITS do; 0B also frees script sprite slots).
-FIELD_UI: same teardown + reload, then restores the battle/field UI init (`0x43828e`(1)) and game mode 4 (used before returning to play from `restart`).
+FIELD_UI: same teardown + reload, but the reload runs with the caller's mode word saved at script start (`0x454294`, never 4: the script end restores it before the next event's start runs), so every row loads with `a` (battle-field pose, as FS2 `0x412823` with mode 1); then restores the battle/field UI init (`0x43828e`(1)) and game mode 4 (used before returning to play from `restart`).
 
 ### 6.4 PICTURE 32 `S name, I v` / PICTURE_END 33 (`0x40e327` / `0x40e484`) [H]
 
