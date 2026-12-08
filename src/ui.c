@@ -81,6 +81,8 @@ typedef struct {
 typedef struct {
     int active, mode; /* mode 0 buy, 1 sell */
     int item, price, max, n;
+    int hold; /* spin button held: +1 up, -1 down, 0 none (auto-repeat, ui_update) */
+    Uint32 next; /* time of the next auto-repeat step */
 } Qty;
 
 struct UiScreen {
@@ -735,6 +737,22 @@ static void qty_draw(UiScreen *s, Game *g, SDL_Surface *d)
     g_plain = 0;
 }
 
+/* The original's spin is a common-controls up-down control (CreateUpDownControl, COMCTL32 ordinal 16): held down, it steps once at the press,
+ * again after a delay and then repeatedly while the pointer stays on the button (comctl32 timings: 500 ms, then every 50 ms) */
+#define QTY_REPEAT_FIRST 500
+#define QTY_REPEAT_EVERY 50
+
+static void qty_repeat(UiScreen *s)
+{
+    Qty *q = &s->qty;
+    if (!q->active || !q->hold || (Sint32)(s->now - q->next) < 0)
+        return;
+    SDL_Rect r = qty_rect(q->hold > 0 ? 1 : 0);
+    if (inr(&r, s->mx, s->my)) /* off the button the control waits */
+        qty_set(q, q->n + q->hold);
+    q->next = s->now + QTY_REPEAT_EVERY;
+}
+
 /* 0 nothing, 1 ok, 2 cancel */
 static int qty_event(UiScreen *s, const SDL_Event *e)
 {
@@ -765,10 +783,11 @@ static int qty_event(UiScreen *s, const SDL_Event *e)
         if (e->button.button == SDL_BUTTON_LEFT) {
             int x = e->button.x, y = e->button.y;
             SDL_Rect r0 = qty_rect(0), r1 = qty_rect(1), r2 = qty_rect(2), r3 = qty_rect(3);
-            if (inr(&r0, x, y))
-                qty_set(q, q->n - 1);
-            else if (inr(&r1, x, y))
-                qty_set(q, q->n + 1);
+            if (inr(&r0, x, y) || inr(&r1, x, y)) {
+                q->hold = inr(&r1, x, y) ? 1 : -1;
+                q->next = s->now + QTY_REPEAT_FIRST;
+                qty_set(q, q->n + q->hold);
+            }
             else if (inr(&r2, x, y))
                 return q->max >= 1 ? 1 : 0;
             else if (inr(&r3, x, y))
@@ -915,6 +934,7 @@ static void shop_buy(UiScreen *s, Game *g)
             return;
         }
         s->qty.active = 1;
+        s->qty.hold = 0;
         s->qty.mode = 0;
         s->qty.item = item;
         s->qty.price = price;
@@ -1281,6 +1301,7 @@ static void item_activate(UiScreen *s, Game *g)
         return;
     int item = g->inv[idx[r]].item;
     s->qty.active = 1;
+    s->qty.hold = 0;
     s->qty.mode = 1;
     s->qty.item = item;
     s->qty.price = item_w(item, 0x14);
@@ -1424,13 +1445,15 @@ static void roster_event(UiScreen *s, Game *g, const SDL_Event *e)
                 if (inr(&r, x, y))
                     s->row[TAB_EQUIP] = i;
             }
-        else if (s->tab == TAB_SKILL)
+        /* the 特技 and 道具 lists are Windows list boxes (panels 121 / 118): the selection follows the pointer only while the left button is
+         * held (a drag from the clicked row), never on a plain hover */
+        else if (s->tab == TAB_SKILL && (e->motion.state & SDL_BUTTON_LMASK))
             for (int i = 0; i < 10; i++) {
                 SDL_Rect r = r_sk_row(i);
                 if (inr(&r, x, y))
                     s->row[TAB_SKILL] = i;
             }
-        else if (s->tab == TAB_ITEM && s->isel) /* hovering moves a selection, it does not make one */
+        else if (s->tab == TAB_ITEM && s->isel && (e->motion.state & SDL_BUTTON_LMASK)) /* a drag moves the selection, it does not make one */
             for (int i = 0; i < 10; i++) {
                 SDL_Rect r = r_it_row(i);
                 if (inr(&r, x, y))
@@ -2602,6 +2625,8 @@ int ui_event(UiScreen *s, Game *g, const SDL_Event *e)
         g_pmx = e->button.x;
         g_pmy = e->button.y;
     }
+    if (e->type == SDL_MOUSEBUTTONUP && e->button.button == SDL_BUTTON_LEFT)
+        s->qty.hold = 0;
     if (e->type == SDL_MOUSEBUTTONUP && e->button.button == SDL_BUTTON_LEFT && g_press_on) { /* the release completes the click */
         SDL_Rect r = g_press_r;
         g_press_on = 0;
@@ -2686,6 +2711,7 @@ void ui_update(UiScreen *s, Game *g, Uint32 now)
             s->child = NULL;
         }
     }
+    qty_repeat(s);
     if (s->done_at && (Sint32)(now - s->done_at) >= 0)
         s->done = 1;
 }

@@ -211,8 +211,10 @@ void bui_unit_panel(SDL_Surface *dst, const Unit *u, Uint32 now, int tile_screen
      * x 234, labels bold, HP bar from x 110 (y 424), MP bar from x 112 (y 444) and 1 px per MP point (10 / 8 / 12 px for MP 10 / 8 / 12) */
     game_text(dst, px + 88, py + 17, nm);
     game_text(dst, px + 233, py + 17, bui_state_name(u->state));
-    game_text_bold(dst, px + 94, py + 40, "HP");
-    game_text_bold(dst, px + 94, py + 60, "MP");
+    /* the original's label ink starts 20 px left of the HP bar and 22 px left of the MP bar ("HP" is 18 px wide, 2 px clear of the bar; FS1
+     * capture state3_4_enemy_panel); drawn at 94 the port's wider face ran the P under the bar */
+    game_text_bold(dst, px + 89, py + 40, "HP");
+    game_text_bold(dst, px + 89, py + 60, "MP");
     int maxhp = u->maxhp > 0 ? u->maxhp : 1, hp = u->hp < 0 ? 0 : u->hp > maxhp ? maxhp : u->hp;
     int scale = maxhp > 130; /* the bar is 1 px per point in the original; keep long bars inside the panel */
     int hw = scale ? hp * 130 / maxhp : hp, tw = scale ? 130 : maxhp;

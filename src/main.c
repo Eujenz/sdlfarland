@@ -105,9 +105,11 @@ static int ev_push(const char *cmd, const char *arg, int x, int y, int *quit)
 {
     SDL_Event ev;
     memset(&ev, 0, sizeof ev);
+    static Uint32 held; /* buttons pressed by "down" and not yet released: motion events carry them, as SDL's do (list-box drags) */
     int btn = arg[0] == 'R' ? SDL_BUTTON_RIGHT : arg[0] == 'M' ? SDL_BUTTON_MIDDLE : SDL_BUTTON_LEFT;
     if (!strcmp(cmd, "move")) {
         ev.type = SDL_MOUSEMOTION;
+        ev.motion.state = held;
         ev.motion.x = x;
         ev.motion.y = y;
         video_virtual_mouse(x, y);
@@ -126,13 +128,16 @@ static int ev_push(const char *cmd, const char *arg, int x, int y, int *quit)
             ev.button.x = x;
             ev.button.y = y;
             SDL_PushEvent(&ev);
-            if (strcmp(cmd, "down")) {
+            if (!strcmp(cmd, "down"))
+                held |= SDL_BUTTON(btn);
+            else {
                 ev.type = SDL_MOUSEBUTTONUP;
                 ev.button.state = SDL_RELEASED;
                 SDL_PushEvent(&ev);
             }
         }
     } else if (!strcmp(cmd, "up")) {
+        held &= ~SDL_BUTTON(btn);
         ev.type = SDL_MOUSEBUTTONUP;
         ev.button.button = (Uint8)btn;
         ev.button.x = x;

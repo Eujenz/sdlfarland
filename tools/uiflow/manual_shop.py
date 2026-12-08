@@ -159,6 +159,19 @@ def flow_shop_fs1(s):
         s.click(*text_center(find_text(s, "購買")[0]), settle=3)
         own1 = [t[5] for t in texts(s) if "持有" in t[5].replace(" ", "") and "個" in t[5]]
         s.check("SHOP-holding-grows", own1 != own0, "holding text before %s after %s" % (own0, own1), "the owned count in the quantity dialog grows after buying")
+        # hold the spin button: the up-down control repeats after 500 ms, every 50 ms, while the pointer stays on it
+        q0 = num_right_of(s, "個數")
+        s.down(296 + 6, 215 + 5)
+        s.run(3)
+        q1 = num_right_of(s, "個數")
+        s.run(90)
+        q2 = num_right_of(s, "個數")
+        s.up(296 + 6, 215 + 5)
+        s.run(30)
+        q3 = num_right_of(s, "個數")
+        s.check("SHOP-qty-hold", q0 == "1" and q1 == "2" and q2 is not None and int(q2) > 4 and q3 == q2,
+                "quantity %s -> press %s -> held %s -> released %s" % (q0, q1, q2, q3),
+                "holding the spin button keeps raising the quantity (one step at the press, then auto-repeat until the release)")
         no = find_text(s, "不買")
         s.click(*text_center(no[0]), settle=3)
     # ---- double click on a row = buy

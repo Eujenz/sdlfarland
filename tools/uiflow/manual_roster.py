@@ -135,6 +135,20 @@ def flow_roster_items(s):
     price = items.get(name, (None,))[0]
     s.click(400, y0 + 9, settle=3)
     desc0 = [t[5] for t in texts(s) if t[0] == 335 and t[1] >= 325]
+    if len(rows) >= 2:
+        # a list box: hovering another row keeps the selection, a drag with the button held moves it
+        y1 = rows[1][0]
+        s.move(400, y1 + 9, settle=3)
+        desc_h = [t[5] for t in texts(s) if t[0] == 335 and t[1] >= 325]
+        s.check("RIT-hover-keeps", desc_h == desc0, "hovering row 2 changed the description %s -> %s" % (desc0, desc_h),
+                "hovering another item row does not move the selection (Windows list box)")
+        s.down(400, y0 + 9)
+        s.move(400, y1 + 9, settle=3)
+        s.up(400, y1 + 9)
+        desc_d = [t[5] for t in texts(s) if t[0] == 335 and t[1] >= 325]
+        s.check("RIT-drag-moves", desc_d != desc0, "dragging to row 2 kept the description %s" % desc0,
+                "dragging with the button held moves the selection (Windows list box)")
+        s.click(400, y0 + 9, settle=3)
     s.click(*text_center(sellb[0]), settle=4)
     q = find_text(s, "請問要賣幾個呢")
     s.check("RIT-sell-dialog", bool(q), "販賣 opened no 請問要賣幾個呢？ dialog", "販賣 opens the sell dialog (請問要賣幾個呢？)")
