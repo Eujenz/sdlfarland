@@ -81,12 +81,33 @@ def flow_roster_equip(s):
     carry = "所持物" if s.game == 2 else "持有物"  # dialog 119 of each exe
     s.check("REQ-slot-labels", all(w in labels for w in ("武器", "防具", carry)), "equipment page labels: %s" % labels[-30:],
             "the equipment page shows 武器 / 防具 / 裝備1 / 裝備2 / %s (dialog 119 of this game)" % carry)
+    # dialog 119 (FS1 0x4393fa, FS2 0x44117b): the text box shows the template's hint until an item row is drawn selected; a click on a
+    # worn slot writes its text and clears the slot's selection at once (no highlight stays); hovering does nothing
+    def desc_now():
+        return [x[5] for x in texts(s) if x[0] == 334 and x[1] >= 325 and x[5].strip()]
+
+    def blue_in(r):
+        im = s.image()
+        return sum(1 for yy in range(r[1], r[1] + r[3]) for xx in range(r[0], r[0] + r[2]) if im.getpixel((xx, yy)) == (0, 0, 128))
+    hint = "連續按兩下滑鼠鈕即會顯示" + ("選項" if s.game == 2 else "選單")
+    d_open = desc_now()
+    s.check("REQ-hint-open", [d.strip() for d in d_open] == [hint], "text box at the open: %s" % d_open, "the 裝備 page opens with the hint %s (static 1026 of dialog 119)" % hint)
+    s.check("REQ-no-sel-open", blue_in((381, 73, 196, 23)) == 0, "the 武器 slot is highlighted at the open", "no slot is selected when the page opens")
     wl = [x for x in texts(s) if x[5].strip() == "武器"]
     wn = [x[5].strip() for x in texts(s) if wl and x[0] > 380 and abs(x[1] - wl[0][1]) <= 6 and x[5].strip()]
-    desc = [x[5] for x in texts(s) if x[0] == 334 and x[1] >= 325 and x[5].strip()]
+    s.move(470, 84 + 39, settle=3)  # hover the 防具 slot: nothing changes
+    s.check("REQ-hover-nothing", desc_now() == d_open, "hovering the 防具 slot changed the text box to %s" % desc_now(), "hovering a slot changes nothing")
+    s.click(470, 84, settle=3)  # click the 武器 slot
+    desc = desc_now()
     nl = item_desc_lines(s.game, wn[0]) if wn else None
-    s.check("REQ-desc-lines", nl is None or len(desc) == nl, "weapon %s: %d description lines shown, the text has %s" % (wn[:1], len(desc), nl),
-            "the description box shows every line of the item text, the bonus line included (12 px on a 13 px pitch, as the original)")
+    s.check("REQ-desc-lines", bool(wn) and desc != d_open and (nl is None or len(desc) == nl), "weapon %s: %d description lines shown %s, the text has %s" % (wn[:1], len(desc), desc[:1], nl),
+            "a click on a slot shows every line of the item text, the bonus line included (12 px on a 13 px pitch, as the original)")
+    s.check("REQ-slot-no-sel", blue_in((381, 73, 196, 23)) == 0, "the clicked 武器 slot stays highlighted", "a clicked worn slot keeps no highlight (the original clears its selection at once)")
+    s.move(470, 84 + 39, settle=3)
+    s.check("REQ-text-stays", desc_now() == desc, "moving off the slot changed the text box", "the text box keeps the clicked item's text")
+    s.key("Down", settle=3)  # port extra: the keyboard selection highlights its row
+    s.check("REQ-key-highlight", blue_in((381, 73, 196, 23)) > 0, "Down left no highlighted row (the 武器 slot was the current row)",
+            "the port's keyboard selection highlights the current row (no original counterpart)")
     rows = pack_rows(s)
     for i in range(1, 6):  # the first unit may carry nothing: look through the roster
         if rows:

@@ -106,6 +106,8 @@ struct UiScreen {
     int tab, uc, row[4], rtop;
     int lsel; /* the unit list box has a selection (none at the open: the page shows unit 0, no row highlighted) */
     int isel; /* the 道具 page's list has a selection (none when the page opens: the text box shows the sell hint) */
+    int esel; /* the 裝備 page shows a highlighted row (a pack row clicked, or the port's keyboard / wheel selection) */
+    int edesc; /* the 裝備 page's text box: 0 = the dialog's hint, else 1 + the item whose description it shows */
     int face_id;
     SDL_Surface *face;
     Unit *unit; /* K_UNIT: the unit shown */
@@ -1363,12 +1365,25 @@ static void menu_done_roster(UiScreen *s, Game *g, int tag, int arg, int id)
     }
 }
 
+/* Dialog 119 (FS1 0x4393fa, FS2 0x44117b): the text box 1026 keeps the template's hint until an item row is DRAWN selected
+ * (WM_DRAWITEM with ODS_SELECTED writes its ITEMCOM text, the only write); a click on one of the four worn-slot list boxes clears
+ * that box's selection at once (LB_SETCURSEL -1 on its WM_COMMAND), so only the pack list (1032) keeps a highlighted row. The page is
+ * created anew on every tab switch. The port's keyboard and wheel selection (no original counterpart) highlight the row as a list. */
+static void eq_pick(UiScreen *s, int row, int highlight)
+{
+    Unit *u = cur_unit(s);
+    s->row[TAB_EQUIP] = row;
+    s->esel = highlight;
+    s->edesc = 1 + (u ? eq_item_at(u, row) : 0);
+}
+
 static void roster_move_unit(UiScreen *s, int d)
 {
     if (s->np <= 0)
         return;
     s->uc = (s->uc + d + s->np) % s->np;
     s->lsel = 1;
+    s->esel = 0; /* the page is re-initialised: its lists lose their selection, the text box keeps its text */
     if (s->uc < s->top) /* the list box scrolls the selection into view */
         s->top = s->uc;
     if (s->uc >= s->top + R_VIS)
@@ -1397,6 +1412,8 @@ static void roster_set_tab(UiScreen *s, int t)
     if (t != s->tab) { /* the page is created anew: its item list has no selection */
         s->isel = 0;
         s->row[TAB_ITEM] = s->rtop = 0;
+        s->esel = s->edesc = 0; /* the 裝備 page: no selection, the hint text */
+        s->row[TAB_EQUIP] = 0;
     }
     s->tab = t;
 }
@@ -1409,6 +1426,8 @@ static void roster_event(UiScreen *s, Game *g, const SDL_Event *e)
             roster_set_tab(s, (s->tab + ((e->key.keysym.mod & KMOD_SHIFT) ? 3 : 1)) % 4);
         else if ((k == SDLK_UP || k == SDLK_DOWN) && s->tab == TAB_ITEM && !s->isel)
             s->isel = 1; /* the first arrow key selects the first row (a list box without a selection) */
+        else if ((k == SDLK_UP || k == SDLK_DOWN) && s->tab == TAB_EQUIP && !s->esel)
+            eq_pick(s, s->row[TAB_EQUIP], 1); /* port extra: the first arrow key highlights the current row */
         else if (k == SDLK_LEFT || k == SDLK_PAGEUP)
             roster_move_unit(s, -1);
         else if (k == SDLK_RIGHT || k == SDLK_PAGEDOWN)
@@ -1424,7 +1443,7 @@ static void roster_event(UiScreen *s, Game *g, const SDL_Event *e)
             else
                 s->row[s->tab]++;
         } else if (k == SDLK_RETURN || k == SDLK_KP_ENTER || k == SDLK_z) {
-            if (s->tab == TAB_EQUIP)
+            if (s->tab == TAB_EQUIP && s->esel)
                 eq_activate(s, g);
             else if (s->tab == TAB_ITEM)
                 item_activate(s, g);
@@ -1435,15 +1454,18 @@ static void roster_event(UiScreen *s, Game *g, const SDL_Event *e)
     } else if (e->type == SDL_MOUSEWHEEL) {
         if (s->mx >= rl_x(g) - 2 && s->mx < 326 && s->my >= 32 && s->my < 436) /* over the unit list: scroll it */
             s->top -= e->wheel.y > 0 ? 1 : -1;
-        else if (s->tab != TAB_STATS && (s->tab != TAB_ITEM || s->isel))
+        else if (s->tab == TAB_EQUIP) {
+            int r = s->row[TAB_EQUIP] - (s->esel ? (e->wheel.y > 0 ? 1 : -1) : 0);
+            eq_pick(s, r < 0 ? 0 : r > 7 ? 7 : r, 1);
+        } else if (s->tab != TAB_STATS && (s->tab != TAB_ITEM || s->isel))
             s->row[s->tab] -= e->wheel.y > 0 ? 1 : -1;
     } else if (e->type == SDL_MOUSEMOTION) {
         int x = e->motion.x, y = e->motion.y;
-        if (s->tab == TAB_EQUIP)
-            for (int i = 0; i < 8; i++) {
+        if (s->tab == TAB_EQUIP && s->esel && s->row[TAB_EQUIP] >= 4 && (e->motion.state & SDL_BUTTON_LMASK))
+            for (int i = 4; i < 8; i++) { /* a drag in the pack list box; the worn slots are one-row boxes, hovering does nothing */
                 SDL_Rect r = r_eq_row(i);
                 if (inr(&r, x, y))
-                    s->row[TAB_EQUIP] = i;
+                    eq_pick(s, i, 1);
             }
         /* the 特技 and 道具 lists are Windows list boxes (panels 121 / 118): the selection follows the pointer only while the left button is
          * held (a drag from the clicked row), never on a plain hover */
@@ -1467,7 +1489,7 @@ static void roster_event(UiScreen *s, Game *g, const SDL_Event *e)
                 for (int i = 0; i < 8; i++) {
                     SDL_Rect r = r_eq_row(i);
                     if (inr(&r, x, y)) {
-                        s->row[TAB_EQUIP] = i;
+                        eq_pick(s, i, i >= 4);
                         eq_activate(s, g);
                         return;
                     }
@@ -1501,6 +1523,7 @@ static void roster_event(UiScreen *s, Game *g, const SDL_Event *e)
             if (inr(&r, x, y) && y < 434) {
                 s->uc = i;
                 s->lsel = 1;
+                s->esel = 0;
             }
         }
         for (int i = 0; i < 4; i++) {
@@ -1513,7 +1536,7 @@ static void roster_event(UiScreen *s, Game *g, const SDL_Event *e)
             for (int i = 0; i < 8; i++) {
                 SDL_Rect r = r_eq_row(i);
                 if (inr(&r, x, y)) {
-                    s->row[TAB_EQUIP] = i;
+                    eq_pick(s, i, i >= 4); /* a worn slot shows its text but keeps no highlight */
                     if (dbl)
                         eq_activate(s, g);
                 }
@@ -1745,7 +1768,7 @@ static void roster_draw(UiScreen *s, Game *g, SDL_Surface *d)
                     T12(d, 337, r.y + 4, RC_TEXT, slot_lbl[i]);
                     sunken(d, r);
                     w95_wall(d, mkr(r.x + 1, r.y + 1, r.w - 2, r.h - 2));
-                    int sel = i == s->row[TAB_EQUIP];
+                    int sel = s->esel && i == s->row[TAB_EQUIP];
                     if (sel)
                         fill_alpha(d, mkr(r.x + 2, r.y + 2, r.w - 4, r.h - 4), 0x000080u, 255);
                     int it = eq_item_at(u, i);
@@ -1759,7 +1782,7 @@ static void roster_draw(UiScreen *s, Game *g, SDL_Surface *d)
                 w95_wall(d, mkr(pb.x + 1, pb.y + 1, pb.w - 2, pb.h - 2));
                 for (int i = 4; i < 8; i++) {
                     SDL_Rect r = r_eq_row(i);
-                    int sel = i == s->row[TAB_EQUIP];
+                    int sel = s->esel && i == s->row[TAB_EQUIP];
                     if (sel)
                         fill_alpha(d, r, 0x000080u, 255);
                     int it = eq_item_at(u, i);
@@ -1768,9 +1791,12 @@ static void roster_draw(UiScreen *s, Game *g, SDL_Surface *d)
                         T(d, r.x + 22, r.y, sel ? 0xFFFFFFu : RC_TEXT, item_name(it));
                     }
                 }
-                int it = eq_item_at(u, s->row[TAB_EQUIP]);
-                if (it)
-                    snprintf(desc, sizeof desc, "%s", com_text(0, it));
+                if (s->esel)
+                    s->edesc = 1 + eq_item_at(u, s->row[TAB_EQUIP]); /* a highlighted row: its item (it changes when equipped / unequipped) */
+                if (!s->edesc)
+                    snprintf(desc, sizeof desc, "%s", g->game == 2 ? UI_EQ_HINT_FS2 : UI_EQ_HINT);
+                else if (s->edesc > 1)
+                    snprintf(desc, sizeof desc, "%s", com_text(0, s->edesc - 1));
             } else {
                 int idx[80];
                 int n = s->tab == TAB_ITEM ? inv_list(g, idx) : 0;

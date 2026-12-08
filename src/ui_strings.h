@@ -96,6 +96,8 @@
 #define UI_SAVED "\xa4" "w" "\xb8" "g" "\xc0" "x" "\xa6" "s" "\xa4" "F" /* 已經儲存了 */
 #define UI_NOT_ENOUGH "\xaa" "\xf7" "\xbf" "\xfa" "\xa4" "\xa3" "\xa8" "\xac" /* 金錢不足 */
 #define UI_SELL_HINT "\xb3" "s" "\xc4" "\xf2" "\xab" "\xf6" "\xa8" "\xe2" "\xa4" "U" "\xb7" "\xc6" "\xb9" "\xab" "\xb6" "s" "\xa7" "Y" "\xa5" "i" "\xb3" "c" "\xbd" "\xe6" /* 連續按兩下滑鼠鈕即可販賣 */
+#define UI_EQ_HINT "\xb3" "s" "\xc4" "\xf2" "\xab" "\xf6" "\xa8" "\xe2" "\xa4" "U" "\xb7" "\xc6" "\xb9" "\xab" "\xb6" "s" "\xa7" "Y" "\xb7" "|" "\xc5" "\xe3" "\xa5" "\xdc" "\xbf" "\xef" "\xb3" "\xe6" /* 連續按兩下滑鼠鈕即會顯示選單 (FS1 dialog 119 static 1026) */
+#define UI_EQ_HINT_FS2 "\xb3" "s" "\xc4" "\xf2" "\xab" "\xf6" "\xa8" "\xe2" "\xa4" "U" "\xb7" "\xc6" "\xb9" "\xab" "\xb6" "s" "\xa7" "Y" "\xb7" "|" "\xc5" "\xe3" "\xa5" "\xdc" "\xbf" "\xef" "\xb6" "\xb5" /* 連續按兩下滑鼠鈕即會顯示選項 (FS2 dialog 119 static 1026) */
 #define UI_QTY "\xad" "\xd3" "\xbc" "\xc6" /* 個數 */
 #define UI_NONE "\xa1" "]" "\xb5" "L" "\xa1" "^" /* （無） */
 #define UI_ROSTER "\xa8" "\xa4" "\xa6" "\xe2" "\xa4" "@" "\xc4" "\xfd" /* 角色一覽 */
