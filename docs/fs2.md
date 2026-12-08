@@ -34,7 +34,7 @@ byte except event98** with 0 boundary mismatches (`tools/re` style check; 1535 S
 | n | args | handler | behaviour | uses |
 |---|---|---|---|---|
 | 1 | - | 41329b | free every record of slots >= 10 whose mode word (`+0x12`) is 1: script sprites and the stage's mode-1 guests / NPCs (the first battle's guest, unit 11 race 62, is gone at the next hub; port fixed in the V1 FS2 pass); precedes `CLEAR_SCENE` | 71 |
-| 2 | U I | 4132d7 | create/show a "LARGE.M" effect sprite on the unit (I=0 hides) | 60 |
+| 2 | U I | 4132d7 | create a "LARGE.M" shadow sprite at +0x74 if there is none; I=0 frees +0x74 (a character's own ground shadow too) | 60 |
 | 3 | U I | 41339c | set unit flag `+0x5c`/`+0x60` := I, redraw | 4 |
 | 4 | I I | 4133e7 | **town location enable: `[0x45fd40 + 4*a] := b`** | 197 |
 | 5 | U | 413416 | solo scene: free sprites of the other party slots 0..9, refresh U | 102 |
@@ -49,7 +49,7 @@ byte except event98** with 0 boundary mismatches (`tools/re` style check; 1535 S
 | 14 | U I | 4138d8 | **dissolve in**: level := 8 (`0x43bc13`) then `0x43bc6b`(target 0, step I ms, down) | 7 |
 | 15 | U I | 41395c | **show/hide the unit's sprites** (I=0 hide); a state-9 unit is revived when shown | 123 |
 | 16 | U | 413a17 | party slots 0..9 turn to face unit U | 67 |
-| 17 | U | 413ac9 | unit sprite redraw | 13 |
+| 17 | U | 413ac9 | knocked out: id := 8, hp 0, state 1, redraw (the `complete` SYS 12 then clears it) | 13 |
 | 18 | I | 413b0f | per-unit state loop (I = flag) | 30 |
 | 19 | - | 413bd3 | chapter clear (**event98 only, never run**): `CompleteFlag` registry, `PostMessage(WM_DESTROY)` = the game exits, screen filled with colour 0 | 3 |
 | 20 | - | 413c25 | `0x408df0`(NULL, `0x10`, `0x10`) + (NULL, `0x90`, `0x40`) both speed 0: UI and face palettes back to the master; **`0x46f184` := 0**; ends a game over (script then goes to the title) | 4 |

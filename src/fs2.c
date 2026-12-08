@@ -174,6 +174,8 @@ static void modal(Game *g, int mode, Uint32 now)
     S.mode = mode;
     S.t0 = now;
     g->wait = WAIT_UI;
+    if (mode == M_MSG)
+        SDL_FillRect(g->ui, NULL, 0); /* 0x44690e clears the UI surface before the box and again after it */
 }
 
 static void modal_close(Game *g)
@@ -182,6 +184,8 @@ static void modal_close(Game *g)
     S.mode = M_NONE;
     if (g->wait == WAIT_UI)
         g->wait = WAIT_NONE;
+    if (was == M_MSG)
+        SDL_FillRect(g->ui, NULL, 0);
     exp_after_modal(g, was);
 }
 
@@ -304,7 +308,8 @@ static void sys_sweat(Game *g, Unit *u, Uint32 now)
     int ai = sys ? apd_find_anim(sys, (u->facing == 0 || u->facing == 1) ? "F.SWEAT" : "B.SWEAT") : -1;
     if (ai < 0)
         return;
-    apd_play(&u->fx_sweat_pl, sys, ai, APD_RUN, now);
+    /* 0x43f194: facings 1 and 2 mirror the drop (flag 0x10), the caller ors in 1 */
+    apd_play(&u->fx_sweat_pl, sys, ai, APD_RUN | (u->facing == 1 || u->facing == 2 ? APD_HFLIP : 0), now);
     u->fx_sweat = 1;
 }
 
@@ -339,7 +344,9 @@ void fs2_sys(Game *g, const Inst *in, Uint32 now)
         break;
     case 2: { /* U I: LARGE.M ground shadow of a script-spawned sprite (0x4132d7) */
         Unit *u = unit_of(g, a[0]);
-        if (u)
+        if (u && u->is_char) /* 0x413375: I = 0 frees +0x74, a character's own ground shadow too (EVENT16 complete lift) */
+            u->no_shadow = a[1] == 0;
+        else if (u)
             u->fx_shadow = a[1] != 0;
         break;
     }
@@ -466,6 +473,8 @@ void fs2_sys(Game *g, const Inst *in, Uint32 now)
         if (in->sub == 36) {
             u->state = 8;
         } else {
+            if (in->sub == 17)
+                u->id = 8; /* 0x413ae7: the record becomes a generic enemy, so the `complete` SYS 12 clears the fallen boss */
             u->hp = 0;
             if (in->sub == 43)
                 u->mp = 0;
@@ -526,6 +535,7 @@ void fs2_sys(Game *g, const Inst *in, Uint32 now)
             u->mp = (int16_t)(u->maxmp / 2);
             if (u->state != ST_9)
                 u->state = ST_OK;
+            u->charged = 0; /* 0x414355: +0x64 cleared, a charge does not carry into the next EVENT11 battle */
         }
         break;
     case 41: { /* the generic unit becomes a copy of the acting party unit (race, state, stats; EVENT11 after24) */
@@ -836,7 +846,8 @@ static int autoplay_pick(Game *g)
  * "第%d天%s " (FS.EXE 0x45e694; "(Judgement Day)" on day 17) at (64,120), then "「%s」 " (0x45e6a0) centred, both with
  * text style 3 of 0x4457a4 = style 1 (the 4-neighbour outline) in an italic 細明體, colour 30, 48 px and 60 px (setter
  * 0x445773).  Every card in the scripts is followed by HOURGLASS 0 and then a redraw (PICTURE_END, FACE 0, FADE_OUT), so it
- * stays up until the click: the port draws it into the UI layer and game_click clears it (titlecard 2).  Same card as
+ * stays up until that redraw: the port draws it into the UI layer and game.c titlecard_clear takes it away (titlecard 2;
+ * a FADE_OUT after the click fades it out with the picture: EVENT08 / 14 / 16 begin).  Same card as
  * FS1's game_fs1_title_text. */
 static void title_card(Game *g)
 {
@@ -1188,15 +1199,6 @@ void fs2_town_update(Game *g, Uint32 now)
     default:
         break;
     }
-}
-
-static void draw_box(SDL_Surface *dst, SDL_Rect r)
-{
-    SDL_FillRect(dst, &r, 0xFFE8E8F0u);
-    SDL_Rect in = {r.x + 2, r.y + 2, r.w - 4, r.h - 4};
-    SDL_FillRect(dst, &in, 0xFF182050u);
-    SDL_Rect in2 = {r.x + 4, r.y + 4, r.w - 8, r.h - 8};
-    SDL_FillRect(dst, &in2, 0xFF202C78u);
 }
 
 static void draw_text_centered(SDL_Surface *dst, int cx, int y, const char *s, int size, uint32_t col)
@@ -1876,15 +1878,16 @@ void fs2_town_draw(Game *g, SDL_Surface *dst, Uint32 now)
             w95_popup_draw(S.pop, dst);
         }
         break;
-    case M_MSG: {
+    case M_MSG: { /* 0x44690e: the dialogue frame (0x41c8f6) of (len + 3) / 2 x 1 cells at y 210, x (640 - (len * 8 + 48)) / 2,
+                   * the text at +18 / +18 in 16 px, colour 30, style 1 (0x445773(16, 30, 1)), like FS1's 0x43e614 */
+        int len = (int)strlen(S.msg), x = (SCREEN_W - (len * 8 + 0x30)) / 2, y = 0xd2;
+        game_draw_frame(dst, x, y, (len + 3) / 2, 1);
         TextStyle st = text_style_default();
         st.size = 16;
-        int w = text_measure((const uint8_t *)S.msg, (int)strlen(S.msg), &st, NULL);
-        if (w > 560)
-            w = 560;
-        SDL_Rect r = {(SCREEN_W - (w + 48)) / 2, 200, w + 48, 56};
-        draw_box(dst, r);
-        draw_text_centered(dst, SCREEN_W / 2, r.y + 18, S.msg, 16, 0xFCFCFC);
+        st.color = text_palette_color(30);
+        st.effect = TEXT_SHADOW;
+        st.effect_color = 0x101010u;
+        text_draw(dst, x + 0x12, y + 0x12, (const uint8_t *)S.msg, len, &st);
         break;
     }
     case M_EXP:

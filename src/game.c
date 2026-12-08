@@ -45,6 +45,16 @@ void game_clear_faces(Game *g)
     face_free(g, 1);
 }
 
+/* FS2 day card (fs2.c title_card): drawn onto the screen in the original, so the next redraw (FACE, PICTURE,
+ * PICTURE_END, LOAD_MAP, FADE_IN) takes it away; a FADE_OUT fades it with the rest (0x416ff9 neither waits nor clears) */
+static void titlecard_clear(Game *g)
+{
+    if (g->titlecard == 2) {
+        SDL_FillRect(g->ui, NULL, 0);
+        g->titlecard = 0;
+    }
+}
+
 /* FS2 outside towns and battles: the UI layer is graded through the live palette when it is drawn (blit_ui_graded) */
 static int ui_graded(Game *g)
 {
@@ -54,6 +64,7 @@ static int ui_graded(Game *g)
 static void face_op(Game *g, int top, int face, const char *letter, Uint32 now)
 {
     SDL_Rect half = {0, top ? 0 : 240, SCREEN_W, 240};
+    titlecard_clear(g);
     SDL_FillRect(g->ui, &half, 0);
     face_free(g, top ? 0 : 1);
     g->cur_top = top;
@@ -279,6 +290,7 @@ int game_run_event(Game *g, int no, const char *label)
     g->wait = WAIT_NONE;
     g->finished = 0;
     g->reset_flag = 0;
+    g->no_map = 0;
     return 0;
 }
 
@@ -371,7 +383,8 @@ static void fs1_sweat(Game *g, Unit *u, Uint32 now) /* SYS 33 (0x4108c7): F./B.S
     int ai = sys ? apd_find_anim(sys, (u->facing == 0 || u->facing == 1) ? "F.SWEAT" : "B.SWEAT") : -1;
     if (ai < 0)
         return;
-    apd_play(&u->fx_sweat_pl, sys, ai, APD_RUN, now);
+    /* 0x410925: the 0x437477 mirror flag (facings 1 / 2) or 1 */
+    apd_play(&u->fx_sweat_pl, sys, ai, APD_RUN | (u->facing == 1 || u->facing == 2 ? APD_HFLIP : 0), now);
     u->fx_sweat = 1;
 }
 
@@ -388,7 +401,7 @@ static void fs1_dissolve(Unit *u, int appear, int ms, Uint32 now)
 }
 
 /* 0x437477: the anim name of a script effect is "F." (facing 0 / 1) or "B." + name, mirrored for facing 1 / 2 */
-static void fs1_dir_anim(Game *g, Unit *u, const char *name, Uint32 now)
+static void fs1_dir_anim(Game *g, Unit *u, const char *name, int loop, Uint32 now)
 {
     char nm[48];
     int ai;
@@ -397,7 +410,7 @@ static void fs1_dir_anim(Game *g, Unit *u, const char *name, Uint32 now)
     snprintf(nm, sizeof nm, "%s%s", (u->facing == 0 || u->facing == 1) ? "F." : "B.", name);
     ai = apd_find_anim(u->apd, nm);
     if (ai >= 0) {
-        apd_play(&u->anim, u->apd, ai, APD_RUN | ((u->facing == 1 || u->facing == 2) ? APD_HFLIP : 0), now);
+        apd_play(&u->anim, u->apd, ai, APD_RUN | (loop ? APD_LOOP : 0) | ((u->facing == 1 || u->facing == 2) ? APD_HFLIP : 0), now);
         u->anim_base[0] = 0;
     }
     u->hidden = 0;
@@ -531,9 +544,16 @@ static void sys_op(Game *g, const Inst *in, Uint32 now)
         palfx_set(0x10, 0xe0, ops, a[0], now);
         break;
     }
-    case 34: /* I (palette part of 0x4109d4): 0x20..0xd0 dusk grade at speed I; the lamp unit 16 sprite part is not drawn */
+    case 34: { /* I (0x4109d4): 0x20..0xd0 dusk grade at speed I; then (0x410b36) unit 16 is shown and dissolves in over
+                * 200 ms (EV19 Lucia in the memory scene) */
         fs1_grade_scene(palfx_op_dusk(), a[0], now);
+        Unit *u = unit_of(g, 16);
+        if (u) {
+            u->hidden = 0;
+            fs1_dissolve(u, 1, 200, now);
+        }
         break;
+    }
     case 49: /* I: 0x20..0xd0 night grade (R / G x0.6, B x0.9) at speed I (0x41113f; = FS2 SYS 49) */
         fs1_grade_scene(palfx_op_scale(60, 60, 90), a[0], now);
         break;
@@ -587,13 +607,13 @@ static void sys_op(Game *g, const Inst *in, Uint32 now)
     case 18: { /* U: anim cast1a (once), body + shadow shown */
         Unit *u = unit_of(g, a[0]);
         if (u)
-            fs1_dir_anim(g, u, "cast1a", now);
+            fs1_dir_anim(g, u, "cast1a", 0, now); /* 0x410291: flags | 1 */
         break;
     }
     case 19: { /* U: anim cast1b, then the sprite dissolves out over 200 ms */
         Unit *u = unit_of(g, a[0]);
         if (u) {
-            fs1_dir_anim(g, u, "cast1b", now);
+            fs1_dir_anim(g, u, "cast1b", 1, now); /* 0x41031e: flags | 3, looping */
             fs1_dissolve(u, 0, 200, now);
         }
         break;
@@ -610,7 +630,7 @@ static void sys_op(Game *g, const Inst *in, Uint32 now)
     case 21: { /* 0x4103e5: unit 15 plays the directional anim "event" */
         Unit *u = unit_of(g, 15);
         if (u)
-            fs1_dir_anim(g, u, "event", now);
+            fs1_dir_anim(g, u, "event", 1, now); /* 0x410420: flags | 3, looping (EV09) */
         break;
     }
     case 22: { /* 0x410466: unit 14 shown and dissolves in over 200 ms */
@@ -646,11 +666,11 @@ static void sys_op(Game *g, const Inst *in, Uint32 now)
     case 30: /* 0x4107a9: master palette 0xa..0xf5 back at once */
         palfx_set_all(0xa, 0xec, palfx_op_master(), 0, now);
         break;
-    case 31: { /* U: sprite (and shadow) shown, dissolves in over 200 ms */
+    case 31: { /* 0x4107f3 U: sprite and shadow shown, then 0x434357(8, 200) dissolves them out like SYS 17 / 19 (EV19 magic13) */
         Unit *u = unit_of(g, a[0]);
         if (u) {
             u->hidden = 0;
-            fs1_dissolve(u, 1, 200, now);
+            fs1_dissolve(u, 0, 200, now);
         }
         break;
     }
@@ -907,6 +927,9 @@ static void run(Game *g, Uint32 now)
             /* FS2 0x40e010 (script handler 0x4117f6): 16 buffer slots, the slot logic and its 1 s release ticks live in audio_script_wave (V23 / V25:
              * a loop always uses slot 0 and replaces what sits there, `WAVE ""` stops slot 0, a finished one-shot frees its slot at the next tick).
              * FS1 has one current buffer and no loop ever appears in its scripts. */
+            /* FS1 0x40d33c: an empty name is passed as NULL and 0x409df0 returns at once (the playing sound goes on) */
+            if (g->game == 1 && (!in->strs[0] || !in->strs[0][0]))
+                break;
             int sl = audio_script_wave(in->strs[0], now);
             if (g_trace)
                 fprintf(stderr, "[%6u] WAVE slot %d \"%s\"\n", now, sl, in->strs[0]);
@@ -952,6 +975,8 @@ static void run(Game *g, Uint32 now)
             break;
         }
         case OP_LOAD_MAP:
+            titlecard_clear(g);
+            g->no_map = a[0] < 0; /* FS1 0x414a8e / 0x41b32a: the map is freed and the screen is no longer redrawn */
             g->blank = 0; /* the map is drawn into the buffer a SYS 21 / 24 / 30 fill covered */
             if (!g->have_field) {
                 /* keep units restored by game_load (the Restart script loads
@@ -1021,9 +1046,11 @@ static void run(Game *g, Uint32 now)
                     /* 0x40de89 frees only the script sprites (SPAWN_SPRITE handles, our slots >= 50) and reloads
                      * every unit; party / enemy records, also hidden state-10 ones, stay in the table (V1 P4:
                      * EVENT03 lost its party at the CLEAR_SCENE before LOAD_UNITS 94 and got authored stats) */
-                    if (!u->is_char && k >= BATTLE_SLOTS)
-                        u->used = 0;
-                    else if (u->is_char) {
+                    if (!u->is_char && k >= BATTLE_SLOTS) {
+                        if (in->op == OP_CLEAR_SCENE) /* FIELD_UI (0x40e2bf / FS2 0x412823) keeps them: they stay up to
+                                                       * the battle (battle_start), EVENT03 st03d, FS2 event15 npc 100..102 */
+                            u->used = 0;
+                    } else if (u->is_char) {
                         if (in->op == OP_CLEAR_SCENE) /* only 0x40de89 sets the flags; FIELD_UI (0x40e2bf: 0x438177 + 0x436777 + 0x43828e) keeps them,
                                                        * so a loaded battle save keeps its moved / acted flags (kit saves of events 3, 18, ...) */
                             u->moved = u->acted = 1;
@@ -1245,6 +1272,7 @@ static void run(Game *g, Uint32 now)
             memset(g->vars, 0, sizeof(g->vars));
             break;
         case OP_PICTURE: {
+            titlecard_clear(g);
             g->blank = 0;
             SDL_FreeSurface(g->picture);
             SDL_FreeSurface(g->picture_raw);
@@ -1271,6 +1299,7 @@ static void run(Game *g, Uint32 now)
             break;
         }
         case OP_PICTURE_END:
+            titlecard_clear(g);
             /* FS2 0x4129fd: 0x43ff90(1) shows the body and shadow sprite of every unit again (a unit hidden by
              * SYS 15 reappears; V1 item 5, EVENT01 `gohome` unit 14 after the vis00a picture) */
             if (g->have_field) /* FS1 0x40e484 does the same through 0x438251(1) (EVENT14 STAFF_ROLL 2 .. PICTURE_END) */
@@ -1279,6 +1308,8 @@ static void run(Game *g, Uint32 now)
                     if (u->used && u->apd && u->state != ST_HIDDEN && u->state != ST_9)
                         u->hidden = 0;
                 }
+            if (g->no_map) /* EVENT99 gameover: the picture stays on screen up to the click (the next PICTURE replaces it) */
+                break;
             SDL_FreeSurface(g->picture);
             SDL_FreeSurface(g->picture_raw);
             g->picture = g->picture_raw = NULL;
@@ -1419,10 +1450,6 @@ void game_click(Game *g)
     if (g->wait == WAIT_CLICK) {
         g->wait = WAIT_NONE;
         g->say_fresh = 1;
-        if (g->titlecard == 2) { /* FS2 day card (fs2.c title_card): the click ends it */
-            SDL_FillRect(g->ui, NULL, 0);
-            g->titlecard = 0;
-        }
     }
     /* FS2 opening: any key or click ends it at once (window proc 0x4563a0 sets the scene-abort flag 0x477114 = 2) */
     if (g->wait == WAIT_SCENE && g->game == 2 && scene_number(g->scene) == 0)

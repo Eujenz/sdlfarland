@@ -398,7 +398,7 @@ Implemented in the port (`game.c` sys_op, FS1): **every sub-command the FS1 scri
 | 28 / 52 | night grade of characters `0x90..0xcf` (R,G x0.6, B x0.9), the rest from the master, speed I (52 is the same with a copy of the `0xd0`.. entries) | EV16, EV50 |
 | 29 | unit 7: race 13, level += 2, exp += 200, two level-up growths (`0x4376de(unit,1,0)` = `unit_level_up`) | EV16 |
 | 30 | master palette `0xa..0xf5` at once (+ save/restore of `0x70..0x8f`) | EV99 |
-| 31 / 34 | unit U (16 = the lamp) shown with its shadow and dissolved in over 200 ms; 34 also dusk-grades `0x20..0xcf` at speed I | EV19..EV26 |
+| 31 / 34 | 31: unit U shown with its shadow, then dissolved out over 200 ms (0x4107f3, like SYS 17 / 19); 34: dusk grade of `0x20..0xcf` at speed I, then unit 16 shown and dissolved in over 200 ms (0x410b36) | EV19..EV26 |
 | 40 | I stored in `0x46d274` = fall speed of the star field of map 76 (`0x41a1c0` branch of `0x419766`: 80 stars of `MAP/STAR.BMP`, 8 cells of 16 x 16, perspective `x * 100 / (z + 100) + 320`, `z -= speed` every >= 20 ms, respawn at `z < 100`; map 25 uses speed `0x114`, map 61 speed 10; map 76 clears the screen first). Drawn by `weather.c` (`WX_STAR`) | EV25 x15 |
 | 42 | stage title card on black: `Stage N` (48 px italic at (100,120); `Final Stage` for event `0x32`) and the stage name from the table `0x44e48c` (60 px, centred); UI palette `0x10..0x20` restored at speed I; the card stays until the next FADE_IN. The same card is drawn at every FS1 battle start by op `1D` (0x40db07), over the map dimmed to 60 % | EV25, EV50 |
 | 46 | gold += I, clamped to 0..999999 (`0x4369cd`) | EV19, EV27 |
