@@ -172,6 +172,19 @@ def flow_shop_fs1(s):
         s.check("SHOP-qty-hold", q0 == "1" and q1 == "2" and q2 is not None and int(q2) > 4 and q3 == q2,
                 "quantity %s -> press %s -> held %s -> released %s" % (q0, q1, q2, q3),
                 "holding the spin button keeps raising the quantity (one step at the press, then auto-repeat until the release)")
+        # the range is 1 .. 99 - owned (FS1 0x40f7c9; the store caps at 99), not limited by the gold: End goes to the top, and 買了
+        # is greyed while the amount exceeds the gold (FS1 0x40f94f)
+        import re
+        m = re.search(r"(\d+)", "".join(own1).replace(" ", ""))
+        s.key("End", settle=3)
+        qmax = num_right_of(s, "個數")
+        ok = m is not None and qmax == str(99 - int(m.group(1)))
+        s.check("SHOP-qty-range", ok, "End reached %r with %s held" % (qmax, own1), "the quantity goes up to 99 minus the held count, whatever the gold")
+        if ok and int(qmax) * price > s.cur["gold"]:
+            g_before = s.cur["gold"]
+            s.key("Return", settle=3)
+            s.check("SHOP-qty-unaffordable", s.cur["gold"] == g_before and bool(find_text(s, "不買")),
+                    "Enter bought %s for %d gold with %d" % (qmax, int(qmax) * price, g_before), "買了 is disabled while the amount exceeds the gold")
         no = find_text(s, "不買")
         s.click(*text_center(no[0]), settle=3)
     # ---- double click on a row = buy

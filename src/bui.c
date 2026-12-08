@@ -735,14 +735,29 @@ void w95_popup_draw(const W95Popup *p, SDL_Surface *dst)
 
 static const SDL_Rect DLG = {203, 172, 233, 108}; /* captured (FS1 / FS2 F10, F12): y 172..279, title bar 175..192 */
 
-SDL_Rect w95_dialog_button(int which)
+/* FS2 dialog 163 (a '+' question): 107 x 39 du, no icon, the text across the whole width, the buttons at 5,20 and 57,20 du (44 x 16) */
+static const SDL_Rect DLG_SMALL = {237, 184, 166, 83};
+
+SDL_Rect w95_dialog_button_k(int small, int which)
 {
+    if (small) {
+        SDL_Rect r = {DLG_SMALL.x + 11 + which * 78, DLG_SMALL.y + 52, 66, 24};
+        return r;
+    }
     SDL_Rect r = {DLG.x + 75 + which * 78, DLG.y + 70, 66, 24}; /* captured: 是 x 278..343, 否 356..421, y 242..265 */
     return r;
 }
 
+SDL_Rect w95_dialog_button(int which) { return w95_dialog_button_k(0, which); }
+
 void w95_dialog_draw(SDL_Surface *dst, const char *title, const char *text, int focus, int pressed)
 {
+    w95_dialog_draw_k(dst, title, text, focus, pressed, 0);
+}
+
+void w95_dialog_draw_k(SDL_Surface *dst, const char *title, const char *text, int focus, int pressed, int small)
+{
+    const SDL_Rect DLG = small ? DLG_SMALL : (SDL_Rect){203, 172, 233, 108};
     static SDL_Surface *what;
     if (!what) {
         SDL_Surface *raw = video_load_bmp("BMP/WHAT.BMP");
@@ -754,16 +769,30 @@ void w95_dialog_draw(SDL_Surface *dst, const char *title, const char *text, int 
     w95_window_cap(dst, DLG, title, 11, 0); /* a message box: the caption is not bold */
     fillr(dst, DLG.x, DLG.y, DLG.w - 1, 1, C_FACE); /* and its outer top / left edge is the face grey, not the light grey */
     fillr(dst, DLG.x, DLG.y, 1, DLG.h - 1, C_FACE);
-    if (what) {
+    if (what && !small) {
         SDL_Rect dr = {DLG.x + 12, DLG.y + 28, 0, 0}; /* captured: FS1 ink y 201..269 */
         SDL_BlitSurface(what, NULL, dst, &dr);
     }
     /* the text is centred on the line of the longest one, 「您確定要結束回合嗎？」 (x 290..405); the shorter FS1 quit question
      * starts at 302 (captured) */
-    w95_text(dst, DLG.x + 87 + (w95_text_w(UI_D_ENDTURN) - w95_text_w(text)) / 2, DLG.y + 36, C_BLACK, text);
+    /* static 1058 is SS_CENTER, 96 x 16 du: a '\n' text (the save list's questions) puts each line centred, 12 px apart */
+    for (int ln = 0; text && *text; ln++) {
+        char line[128];
+        const char *nl = strchr(text, '\n');
+        size_t n = nl ? (size_t)(nl - text) : strlen(text);
+        if (n >= sizeof line)
+            n = sizeof line - 1;
+        memcpy(line, text, n);
+        line[n] = 0;
+        if (small) /* static 0,6 104 x 8 du, SS_CENTER */
+            w95_text(dst, DLG.x + 3 + 78 - w95_text_w(line) / 2, DLG.y + 31 + ln * 12, C_BLACK, line);
+        else
+            w95_text(dst, DLG.x + 87 + (w95_text_w(UI_D_ENDTURN) - w95_text_w(line)) / 2, DLG.y + 36 + ln * 12, C_BLACK, line);
+        text = nl ? nl + 1 : text + n;
+    }
     static const char *lbl[2] = {UI_D_YES "(Y)", UI_D_NO "(N)"};
     for (int b = 0; b < 2; b++) {
-        SDL_Rect r = w95_dialog_button(b);
+        SDL_Rect r = w95_dialog_button_k(small, b);
         int pr = pressed == b, fo = focus == b;
         int x0 = r.x, y0 = r.y, x1 = r.x + r.w - 1, y1 = r.y + r.h - 1;
         /* captured original (FS1 / FS2 dialog 126, F10 / F12, before and after Tab): a raised button; the focused one gets a

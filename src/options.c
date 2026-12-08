@@ -180,10 +180,13 @@ static int *row_int(Config *c, int r)
     }
 }
 
-static SDL_Rect row_rect(int r) { return mkr(PX + 14, ROW_Y0 + r * ROW_H, PW - 28, ROW_H); }
+/* FS1's dialog 109 has no 1015 「即使被障礙物遮住也看得見」 (only FS2 0x41cc62): the row is left out and the rows below move up */
+static int g_no_see;
+static int row_hidden(int r) { return g_no_see && r == R_SEE; }
+static SDL_Rect row_rect(int r) { return mkr(PX + 14, ROW_Y0 + (r - (g_no_see && r > R_SEE)) * ROW_H, PW - 28, ROW_H); }
 static SDL_Rect slider_rect(int r) { return mkr(CTL_X, ROW_Y0 + r * ROW_H + 7, SL_W, 10); }
-static SDL_Rect ok_rect(void) { return mkr(PX + 90, ROW_Y0 + R_COUNT * ROW_H + 6, 100, 28); }
-static SDL_Rect cancel_rect(void) { return mkr(PX + PW - 90 - 100, ROW_Y0 + R_COUNT * ROW_H + 6, 100, 28); }
+static SDL_Rect ok_rect(void) { return mkr(PX + 90, ROW_Y0 + (R_COUNT - g_no_see) * ROW_H + 6, 100, 28); }
+static SDL_Rect cancel_rect(void) { return mkr(PX + PW - 90 - 100, ROW_Y0 + (R_COUNT - g_no_see) * ROW_H + 6, 100, 28); }
 
 static void changed(OptionsScreen *s)
 {
@@ -204,7 +207,7 @@ static void adjust(OptionsScreen *s, int r, int dir)
         *v += dir * 5;
         break;
     default:
-        if (r == R_MUSIC) { /* only the sources that were found (FS.EXE greys out the others) */
+        if (r == R_MUSIC) { /* only the sources that were found (the port's rule, see config.c fit_music) */
             for (int i = 0; i < 3; i++) {
                 *v = (*v + (dir < 0 ? 2 : 1)) % 3;
                 if (config_music_ok(s->cfg, *v))
@@ -267,6 +270,7 @@ OptionsScreen *options_open(Config *cfg, const char *save_path, OptionsApply app
     s->apply = apply;
     s->ud = ud;
     s->mx = s->my = -1;
+    g_no_see = cfg->game != 2;
     return s;
 }
 
@@ -282,10 +286,14 @@ int options_event(OptionsScreen *s, const SDL_Event *e)
             break;
         case SDLK_UP:
             s->cur = (s->cur + N_FOCUS - 1) % N_FOCUS;
+            if (row_hidden(s->cur))
+                s->cur--;
             break;
         case SDLK_DOWN:
         case SDLK_TAB:
             s->cur = (s->cur + 1) % N_FOCUS;
+            if (row_hidden(s->cur))
+                s->cur++;
             break;
         case SDLK_LEFT:
             if (s->cur < R_COUNT)
@@ -321,6 +329,8 @@ int options_event(OptionsScreen *s, const SDL_Event *e)
             set_slider_from_x(s, s->drag - 1, s->mx);
         else {
             for (int r = 0; r < R_COUNT; r++) {
+                if (row_hidden(r))
+                    continue;
                 SDL_Rect rr = row_rect(r);
                 if (inr(&rr, s->mx, s->my))
                     s->cur = r;
@@ -353,6 +363,8 @@ int options_event(OptionsScreen *s, const SDL_Event *e)
             return 1;
         }
         for (int r = 0; r < R_COUNT; r++) {
+            if (row_hidden(r))
+                continue;
             SDL_Rect rr = row_rect(r);
             if (!inr(&rr, x, y))
                 continue;
@@ -387,6 +399,8 @@ void options_draw(OptionsScreen *s, SDL_Surface *d, Uint32 now)
         T(d, PX + (PW - tw(t)) / 2, PY + 20, COL_GOLD, t);
     }
     for (int r = 0; r < R_COUNT; r++) {
+        if (row_hidden(r))
+            continue;
         SDL_Rect rr = row_rect(r);
         if (s->cur == r)
             fill_alpha(d, rr, COL_HI, 170);

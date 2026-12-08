@@ -106,6 +106,7 @@ typedef struct Game {
 int game_init(Game *g, int game_no);
 void game_shutdown(Game *g);
 int game_run_event(Game *g, int no, const char *label);
+int game_bgm_loops(const Game *g, int n); /* PlayBGM's loop flag for BGM n */
 void game_update(Game *g, Uint32 now);
 void game_draw(Game *g, SDL_Surface *dst, Uint32 now);
 void game_click(Game *g); /* any key / mouse button */

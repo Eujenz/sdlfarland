@@ -87,8 +87,9 @@ Checkboxes (registry names in `engine-exe.md` 1.2): 將左鍵改為右鍵 `Excha
 不執行色彩效果 `DisablePaletteAnime`, 不執行特殊效果 `DisableEffectAnime`, group 不執行戰鬥效果: 我方
 `DisableBattleFriend` / 敵人 `DisableBattleEnemy`; group 選擇音源: MIDI (1090) / CD-DA (1091). OK stores, cancel keeps.
 Ported equivalent: a settings screen with the same six toggles (swap mouse buttons, no zoom, no palette fx, no
-special fx, skip friendly/enemy battle animation) + music device. Like dialog 156 (`0x4217e1` WM_INITDIALOG: it
-greys out a choice it cannot use and forces `MusicDevice` 0), the port offers only the sources it found: CD-DA
+special fx, skip friendly/enemy battle animation) + music device. The port offers only the sources it found (its own
+rule: dialog 156's `0x4217e1` GetDriveTypeA check enables control 1071, which that dialog does not have, so the original
+never greys a choice): CD-DA
 needs a detected `.cue` that `cue_parse` (`src/cue.c`) can read and whose data file exists, MIDI a `midi` folder in the
 game folder (`config_music_ok`); a saved source that is missing falls back to MIDI, then CD-DA, then off. `cue_parse`
 accepts a UTF-8 BOM, unquoted FILE names, a folder in the FILE name, one data file per track, a renamed image

@@ -239,6 +239,15 @@ void game_shutdown(Game *g)
     script_free(g->script);
 }
 
+/* PlayBGM's loop flag (CD track and MIDI song alike): FS1 loops all but BGM 21 (0x4160a0, 0x41b3c2); FS2 also plays BGM 0, 3 and 24
+ * once (0x41d238, 0x41981c) */
+int game_bgm_loops(const Game *g, int n)
+{
+    if (n == 21)
+        return 0;
+    return !(g->game == 2 && (n == 0 || n == 3 || n == 24));
+}
+
 int game_run_event(Game *g, int no, const char *label)
 {
     Script *s = script_load(no, g->game);
@@ -899,7 +908,7 @@ static void run(Game *g, Uint32 now)
             if (a[0] < 0)
                 audio_stop_bgm();
             else
-                audio_play_bgm(a[0], a[0] != 21);
+                audio_play_bgm(a[0], game_bgm_loops(g, a[0]));
             g->bgm_fade_on = 0; /* 0x42c74c(0,1): full volume at once */
             g->bgm_fade_cur = 1.f;
             audio_set_bgm_fade(1.f);
@@ -1514,7 +1523,7 @@ int game_load(Game *g, int slot)
     } else if (game_run_event(g, s.event, "Restart") != 0 && game_run_event(g, s.event, "begin") != 0)
         return -1;
     if (s.bgm > 0)
-        audio_play_bgm(s.bgm, 1);
+        audio_play_bgm(s.bgm, game_bgm_loops(g, s.bgm));
     return 0;
 }
 
@@ -1554,9 +1563,10 @@ void game_inventory_add(Game *g, int item, int count)
         return;
     }
     int free_slot = -1;
+    const int cap = g->game == 2 ? 9999 : 99; /* a stack holds 99 in FS1 (0x436b4e), 9999 in FS2 (0x43e7ac) */
     for (int k = 0; k < 80; k++) {
         if (g->inv[k].item == item && g->inv[k].count > 0) {
-            g->inv[k].count = (int16_t)SDL_min(99, g->inv[k].count + count);
+            g->inv[k].count = (int16_t)SDL_min(cap, g->inv[k].count + count);
             return;
         }
         if (free_slot < 0 && g->inv[k].count <= 0)
@@ -1564,7 +1574,7 @@ void game_inventory_add(Game *g, int item, int count)
     }
     if (free_slot >= 0) {
         g->inv[free_slot].item = (int16_t)item;
-        g->inv[free_slot].count = (int16_t)SDL_min(99, count);
+        g->inv[free_slot].count = (int16_t)SDL_min(cap, count);
     }
 }
 

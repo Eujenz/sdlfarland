@@ -84,6 +84,7 @@ static struct {
     char title[64];            /* op 3B */
     char msg[256];             /* modal text (Big5 bytes) */
     int confirm_result;
+    int ask_small, ask_focus, ask_pressed; /* M_CONFIRM: dialog 163 ('+'), the focused button (0 是, 1 否), the held one */
     int hot_loaded;
     int menu;                  /* right-click popup open */
     W95Popup *pop;             /* the popup (bui.c Win95 widget) */
@@ -391,10 +392,18 @@ void fs2_sys(Game *g, const Inst *in, Uint32 now)
     case 7: /* I: 0x44602e(0x20, 0xb0, 60, speed I): map, objects and characters (0x20..0xd0) to 60% */
         grade_range(0x20, 0xb0, 60, a[0], now);
         break;
-    case 8: { /* S: yes/no box, optional '+' prefix; EQ flag := answered yes */
+    case 8: { /* S: yes/no box (0x4461ce): '+' = the small dialog 163, else 126 (with the icon); then '*' = 是 focused, else 否
+               * (0x446429); EQ flag := answered yes */
         const char *t = in->strs[0];
-        if (t[0] == '+')
+        S.ask_small = t[0] == '+';
+        if (S.ask_small)
             t++;
+        S.ask_focus = 1;
+        if (t[0] == '*') {
+            S.ask_focus = 0;
+            t++;
+        }
+        S.ask_pressed = -1;
         snprintf(S.msg, sizeof(S.msg), "%s", t);
         text_cp950_blank(S.msg); /* event13 `？` + Shift-JIS `？`: the second one is a blank cell (see OP_FS2_SPEAKER) */
         modal(g, M_CONFIRM, now);
@@ -975,18 +984,12 @@ static int hit_hover(int x, int y)
 static void menu_open(int x, int y);
 static int menu_event(Game *g, const SDL_Event *e);
 
-#define BTN_W 64
-#define BTN_H 24
 
-static SDL_Rect confirm_box(void)
+static void confirm_answer(Game *g, int yes)
 {
-    return (SDL_Rect){170, 190, 300, 100};
-}
-
-static SDL_Rect confirm_btn(int yes)
-{
-    SDL_Rect b = confirm_box();
-    return (SDL_Rect){b.x + (yes ? 60 : 176), b.y + b.h - BTN_H - 12, BTN_W, BTN_H};
+    g->flag_eq = yes;
+    S.ask_pressed = -1;
+    modal_close(g);
 }
 
 int fs2_town_event(Game *g, const SDL_Event *e)
@@ -1038,26 +1041,31 @@ int fs2_town_event(Game *g, const SDL_Event *e)
             return 1;
         }
         return 1;
-    case M_CONFIRM:
+    case M_CONFIRM: /* the same keys and clicks as the other 126 boxes (main.c quit_dlg_event): a click acts on the release */
         if (e->type == SDL_KEYDOWN) {
             SDL_Keycode k = e->key.keysym.sym;
-            if (k == SDLK_y || k == SDLK_RETURN) {
-                g->flag_eq = 1;
-                modal_close(g);
-            } else if (k == SDLK_n || k == SDLK_ESCAPE) {
-                g->flag_eq = 0;
-                modal_close(g);
-            }
+            int enter = k == SDLK_RETURN || k == SDLK_KP_ENTER || k == SDLK_SPACE;
+            if (k == SDLK_y || (enter && S.ask_focus == 0))
+                confirm_answer(g, 1);
+            else if (k == SDLK_n || k == SDLK_ESCAPE || (enter && S.ask_focus == 1))
+                confirm_answer(g, 0);
+            else if (k == SDLK_LEFT || k == SDLK_RIGHT || k == SDLK_TAB)
+                S.ask_focus ^= 1;
         } else if (e->type == SDL_MOUSEBUTTONDOWN && e->button.button == SDL_BUTTON_LEFT) {
             SDL_Point p = {e->button.x, e->button.y};
-            SDL_Rect y = confirm_btn(1), n = confirm_btn(0);
-            if (SDL_PointInRect(&p, &y)) {
-                g->flag_eq = 1;
-                modal_close(g);
-            } else if (SDL_PointInRect(&p, &n)) {
-                g->flag_eq = 0;
-                modal_close(g);
+            S.ask_pressed = -1;
+            for (int k = 0; k < 2; k++) {
+                SDL_Rect r = w95_dialog_button_k(S.ask_small, k);
+                if (SDL_PointInRect(&p, &r))
+                    S.ask_pressed = k;
             }
+        } else if (e->type == SDL_MOUSEBUTTONUP && e->button.button == SDL_BUTTON_LEFT && S.ask_pressed >= 0) {
+            SDL_Point p = {e->button.x, e->button.y};
+            int k = S.ask_pressed;
+            SDL_Rect r = w95_dialog_button_k(S.ask_small, k);
+            S.ask_pressed = -1;
+            if (SDL_PointInRect(&p, &r))
+                confirm_answer(g, k == 0);
         }
         (void)now;
         return 1;
@@ -1882,19 +1890,9 @@ void fs2_town_draw(Game *g, SDL_Surface *dst, Uint32 now)
     case M_EXP:
         draw_exp(g, dst);
         break;
-    case M_CONFIRM: {
-        SDL_Rect b = confirm_box();
-        draw_box(dst, b);
-        draw_text_centered(dst, b.x + b.w / 2, b.y + 22, S.msg, 16, 0xFCFCFC);
-        for (int yes = 1; yes >= 0; yes--) {
-            SDL_Rect r = confirm_btn(yes);
-            SDL_FillRect(dst, &r, 0xFFE8E8F0u);
-            SDL_Rect in = {r.x + 1, r.y + 1, r.w - 2, r.h - 2};
-            SDL_FillRect(dst, &in, 0xFF4A5090u);
-            draw_text_centered(dst, r.x + r.w / 2, r.y + 4, yes ? UI_YES : UI_NO, 16, 0xFCFCFC);
-        }
+    case M_CONFIRM:
+        w95_dialog_draw_k(dst, UI_D_CONFIRM, S.msg, S.ask_focus, S.ask_pressed, S.ask_small);
         break;
-    }
     default:
         break;
     }

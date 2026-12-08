@@ -83,12 +83,14 @@ typedef struct {
     int item, price, max, n;
     int hold; /* spin button held: +1 up, -1 down, 0 none (auto-repeat, ui_update) */
     Uint32 next; /* time of the next auto-repeat step */
+    long gold; /* dialog 151: the party's gold; 買了 is enabled while the amount fits it (FS1 0x40f94f, FS2 0x416f06) */
 } Qty;
 
 struct UiScreen {
     int kind, done, result;
     Uint32 now, done_at;
     int mx, my;
+    int ask, afocus, apressed; /* K_SLOTS: the 確認 box (dialog 126) over the list: 1 = overwrite?, 2 = save failed, retry? */
     SDL_Rect win; /* K_UNIT: window rect and client origin */
     int pmx, pmy; /* K_UNIT: pointer position when the dialog opened (restored by the close button, 0x43cd19) */
     int ox, oy;
@@ -686,6 +688,12 @@ static SDL_Rect qty_rect(int i)
     }
 }
 
+/* the OK button (買了 / 賣了) is enabled: a sale always, a purchase while the amount does not exceed the gold */
+static int qty_ok(const Qty *q)
+{
+    return q->max >= 1 && (q->mode || (long)q->n * q->price <= q->gold);
+}
+
 static void qty_set(Qty *q, int n)
 {
     if (n > q->max)
@@ -745,7 +753,7 @@ static void qty_draw(UiScreen *s, Game *g, SDL_Surface *d)
     Tr(d, QTY_X + 132 - f2, QTY_Y + 88 - f2, RC_TEXT, b);
     g_push_size = 15;
     /* dialog 153 (sell) has its own button texts: FS1 賣了！ / 不賣, FS2 賣了 / 不賣！; dialog 151 (buy) 買了！ / 不買 in both */
-    push95(d, qty_rect(2), q->mode ? (g->game == 2 ? UI_SOLD_FS2 : UI_SOLD) : UI_BOUGHT, q->max >= 1, 1);
+    push95(d, qty_rect(2), q->mode ? (g->game == 2 ? UI_SOLD_FS2 : UI_SOLD) : UI_BOUGHT, qty_ok(q), 1);
     push95(d, qty_rect(3), q->mode ? (g->game == 2 ? UI_NOT_SELL_FS2 : UI_NOT_SELL) : UI_NOT_BUY, 1, 0);
     g_push_size = 12;
     g_plain = 0;
@@ -786,7 +794,7 @@ static int qty_event(UiScreen *s, const SDL_Event *e)
         else if (k == SDLK_END)
             qty_set(q, q->max);
         else if (k == SDLK_RETURN || k == SDLK_KP_ENTER || k == SDLK_z)
-            return q->max >= 1 ? 1 : 0;
+            return qty_ok(q) ? 1 : 0;
         else if (k == SDLK_ESCAPE || k == SDLK_x)
             return 2;
     } else if (e->type == SDL_MOUSEWHEEL) {
@@ -801,7 +809,7 @@ static int qty_event(UiScreen *s, const SDL_Event *e)
                 qty_set(q, q->n + q->hold);
             }
             else if (inr(&r2, x, y))
-                return q->max >= 1 ? 1 : 0;
+                return qty_ok(q) ? 1 : 0;
             else if (inr(&r3, x, y))
                 return 2;
         }
@@ -935,20 +943,19 @@ static void shop_buy(UiScreen *s, Game *g)
         if (s->menu.n == 0)
             s->menu.tag = MT_NONE;
     } else {
+        /* dialog 151's range: FS2 1 .. 9999 - owned (0x416d82); FS1 1 .. 99 (0x40f7c9), but its store caps at 99 (0x436b4e) and keeps
+         * the gold of what does not fit, so the port stops at 99 - owned too. The amount is not limited by the gold: 買了 greys instead. */
         int owned = inv_owned(g, item);
-        int mx = 99 - owned;
-        if (price > 0 && g->gold / price < mx)
-            mx = g->gold / price;
-        if (!inv_has_room(g, item) || mx < 1) {
-            set_msg(s, UI_NOT_ENOUGH);
+        int mx = (g->game == 2 ? 9999 : 99) - owned;
+        if (!inv_has_room(g, item) || mx < 1) /* nothing more fits: the original would take the gold and add nothing */
             return;
-        }
         s->qty.active = 1;
         s->qty.hold = 0;
         s->qty.mode = 0;
         s->qty.item = item;
         s->qty.price = price;
         s->qty.max = mx;
+        s->qty.gold = g->gold;
         s->qty.n = 1;
     }
 }
@@ -2318,6 +2325,23 @@ static void slots_fix(UiScreen *s)
         s->top = s->cur - SL_VIS + 1;
 }
 
+static void slots_write(UiScreen *s, Game *g)
+{
+    int i = s->cur;
+    if (game_save(g, i) == 0) {
+        audio_play_sfx("WAVE/FIND.WAV");
+        slots_refresh_one(s, i);
+        set_msg(s, UI_SAVED);
+        s->msg_until = s->now + 5000;
+        s->done_at = s->now + 700;
+        s->result = i;
+    } else { /* the file could not be created: 「進度的保存失敗 要重試嗎？」, 否 focused (FS1 0x43c526, FS2 same) */
+        s->ask = 2;
+        s->afocus = 1;
+        s->apressed = -1;
+    }
+}
+
 static void slots_confirm(UiScreen *s, Game *g)
 {
     int i = s->cur;
@@ -2326,16 +2350,51 @@ static void slots_confirm(UiScreen *s, Game *g)
             return;
         s->done = 1;
         s->result = i;
-    } else {
-        if (game_save(g, i) == 0) {
-            audio_play_sfx("WAVE/FIND.WAV");
-            slots_refresh_one(s, i);
-            set_msg(s, UI_SAVED);
-            s->msg_until = s->now + 5000;
-            s->done_at = s->now + 700;
-            s->result = i;
-        } else
-            set_msg(s, "Save failed");
+    } else if (s->filled[i]) { /* a used slot: 「這裡已經有進度存在 要取代現有的嗎？」, 否 focused; 否 keeps the list open (FS1 0x43c252) */
+        s->ask = 1;
+        s->afocus = 1;
+        s->apressed = -1;
+    } else
+        slots_write(s, g);
+}
+
+static void slots_answer(UiScreen *s, Game *g, int yes)
+{
+    int was = s->ask;
+    s->ask = 0;
+    s->apressed = -1;
+    if (yes)
+        slots_write(s, g);
+    else if (was == 2) { /* no retry: the save is given up */
+        s->done = 1;
+        s->result = -1;
+    }
+}
+
+/* the 確認 box's events: the same keys and clicks as the other 126 boxes (main.c quit_dlg_event) */
+static void slots_ask_event(UiScreen *s, Game *g, const SDL_Event *e)
+{
+    if (e->type == SDL_KEYDOWN) {
+        SDL_Keycode k = e->key.keysym.sym;
+        if (k == SDLK_y || ((k == SDLK_RETURN || k == SDLK_KP_ENTER || k == SDLK_SPACE) && s->afocus == 0))
+            slots_answer(s, g, 1);
+        else if (k == SDLK_n || k == SDLK_ESCAPE || ((k == SDLK_RETURN || k == SDLK_KP_ENTER || k == SDLK_SPACE) && s->afocus == 1))
+            slots_answer(s, g, 0);
+        else if (k == SDLK_LEFT || k == SDLK_RIGHT || k == SDLK_TAB)
+            s->afocus ^= 1;
+    } else if (e->type == SDL_MOUSEBUTTONDOWN && e->button.button == SDL_BUTTON_LEFT) {
+        s->apressed = -1;
+        for (int k = 0; k < 2; k++) {
+            SDL_Rect r = w95_dialog_button(k);
+            if (inr(&r, e->button.x, e->button.y))
+                s->apressed = k;
+        }
+    } else if (e->type == SDL_MOUSEBUTTONUP && e->button.button == SDL_BUTTON_LEFT && s->apressed >= 0) {
+        int k = s->apressed;
+        SDL_Rect r = w95_dialog_button(k);
+        s->apressed = -1;
+        if (inr(&r, e->button.x, e->button.y))
+            slots_answer(s, g, k == 0);
     }
 }
 
@@ -2343,6 +2402,10 @@ static void slots_event(UiScreen *s, Game *g, const SDL_Event *e)
 {
     if (s->done_at) /* saved: waiting to close */
         return;
+    if (s->ask) {
+        slots_ask_event(s, g, e);
+        return;
+    }
     if (e->type == SDL_KEYDOWN) {
         SDL_Keycode k = e->key.keysym.sym;
         if (k == SDLK_UP)
@@ -2461,6 +2524,8 @@ static void slots_draw(UiScreen *s, SDL_Surface *d)
     if (s->mode == 0)
         push95(d, sl_btn(s, 2), UI_NEW_GAME "(I)", 1, def_new);
     g_plain = 0;
+    if (s->ask)
+        w95_dialog_draw(d, UI_D_CONFIRM, s->ask == 2 ? UI_SAVE_RETRY : s->fs2 ? UI_OVERWRITE_FS2 : UI_OVERWRITE, s->afocus, s->apressed);
 }
 
 /* ---------------------------------------------------------------------- */
@@ -2505,7 +2570,7 @@ static void list_play(Game *g, int i)
     if (i < 0)
         audio_stop_bgm();
     else
-        audio_play_bgm(i, i != 21);
+        audio_play_bgm(i, game_bgm_loops(g, i));
 }
 
 static void list_select(UiScreen *s, Game *g, int i)

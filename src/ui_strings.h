@@ -95,6 +95,9 @@
 #define UI_LOAD "\xc5" "\xaa" "\xa8" "\xfa" /* 讀取 */
 #define UI_SAVE "\xc0" "x" "\xa6" "s" /* 儲存 */
 #define UI_SAVED "\xa4" "w" "\xb8" "g" "\xc0" "x" "\xa6" "s" "\xa4" "F" /* 已經儲存了 */
+#define UI_OVERWRITE "\xb3" "o" "\xb8" "\xcc" "\xa4" "w" "\xb8" "g" "\xa6" "\xb3" "\xb6" "i" "\xab" "\xd7" "\xa6" "s" "\xa6" "b" "\n" "\xad" "n" "\xa8" "\xfa" "\xa5" "N" "\xb2" "\x7b" "\xa6" "\xb3" "\xaa" "\xba" "\xb6" "\xdc" "\xa1" "H" /* 這裡已經有進度存在 / 要取代現有的嗎？ (FS1 0x44ef3c) */
+#define UI_OVERWRITE_FS2 "\xb3" "o" "\xb8" "\xcc" "\xa4" "w" "\xa6" "\xb3" "\xb6" "i" "\xab" "\xd7" "\xa6" "s" "\xa6" "b" "\n" "\xad" "n" "\xa8" "\xfa" "\xa5" "N" "\xb2" "\x7b" "\xa6" "\xb3" "\xaa" "\xba" "\xb6" "\xdc" "\xa1" "H" /* 這裡已有進度存在 / 要取代現有的嗎？ (FS2 0x460578) */
+#define UI_SAVE_RETRY "\xb6" "i" "\xab" "\xd7" "\xaa" "\xba" "\xab" "O" "\xa6" "s" "\xa5" "\xa2" "\xb1" "\xd1" "\n" "\xad" "n" "\xad" "\xab" "\xb8" "\xd5" "\xb6" "\xdc" "\xa1" "H" /* 進度的保存失敗 / 要重試嗎？ (FS1 0x44ef60, FS2 0x46059c) */
 #define UI_NOT_ENOUGH "\xaa" "\xf7" "\xbf" "\xfa" "\xa4" "\xa3" "\xa8" "\xac" /* 金錢不足 */
 #define UI_SELL_HINT "\xb3" "s" "\xc4" "\xf2" "\xab" "\xf6" "\xa8" "\xe2" "\xa4" "U" "\xb7" "\xc6" "\xb9" "\xab" "\xb6" "s" "\xa7" "Y" "\xa5" "i" "\xb3" "c" "\xbd" "\xe6" /* 連續按兩下滑鼠鈕即可販賣 */
 #define UI_EQ_HINT "\xb3" "s" "\xc4" "\xf2" "\xab" "\xf6" "\xa8" "\xe2" "\xa4" "U" "\xb7" "\xc6" "\xb9" "\xab" "\xb6" "s" "\xa7" "Y" "\xb7" "|" "\xc5" "\xe3" "\xa5" "\xdc" "\xbf" "\xef" "\xb3" "\xe6" /* 連續按兩下滑鼠鈕即會顯示選單 (FS1 dialog 119 static 1026) */

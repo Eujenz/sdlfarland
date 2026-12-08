@@ -59,6 +59,9 @@ int w95_popup_dump(const W95Popup *p, char *buf, size_t cap);
 /* Yes/No dialog (resource 126): returns the rects of the two buttons for hit testing; draws with the focus on `focus`. */
 SDL_Rect w95_dialog_button(int which);
 void w95_dialog_draw(SDL_Surface *dst, const char *title, const char *text, int focus, int pressed);
+/* the same with `small` = FS2's dialog 163 (the '+' questions: smaller, no icon) */
+SDL_Rect w95_dialog_button_k(int small, int which);
+void w95_dialog_draw_k(SDL_Surface *dst, const char *title, const char *text, int focus, int pressed, int small);
 
 /* Windows-95 dialog frame + title bar, client area grey; used by the roster. Returns the client origin. */
 void w95_window(SDL_Surface *dst, SDL_Rect outer, const char *title);

@@ -179,6 +179,25 @@ def flow_save_load(s):
     reset_idle(s)
     saved = sorted(Path(s.out, "saves").glob("SAVE*.DAT"), key=lambda f: -f.stat().st_mtime_ns)
     s.check("SAVE-writes-file", bool(saved) and saved[0].name != "SAVE31.DAT" or len(saved) > 1, "no save file was written by the save screen")
+    # the same slot again: the 確認 box asks before it overwrites (FS1 0x43c252), 否 focused; 否 keeps the list, 是 saves
+    if rows and ok_btn:
+        s.textlog(True)
+        s.key("F5")
+        s.run(3)
+        r = rows[min(4, len(rows) - 1)]
+        s.click(r[0] + 20, r[1] + 6, settle=3)
+        b = ok_btn[0]
+        s.click(b[0] + b[2] // 2, b[1] + b[3] // 2, settle=3)
+        asked = any("要取代現有的嗎" in big5(t[5]) for t in P(s.cur)["texts"])
+        s.check("SAVE-overwrite-ask", asked, "saving over a used slot did not ask", "saving over a used slot asks 「要取代現有的嗎？」 first")
+        s.key("Return", settle=3)  # 否 has the focus
+        still = P(s.cur)["uis"] == UIK["SAVE"] and not any("要取代現有的嗎" in big5(t[5]) for t in P(s.cur)["texts"])
+        s.check("SAVE-overwrite-no", still, "Enter on the overwrite question (否 focused) did not keep the save list", "否 keeps the save list open")
+        s.click(b[0] + b[2] // 2, b[1] + b[3] // 2, settle=3)
+        s.key("y", settle=8)
+        s.textlog(False)
+        reset_idle(s)
+        s.check("SAVE-overwrite-yes", P(s.cur)["uis"] != UIK["SAVE"], "是 on the overwrite question did not save and close", "是 overwrites the slot and closes the list")
     # change the world, load back
     u = pick_party(s)
     if u and select(s, u):

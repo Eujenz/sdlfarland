@@ -370,8 +370,8 @@ int config_music_ok(const Config *c, int m)
     return m == MUSIC_OFF;
 }
 
-/* FS.EXE's launch dialog (0x4217e1, WM_INITDIALOG) greys out a choice it cannot use and forces MusicDevice to 0.
- * The port does the same from what it found: a music source is kept only when its files exist. */
+/* The port's own rule: a music source is kept only when its files exist. (FS.EXE's launch dialog 0x4217e1 only tries: its
+ * GetDriveTypeA check enables control 1071, which dialog 156 does not have, so nothing is ever greyed.) */
 static void fit_music(Config *c)
 {
     if (config_music_ok(c, c->music))

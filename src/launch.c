@@ -38,7 +38,7 @@ enum { F_OK = G_N, F_CANCEL, F_N }; /* focus: a group (its checked radio) or a b
 
 typedef struct {
     Config cfg;
-    int game, focus, hint; /* hint: group whose text is shown, -1 none (WM_INITDIALOG leaves it empty) */
+    int game, focus, hint; /* hint: group whose text is shown, G_N FS2's opening text, -1 none */
     int press;             /* button held with the mouse: F_OK / F_CANCEL, -1 none */
     int ox, oy;            /* top-left of the client area on the screen */
 } Launch;
@@ -145,7 +145,8 @@ static const char *hint_text(int game, int g)
     }
     static const uint32_t va[2][G_N] = {{0x44dde4, 0x44de1c, 0x44de58}, {0x45f328, 0x45f360, 0x45f398}}; /* [2] used */
     size_t n = 0;
-    const uint8_t *p = exe_va(va[game == 2][g], &n);
+    /* G_N: FS2's opening text 「請指定動作環境」 (0x45f3e0, 0x42962c) */
+    const uint8_t *p = exe_va(g == G_N ? 0x45f3e0u : va[game == 2][g], &n);
     if (!p || n < 4 || !memchr(p, 0, n < 300 ? n : 300))
         return NULL;
     return (const char *)p;
@@ -225,8 +226,8 @@ static int inside(SDL_Rect r, int x, int y) { return x >= r.x && y >= r.y && x <
 static void set_focus(Launch *L, int f)
 {
     L->focus = f;
-    if (f < G_N)
-        L->hint = f; /* WM_COMMAND BN_SETFOCUS of a radio: SetDlgItemText(1096, the group's text) */
+    /* the proc sets 1096 from the focused control: a radio's group text, an empty text on 確定 / 取消 (FS1 0x421a17, FS2 0x42962c) */
+    L->hint = f < G_N ? f : -1;
 }
 
 int launch_dialog(Config *c, int game)
@@ -236,7 +237,7 @@ int launch_dialog(Config *c, int game)
     L.cfg = *c;
     L.game = game;
     L.focus = F_OK; /* WM_INITDIALOG returns TRUE: the first tab stop, 確定 */
-    L.hint = -1;
+    L.hint = game == 2 ? G_N : -1; /* FS2 opens with 「請指定動作環境」, FS1 with an empty box */
     L.press = -1;
     L.ox = (SCREEN_W - CLI_W) / 2;
     L.oy = (SCREEN_H - CLI_H + CAP_H) / 2;
@@ -279,7 +280,7 @@ int launch_dialog(Config *c, int game)
                     if (L.focus < G_N)
                         group_set(&L.cfg, L.focus, e.key.keysym.sym == SDLK_RIGHT);
                     else
-                        L.focus = e.key.keysym.sym == SDLK_RIGHT ? F_CANCEL : F_OK;
+                        set_focus(&L, e.key.keysym.sym == SDLK_RIGHT ? F_CANCEL : F_OK);
                     break;
                 default:
                     break;
@@ -300,7 +301,7 @@ int launch_dialog(Config *c, int game)
                 for (int b = 0; b < 2; b++)
                     if (inside(button_rect(&L, b), e.button.x, e.button.y)) {
                         L.press = F_OK + b;
-                        L.focus = F_OK + b;
+                        set_focus(&L, F_OK + b);
                     }
                 break;
             case SDL_MOUSEBUTTONUP:
