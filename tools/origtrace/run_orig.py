@@ -110,6 +110,25 @@ class Driver:
 
     def __call__(self, s, t):
         self.last_s, self.t_ok = s, t
+        ge = os.environ.get('ORIG_GRAB_EVERY')   # "secs:dir": PrintWindow frames (no key reaches the guest)
+        if ge and t - getattr(self, 'grab_t', -999) >= float(ge.split(':', 1)[0]):
+            self.grab_t = t
+            d = ge.split(':', 1)[1]
+            os.makedirs(d, exist_ok=True)
+            try:
+                self.d.grab(os.path.join(d, 'g%06d_m%d_pc%s.png' % (int(t * 1000), s['mode_raw'], s.get('pc'))))
+            except Exception:
+                pass
+        wl = os.environ.get('ORIG_WBUF_LOG')     # FS1: the current DirectSound buffer 0x451848 (non-zero while a WAVE is held)
+        if wl and self.mem and self.game == 1:
+            try:
+                k = (s.get('pc'), self.mem.i32(0x451848))
+                if k != getattr(self, 'wb_prev', None):
+                    self.wb_prev = k
+                    with open(wl, 'a') as f:
+                        f.write('%.3f %s %d\n' % (t, k[0], k[1]))
+            except Exception:
+                pass
         key = (s['mode_raw'], s.get('pc'), s['ui'], s['turn'], s['ev'], s.get('say'))
         if key != getattr(self, 'stall_key', None):
             self.stall_key, self.stall_t = key, t
@@ -274,6 +293,16 @@ def _fs2_methods():
         port's --autoplay and run through the exe's own script interpreter: a tiny script `FF 3C ev "label"` (RunEvent(ev,
         label), exactly what the click handler 0x43d7fa calls) is written into the unused 0x4810c0 objective buffer."""
         raw = s['mode_raw']
+        xp = os.environ.get('ORIG_EXP_PC')                # pc shown while the SYS 9 EXP split dialog is up: 均衡分配, 決定
+        if xp and raw == 4 and s.get('pc') == int(xp) and not self.busy:
+            if getattr(self, 'xp_since', None) is None:
+                self.xp_since = t
+            elif t - self.xp_since > 3 and not getattr(self, 'xp_done', False):
+                self.xp_done = True
+                self._press('A+B WAIT400 TAB TAB SPACE')
+                return
+        else:
+            self.xp_since = None
         if self.shots and raw == 7 and os.environ.get('ORIG_SHOT_MODE7') and not self.busy and                 getattr(self, 'm7_shot', None) != (s['ev'], s.get('turn')):
             self.m7_shot = (s['ev'], s.get('turn'))      # the 0x44690e modal box (objective text) runs in mode 7
             d = os.environ['ORIG_SHOT_MODE7']

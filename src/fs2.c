@@ -536,7 +536,8 @@ void fs2_sys(Game *g, const Inst *in, Uint32 now)
                 f->stage.units[k].no_shadow = 1;
         break;
     case 40: /* every unit: hp := max, mp := max / 2, state 0 (not state 9) - the start of EVENT11 battles */
-        for (int k = 0; g->have_field && k < f->stage.nunits; k++) {
+        /* 0x4142f6: the whole table 0x477360..0x478b98, map or not (event11 outfield@8953 runs from the town, before LOAD_MAP) */
+        for (int k = 0; k < f->stage.nunits; k++) {
             Unit *u = &f->stage.units[k];
             if (!u->used)
                 continue;
@@ -778,6 +779,14 @@ static void leave_town(Game *g)
     set_cursor(0);
     if (g->wait == WAIT_UI)
         g->wait = WAIT_NONE;
+}
+
+/* test aid (--ctl hook EV:LABEL): leave the town map as a location click does, then run that label */
+int fs2_test_run(Game *g, int ev, const char *label)
+{
+    if (fs2_town_active(g))
+        leave_town(g);
+    return game_run_event(g, ev, label) == 0;
 }
 
 static void town_trigger(Game *g, int idx)
@@ -1250,6 +1259,7 @@ static void draw_text_left(SDL_Surface *dst, int x, int y, const char *s, int si
 #define EXP_STR_OK "\xa8M\xa9w"
 #define EXP_STR_POOL "\xb8g\xc5\xe7\xad\xc8    %d"
 #define EXP_LV_FMT "%s\xb5\xa5\xaf\xc5\xb4\xa3\xaa@\xa8\xec%d"
+#define EXP_LEARN_FMT "%s\xbe\xc7\xb7|\xa4" "F%s" /* "%s學會了%s" (0x460320) */
 
 static struct {
     int pending; /* SYS 9 in progress: the dialog comes after the gold message */
@@ -1385,7 +1395,9 @@ static void exp_open(Game *g, Uint32 now)
     X.n = 0;
     X.scale = 0;
     X.drag = -1;
-    for (int k = 0; k < PARTY_SLOTS && k < EXP_ROWS && g->have_field; k++) {
+    /* the unit table outlives the map (field_free keeps it): SYS 9 in a town scene with no map (event03 morning, event10
+     * details, event11 / 13 retail) pays the party as the original's 0x477360 table does (traced: event03 morning, both 2 -> 4) */
+    for (int k = 0; k < PARTY_SLOTS && k < EXP_ROWS; k++) {
         Unit *u = &g->field.stage.units[k];
         if (!u->used || !u->id)
             break; /* 0x414ef7: rows end at the first empty record */
@@ -1426,8 +1438,16 @@ static void exp_commit(Game *g)
             fprintf(stderr, "[fs2] exp split: unit %d exp %d +%d level %d -> %d (pool %d)\n", u->id, X.exp0[i], X.alloc[i],
                     lv0, u->level, X.pool);
         /* 0x41361d..0x4136b1: one level at a time, each with its levelup sound and its own box */
-        for (int l = 1; l <= gained && X.nmsg < (int)(sizeof(X.msg) / sizeof(X.msg[0])); l++)
+        for (int l = 1; l <= gained && X.nmsg < (int)(sizeof(X.msg) / sizeof(X.msg[0])); l++) {
             snprintf(X.msg[X.nmsg++], sizeof(X.msg[0]), exe_fmt(0x45e548, "sd", EXP_LV_FMT), exp_name(u), lv0 + l);
+            /* 0x4136a9 -> 0x43f8d6..0x43f93b: a spell whose learn level is this new level gets its own box with the levelup
+             * sound, "%s學會了%s" (0x460320); traced: event03 morning, 卡羚 Lv 3 -> 溶解 */
+            if (u->mode == 0 && u->race != 12 && u->id >= 1)
+                for (int i = 1; i < magic_count() && X.nmsg < (int)(sizeof(X.msg) / sizeof(X.msg[0])); i++)
+                    if ((magic_w(i, 0x34) & 0xffff & (1 << (u->id - 1))) && magic_w(i, 0x14) == lv0 + l)
+                        snprintf(X.msg[X.nmsg++], sizeof(X.msg[0]), exe_fmt(0x460320, "ss", EXP_LEARN_FMT), exp_name(u),
+                                 magic_name(i));
+        }
     }
 }
 

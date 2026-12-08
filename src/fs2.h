@@ -20,6 +20,7 @@ void fs2_sys(struct Game *g, const Inst *in, Uint32 now);
 int fs2_op(struct Game *g, const Inst *in, Uint32 now);
 /* Town-map mode (op 36): input, update, draw while active. */
 int fs2_town_active(const struct Game *g);
+int fs2_test_run(struct Game *g, int ev, const char *label);
 /* State for `farland --trace` (docs/state-trace.md): mode 1 = town map, 2 message, 3 confirm, 4 episode title. */
 typedef struct {
     int mode, enabled, show_all, phase, lamp, hover;

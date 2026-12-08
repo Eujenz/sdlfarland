@@ -305,7 +305,7 @@ static void ctl_frame(Game *g, SDL_Surface *scr, Uint32 now, int *quit)
             char fld[16] = "";
             int slot = -1, v = 0;
             sscanf(rest, "%d %15s %d", &slot, fld, &v);
-            if (slot >= 0 && slot < MAX_UNITS && g->have_field && g->field.stage.units[slot].used) {
+            if (slot >= 0 && slot < MAX_UNITS && g->field.stage.units[slot].used) { /* no map needed: the unit table outlives it (town) */
                 Unit *u = &g->field.stage.units[slot];
                 if (!strcmp(fld, "hp")) u->hp = (int16_t)v;
                 else if (!strcmp(fld, "mp")) u->mp = (int16_t)v;
@@ -318,7 +318,8 @@ static void ctl_frame(Game *g, SDL_Surface *scr, Uint32 now, int *quit)
                 else if (!strcmp(fld, "charged")) u->charged = v; /* unit +0x64 (ATTACK6, afterimages) */
                 else if (!strcmp(fld, "loot")) u->loot_item = (int16_t)v; /* dropped item / gold on death (unit +0x1c / +0x1e) */
                 else if (!strcmp(fld, "lootg")) u->loot_gold = (int16_t)v;
-                unit_refresh(u, now);
+                if (g->have_field)
+                    unit_refresh(u, now);
                 printf("@ ok\n");
             } else
                 printf("@ err no such unit\n");
@@ -341,8 +342,13 @@ static void ctl_frame(Game *g, SDL_Surface *scr, Uint32 now, int *quit)
             printf("@ T %d %d\n", wx - g->field.scroll_x, wy == -9999 ? wy : wy - g->field.scroll_y);
             fflush(stdout);
         } else if (!strcmp(cmd, "hook")) { /* hook LABEL: run a battle hook label now, as the exe's 0x40c0f0 (event, label) */
-            sscanf(rest, "%15s", a1);
-            printf("@ %d\n", game_hook(g, a1));
+            sscanf(rest, "%47s", a1);
+            char *colon = strchr(a1, ':'); /* EV:LABEL runs another event's label (FS2: leaves the town map first) */
+            if (colon) {
+                *colon = 0;
+                printf("@ %d\n", g->game == 2 ? fs2_test_run(g, atoi(a1), colon + 1) : game_run_event(g, atoi(a1), colon + 1) == 0);
+            } else
+                printf("@ %d\n", game_hook(g, a1));
             fflush(stdout);
         } else if (!strcmp(cmd, "quit")) {
             *quit = 1;

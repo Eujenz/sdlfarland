@@ -41,7 +41,7 @@ byte except event98** with 0 boundary mismatches (`tools/re` style check; 1535 S
 | 6 | I | 4134f8 | **episode number `0x46f184` := Flag[I]** | 18 |
 | 7 | I | 413518 | **`0x44602e`(`0x20`, `0xb0`, 60, speed I, flag I)**: shared-palette entries `0x20..0xd0` (map, objects, party characters, faces) to 60 % of the master | 41 |
 | 8 | S | 41354b | **confirm box** (text, `+` prefix = narrow dialog 163, else 126, both 是/否); **EQ := answer != No** | 8 |
-| 9 | I I | 413597 | **reward**: gold += a, wave `find`, message "獲得%dGold的報酬" (`0x45e52c`), then the **EXP split dialog 162** (`分配經驗值`, proc `0x414e4a`, see below) shares the pool b between the party records; afterwards every record with exp >= level * 100 levels up one level at a time, each level with its wave `levelup` and its own message "%s等級提升到%d" (`0x45e548`, 0x44690e(4, ..): it closes by itself after 4 s). Fixed in the V1 FS2 fix pass (was: b to every unit) | 11 |
+| 9 | I I | 413597 | **reward**: gold += a, wave `find`, message "獲得%dGold的報酬" (`0x45e52c`), then the **EXP split dialog 162** (`分配經驗值`, proc `0x414e4a`, see below) shares the pool b between the party records; afterwards every record with exp >= level * 100 levels up one level at a time, each level with its wave `levelup` and its own message "%s等級提升到%d" (`0x45e548`, 0x44690e(4, ..): it closes by itself after 4 s). A spell whose learn level equals the new level gets its own box right after that level's, with the same wave: "%s學會了%s" (`0x43f421` -> `0x460320`). The rows come from the unit table, map or not (event03 `morning` runs SYS 9 in the town with no map). Traced in the original: event03 morning, 卡羚 Lv3, 學會了溶解, 卡羚 Lv4, 艾魯 Lv3, 艾魯 Lv4, 4 s each; the port shows the same sequence. Fixed in the V1 FS2 fix pass (was: b to every unit) | 11 |
 | 10 | I | 4136bd | **time of day** `0x43cec0`(I): 0 keep, 2 night (`0x45fd90`), 3 dark (`0x45fd98`), else day; resets the map animation clock | 32 |
 | 11 | U | 4136d8 | sweat-drop effect sprite on the unit | 45 |
 | 12 | - | 4137e6 | free every record of slots 10..49 with id 8, `0x18` or > `0x1e` unless it has hp and state 1 (`complete`, the boss `beat` hooks): the story enemies leave the field. Port: `fs2_sys` case 12 (was a no-op) | 43 |
@@ -71,7 +71,9 @@ byte except event98** with 0 boundary mismatches (`tools/re` style check; 1535 S
 | 36 | U | 414194 | unit refresh | 3 |
 | 37 | U I | 4141c9 | **give item I to unit U** (`0x43e6a1`(u, item, 1)); EQ := success; wave `find`, "%s獲得%s" (`0x45e59c`) else "無法再持有%s" | 2 |
 | 38 | I | 41427e | **`0x44602e`(`0x20`, `0x70`, 0, speed I)**: the map palette `0x20..0x90` fades to black (characters / UI stay) | 1 |
-| 39-43 | -,-,-,-,U | | unit/effect helpers (`0x43b72c`, `0x43fe4b`, `0x43e311`) | 1-5 |
+| 39 | - | | unit/effect helper (one of those listed at 41-43) | |
+| 40 | - | 4142f6 | every record of the whole unit table (map or not): HP := max, MP := max / 2, state := 0 unless 9, charge (+0x64) := 0. Traced in the original: event11 `outfield`@8953 run from the town (before LOAD_MAP) turns HP 5 / poisoned / charged into full HP, MP 27 -> 13 and 12 -> 6, state 0, charge 0; the port the same | 2 |
+| 41-43 | -,-,U | | unit/effect helpers (`0x43b72c`, `0x43fe4b`, `0x43e311`) | |
 | 44 | I | 4145c5 | gold += I, wave `myturn`, message "獲得%dGold" (`0x45e5c0`) | 1 |
 | 45 | I | 414615 | `0x20..0xd0` dusk: B x0.6, G x0.8, R + B'/2 (clamped), rest from the master, `0x408df0` over `0x10..0xf0` at speed I | 4 |
 | 46,47,48 | U | | unit effects (`0x413225` only) | 4, 1, 3 |
