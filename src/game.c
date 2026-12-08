@@ -756,7 +756,7 @@ static void sys_op(Game *g, const Inst *in, Uint32 now)
             game_open_ui(g, UIK_SAVE, NULL, 0);
             g->wait = WAIT_UI;
         } else
-            fs1_message(g, "\xb9\x43\xc0\xb8\xb5\xb2\xa7\xf4\xa1\x43\xa8\xaf\xad\x57\xa4\x46", 1, now);
+            fs1_message(g, "\xb9\x43\xc0\xb8\xb5\xb2\xa7\xf4\xa1\x43\xa8\xaf\xad\x57\xa4\x46", 2, now);
         break;
     case 48: /* I: 0x20..0xf0 to 60 % at speed I (0x411114) */
         fs1_grade_range(0x20, 0xd0, 60, a[0], now);
@@ -913,12 +913,23 @@ static void run(Game *g, Uint32 now)
     g_unit_script_mode = g->mode == 0;
     if (g->sys47_save == 2) {
         g->sys47_save = 0;
-        fs1_message(g, "\xb9\x43\xc0\xb8\xb5\xb2\xa7\xf4\xa1\x43\xa8\xaf\xad\x57\xa4\x46", 1, now);
+        fs1_message(g, "\xb9\x43\xc0\xb8\xb5\xb2\xa7\xf4\xa1\x43\xa8\xaf\xad\x57\xa4\x46", 2, now);
+        return;
+    }
+    if (g->quit_after_fx) {
+        g->quit_request = 1;
         return;
     }
     if (g->msg_box) { /* the click closed the SYS 51 / 47 / 55 message frame */
-        SDL_FillRect(g->ui, &g->msg_rect, 0);
         g->msg_box = 0;
+        if (g->msg_quit == 2) {
+            /* SYS 47 (0x41107c): after the click 0xa..0xf5 fade to black at speed 16 (blocking), then WM_DESTROY */
+            palfx_set_all(0x0a, 0xec, palfx_op_rgb(0, 0, 0), 16, now);
+            g->wait = WAIT_FX;
+            g->quit_after_fx = 1;
+            return;
+        }
+        SDL_FillRect(g->ui, &g->msg_rect, 0);
         if (g->msg_quit)
             g->quit_request = 1;
     }

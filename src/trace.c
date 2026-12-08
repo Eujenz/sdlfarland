@@ -136,8 +136,8 @@ static void emit_units(Sb *o, Game *g, int probe)
                u->maxhp, u->mp, u->maxmp, u->exp, u->moved, u->acted, (u->apd && !u->hidden) ? 1 : 0);
         first = 0;
         if (probe)
-            sb_add(o, ",\"una\":%d,\"stale\":%d,\"hid\":%d,\"mv\":%d,\"pp\":%d,\"pl\":%d,\"fin\":%d", u->unanimated,
-                   u->stale_row, u->hidden, u->moving, u->path_pos, u->path_len, u->anim.finished);
+            sb_add(o, ",\"una\":%d,\"stale\":%d,\"hid\":%d,\"mv\":%d,\"pp\":%d,\"pl\":%d,\"fin\":%d,\"chg\":%d", u->unanimated,
+                   u->stale_row, u->hidden, u->moving, u->path_pos, u->path_len, u->anim.finished, u->charged);
         if (u->apd) {
             int sx = 0, sy = 0;
             field_unit_screen(&g->field, u, &sx, &sy);

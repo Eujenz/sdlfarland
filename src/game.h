@@ -49,6 +49,7 @@ typedef struct Game {
     Uint32 hg_until;
     int shake; /* FS2 SYS 23 (0x413caa): earthquake amplitude, 0 = still */
     int face_prev[2]; /* FS1 0x453e08 / 0x4542dc (FS2 alike): face of the top / bottom box, set when its portrait loads */
+    int quit_after_fx; /* SYS 47: quit once the closing fade is done */
     int no_map; /* LOAD_MAP -1 (game over): nothing repaints the screen, the last picture stays after PICTURE_END */
     int blank_idx; /* palette entry of the fill colour (SYS 24: 0x10, SYS 21 / 30: 0) */
     Uint32 fade_start, fade_ms;
