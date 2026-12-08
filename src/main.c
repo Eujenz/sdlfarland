@@ -340,6 +340,10 @@ static void ctl_frame(Game *g, SDL_Surface *scr, Uint32 now, int *quit)
                 map_tile_world(g->field.map, x, y, &wx, &wy);
             printf("@ T %d %d\n", wx - g->field.scroll_x, wy == -9999 ? wy : wy - g->field.scroll_y);
             fflush(stdout);
+        } else if (!strcmp(cmd, "hook")) { /* hook LABEL: run a battle hook label now, as the exe's 0x40c0f0 (event, label) */
+            sscanf(rest, "%15s", a1);
+            printf("@ %d\n", game_hook(g, a1));
+            fflush(stdout);
         } else if (!strcmp(cmd, "quit")) {
             *quit = 1;
             return;

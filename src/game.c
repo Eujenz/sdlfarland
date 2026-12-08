@@ -980,6 +980,9 @@ static void run(Game *g, Uint32 now)
             int bi = in->op == OP_FACE_TOP ? 0 : 1;
             if (a[0] != 0 && g->face_prev[bi] != 0 && g->face_prev[bi] != a[0]) {
                 SDL_Rect half = {0, bi ? 240 : 0, SCREEN_W, 240};
+                if (g_trace)
+                    fprintf(stderr, "[%6u] FACE blank %s face %d -> %d (@%u)\n", now, bi ? "bottom" : "top", g->face_prev[bi],
+                            a[0], in->offset);
                 titlecard_clear(g);
                 SDL_FillRect(g->ui, &half, 0);
                 face_free(g, bi);

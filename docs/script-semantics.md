@@ -39,7 +39,9 @@ Steps (top; bottom is the mirror with the constants in brackets):
 2. `face == 0` -> remember "no face" and continue. Box and portrait are gone immediately (no animation). [H]
 3. If the previous face id of that box (top var `0x453e08` / bottom var `0x4542dc`) is non-zero and different from `face`, the op
    rewinds its PC and yields **one frame** (box already cleared), then runs again. Visible effect: one blank frame when the
-   speaker of a box changes. Same id, new letter: no blank frame. [H]
+   speaker of a box changes. Same id, new letter: no blank frame. [H] Verified in the original: a counter on the
+   rewind branches (`0x40c851` / `0x40c9f0`) over EVENT02 `complete` counts 8 blanks at the same 8 FACE ops as the port's
+   `FARLAND_TRACE` line `FACE blank` (8104, 8151, 8288, 8935, 9580, 10070, 10688, 10765).
 4. Read the letter byte (`'a'..`), `letter-'a'` = expression index; `'*'` gives a negative value = **no portrait**.
 5. Draw the dialogue frame (1.3). Set `text_x_mode` = 34.
 6. If expression >= 0 (and, **bottom only**, `face < 30`): load `BMP\FACE%02d%c.BMP` (decimal id, letter lower-cased, files are
@@ -367,7 +369,7 @@ Dispatcher `0x40fb30` (n = 1..55, table `0x41157f`). Sub-commands present in FS1
 | 3 | U I | unit turn flags (`+0x60` and `+0x5c`) := I, reload sprite; I=0 = "ready" (idle `STAND`), non-zero = "done" (`SET`/`COMPLETE`) | EV02 | H |
 | 4 | - | plays WAVE `magic04` and dims palette `0x20..0x8F` to 60% over 16*128 ms (async) = `0x43de63(0x20,0x70,60,16)` | EV02 | H |
 | **5** | **U I** | **show/hide unit: I=0 hide, I=1 show** (body, effect and shadow sprites; visible flag `0x433c31`). A later PATH/ANIM on that unit shows it again | EV01..05 (54 total) | H |
-| 6 | - | purge enemy-slot units that are generic (id 10) or scripted (id > 30), except state-1 (defeated) records | EV02..04 | M |
+| 6 | - | purge enemy-slot units that are generic (id 10) or scripted (id > 30), except state-1 (defeated) records. Original vs port (EVENT02 battle, `beat09` run at once: exe 0x40c0f0 from a key cave / `--ctl` `hook beat09`): both remove the same 13 records, slots 10..23 incl. the two chests (mode 7); boss id 9 and the party stay | EV02..04 | H |
 | 7 | - | (not in EV01-05) player units: flags 0, reload, sprite flags `0x80` | - | M |
 | 8 | - | restore palette entries `0x10..0x1F` to the master palette instantly (`0x4087e6(NULL,0x10,0x10,0,0)`) | EV03..05, EV10, EV13, EV19 (19x) | H |
 | 9 | I | scene tint: palette entries `0x20..0xCF` recoloured **R x1.2 (capped 255), G,B x0.8** (the doc used to say B x1.2: `0x408455` swaps the PALETTEENTRY to B,G,R order, byte +2 is R), `0x10..0x1F` and `0xD0..0xEF` from the master, cross-faded with speed I (duration 128*I ms, async); `SYS 9 16` = 2.05 s; = FS2 SYS 25 | EV04, EV05, EV11 | H |
