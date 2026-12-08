@@ -13,6 +13,8 @@
 
 /* Ornate frame of the dialogue box (SYSTEM.BMP 9-slice; FS.EXE 0x41598a); wcells x hcells interior cells. */
 void game_draw_frame(SDL_Surface *dst, int x, int y, int wcells, int hcells);
+/* The same in the master colours, for a layer that is graded through the live palette when it is drawn. */
+void game_draw_frame_ungraded(SDL_Surface *dst, int x, int y, int wcells, int hcells);
 
 /* Hint box in the top left corner (0x418018..0x418074): frame (len/2 + 1) x 1 cells (fixed_cells > 0 overrides),
  * text at (16, 20). */

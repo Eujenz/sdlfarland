@@ -74,17 +74,24 @@ int w95_text_w(const char *s)
 /* ornate frame, hint, message, panel, EXP dialog                            */
 /* ---------------------------------------------------------------------- */
 
-void game_draw_frame(SDL_Surface *ui, int x, int y, int wcells, int hcells)
+static void draw_frame(SDL_Surface *ui, int x, int y, int wcells, int hcells, int ungraded)
 {
     Apd *sys = apd_get("SYSTEM");
     SDL_Surface *s = sys && sys->nsheets > 0 ? sys->sheets[0] : NULL;
     if (!s)
         return;
-    /* the frame is baked into the UI layer now, so it needs the palette of now: the original draws palette indices that
-     * show the live palette, while the port regrades SYSTEM only when it draws the field (not under a PICTURE, which then
-     * kept the black of the previous FADE_OUT: EVENT00 Town00 box) */
-    if (palfx_on)
+    if (palfx_on && ungraded && sys->ps[0].n) {
+        /* a layer graded when it is drawn (blit_ui_graded) takes the master colours. Baking the palette of now kept the
+         * black of a PICTURE fade-in that had just begun for as long as the box stayed (EVENT03 Town00 box: FACE_BOTTOM
+         * right after PICTURE) and graded a dimmed palette twice. All frame pixels are UI entries 0x10..0x1d. */
+        SDL_SetPaletteColors(s->format->palette, sys->ps[0].orig, 0, sys->ps[0].n);
+        sys->ps[0].hash ^= 0x9e3779b9u; /* the next apd_regrade stores its palette again */
+        sys->ps[0].serial = ~palfx_serial();
+    } else if (palfx_on) {
+        /* baked into a layer drawn as it is: it needs the palette of now (the port regrades SYSTEM only when it draws
+         * the field, so under a PICTURE it kept the black of the previous FADE_OUT: EVENT00 Town00 box) */
         apd_regrade(sys, &PALSPEC_SYSTEM);
+    }
     SDL_SetColorKey(s, SDL_TRUE, 249);
     x += 2;
     y += 2;
@@ -105,6 +112,16 @@ void game_draw_frame(SDL_Surface *ui, int x, int y, int wcells, int hcells)
             SDL_Rect dr = {x + 16 * col, y + 16 * row, 0, 0};
             SDL_BlitSurface(s, &sr, ui, &dr);
         }
+}
+
+void game_draw_frame(SDL_Surface *ui, int x, int y, int wcells, int hcells)
+{
+    draw_frame(ui, x, y, wcells, hcells, 0);
+}
+
+void game_draw_frame_ungraded(SDL_Surface *ui, int x, int y, int wcells, int hcells)
+{
+    draw_frame(ui, x, y, wcells, hcells, 1);
 }
 
 void bui_hint(SDL_Surface *dst, const char *text, int fixed_cells)

@@ -45,6 +45,12 @@ void game_clear_faces(Game *g)
     face_free(g, 1);
 }
 
+/* FS2 outside towns and battles: the UI layer is graded through the live palette when it is drawn (blit_ui_graded) */
+static int ui_graded(Game *g)
+{
+    return g->game == 2 && g->mode == 0 && !fs2_town_active(g);
+}
+
 static void face_op(Game *g, int top, int face, const char *letter, Uint32 now)
 {
     SDL_Rect half = {0, top ? 0 : 240, SCREEN_W, 240};
@@ -57,7 +63,10 @@ static void face_op(Game *g, int top, int face, const char *letter, Uint32 now)
     g->say_y = face == 0 ? (top ? 0x50 : 0x158) : 0;
     if (face == 0)
         return;
-    game_draw_frame(g->ui, 8, top ? 0x14 : 0x144, 37, 7);
+    if (ui_graded(g))
+        game_draw_frame_ungraded(g->ui, 8, top ? 0x14 : 0x144, 37, 7);
+    else
+        game_draw_frame(g->ui, 8, top ? 0x14 : 0x144, 37, 7);
     g->text_x_mode = g->game == 2 && top ? 35 : 34; /* FS2 0x410ba4: 0x23 at the top, 0x22 at the bottom */
     int expr = letter && letter[0] && letter[0] != '*' ? tolower((unsigned char)letter[0]) - 'a' : -1;
     if (expr >= 0 && (top || face < 30)) {
@@ -1893,7 +1902,7 @@ void game_draw(Game *g, SDL_Surface *dst, Uint32 now)
         battle_draw(g, dst, now);
     if (g->game == 2 && !g->blank && fs2_town_active(g))
         fs2_town_draw(g, dst, now);
-    if (g->game == 2 && g->mode == 0 && !fs2_town_active(g))
+    if (ui_graded(g))
         blit_ui_graded(g, dst);
     else
         SDL_BlitSurface(g->ui, NULL, dst, NULL);
