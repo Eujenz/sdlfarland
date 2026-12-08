@@ -238,6 +238,20 @@ static void set_slider_from_x(OptionsScreen *s, int r, int x)
     }
 }
 
+/* dialog 109's mnemonics: 將左鍵改為右鍵(&X), 不執行縮放處理(&Z), 不執行色彩效果(&P), 不執行特殊效果(&E), FS2 即使被障礙物遮住也看得見(&T);
+ * the dialog has no edit control, so the letter alone (or with Alt) clicks the check box */
+static int row_mnemonic(int r)
+{
+    switch (r) {
+    case R_SWAP: return 'X';
+    case R_NOZOOM: return 'Z';
+    case R_NOPAL: return 'P';
+    case R_NOFX: return 'E';
+    case R_SEE: return 'T';
+    default: return 0;
+    }
+}
+
 static void finish_ok(OptionsScreen *s)
 {
     config_sanitize(s->cfg);
@@ -319,8 +333,15 @@ int options_event(OptionsScreen *s, const SDL_Event *e)
             else
                 finish_ok(s);
             break;
-        default:
+        default: {
+            SDL_Keycode k = e->key.keysym.sym;
+            for (int r = 0; r < R_COUNT; r++)
+                if (row_mnemonic(r) && !row_hidden(r) && k == SDLK_a + (row_mnemonic(r) - 'A')) {
+                    s->cur = r;
+                    adjust(s, r, 1);
+                }
             break;
+        }
         }
     } else if (e->type == SDL_MOUSEMOTION) {
         s->mx = e->motion.x;
@@ -406,6 +427,14 @@ void options_draw(OptionsScreen *s, SDL_Surface *d, Uint32 now)
             fill_alpha(d, rr, COL_HI, 170);
         int y = rr.y + (ROW_H - 16) / 2 - 1;
         T(d, LBL_X, y, COL_TEXT, row_label(r));
+        if (row_mnemonic(r)) { /* the mnemonic as the template writes it: (X), its letter underlined */
+            char m[8];
+            snprintf(m, sizeof m, "(%c)", row_mnemonic(r));
+            int mx = LBL_X + tw(row_label(r));
+            T(d, mx, y, COL_TEXT, m);
+            int lx = mx + tw("("), lw = tw(m + 1) - tw(")");
+            fill_alpha(d, mkr(lx, y + 18, lw, 1), COL_TEXT, 255);
+        }
         int v = *row_int(s->cfg, r);
         char b[32];
         switch (row_kind(r)) {

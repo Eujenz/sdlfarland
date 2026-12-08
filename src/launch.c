@@ -39,7 +39,7 @@ enum { F_OK = G_N, F_CANCEL, F_N }; /* focus: a group (its checked radio) or a b
 typedef struct {
     Config cfg;
     int game, focus, hint; /* hint: group whose text is shown, G_N FS2's opening text, -1 none */
-    int press;             /* button held with the mouse: F_OK / F_CANCEL, -1 none */
+    int press;             /* held with the mouse: F_OK / F_CANCEL, PRESS_RADIO + g * 2 + k for a radio, -1 none */
     int ox, oy;            /* top-left of the client area on the screen */
 } Launch;
 
@@ -223,6 +223,16 @@ static void draw(const Launch *L, SDL_Surface *d)
 
 static int inside(SDL_Rect r, int x, int y) { return x >= r.x && y >= r.y && x < r.x + r.w && y < r.y + r.h; }
 
+#define PRESS_RADIO 100
+
+/* the hit box of radio k of group g: the circle and its text */
+static SDL_Rect radio_hit(const Launch *L, int g, int k)
+{
+    SDL_Rect r = radio_rect(L, g, k);
+    r.w = 16 + w95_text_w(g == G_MUSIC ? (k ? "CD-DA" : "MIDI") : (k ? "OFF" : "ON")) + 4;
+    return r;
+}
+
 static void set_focus(Launch *L, int f)
 {
     L->focus = f;
@@ -289,15 +299,13 @@ int launch_dialog(Config *c, int game)
             case SDL_MOUSEBUTTONDOWN:
                 if (e.button.button != SDL_BUTTON_LEFT)
                     break;
+                /* a radio takes the focus at the press and is checked at the release over it (BN_CLICKED) */
                 for (int g = 0; g < G_N; g++)
-                    for (int k = 0; k < 2; k++) {
-                        SDL_Rect r = radio_rect(&L, g, k);
-                        r.w = 16 + w95_text_w(g == G_MUSIC ? (k ? "CD-DA" : "MIDI") : (k ? "OFF" : "ON")) + 4;
-                        if (inside(r, e.button.x, e.button.y) && choice_ok(&L.cfg, g, k)) {
-                            group_set(&L.cfg, g, k);
+                    for (int k = 0; k < 2; k++)
+                        if (inside(radio_hit(&L, g, k), e.button.x, e.button.y) && choice_ok(&L.cfg, g, k)) {
+                            L.press = PRESS_RADIO + g * 2 + k;
                             set_focus(&L, g);
                         }
-                    }
                 for (int b = 0; b < 2; b++)
                     if (inside(button_rect(&L, b), e.button.x, e.button.y)) {
                         L.press = F_OK + b;
@@ -305,7 +313,12 @@ int launch_dialog(Config *c, int game)
                     }
                 break;
             case SDL_MOUSEBUTTONUP:
-                if (e.button.button == SDL_BUTTON_LEFT && L.press >= 0) {
+                if (e.button.button == SDL_BUTTON_LEFT && L.press >= PRESS_RADIO) {
+                    int g = (L.press - PRESS_RADIO) / 2, k = (L.press - PRESS_RADIO) % 2;
+                    if (inside(radio_hit(&L, g, k), e.button.x, e.button.y))
+                        group_set(&L.cfg, g, k);
+                    L.press = -1;
+                } else if (e.button.button == SDL_BUTTON_LEFT && L.press >= 0) {
                     if (inside(button_rect(&L, L.press - F_OK), e.button.x, e.button.y))
                         result = L.press == F_OK;
                     L.press = -1;
