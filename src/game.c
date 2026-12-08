@@ -1401,6 +1401,10 @@ void game_click(Game *g)
     if (g->wait == WAIT_CLICK) {
         g->wait = WAIT_NONE;
         g->say_fresh = 1;
+        if (g->titlecard == 2) { /* FS2 day card (fs2.c title_card): the click ends it */
+            SDL_FillRect(g->ui, NULL, 0);
+            g->titlecard = 0;
+        }
     }
     /* FS2 opening: any key or click ends it at once (window proc 0x4563a0 sets the scene-abort flag 0x477114 = 2) */
     if (g->wait == WAIT_SCENE && g->game == 2 && scene_number(g->scene) == 0)
@@ -1462,6 +1466,7 @@ int game_load(Game *g, int slot)
         memset(&g->battle, 0, sizeof(g->battle));
         g->mode = 0;
         SDL_FillRect(g->ui, NULL, 0);
+        g->titlecard = 0;
         game_clear_faces(g);
         g->cur_face = 0;
         g->hook_return = 0;

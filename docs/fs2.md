@@ -100,7 +100,7 @@ Notes:
 |---|---|---|---|
 | `0x36` | 412aa4 | - | **town-map mode**: free script buffer, mode word `0x47020c` := 9, repaint town (`0x43cf45`(1)); script resumes only via a location click |
 | `0x37` / `0x38` / `0x39` / `0x3A` | 412b1d / 412b8d / 412bff / 412c6f | I idx, I bit | `Flag[idx]` set bit / clear bit / toggle bit / **test bit -> EQ**; (data uses 37 and 3A only, idx 3 and 4, bits 0..6) |
-| `0x3B` | 412ced | S title, I show | copy title to `0x481100` (`Episode:%s` debug print); I != 0 -> `0x416ff9` draws "第%d話 「%s」" (episode `0x46f184`, "(Judgement Day)" for 17) centred |
+| `0x3B` | 412ced | S title, I show | copy title to `0x481100` (`Episode:%s` debug print); I != 0 -> `0x416ff9` draws "第%d天%s " (day `0x46f184`, "(Judgement Day)" for 17; 48 px at (64,120)) and "「%s」 " (60 px, centred), italic with the style-1 outline |
 | `0x3C` | 412dd2 | I ev, S label | free script buffer, **RunEvent(ev, label)** (episode number unchanged) |
 | `0x3D` | 412d5e | S | speaker name -> `0x465e48`; SAY draws it when the portrait id is **14** (ids 1..29 use the table `0x45fb0c`, >= 30 the unit name) |
 | `0x3E` | 412d91 | S | objective text -> `0x4810c0`, shown by `0x44690e`(0, text): centred framed message, closes on click (arg 0) |

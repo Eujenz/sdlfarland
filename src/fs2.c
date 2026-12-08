@@ -54,7 +54,7 @@ typedef struct {
     char name[48]; /* Big5 */
 } Hot;
 
-enum { M_NONE, M_TOWN, M_MSG, M_CONFIRM, M_TITLE, M_EXP };
+enum { M_NONE, M_TOWN, M_MSG, M_CONFIRM, M_EXP };
 
 static void exp_begin(Game *g, int pool);
 static int exp_event(Game *g, const SDL_Event *e);
@@ -823,6 +823,32 @@ static int autoplay_pick(Game *g)
     return best;
 }
 
+/* 0x412ced -> 0x416ff9: the day card is drawn straight onto the screen and the script goes on at once (no wait of its own):
+ * "第%d天%s " (FS.EXE 0x45e694; "(Judgement Day)" on day 17) at (64,120), then "「%s」 " (0x45e6a0) centred, both with
+ * text style 3 of 0x4457a4 = style 1 (the 4-neighbour outline) in an italic 細明體, colour 30, 48 px and 60 px (setter
+ * 0x445773).  Every card in the scripts is followed by HOURGLASS 0 and then a redraw (PICTURE_END, FACE 0, FADE_OUT), so it
+ * stays up until the click: the port draws it into the UI layer and game_click clears it (titlecard 2).  Same card as
+ * FS1's game_fs1_title_text. */
+static void title_card(Game *g)
+{
+    char l1[64], l2[96];
+    TextStyle st = text_style_default();
+    st.color = text_palette_color(30);
+    st.effect = TEXT_SHADOW;
+    st.effect_color = 0x101010u;
+    st.ui = 1;
+    st.italic = 1;
+    st.size = 48;
+    snprintf(l1, sizeof(l1), "\xb2\xc4%d\xa4\xd1%s ", g->vars[0], g->vars[0] == 17 ? "(Judgement Day)" : "");
+    text_draw(g->ui, 64, 120, (const uint8_t *)l1, (int)strlen(l1), &st);
+    snprintf(l2, sizeof(l2), "\xa1u%s\xa1v ", S.title);
+    text_cp950_blank(l2); /* Shift-JIS leftovers are blank cells in the original (see OP_FS2_SPEAKER) */
+    st.size = 60;
+    int h = 0, w = text_measure((const uint8_t *)l2, (int)strlen(l2), &st, &h);
+    text_draw(g->ui, (SCREEN_W - w) / 2, (SCREEN_H - h) / 2, (const uint8_t *)l2, (int)strlen(l2), &st);
+    g->titlecard = 2;
+}
+
 int fs2_op(Game *g, const Inst *in, Uint32 now)
 {
     const int32_t *a = in->args;
@@ -842,11 +868,11 @@ int fs2_op(Game *g, const Inst *in, Uint32 now)
             g->flag_eq = (g->vars[idx] >> bit) & 1;
         return 1;
     }
-    case OP_FS2_TITLE: /* S title, I show: remember "Episode:%s"; show 第N話「title」 when I != 0 */
+    case OP_FS2_TITLE: /* S title, I show: remember "Episode:%s"; show 第N天「title」 when I != 0 (the I is args[0]: strings
+                        * and numbers are kept apart; reading args[1] never showed the card) */
         snprintf(S.title, sizeof(S.title), "%s", in->strs[0]);
-        if (a[1]) {
-            modal(g, M_TITLE, now);
-        }
+        if (a[0])
+            title_card(g);
         return 1;
     case OP_FS2_3C: { /* I event, S label: run that event's label */
         char label[48];
@@ -1007,7 +1033,6 @@ int fs2_town_event(Game *g, const SDL_Event *e)
     case M_EXP:
         return exp_event(g, e);
     case M_MSG:
-    case M_TITLE:
         if (e->type == SDL_MOUSEBUTTONDOWN || e->type == SDL_KEYDOWN) {
             modal_close(g);
             return 1;
@@ -1140,10 +1165,6 @@ void fs2_town_update(Game *g, Uint32 now)
     }
     case M_MSG:
         if (g->fast || (g->autoplay && now - S.t0 > 1200))
-            modal_close(g);
-        break;
-    case M_TITLE:
-        if (g->fast || now - S.t0 > (g->autoplay ? 1500u : 2500u))
             modal_close(g);
         break;
     case M_EXP: /* autoplay: Enter on the dialog's default (the balanced split) */
@@ -1861,15 +1882,6 @@ void fs2_town_draw(Game *g, SDL_Surface *dst, Uint32 now)
     case M_EXP:
         draw_exp(g, dst);
         break;
-    case M_TITLE: {
-        char l1[64], l2[96];
-        snprintf(l1, sizeof(l1), "\xb2\xc4%d\xb8\xdc%s", g->vars[0], g->vars[0] == 17 ? "(Judgement Day)" : "");
-        snprintf(l2, sizeof(l2), "\xa1u%s\xa1v", S.title);
-        text_cp950_blank(l2); /* Shift-JIS leftovers are blank cells in the original (see OP_FS2_SPEAKER) */
-        draw_text_centered(dst, SCREEN_W / 2, 170, l1, 40, 0xFCFCFC);
-        draw_text_centered(dst, SCREEN_W / 2, 230, l2, 48, 0xFCDC98);
-        break;
-    }
     case M_CONFIRM: {
         SDL_Rect b = confirm_box();
         draw_box(dst, b);
