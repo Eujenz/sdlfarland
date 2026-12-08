@@ -22,6 +22,20 @@ def item_table(game):
     return out
 
 
+def item_desc_lines(game, name):
+    """number of lines of the ITEMCOM.DAT text of the item called name (u32 offset table padded to 0x400, index = ITEM.DAT record), None if unknown"""
+    raw = (gamedata(game) / "DATA" / "ITEM.DAT").read_bytes()
+    com = (gamedata(game) / "DATA" / "ITEMCOM.DAT").read_bytes()
+    for i in range(min(len(raw) // 56, 255)):
+        if raw[i * 56:i * 56 + 20].split(b"\0")[0].decode("big5", errors="replace") == name:
+            off = struct.unpack_from("<I", com, i * 4)[0]
+            if not 0x400 <= off < len(com):
+                return None
+            t = com[off:com.index(b"\0", off)].replace(b"\r", b"")
+            return len([l for l in t.split(b"\n") if l.strip()])
+    return None
+
+
 def begin(s):
     s.run(5)
     if s.cur["mode"] == "battle":
@@ -65,6 +79,12 @@ def flow_roster_equip(s):
     s.check("REQ-tab-equip", tab(s, "裝備"), "no 裝備 tab")
     labels = [x[5].strip() for x in texts(s)]
     s.check("REQ-slot-labels", all(w in labels for w in ("武器", "防具", "持有物")), "equipment page labels: %s" % labels[-30:], "the equipment page shows 武器 / 防具 / 裝備1 / 裝備2 / 持有物")
+    wl = [x for x in texts(s) if x[5].strip() == "武器"]
+    wn = [x[5].strip() for x in texts(s) if wl and x[0] > 380 and abs(x[1] - wl[0][1]) <= 6 and x[5].strip()]
+    desc = [x[5] for x in texts(s) if x[0] == 334 and x[1] >= 325 and x[5].strip()]
+    nl = item_desc_lines(s.game, wn[0]) if wn else None
+    s.check("REQ-desc-lines", nl is None or len(desc) == nl, "weapon %s: %d description lines shown, the text has %s" % (wn[:1], len(desc), nl),
+            "the description box shows every line of the item text, the bonus line included (12 px on a 13 px pitch, as the original)")
     rows = pack_rows(s)
     for i in range(1, 6):  # the first unit may carry nothing: look through the roster
         if rows:
@@ -134,18 +154,21 @@ def flow_roster_items(s):
     y0, name = rows[0]
     price = items.get(name, (None,))[0]
     s.click(400, y0 + 9, settle=3)
-    desc0 = [t[5] for t in texts(s) if t[0] == 335 and t[1] >= 325]
+    desc0 = [t[5] for t in texts(s) if t[0] == 334 and t[1] >= 325]
+    nl = item_desc_lines(s.game, name)
+    s.check("RIT-desc-lines", nl is None or len([d for d in desc0 if d.strip()]) == nl, "%s: %d description lines shown, the text has %s" % (name, len(desc0), nl),
+            "the description box shows every line of the item text (12 px on a 13 px pitch, as the original; the last line is often the bonus)")
     if len(rows) >= 2:
         # a list box: hovering another row keeps the selection, a drag with the button held moves it
         y1 = rows[1][0]
         s.move(400, y1 + 9, settle=3)
-        desc_h = [t[5] for t in texts(s) if t[0] == 335 and t[1] >= 325]
+        desc_h = [t[5] for t in texts(s) if t[0] == 334 and t[1] >= 325]
         s.check("RIT-hover-keeps", desc_h == desc0, "hovering row 2 changed the description %s -> %s" % (desc0, desc_h),
                 "hovering another item row does not move the selection (Windows list box)")
         s.down(400, y0 + 9)
         s.move(400, y1 + 9, settle=3)
         s.up(400, y1 + 9)
-        desc_d = [t[5] for t in texts(s) if t[0] == 335 and t[1] >= 325]
+        desc_d = [t[5] for t in texts(s) if t[0] == 334 and t[1] >= 325]
         s.check("RIT-drag-moves", desc_d != desc0, "dragging to row 2 kept the description %s" % desc0,
                 "dragging with the button held moves the selection (Windows list box)")
         s.click(400, y0 + 9, settle=3)

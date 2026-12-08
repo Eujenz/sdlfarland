@@ -1829,8 +1829,14 @@ static void roster_draw(UiScreen *s, Game *g, SDL_Surface *d)
                 }
             }
             sunken(d, mkr(332, 327, 248, 69));
-            if (desc[0])
-                draw_text_block(d, 335, 330, 242, 3, 18, RC_TEXT, desc);
+            /* the original's description box uses the 12 px face on a 13 px pitch (FS2 capture of the 裝備 page: four lines, ink from box + (2, 1));
+             * ITEMCOM / MAGICCOM texts run to five lines, the last one often the stat bonus. The old 15 px / 18 px layout showed three. */
+            if (desc[0]) {
+                int ts = g_text_size;
+                g_text_size = 12;
+                draw_text_block(d, 334, 328, 244, 5, 13, RC_TEXT, desc);
+                g_text_size = ts;
+            }
         }
     }
     g_text_size = 16;
