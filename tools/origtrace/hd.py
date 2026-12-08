@@ -132,6 +132,30 @@ class Desktop:
                 return h
         return None
 
+    def grab(self, path):
+        """PrintWindow of the DOSBox window into a PNG (no key reaches the guest, unlike the Ctrl+F5 capture)"""
+        from PIL import Image
+        h = self.sdl_window()
+        if not h:
+            return False
+        g32 = ctypes.windll.gdi32
+        r = W.RECT()
+        u32.GetClientRect(h, ctypes.byref(r))
+        w, hh = r.right, r.bottom
+        wdc = u32.GetDC(h)
+        mdc = g32.CreateCompatibleDC(wdc)
+        bmp = g32.CreateCompatibleBitmap(wdc, w, hh)
+        g32.SelectObject(mdc, bmp)
+        ok = u32.PrintWindow(h, mdc, 3)          # PW_CLIENTONLY | PW_RENDERFULLCONTENT
+        buf = ctypes.create_string_buffer(w * hh * 4)
+        bi = (ctypes.c_uint32 * 10)(40, w, (-hh) & 0xffffffff, 1 | (32 << 16), 0, 0, 0, 0, 0, 0)
+        g32.GetDIBits(mdc, bmp, 0, hh, buf, bi, 0)
+        g32.DeleteObject(bmp)
+        g32.DeleteDC(mdc)
+        u32.ReleaseDC(h, wdc)
+        Image.frombuffer('RGB', (w, hh), buf.raw, 'raw', 'BGRX', 0, 1).save(path)
+        return bool(ok)
+
     def _key(self, h, vk, up):
         sc = u32.MapVirtualKeyW(vk, 0)
         lp = 1 | (sc << 16)

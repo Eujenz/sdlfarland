@@ -1870,8 +1870,15 @@ void game_update(Game *g, Uint32 now)
                 long cx = ox + SCREEN_W / 2 - g->pan_tx;
                 long cy = oy + SCREEN_H / 2 - g->pan_ty;
                 long d2 = cx * cx + cy * cy;
-                if (g->pan_prev_d2 && d2 > g->pan_prev_d2)
+                if (g->pan_prev_d2 && d2 > g->pan_prev_d2) {
                     g->pan_period = 0;
+                    /* FS2 0x410904..0x410916: the stop puts the camera back on the centre before this step (FS1 keeps it;
+                     * traced: event03 outfield@8939 ends at scroll 48,239 in the original) */
+                    if (g->game == 2) {
+                        g->field.scroll_x = ox;
+                        g->field.scroll_y = oy;
+                    }
+                }
                 g->pan_prev_d2 = d2;
             }
         }

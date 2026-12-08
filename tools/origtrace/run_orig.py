@@ -221,16 +221,26 @@ class Driver:
                     self.win_done = True
                     self.win_script = False
                     ev = s['ev'] or s['vars'][0]       # a loaded battle save has no event buffer: use the episode (= event no.)
-                    print('inject complete (event %d) at %.1f s' % (ev, t), file=sys.stderr)
-                    self.town_go('complete', ev)
+                    lab = os.environ.get('ORIG_WIN_LABEL', 'complete')   # e.g. a beat hook label
+                    print('inject %s (event %d) at %.1f s' % (lab, ev, t), file=sys.stderr)
+                    self.town_go(lab, ev)
                 elif self.win_done and self.win_script and stable:
+                    lab2 = os.environ.get('ORIG_WIN_LABEL2')     # optional: a hook label run once in the next battle
+                    if lab2 and not getattr(self, 'win2_done', False):
+                        self.win2_done = True
+                        self.win_script = False
+                        ev = s['ev'] or s['vars'][0]
+                        print('inject %s (event %d) at %.1f s' % (lab2, ev, t), file=sys.stderr)
+                        self.town_go(lab2, ev)
+                        return True
                     return False                         # the next battle has started
         else:
             self.t_player = None
         if self.until.startswith('win:'):
             if self.win_done and s['mode_raw'] == 4:
                 self.win_script = True
-            if self.win_done and self.win_script and s['mode_raw'] != 4:    # script over: hub (9) or the exe's post-battle state (7)
+            pending2 = os.environ.get('ORIG_WIN_LABEL2') and not getattr(self, 'win2_done', False)
+            if self.win_done and self.win_script and s['mode_raw'] != 4 and not pending2:    # script over: hub (9) or post-battle (7)
                 self.hub_ep = getattr(self, 'hub_ep', t)
                 if t - self.hub_ep > 2.0:
                     return False
@@ -264,6 +274,14 @@ def _fs2_methods():
         port's --autoplay and run through the exe's own script interpreter: a tiny script `FF 3C ev "label"` (RunEvent(ev,
         label), exactly what the click handler 0x43d7fa calls) is written into the unused 0x4810c0 objective buffer."""
         raw = s['mode_raw']
+        if self.shots and raw == 7 and os.environ.get('ORIG_SHOT_MODE7') and not self.busy and                 getattr(self, 'm7_shot', None) != (s['ev'], s.get('turn')):
+            self.m7_shot = (s['ev'], s.get('turn'))      # the 0x44690e modal box (objective text) runs in mode 7
+            d = os.environ['ORIG_SHOT_MODE7']
+            os.makedirs(d, exist_ok=True)
+            for k in range(4):                           # PrintWindow: no key reaches the guest (a key closes the box)
+                time.sleep(0.15)
+                self.d.grab(os.path.join(d, 'm7_ev%d_%d.png' % (s['ev'], k)))
+            return
         if raw == 4 and s.get('op') in (0x3e, 0x3b, 0x33, 0) and not self.busy:
             pc = s.get('pc')
             if s.get('op') == 0:
@@ -278,6 +296,10 @@ def _fs2_methods():
                 self.modal_pc, self.modal_since = pc, t
             elif t - self.modal_since > 1.5:
                 self.modal_since = t
+                if self.shots and s.get('op') in (0x3e, 0x3b):     # capture the objective / title box first
+                    self.shot_log.append((s['ev'], pc, round(t, 2)))
+                    self._press('C+F5 WAIT800 ENTER')
+                    return
                 # SYS 8 is a Win32 confirm box whose default button is No: answer yes (Alt+Y), like the port's autoplay
                 self._press('A+Y' if s.get('op') == 0 else 'ENTER')
             return
