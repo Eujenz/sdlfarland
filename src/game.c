@@ -703,8 +703,10 @@ static void sys_op(Game *g, const Inst *in, Uint32 now)
         }
         break;
     }
-    case 30: /* 0x4107a9: master palette 0xa..0xf5 back at once */
-        palfx_set_all(0xa, 0xec, palfx_op_master(), 0, now);
+    case 30: /* 0x4107a9: the live 0x20..0x8f are copied into the master, then the master 0xa..0xf5 is set at once: the map
+              * keeps the colours it shows, the UI and unit ranges come back (EV99 gameover, then the title resets all) */
+        palfx_set_all(0xa, 0x16, palfx_op_master(), 0, now);
+        palfx_set_all(0x90, 0x66, palfx_op_master(), 0, now);
         break;
     case 31: { /* 0x4107f3 U: sprite and shadow shown, then 0x434357(8, 200) dissolves them out like SYS 17 / 19 (EV19 magic13) */
         Unit *u = unit_of(g, a[0]);
@@ -1055,6 +1057,26 @@ static void run(Game *g, Uint32 now)
             titlecard_clear(g);
             g->no_map = a[0] < 0; /* FS1 0x414a8e / 0x41b32a: the map is freed and the screen is no longer redrawn */
             g->blank = 0; /* the map is drawn into the buffer a SYS 21 / 24 / 30 fill covered */
+            if (a[0] < 0) {
+                /* FS1 0x414a8e / FS2 0x41b97b(-1): the map and its buffers are freed and nothing repaints the screen, so the
+                 * last frame stays up to the next PICTURE / LOAD_MAP n. The port keeps that frame as a picture and frees
+                 * the field; the next LOAD_MAP n loads a fresh one (the unit table is kept, as by the save-load path). */
+                if (g->have_field && !g->picture) {
+                    SDL_Surface *last = SDL_CreateRGBSurfaceWithFormat(0, SCREEN_W, SCREEN_H, 32, SDL_PIXELFORMAT_ARGB8888);
+                    if (last) {
+                        SDL_FillRect(last, NULL, 0xFF000000);
+                        field_draw(f, last, now);
+                        SDL_SetSurfaceBlendMode(last, SDL_BLENDMODE_NONE);
+                        g->picture = last;
+                        g->picture_raw = NULL;
+                    }
+                }
+                if (g->have_field) {
+                    field_free(f);
+                    g->have_field = 0;
+                }
+                break;
+            }
             if (!g->have_field) {
                 /* keep units restored by game_load (the Restart script loads
                  * the map first; field_load would clear the unit table) */
@@ -1423,8 +1445,11 @@ static void run(Game *g, Uint32 now)
             g->reset_flag = 1;
             memset(g->vars, 0, sizeof(g->vars));
             /* FS1 0x40dc68: every record of slots 10..49 (0x463d18..0x465078) is freed (0x437f1c) */
-            for (int k = PARTY_SLOTS; g->game == 1 && g->have_field && k < BATTLE_SLOTS && k < f->stage.nunits; k++)
+            for (int k = PARTY_SLOTS; g->game == 1 && g->have_field && k < BATTLE_SLOTS && k < f->stage.nunits; k++) {
+                if (g_trace && f->stage.units[k].used)
+                    fprintf(stderr, "[%6u] RESET frees slot %d (id %d)\n", now, k, f->stage.units[k].id);
                 f->stage.units[k].used = 0;
+            }
             break;
         case OP_AUTOSAVE:
             /* 0x40db7a does the same per-unit refill as 1D (HP := max, MP := max / 2, state := 0, flags cleared)
@@ -2021,7 +2046,7 @@ void game_draw(Game *g, SDL_Surface *dst, Uint32 now)
         }
         field_draw(&g->field, dst, now);
     }
-    if (g->mode == 1 && !g->blank)
+    if (g->mode == 1 && !g->blank && g->have_field)
         battle_draw(g, dst, now);
     if (shaken) {
         g->field.scroll_x = shake_sx;

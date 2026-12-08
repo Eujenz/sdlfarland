@@ -341,8 +341,14 @@ void fs2_sys(Game *g, const Inst *in, Uint32 now)
              * precedes CLEAR_SCENE nearly everywhere */
         for (int k = 0; g->have_field && k < f->stage.nunits; k++) {
             Unit *u = &f->stage.units[k];
-            if (u->used && k >= PARTY_SLOTS && (k >= BATTLE_SLOTS || u->mode == 1)) /* our slots >= 50 = the script sprites */
+            if (!u->used || k < PARTY_SLOTS)
+                continue;
+            if (k >= BATTLE_SLOTS || u->mode == 1) { /* our slots >= 50 = the script sprites */
+                if (SDL_getenv("FARLAND_TRACE"))
+                    fprintf(stderr, "[%6u] SYS 1 frees slot %d (id %d mode %d)\n", now, k, u->id, u->mode);
                 u->used = 0;
+            } else if (SDL_getenv("FARLAND_TRACE"))
+                fprintf(stderr, "[%6u] SYS 1 keeps slot %d (id %d mode %d char %d)\n", now, k, u->id, u->mode, u->is_char);
         }
         break;
     case 2: { /* U I: LARGE.M ground shadow of a script-spawned sprite (0x4132d7) */

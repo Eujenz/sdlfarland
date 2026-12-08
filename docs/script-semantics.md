@@ -321,6 +321,8 @@ CLEAR_SCENE: frees all unit sprites and the cached race sprites, frees the 20 sc
 (so they show `SET` in script mode), reloads all unit sprites (each race row with the script-mode letter `v`/`a`, see 2.1: V1 P3). It does not change map or units (LOAD_MAP / LOAD_UNITS do; 0B also frees script sprite slots).
 FIELD_UI: same teardown + reload, but the reload runs with the caller's mode word saved at script start (`0x454294`, never 4: the script end restores it before the next event's start runs), so every row loads with `a` (battle-field pose, as FS2 `0x412823` with mode 1); then restores the battle/field UI init (`0x43828e`(1)) and game mode 4 (used before returning to play from `restart`).
 
+LOAD_MAP -1 (`0x414a8e` / FS2 `0x41b97b`): the map and its buffers are freed and nothing repaints the screen, so the last frame stays until the next PICTURE / LOAD_MAP n (gameover labels: FS1 EVENT99, FS2 event00 / event99). The port keeps that frame as a picture and frees the field; the next LOAD_MAP n loads a fresh one.
+
 ### 6.4 PICTURE 32 `S name, I v` / PICTURE_END 33 (`0x40e327` / `0x40e484`) [H]
 
 32: loads `BMP\<name>.BMP`, installs its palette (indices 32..239), clears the back buffer, **centres** the bitmap ((640-w)/2, (480-h)/2), presents, then
@@ -397,7 +399,7 @@ Implemented in the port (`game.c` sys_op, FS1): **every sub-command the FS1 scri
 | 27 / 32 / 43 | 27: unit 9 hp := 0; 32 U: defeated record + variant `a` + reload; 43: units 26, 27 defeated (hp 0, state 1) | EV06, EV13/20/21, EV25 |
 | 28 / 52 | night grade of characters `0x90..0xcf` (R,G x0.6, B x0.9), the rest from the master, speed I (52 also sets `0xd0..0xdf` to the fixed dark blue (0, 0, 30): the EV50 silhouette SYS 54 brings out) | EV16, EV50 |
 | 29 | unit 7: race 13, level += 2, exp += 200, two level-up growths (`0x4376de(unit,1,0)` = `unit_level_up`) | EV16 |
-| 30 | master palette `0xa..0xf5` at once (+ save/restore of `0x70..0x8f`) | EV99 |
+| 30 | live `0x20..0x8f` copied into the master, then the master `0xa..0xf5` at once: the map keeps the colours it shows, UI and units come back | EV99 |
 | 31 / 34 | 31: unit U shown with its shadow, then dissolved out over 200 ms (0x4107f3, like SYS 17 / 19); 34: dusk grade of `0x20..0xcf` at speed I, then unit 16 shown and dissolved in over 200 ms (0x410b36) | EV19..EV26 |
 | 40 | I stored in `0x46d274` = fall speed of the star field of map 76 (`0x41a1c0` branch of `0x419766`: 80 stars of `MAP/STAR.BMP`, 8 cells of 16 x 16, perspective `x * 100 / (z + 100) + 320`, `z -= speed` every >= 20 ms, respawn at `z < 100`; map 25 uses speed `0x114`, map 61 speed 10; map 76 clears the screen first). Drawn by `weather.c` (`WX_STAR`) | EV25 x15 |
 | 42 | stage title card on black: `Stage N` (48 px italic at (100,120); `Final Stage` for event `0x32`) and the stage name from the table `0x44e48c` (60 px, centred); UI palette `0x10..0x20` restored at speed I; the card stays until the next FADE_IN. The same card is drawn at every FS1 battle start by op `1D` (0x40db07), over the map dimmed to 60 % | EV25, EV50 |
