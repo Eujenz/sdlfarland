@@ -78,7 +78,9 @@ def flow_roster_equip(s):
     gold0 = s.cur["gold"]
     s.check("REQ-tab-equip", tab(s, "裝備"), "no 裝備 tab")
     labels = [x[5].strip() for x in texts(s)]
-    s.check("REQ-slot-labels", all(w in labels for w in ("武器", "防具", "持有物")), "equipment page labels: %s" % labels[-30:], "the equipment page shows 武器 / 防具 / 裝備1 / 裝備2 / 持有物")
+    carry = "所持物" if s.game == 2 else "持有物"  # dialog 119 of each exe
+    s.check("REQ-slot-labels", all(w in labels for w in ("武器", "防具", carry)), "equipment page labels: %s" % labels[-30:],
+            "the equipment page shows 武器 / 防具 / 裝備1 / 裝備2 / %s (dialog 119 of this game)" % carry)
     wl = [x for x in texts(s) if x[5].strip() == "武器"]
     wn = [x[5].strip() for x in texts(s) if wl and x[0] > 380 and abs(x[1] - wl[0][1]) <= 6 and x[5].strip()]
     desc = [x[5] for x in texts(s) if x[0] == 334 and x[1] >= 325 and x[5].strip()]
@@ -145,8 +147,9 @@ def flow_roster_items(s):
     ix = 355 if s.game == 2 else 356  # FS2's 細明體 glyphs are drawn 1 px left (src/ui.c T)
     rows = sorted([(t[1], t[5].strip()) for t in texts(s) if t[0] == ix and 100 <= t[1] <= 300 and t[5].strip()])
     s.check("RIT-rows", len(rows) >= 3, "item rows %s" % rows, "the item page lists the consumables")
-    gold_t = find_text(s, "持有金")
-    s.check("RIT-gold", gold_t is not None and bool(gold_t), "no 持有金 on the item page")
+    gold_w = "所持金額" if s.game == 2 else "持有金"  # dialog 118 of each exe
+    gold_t = find_text(s, gold_w)
+    s.check("RIT-gold", gold_t is not None and bool(gold_t), "no %s on the item page" % gold_w, "the item page labels the gold %s (dialog 118 of this game)" % gold_w)
     sellb = find_text(s, "販賣")
     s.check("RIT-sell-button", bool(sellb), "no 販賣 button")
     if not rows or not sellb:

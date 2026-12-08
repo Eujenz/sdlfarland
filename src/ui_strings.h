@@ -50,6 +50,7 @@
 #define UI_SLOT_ACC1 "\xb8" "\xcb" "\xb3" "\xc6" "1" /* 裝備1 */
 #define UI_SLOT_ACC2 "\xb8" "\xcb" "\xb3" "\xc6" "2" /* 裝備2 */
 #define UI_CARRY "\xab" "\xf9" "\xa6" "\xb3" "\xaa" "\xab" /* 持有物 */
+#define UI_CARRY_FS2 "\xa9" "\xd2" "\xab" "\xf9" "\xaa" "\xab" /* 所持物 (FS2 dialog 119) */
 #define UI_NOTHING "\xa8" "S" "\xa6" "\xb3" /* 沒有 */
 #define UI_HDR_NAME "\xa6" "W" "\xba" "\xd9" /* 名稱 */
 #define UI_HDR_PRICE "\xbb" "\xf9" "\xae" "\xe6" /* 價格 */

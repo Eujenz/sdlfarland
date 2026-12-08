@@ -1753,7 +1753,7 @@ static void roster_draw(UiScreen *s, Game *g, SDL_Surface *d)
                         w95_item_icon(d, it, g->game == 2, r.x + 5, r.y + 3);
                     T(d, r.x + 28, r.y + 4, sel ? 0xFFFFFFu : RC_TEXT, it ? item_name(it) : UI_NOTHING);
                 }
-                T12(d, 337, 238, RC_TEXT, UI_CARRY);
+                T12(d, 337, 238, RC_TEXT, g->game == 2 ? UI_CARRY_FS2 : UI_CARRY); /* dialog 119: FS1 持有物, FS2 所持物 */
                 SDL_Rect pb = mkr(381, 230, 196, 84);
                 sunken(d, pb);
                 w95_wall(d, mkr(pb.x + 1, pb.y + 1, pb.w - 2, pb.h - 2));
@@ -1818,7 +1818,11 @@ static void roster_draw(UiScreen *s, Game *g, SDL_Surface *d)
                             snprintf(desc, sizeof desc, "%s", com_text(0, g->inv[idx[k]].item));
                     }
                     win_button(d, r_sell_btn(), UI_SELL "(S)", n > 0, 0, 0);
-                    T12(d, 472, 301, RC_TEXT, UI_HELD_GOLD);
+                    /* dialog 118: FS1 持有金 at (80, 148) du, FS2 所持金額 at (71, 149) du (1.75 x 1.65 px per du from the page origin x 332) */
+                    if (g->game == 2)
+                        T12(d, 456, 303, RC_TEXT, UI_HELD_GOLD_FS2);
+                    else
+                        T12(d, 472, 301, RC_TEXT, UI_HELD_GOLD);
                     {
                         char gb[16];
                         snprintf(gb, sizeof gb, "%d", g->gold);
