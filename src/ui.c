@@ -106,6 +106,7 @@ struct UiScreen {
     int tab, uc, row[4], rtop;
     int lsel; /* the unit list box has a selection (none at the open: the page shows unit 0, no row highlighted) */
     int isel; /* the 道具 page's list has a selection (none when the page opens: the text box shows the sell hint) */
+    int ssel; /* the 特技 page's list has a selection (none at the page's creation or a unit change: the text box is empty) */
     int esel; /* the 裝備 page shows a highlighted row (a pack row clicked, or the port's keyboard / wheel selection) */
     int edesc; /* the 裝備 page's text box: 0 = the dialog's hint, else 1 + the item whose description it shows */
     int face_id;
@@ -323,6 +324,16 @@ static int party_list(Game *g, Unit **out)
             out[n++] = u;
     }
     return n;
+}
+
+/* the roster's unit list: FS2 also leaves out hidden (state 9) units (0x442fba); FS1 takes every party unit */
+static int roster_list(Game *g, Unit **out)
+{
+    int n = party_list(g, out), k = 0;
+    for (int i = 0; i < n; i++)
+        if (!(g->game == 2 && out[i]->state == 9))
+            out[k++] = out[i];
+    return k;
 }
 
 static int free_pack(const Unit *u)
@@ -546,13 +557,12 @@ static void menu_draw(UiScreen *s, SDL_Surface *d)
         holdings_box(s, d, m->it[m->cur].unit, b.x + b.w + 8, b.y);
 }
 
-/* dialog 152: a click selects a row (a double click = 買了！), 買了！ buys for the selected row if it is enabled, 不買 / Esc / right click cancel */
+/* dialog 152: a click selects a row, 買了！ buys for the selected row if it is enabled, 不買 / Esc cancel. The original's list handles only
+ * LBN_SELCHANGE (FS1 0x40f58d, FS2 0x416b38): a double click does not buy, and the dialog has no mouse handling of its own (no right click) */
 static int who_event(UiScreen *s, const SDL_Event *e, int *id)
 {
     Menu *m = &s->menu;
     if (e->type == SDL_MOUSEBUTTONDOWN) {
-        if (e->button.button == SDL_BUTTON_RIGHT)
-            return 2;
         if (e->button.button != SDL_BUTTON_LEFT)
             return 0;
         int x = e->button.x, y = e->button.y;
@@ -568,13 +578,8 @@ static int who_event(UiScreen *s, const SDL_Event *e, int *id)
             return 2;
         for (int i = 0; i < m->n; i++) {
             SDL_Rect r = who_row(i);
-            if (inr(&r, x, y)) {
+            if (inr(&r, x, y))
                 m->cur = i;
-                if (e->button.clicks >= 2 && m->it[i].enabled) {
-                    *id = m->it[i].id;
-                    return 1;
-                }
-            }
         }
         return 0;
     }
@@ -726,10 +731,17 @@ static void qty_draw(UiScreen *s, Game *g, SDL_Surface *d)
      * amount label 16.4 -> 6.7 % differing pixels); FS1 keeps the V25 positions */
     int f2 = g->game == 2;
     T(d, QTY_X + 20, QTY_Y + 66 - f2, RC_TEXT, f2 ? UI_HELD_GOLD_FS2 : UI_HELD_GOLD); /* FS2: 所持金額 */
-    snprintf(b, sizeof b, "%d", g->gold);
+    long held = g->gold;
+    if (q->mode) /* dialog 153: 1087 shows the gold after the sale, at most 999999 (FS1 0x43acd9, FS2 0x442b77) */
+        held = SDL_min((long)g->gold + (long)q->n * q->price, 999999L);
+    snprintf(b, sizeof b, "%ld", held);
     Tr(d, QTY_X + 132 - 2 * f2, QTY_Y + 66 - f2, RC_TEXT, b);
     T(d, QTY_X + 20 + f2, QTY_Y + 88 - f2, RC_TEXT, UI_AMOUNT);
-    snprintf(b, sizeof b, "%d", q->n * q->price);
+    long amount = (long)q->n * q->price;
+    if (!q->mode && amount > 999999) /* dialog 151: 1077 reads 很多 (FS1 0x40f90f, FS2 0x416f0f) */
+        snprintf(b, sizeof b, "%s", UI_MANY);
+    else
+        snprintf(b, sizeof b, "%ld", amount);
     Tr(d, QTY_X + 132 - f2, QTY_Y + 88 - f2, RC_TEXT, b);
     g_push_size = 15;
     /* dialog 153 (sell) has its own button texts: FS1 賣了！ / 不賣, FS2 賣了 / 不賣！; dialog 151 (buy) 買了！ / 不買 in both */
@@ -779,9 +791,7 @@ static int qty_event(UiScreen *s, const SDL_Event *e)
             return 2;
     } else if (e->type == SDL_MOUSEWHEEL) {
         qty_set(q, q->n + (e->wheel.y > 0 ? 1 : -1));
-    } else if (e->type == SDL_MOUSEBUTTONDOWN) {
-        if (e->button.button == SDL_BUTTON_RIGHT)
-            return 2;
+    } else if (e->type == SDL_MOUSEBUTTONDOWN) { /* dialogs 151 / 153 have no mouse handling of their own: no right click */
         if (e->button.button == SDL_BUTTON_LEFT) {
             int x = e->button.x, y = e->button.y;
             SDL_Rect r0 = qty_rect(0), r1 = qty_rect(1), r2 = qty_rect(2), r3 = qty_rect(3);
@@ -912,18 +922,16 @@ static void shop_buy(UiScreen *s, Game *g)
     if (s->cur < 0 || s->cur >= s->nitems)
         return;
     int item = s->items[s->cur], price = shop_price(s, s->cur);
-    if (price > g->gold) {
-        set_msg(s, UI_NOT_ENOUGH);
+    if (price > g->gold) /* the original returns without a word (FS1 0x40ed22, FS2 0x41624f) */
         return;
-    }
     if (item_w(item, 0x2E) < 3) { /* equipment: who buys */
         Unit *pl[PARTY_SLOTS];
         int np = party_list(g, pl);
         menu_begin(s, MT_WHO, g->game == 2 ? UI_WHO_BUYS_FS2 : UI_WHO_BUYS, item); /* FS2 dialog 152 title */
         s->menu.side = 1;
-        for (int i = 0; i < np; i++)
-            menu_add(s, uname(pl[i]), free_pack(pl[i]) >= 0, i, pl[i]);
-        menu_start_cursor(&s->menu);
+        for (int i = 0; i < np; i++) /* FS2 also refuses a hidden (state 9) unit (0x416583) */
+            menu_add(s, uname(pl[i]), free_pack(pl[i]) >= 0 && !(g->game == 2 && pl[i]->state == 9), i, pl[i]);
+        s->menu.cur = 0; /* LB_SETCURSEL 0 (FS1 0x40f075, FS2 0x41661f): row 0 even when it cannot buy (買了 greyed) */
         if (s->menu.n == 0)
             s->menu.tag = MT_NONE;
     } else {
@@ -950,8 +958,7 @@ static void shop_leave_ask(UiScreen *s)
     menu_begin(s, MT_LEAVE, UI_CONFIRM_LEAVE, 0);
     menu_add(s, UI_YES, 1, 1, NULL);
     menu_add(s, UI_NO, 1, 0, NULL);
-    menu_start_cursor(&s->menu);
-    /* the title is long: widen via side-less box is enough at 16px (10 chars) */
+    s->menu.cur = 1; /* dialog 126 focuses 否 unless the text starts with '*' (FS1 0x43e126); 您確定要走出商店嗎？ has none (FS1 0x40edcc) */
 }
 
 static void shop_event(UiScreen *s, Game *g, const SDL_Event *e)
@@ -1190,7 +1197,8 @@ UiScreen *ui_roster_open(Game *g)
     UiScreen *s = screen_new(K_ROSTER);
     if (!s)
         return NULL;
-    s->np = party_list(g, s->party);
+    s->fs2 = g->game == 2;
+    s->np = roster_list(g, s->party);
     return s;
 }
 
@@ -1203,7 +1211,7 @@ static void refresh(UiScreen *s, Game *g)
             s->np = party_list(g, s->party);
         return;
     }
-    s->np = party_list(g, s->party);
+    s->np = roster_list(g, s->party);
     if (s->uc >= s->np)
         s->uc = s->np ? s->np - 1 : 0;
 }
@@ -1302,6 +1310,8 @@ static void item_activate(UiScreen *s, Game *g)
     if (!s->isel || r < 0 || r >= n)
         return;
     int item = g->inv[idx[r]].item;
+    if (g->game == 2 && item_w(item, 0x14) <= 0) /* FS2: 販賣 is greyed for an item without a sale price (0x44256d) */
+        return;
     s->qty.active = 1;
     s->qty.hold = 0;
     s->qty.mode = 1;
@@ -1384,6 +1394,7 @@ static void roster_move_unit(UiScreen *s, int d)
     s->uc = (s->uc + d + s->np) % s->np;
     s->lsel = 1;
     s->esel = 0; /* the page is re-initialised: its lists lose their selection, the text box keeps its text */
+    s->ssel = 0;
     if (s->uc < s->top) /* the list box scrolls the selection into view */
         s->top = s->uc;
     if (s->uc >= s->top + R_VIS)
@@ -1409,9 +1420,11 @@ static int roster_sbar_click(UiScreen *s, int x, int y)
 
 static void roster_set_tab(UiScreen *s, int t)
 {
-    if (t != s->tab) { /* the page is created anew: its item list has no selection */
-        s->isel = 0;
+    if (t != s->tab) { /* the page is created anew: FS1's item list has no selection, FS2's selects row 0 (0x44247f) */
+        s->isel = s->fs2 && t == TAB_ITEM;
         s->row[TAB_ITEM] = s->rtop = 0;
+        s->ssel = 0;
+        s->row[TAB_SKILL] = 0;
         s->esel = s->edesc = 0; /* the 裝備 page: no selection, the hint text */
         s->row[TAB_EQUIP] = 0;
     }
@@ -1426,6 +1439,8 @@ static void roster_event(UiScreen *s, Game *g, const SDL_Event *e)
             roster_set_tab(s, (s->tab + ((e->key.keysym.mod & KMOD_SHIFT) ? 3 : 1)) % 4);
         else if ((k == SDLK_UP || k == SDLK_DOWN) && s->tab == TAB_ITEM && !s->isel)
             s->isel = 1; /* the first arrow key selects the first row (a list box without a selection) */
+        else if ((k == SDLK_UP || k == SDLK_DOWN) && s->tab == TAB_SKILL && !s->ssel)
+            s->ssel = 1;
         else if ((k == SDLK_UP || k == SDLK_DOWN) && s->tab == TAB_EQUIP && !s->esel)
             eq_pick(s, s->row[TAB_EQUIP], 1); /* port extra: the first arrow key highlights the current row */
         else if (k == SDLK_LEFT || k == SDLK_PAGEUP)
@@ -1457,7 +1472,9 @@ static void roster_event(UiScreen *s, Game *g, const SDL_Event *e)
         else if (s->tab == TAB_EQUIP) {
             int r = s->row[TAB_EQUIP] - (s->esel ? (e->wheel.y > 0 ? 1 : -1) : 0);
             eq_pick(s, r < 0 ? 0 : r > 7 ? 7 : r, 1);
-        } else if (s->tab != TAB_STATS && (s->tab != TAB_ITEM || s->isel))
+        } else if (s->tab == TAB_SKILL && !s->ssel)
+            s->ssel = 1;
+        else if (s->tab != TAB_STATS && (s->tab != TAB_ITEM || s->isel))
             s->row[s->tab] -= e->wheel.y > 0 ? 1 : -1;
     } else if (e->type == SDL_MOUSEMOTION) {
         int x = e->motion.x, y = e->motion.y;
@@ -1469,7 +1486,7 @@ static void roster_event(UiScreen *s, Game *g, const SDL_Event *e)
             }
         /* the 特技 and 道具 lists are Windows list boxes (panels 121 / 118): the selection follows the pointer only while the left button is
          * held (a drag from the clicked row), never on a plain hover */
-        else if (s->tab == TAB_SKILL && (e->motion.state & SDL_BUTTON_LMASK))
+        else if (s->tab == TAB_SKILL && s->ssel && (e->motion.state & SDL_BUTTON_LMASK))
             for (int i = 0; i < 10; i++) {
                 SDL_Rect r = r_sk_row(i);
                 if (inr(&r, x, y))
@@ -1521,9 +1538,19 @@ static void roster_event(UiScreen *s, Game *g, const SDL_Event *e)
         for (int i = s->top; i < s->np && i < s->top + R_VIS; i++) {
             SDL_Rect r = r_unit_row(s, g, i);
             if (inr(&r, x, y) && y < 434) {
+                if (i != s->uc)
+                    s->ssel = 0;
                 s->uc = i;
                 s->lsel = 1;
                 s->esel = 0;
+                if (e->button.clicks >= 2 && !(g->game == 2 && fs2_town_active(g))) {
+                    Unit *cu = cur_unit(s);
+                    if (cu && g->have_field)
+                        field_center_on(&g->field, cu->x, cu->y);
+                    s->done = 1;
+                    s->result = 0;
+                    return;
+                }
             }
         }
         for (int i = 0; i < 4; i++) {
@@ -1544,8 +1571,10 @@ static void roster_event(UiScreen *s, Game *g, const SDL_Event *e)
         } else if (s->tab == TAB_SKILL) {
             for (int i = 0; i < 10; i++) {
                 SDL_Rect r = r_sk_row(i);
-                if (inr(&r, x, y))
+                if (inr(&r, x, y)) {
                     s->row[TAB_SKILL] = i;
+                    s->ssel = 1;
+                }
             }
         } else if (s->tab == TAB_ITEM) {
             for (int i = 0; i < 10; i++) {
@@ -1815,9 +1844,11 @@ static void roster_draw(UiScreen *s, Game *g, SDL_Surface *d)
                         if (m <= 0)
                             continue;
                         SDL_Rect r = r_sk_row(row);
-                        int sel = row == s->row[TAB_SKILL];
-                        if (sel)
+                        int sel = s->ssel && row == s->row[TAB_SKILL];
+                        if (sel) {
                             fill_alpha(d, r, 0x000080u, 255);
+                            snprintf(desc, sizeof desc, "%s", com_text(1, m)); /* drawn selected: 1039 := its MAGICCOM text (FS1 0x43a209) */
+                        }
                         T(d, r.x + 22, r.y, sel ? 0xFFFFFFu : RC_TEXT, magic_name(m));
                         int cost = magic_w(m, 0x16);
                         Tf(d, r.x + r.w - 30, r.y, sel ? 0xFFFFFFu : RC_TEXT, "%2d", cost < 0 ? -cost : cost);
@@ -1843,7 +1874,10 @@ static void roster_draw(UiScreen *s, Game *g, SDL_Surface *d)
                         if (k < n)
                             snprintf(desc, sizeof desc, "%s", com_text(0, g->inv[idx[k]].item));
                     }
-                    win_button(d, r_sell_btn(), UI_SELL "(S)", n > 0, 0, 0);
+                    int sellable = n > 0;
+                    if (g->game == 2) /* FS2: EnableWindow(販賣, item && price word +0x14 > 0) for the selected row (0x44256d) */
+                        sellable = n > 0 && s->isel && s->row[TAB_ITEM] < n && item_w(g->inv[idx[s->row[TAB_ITEM]]].item, 0x14) > 0;
+                    win_button(d, r_sell_btn(), UI_SELL "(S)", sellable, 0, 0);
                     /* dialog 118: FS1 持有金 at (80, 148) du, FS2 所持金額 at (71, 149) du (1.75 x 1.65 px per du from the page origin x 332) */
                     if (g->game == 2)
                         T12(d, 456, 303, RC_TEXT, UI_HELD_GOLD_FS2);
@@ -1899,7 +1933,8 @@ UiScreen *ui_unit_open(Game *g, Unit *u)
     if (!s)
         return NULL;
     s->unit = u;
-    s->tab = !(u->id == generic_id() || u->id >= 30); /* 0: dialog 144 (monster card), 1: dialog 145 (named unit) */
+    /* 0: dialog 144 (monster card), 1: dialog 145 (named unit); FS2 also takes 144 for id 24 (0x4448a9) */
+    s->tab = !(u->id == generic_id() || u->id >= 30 || (g->game == 2 && u->id == 24));
     int cw = s->tab ? 210 : 131, ch = s->tab ? 130 : 151;
     int w = cw * 2 + 6, h = (ch * 39 + 10) / 20 + 26; /* frame 3 + caption 20 + frame 3 */
     s->win = mkr((640 - w) / 2, (480 - h) / 2, w, h); /* DS_CENTER */
@@ -2249,12 +2284,23 @@ UiScreen *ui_slots_open(Game *g, int mode)
     s->nslots = mode ? 30 : SAVE_SLOTS;
     for (int i = 0; i < s->nslots; i++)
         slots_refresh_one(s, i);
-    if (!s->mode) /* start on the first used slot */
-        for (int i = 0; i < s->nslots; i++)
-            if (s->filled[i]) {
-                s->cur = i;
+    /* the initial row (FS1 0x43bd59..0x43be2e, FS2 0x443d22): load = the newest save; save = the first empty slot, else the oldest save */
+    {
+        int best = -1;
+        uint64_t bt = 0;
+        for (int i = 0; i < s->nslots; i++) {
+            uint64_t t = save_slot_time(i);
+            if (s->mode && !t) {
+                best = i;
                 break;
             }
+            if (t && (best < 0 || (s->mode ? t < bt : t > bt))) {
+                best = i;
+                bt = t;
+            }
+        }
+        s->cur = best < 0 ? 0 : best;
+    }
     if (s->cur >= SL_VIS)
         s->top = s->cur - SL_VIS + 1;
     return s;
@@ -2321,9 +2367,18 @@ static void slots_event(UiScreen *s, Game *g, const SDL_Event *e)
             s->result = -2;
         }
         slots_fix(s);
-    } else if (e->type == SDL_MOUSEWHEEL) {
-        s->cur -= e->wheel.y > 0 ? 1 : -1;
-        slots_fix(s);
+    } else if (e->type == SDL_MOUSEWHEEL) { /* a list box: the wheel scrolls, the selection stays */
+        s->top -= e->wheel.y > 0 ? 1 : -1;
+        if (s->top > s->nslots - SL_VIS)
+            s->top = s->nslots - SL_VIS;
+        if (s->top < 0)
+            s->top = 0;
+    } else if (e->type == SDL_MOUSEMOTION && (e->motion.state & SDL_BUTTON_LMASK)) { /* a drag in the list box moves the selection */
+        for (int i = 0; i < SL_VIS && s->top + i < s->nslots; i++) {
+            SDL_Rect r = sl_row(s, i);
+            if (inr(&r, e->motion.x, e->motion.y))
+                s->cur = s->top + i;
+        }
     } else if (e->type == SDL_MOUSEBUTTONDOWN) {
         int x = e->button.x, y = e->button.y;
         /* V25: no right-click action: the exe's list dialogs (FS1 0x43bbd9, FS2 BGM / chooser) only handle WM_COMMAND (LBN_DBLCLK = OK) */
@@ -2400,9 +2455,11 @@ static void slots_draw(UiScreen *s, SDL_Surface *d)
         snprintf(okl, sizeof okl, "%s(D)", s->fs2 ? UI_OK_FS2 : UI_OK); /* FS2 dialog 143: 決定(&D) */
         push95(d, sl_btn(s, 0), okl, ok_en && !s->done_at, 0);
     }
-    push95(d, sl_btn(s, 1), UI_CANCEL "(C)", !s->done_at, 1);
+    /* the default button is 取消 (template); loading with an empty slot selected moves it to 重新開始 (BM_SETSTYLE, FS1 0x43be80, FS2 0x443e52) */
+    int def_new = s->mode == 0 && !s->filled[s->cur];
+    push95(d, sl_btn(s, 1), UI_CANCEL "(C)", !s->done_at, !def_new);
     if (s->mode == 0)
-        push95(d, sl_btn(s, 2), UI_NEW_GAME "(I)", 1, 0);
+        push95(d, sl_btn(s, 2), UI_NEW_GAME "(I)", 1, def_new);
     g_plain = 0;
 }
 
@@ -2506,6 +2563,12 @@ static void list_finish(UiScreen *s, Game *g, int ok)
         s->result = 0;
 }
 
+static SDL_Rect ls_close(const UiScreen *s) /* the caption's close box */
+{
+    SDL_Rect win = ls_win(s);
+    return mkr(win.x + win.w - 3 - 2 - 16, win.y + 5, 16, 14);
+}
+
 static void list_event(UiScreen *s, Game *g, const SDL_Event *e)
 {
     if (e->type == SDL_KEYDOWN) {
@@ -2533,6 +2596,12 @@ static void list_event(UiScreen *s, Game *g, const SDL_Event *e)
             s->top = s->nslots - ls_vis(s);
         if (s->top < 0)
             s->top = 0;
+    } else if (e->type == SDL_MOUSEMOTION && (e->motion.state & SDL_BUTTON_LMASK)) { /* a drag in the list box moves the selection */
+        for (int i = 0; i < ls_vis(s) && s->top + i < s->nslots; i++) {
+            SDL_Rect r = ls_row(s, i);
+            if (inr(&r, e->motion.x, e->motion.y))
+                list_select(s, g, s->top + i);
+        }
     } else if (e->type == SDL_MOUSEBUTTONDOWN) {
         int x = e->button.x, y = e->button.y;
         if (e->button.button != SDL_BUTTON_LEFT) /* V25: right click does nothing in the Win95 list dialogs */
@@ -2545,11 +2614,16 @@ static void list_event(UiScreen *s, Game *g, const SDL_Event *e)
                     list_finish(s, g, 1);
             }
         }
-        SDL_Rect ok = ls_btn(s, 0), ca = ls_btn(s, 1);
+        SDL_Rect ok = ls_btn(s, 0), ca = ls_btn(s, 1), cl = ls_close(s);
         if (inr(&ok, x, y))
             list_finish(s, g, 1);
         else if (inr(&ca, x, y))
             list_finish(s, g, 0);
+        else if (inr(&cl, x, y)) { /* WM_CLOSE: BGM = Cancel (DefDlgProc); the episode chooser ends with -1 and the game quits (0x429399, 0x429932) */
+            list_finish(s, g, 0);
+            if (s->mode == 1)
+                s->result = -1;
+        }
     }
 }
 
@@ -2560,7 +2634,7 @@ static void list_draw(UiScreen *s, SDL_Surface *d)
     /* caption: "select stage" (Big5) for the episode list, "select BGM" for the BGM list */
     w95_window_cap(d, win, s->mode ? "\xbf\xef\xbe\xdc\xc3\xf6\xa5\x64" : "\xbf\xef\xbe\xdc\xa2\xd0\xa2\xd5\xa2\xdb", 12, 0);
     {   /* the close box (WS_SYSMENU): 16 x 14 at the right end of the caption bar */
-        SDL_Rect cb = mkr(win.x + win.w - 3 - 2 - 16, win.y + 5, 16, 14);
+        SDL_Rect cb = ls_close(s);
         fillr_rgb(d, cb, D95_LIGHT);
         frame95(d, cb, 0xFFFFFFu, D95_LIGHT, 0x000000u, 0x808080u);
         for (int k = 0; k < 8; k++) { /* the X: two 2-px diagonals */

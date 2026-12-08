@@ -173,6 +173,11 @@ def flow_roster_items(s):
     s.check("RIT-gold", gold_t is not None and bool(gold_t), "no %s on the item page" % gold_w, "the item page labels the gold %s (dialog 118 of this game)" % gold_w)
     sellb = find_text(s, "販賣")
     s.check("RIT-sell-button", bool(sellb), "no 販賣 button")
+    # FS2 selects the first item when the page is created (LB_SETCURSEL 0, 0x44247f): its text instead of the hint; FS1 shows the hint
+    d_first = [t[5].strip() for t in texts(s) if t[0] == 334 and t[1] >= 325 and t[5].strip()]
+    hint_shown = d_first == ["連續按兩下滑鼠鈕即可販賣"]
+    s.check("RIT-open-state", hint_shown == (s.game == 1), "item page text box at the creation: %s" % d_first,
+            "the item page opens with the sell hint in FS1 and with the first item selected in FS2")
     if not rows or not sellb:
         return
     y0, name = rows[0]
@@ -247,6 +252,18 @@ def flow_roster_skills(s):
             got += 1
             s.check("RSK-rows-inside", all(t[0] + t[2] <= 580 for t in rows), "spell row text leaves the list box: %s" % [(t[0], t[2], t[5]) for t in rows if t[0] + t[2] > 580],
                     "spell rows stay inside the list box")
+            if got == 1:
+                # page 121 (FS1 0x43a14d, FS2 0x441f60): no selection at the page's creation, text box 1039 empty; a click selects and shows
+                # the MAGICCOM text
+                im = s.image()
+                blue = sum(1 for yy in range(107, 125) for xx in range(334, 579) if im.getpixel((xx, yy)) == (0, 0, 128))
+                d0 = [t[5] for t in texts(s) if t[0] == 334 and t[1] >= 325 and t[5].strip()]
+                s.check("RSK-no-sel", blue == 0 and not d0, "skill page at its creation: %d highlighted pixels in row 0, text box %s" % (blue, d0),
+                        "the skill list has no selection and the text box is empty until a skill is clicked")
+                s.click(450, 107 + 9, settle=3)
+                d1 = [t[5] for t in texts(s) if t[0] == 334 and t[1] >= 325 and t[5].strip()]
+                s.check("RSK-click-desc", bool(d1), "clicking the first skill showed no description", "a click on a skill shows its MAGICCOM description")
+                s.click(150, 70 + 80 * i, settle=3)  # back to the page as it was for the next unit
     s.check("RSK-some-caster", got >= 1, "no unit of the roster had a skill row")
     s.key("Escape")
     s.textlog(False)

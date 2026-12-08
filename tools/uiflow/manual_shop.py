@@ -191,6 +191,10 @@ def flow_shop_fs1(s):
     no_btn = find_text(s, "否(N)")
     yes_btn = find_text(s, "是(Y)")
     s.check("SHOP-leave-buttons", bool(no_btn) and bool(yes_btn), "confirmation buttons: 是 %s 否 %s" % (bool(yes_btn), bool(no_btn)), "the confirmation has 是(Y) and 否(N) buttons")
+    s.key("Return")  # dialog 126 focuses 否 (no '*' at the start of the text, FS1 0x43e126): Enter stays in the shop
+    s.check("SHOP-leave-enter-no", P(s.cur)["uis"] == UIK["SHOP"] and not [t for t in texts(s) if "確定要走出" in t[5]],
+            "Enter on the leave confirmation left the shop or kept the box", "the leave confirmation's focus is on 否: Enter stays in the shop")
+    s.click(*text_center(find_text(s, "走出商店")[0]), settle=3)
     s.key("n")
     s.check("SHOP-leave-no", P(s.cur)["uis"] == UIK["SHOP"] and not [t for t in texts(s) if "確定要走出" in t[5]], "N did not close the confirmation (still asking: %s)" % bool([t for t in texts(s) if "確定要走出" in t[5]]),
             "N (否) closes the confirmation and stays in the shop")

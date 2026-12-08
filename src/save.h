@@ -52,6 +52,7 @@ int save_read(int slot, SaveGame *s);
  * Big5, taken from FS.EXE if exe_load() succeeded). Returns 1 if the slot holds a save,
  * 0 if it is empty (desc = "NN:   <empty>"), -1 on bad slot / read error. */
 int save_slot_info(int slot, char *desc, int cap);
+uint64_t save_slot_time(int slot); /* sortable save time, 0 = empty slot */
 /* FS2 registry value main/CompleteFlag (set by the ending, SYS 55): kept as SAVE/COMPLETE.FLG. set != 0 writes it;
  * returns whether the flag is set. */
 int save_complete_flag(int set);

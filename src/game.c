@@ -1661,7 +1661,9 @@ static void ui_finished(Game *g, int r)
             g->picture = NULL;
             if (game_start_episode(g, r) != 0)
                 g->quit_request = 1;
-        } else
+        } else if (r < 0) /* the close box: the original returns 0 from WinMain (0x429932) */
+            g->quit_request = 1;
+        else
             game_open_ui(g, UIK_TITLE, NULL, 0);
     }
     if (kind == UIK_TITLE) {

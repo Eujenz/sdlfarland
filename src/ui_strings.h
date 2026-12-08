@@ -77,6 +77,7 @@
 #define UI_SELL_HOW_MANY "\xbd" "\xd0" "\xb0" "\xdd" "\xad" "n" "\xbd" "\xe6" "\xb4" "X" "\xad" "\xd3" "\xa9" "O" "\xa1" "H" /* 請問要賣幾個呢？ */
 #define UI_CONFIRM_LEAVE "\xb1" "z" "\xbd" "T" "\xa9" "w" "\xad" "n" "\xa8" "\xab" "\xa5" "X" "\xb0" "\xd3" "\xa9" "\xb1" "\xb6" "\xdc" "\xa1" "H" /* 您確定要走出商店嗎？ */
 #define UI_AMOUNT "\xaa" "\xf7" "\xc3" "B" /* 金額 */
+#define UI_MANY "\xab" "\xdc" "\xa6" "h" /* 很多: dialog 151 amount over 999999 (FS1 0x44d3f8, FS2 0x45e670) */
 #define UI_CURRENT_HOLD "\xb2" "{" "\xa6" "b" "\xaa" "\xba" "\xab" "\xf9" "\xa6" "\xb3" "\xab" "~" /* 現在的持有品 */
 #define UI_YES "\xac" "O" /* 是 */
 #define UI_NO "\xa7" "_" /* 否 */

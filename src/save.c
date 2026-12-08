@@ -370,6 +370,28 @@ int save_read(int slot, SaveGame *s)
     return 0;
 }
 
+/* the slot's save time as a sortable key (the SYSTEMTIME at +0x3a, FS2 +0x5a, without the weekday), 0 for an empty slot */
+uint64_t save_slot_time(int slot)
+{
+    size_t n;
+    uint32_t hdr = 0;
+    if (!slot_ok(slot))
+        return 0;
+    uint8_t *b = load_slot(slot, &n, &hdr);
+    if (!b)
+        return 0;
+    const uint8_t *t = b + (hdr >= HDR2_SIZE ? 0x5a : 0x3a);
+    uint64_t k = get16u(t);
+    k = k * 13 + get16u(t + 2);
+    k = k * 32 + get16u(t + 6);
+    k = k * 24 + get16u(t + 8);
+    k = k * 60 + get16u(t + 10);
+    k = k * 60 + get16u(t + 12);
+    k = k * 1000 + get16u(t + 14);
+    free(b);
+    return k + 1;
+}
+
 int save_slot_info(int slot, char *desc, int cap)
 {
     size_t n;
@@ -406,6 +428,8 @@ int save_slot_info(int slot, char *desc, int cap)
     if (turn > 999)
         turn = 999;
     const char *title = exe_string_table(0x44e48c, ev);
+    /* 0x44ef10 "%2d: Stage%2d:Turn%-3d  %s"; the original draws the date 0x44ef2c on its own at x = 0x160 (0x43c0d1), which in
+     * FS1's narrower list (276 du) would run under the scroll bar: the date stays appended to the line here */
     snprintf(desc, (size_t)cap, "%2d: Stage%2d:Turn%-3d  %s  %2d/%2d %2d:%02d", slot + 1, ev, turn,
              title ? title : "", get16u(b + 0x3c), get16u(b + 0x40), get16u(b + 0x42), get16u(b + 0x44));
     free(b);
