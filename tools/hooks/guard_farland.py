@@ -19,6 +19,8 @@ def main() -> int:
     except Exception:
         return 0
     cmd = (data.get("tool_input") or {}).get("command") or ""
+    # a path passed to a driver script (--exe build3/farland.exe) is an argument, not a run: the driver sets its own flags
+    cmd = re.sub(r"--exe[=\s]+[\"']?[^\s\"';&|]*farland(?:\.exe)?[\"']?", "--exe EXE", cmd)
     if "farland" not in cmd or not RUN.search(cmd) or NOT_A_RUN.search(cmd) and not re.search(r"--(turbo|realtime|shot|trace|autoplay|ctl|event|stage)\b", cmd):
         return 0
     problems = []
