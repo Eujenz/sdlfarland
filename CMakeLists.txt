@@ -181,9 +181,7 @@ if(_audio STREQUAL "winmm")
 endif()
 
 # UI atom profiles (coverage audit G3): the whole engine except main.c, to draw the HUD, popup, dialogs and screens in-process
-get_target_property(_engine_src farland SOURCES)
-list(FILTER _engine_src EXCLUDE REGEX "(main\\.c|\\.rc)$")
-add_executable(ui_atom_test EXCLUDE_FROM_ALL tests/ui_atom_test.c ${_engine_src})
+add_executable(ui_atom_test EXCLUDE_FROM_ALL tests/ui_atom_test.c ${FARLAND_CORE_SOURCES})
 target_include_directories(ui_atom_test PRIVATE src ${CMAKE_BINARY_DIR}/generated)
 add_dependencies(ui_atom_test farland_version)
 if(MSVC)
