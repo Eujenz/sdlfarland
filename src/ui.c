@@ -1227,10 +1227,10 @@ static SDL_Rect r_move(const Game *g) { return g->game == 2 ? mkr(358, 408, 88, 
 /* Pages 119 / 121 / 118 of the original (measured from live captures, docs/verify/v6-v11.md): equipment boxes
  * (381, 73 + 39k, 196 x 23), the pack list box (381, 230, 196 x 84), the spell / item list box (333, 106, 247 x 184)
  * under a header strip (332, 74, 248 x 22), 販賣 button (346, 296, 70 x 23) and the text frame (332, 327, 248 x 69). */
-static SDL_Rect r_sell_btn(void) { return mkr(346, 296, 70, 23); }
+static SDL_Rect r_sell_btn(void) { return mkr(346, 296, 70, 24); }
 static SDL_Rect r_eq_row(int i)
 {
-    return i < 4 ? mkr(381, 73 + 39 * i + (i == 3), 196, 23) : mkr(382, 231 + (i - 4) * 18, 194, 18);
+    return i < 4 ? mkr(381, 73 + 39 * i, 196, 24) : mkr(382, 231 + (i - 4) * 18, 194, 18);
 }
 static SDL_Rect r_sk_row(int i) { return mkr(334, 107 + i * 18, 245, 18); }
 static SDL_Rect r_it_row(int i) { return mkr(334, 107 + i * 18, 245, 18); }
@@ -1849,7 +1849,7 @@ static void roster_draw(UiScreen *s, Game *g, SDL_Surface *d)
                     T(d, r.x + 28, r.y + 4, sel ? 0xFFFFFFu : RC_TEXT, it ? item_name(it) : UI_NOTHING);
                 }
                 T12(d, 337, 238, RC_TEXT, g->game == 2 ? UI_CARRY_FS2 : UI_CARRY); /* dialog 119: FS1 持有物, FS2 所持物 */
-                SDL_Rect pb = mkr(381, 230, 196, 84);
+                SDL_Rect pb = mkr(381, 229, 196, 85);
                 sunken(d, pb);
                 w95_wall(d, mkr(pb.x + 1, pb.y + 1, pb.w - 2, pb.h - 2));
                 for (int i = 4; i < 8; i++) {
@@ -1872,14 +1872,14 @@ static void roster_draw(UiScreen *s, Game *g, SDL_Surface *d)
             } else {
                 int idx[80];
                 int n = s->tab == TAB_ITEM ? inv_list(g, idx) : 0;
-                SDL_Rect hb = mkr(332, 74, 248, 22);
+                SDL_Rect hb = mkr(332, 73, 249, 24);
                 sunken(d, hb);
                 w95_wall(d, mkr(hb.x + 1, hb.y + 1, hb.w - 2, hb.h - 2));
                 T(d, 356, 79, RC_TEXT, UI_HDR_NAME);
                 Tr(d, s->tab == TAB_ITEM ? 544 : 550, 79, RC_TEXT, s->tab == TAB_ITEM ? UI_HDR_COUNT : UI_LBL_MP);
-                SDL_Rect lb = mkr(333, 106, 247, s->tab == TAB_ITEM ? 185 : 207);
+                SDL_Rect lb = mkr(332, 106, 249, s->tab == TAB_ITEM ? 185 : 205);
                 sunken(d, lb);
-                w95_wall(d, mkr(lb.x + 1, lb.y + 1, lb.w - 2, lb.h - 2));
+                w95_wall(d, mkr(lb.x + 2, lb.y + 2, lb.w - 4, lb.h - 4));
                 if (s->tab == TAB_SKILL) {
                     int row = 0;
                     for (int k = 0; k < 10; k++) {
@@ -1998,18 +1998,20 @@ UiScreen *ui_unit_open(Game *g, Unit *u)
     return s;
 }
 
+/* DrawEdge(EDGE_ETCHED) as the original's dialogs paint it: outer sunken edge (grey top / left, white bottom / right, the other two corners mitred
+ * to the bottom / right colour), inner raised edge one pixel in (white top / left, grey bottom / right).  Measured on the original roster capture
+ * (the name / race row: white at its top-right corner pixel, grey inner right edge starting one row below the top). */
 static void etched(SDL_Surface *d, SDL_Rect r)
 {
-    SDL_Rect o = mkr(r.x, r.y, r.w - 1, r.h - 1);
-    SDL_Rect i = mkr(r.x + 1, r.y + 1, r.w - 1, r.h - 1);
-    for (int k = 0; k < 2; k++) {
-        SDL_Rect q = k ? i : o;
-        uint32_t c = k ? 0xFFFFFFu : 0x808080u;
-        fillr_rgb(d, mkr(q.x, q.y, q.w, 1), c);
-        fillr_rgb(d, mkr(q.x, q.y + q.h - 1, q.w, 1), c);
-        fillr_rgb(d, mkr(q.x, q.y, 1, q.h), c);
-        fillr_rgb(d, mkr(q.x + q.w - 1, q.y, 1, q.h), c);
-    }
+    const uint32_t G = 0x808080u, W = 0xFFFFFFu;
+    fillr_rgb(d, mkr(r.x, r.y, r.w - 1, 1), G);
+    fillr_rgb(d, mkr(r.x, r.y, 1, r.h - 1), G);
+    fillr_rgb(d, mkr(r.x + r.w - 1, r.y, 1, r.h), W);
+    fillr_rgb(d, mkr(r.x, r.y + r.h - 1, r.w, 1), W);
+    fillr_rgb(d, mkr(r.x + 1, r.y + 1, r.w - 3, 1), W);
+    fillr_rgb(d, mkr(r.x + 1, r.y + 1, 1, r.h - 3), W);
+    fillr_rgb(d, mkr(r.x + r.w - 2, r.y + 1, 1, r.h - 3), G);
+    fillr_rgb(d, mkr(r.x + 1, r.y + r.h - 2, r.w - 2, 1), G);
 }
 
 /* static text in a control: align 0 left, 1 centre, 2 right */
@@ -2237,7 +2239,7 @@ static void push95(SDL_Surface *d, SDL_Rect r, const char *label, int enabled, i
         snprintf(pre, sizeof pre, "%.*s(", (int)(hk - label), label);
         int px = tx + text_measure((const uint8_t *)pre, (int)strlen(pre), &st, NULL);
         int pw = text_measure((const uint8_t *)one, 1, &st, NULL);
-        fillr_rgb(d, mkr(px, ty + 12, pw, 1), enabled ? RC_TEXT : RC_DIM);
+        fillr_rgb(d, mkr(px, ty + 11, pw + 1, 1), enabled ? RC_TEXT : RC_DIM); /* 9 px wide, one row higher (original save list capture) */
     }
     SDL_SetClipRect(d, &clip0);
 }
@@ -2530,6 +2532,7 @@ static void slots_draw(UiScreen *s, SDL_Surface *d)
     w95_window_cap(d, win, UI_SLOT_TITLE, 12, 0);
     SDL_Rect l = sl_list(s);
     frame95(d, l, 0x808080u, 0x000000u, 0xFFFFFFu, D95_LIGHT);
+    fillr_rgb(d, mkr(l.x + l.w - 1, l.y, 1, l.h), D95_LIGHT); /* the original's right outer edge is the face grey, not white (so the white bottom edge ends one pixel short) */
     w95_wall(d, mkr(l.x + 2, l.y + 2, l.w - 4, l.h - 4));
     for (int i = 0; i < SL_VIS && s->top + i < s->nslots; i++) {
         int k = s->top + i;

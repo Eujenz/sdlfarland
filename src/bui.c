@@ -859,8 +859,8 @@ void w95_dialog_draw_k(SDL_Surface *dst, const char *title, const char *text, in
         int tx = r.x + (r.w - tw) / 2 + pr, ty = r.y + 5 + pr;
         w95_text(dst, tx, ty, C_BLACK, lbl[b]);
         /* underlined hot key: the letter in brackets, on its last ink row (as the popup menus, V22) */
-        int lw = w95_text_w("(Y)"), ux = tx + tw - lw + w95_text_w("(") + 1;
-        fillr(dst, ux, ty + 11, w95_text_w("N"), 1, C_BLACK); /* 9 px, captured */
+        int lw = w95_text_w("(Y)"), ux = tx + tw - lw + w95_text_w("(");
+        fillr(dst, ux, ty + 11, w95_text_w("N") + 1, 1, C_BLACK); /* 9 px from x 391 for (N), captured (state9_confirm) */
         if (focus == b) { /* dotted focus rectangle (r.x + 4 .. r.x + w - 5, r.y + 4 .. r.y + h - 5): the dots where the offset
                            * from the button's corner, dx + dy, is odd (captured) */
             int fx0 = r.x + 4, fy0 = r.y + 4, fx1 = r.x + r.w - 5, fy1 = r.y + r.h - 5;

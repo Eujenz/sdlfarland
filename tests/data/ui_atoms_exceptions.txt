@@ -3,16 +3,16 @@
 # Every entry is either a difference the README documents or a finding left for the owner; none is a silent tolerance.
 except yesno_endturn rect YESNO-DEFAULT-FRAME-LEFT 278 242 42 24 | FINDING: both captures of the original (state9, v7v8) show the focused left button's black frame without its left column (x 278); the port draws the full frame. The 2026-12-06 note says 278..343 was captured, those captures are not on disk: needs a fresh capture, owner decides
 except yesno_endturn extra YESNO-DEFAULT-FRAME-LEFT 278 242 42 24 | same as above (the port's full frame)
-except yesno_endturn rect YESNO-UNDERLINE-9PX 391 258 9 1 | FINDING: the original underlines the (N) hot key 9 px wide from x 391; the port draws 8 px from x 392 (and the (Y) one 1 px left / 1 px short); owner decides
-except yesno_endturn extra YESNO-UNDERLINE-9PX 392 258 8 1 | same as above
+except yesno_endturn rect YESNO-PAREN-GLYPH 391 258 9 1 | the original's (N) underline run (9 px, x 391..399); the port has the same pixels plus the '(' bottom pixel at x 390, so the runs differ (see the extra entry)
+except yesno_endturn extra YESNO-PAREN-GLYPH 390 258 10 1 | the (N) underline is exact (x 391..399, 9 px, as captured); this run is the underline plus the '(' glyph's bottom pixel at x 390, which the original draws one pixel further left (gap at x 390): a glyph-level 1 px difference of the UI face
 except roster_equip rect DESC-PADDING 330 325 256 76 | README intentional difference: the description box is 2 rows taller (72 vs the original's 70) and its text keeps clear of the frame (src/desc_box.h)
 except roster_equip extra DESC-PADDING 330 325 256 76 | README intentional difference: the description box is 2 rows taller (72 vs the original's 70) and its text keeps clear of the frame (src/desc_box.h)
 except roster_skill rect DESC-PADDING 330 325 256 76 | README intentional difference: the description box is 2 rows taller (72 vs the original's 70) and its text keeps clear of the frame (src/desc_box.h)
 except roster_skill extra DESC-PADDING 330 325 256 76 | README intentional difference: the description box is 2 rows taller (72 vs the original's 70) and its text keeps clear of the frame (src/desc_box.h)
 except roster_items rect DESC-PADDING 330 325 256 76 | README intentional difference: the description box is 2 rows taller (72 vs the original's 70) and its text keeps clear of the frame (src/desc_box.h)
 except roster_items extra DESC-PADDING 330 325 256 76 | README intentional difference: the description box is 2 rows taller (72 vs the original's 70) and its text keeps clear of the frame (src/desc_box.h)
-baseline roster_stats 46 47
-baseline roster_equip 28 28
-baseline roster_skill 29 24
-baseline roster_items 44 37
-baseline slots_save 10 9
+baseline roster_stats 21 22
+baseline roster_equip 13 13
+baseline roster_skill 13 11
+baseline roster_items 25 21
+baseline slots_save 9 7

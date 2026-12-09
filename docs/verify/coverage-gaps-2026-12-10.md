@@ -94,3 +94,32 @@ right and 1 px low.  `bui.c`: `ax = box.x + box.w - 13`, `ay = ry + 4`, heights 
 | hint box, EXP dialog, facing arrows, unit panel text and frame | captures exist (`state1_2`, `state5`, `state6`, right halves) but are ornate frame art / white-on-texture text, outside the chrome-colour method; not covered |
 | description box inside the shop | no capture |
 | load list with used slots | the capture's slots are empty (same as the save list) |
+
+## Closure pass (2026-12-10, later)
+
+### 1. Geometry mismatches against the captures: fixed (port bugs)
+
+All measured on the original captures, guarded by `ui_atom_test` (baselines shrunk; reverting any fix makes the atom fail with "differences grew").
+
+| Atom | Port bug | Fix |
+|---|---|---|
+| roster equipment page | the four slot boxes were 23 px high with pitch 39, 39, 40 | 24 px high, pitch 39 (`r_eq_row`); the 持有物 box starts at y 229, 85 high |
+| roster skill / item pages | header box (332, 74, 248 x 22), list box (333, 106, 247 wide) and the wall texture 1 px inside | header (332, 73, 249 x 24), list (332, 106, 249 x 185 / 205), the list's wall starts inside the 2 px edge; the wall texture now lines up pixel for pixel |
+| roster item page | 販賣 button 296 / 70 x 23 | 70 x 24 (chrome now exact) |
+| roster stats page | the name / race, stat, EXP and element frames used a plain two-square frame | `etched()` is now DrawEdge(EDGE_ETCHED) with the mitred corners (white corner pixel top right, grey inner right edge from the second row): exact; the unit detail dialog uses the same function and gets the same corner pixels |
+| save list | white right edge and a bottom edge 1 px too long | right outer edge is the face grey (as captured), so the white bottom edge ends 1 px short; the white scroll-bar-side column is gone |
+| hot-key underline | 8 px; yes / no box started 1 px right, save list 1 px low | 9 px wide (letter + 1); yes / no from x 391; save list one row higher (`ty + 11`) |
+
+Left in the baselines (not chrome, or unknown): tab-row frames (the capture's tab focus state is not known: recorded, not changed); text strokes that differ by 1 px between the original's GDI bitmap
+glyphs and the port's strike (button labels 移動 / 關閉, the 12 px captions, digits); the roster left list rows in the capture show a selected row the test state does not have.
+The yes / no `(N)` underline is exact; the one remaining run difference is the `(` glyph's bottom pixel, one pixel right of the original's (exception `YESNO-PAREN-GLYPH`).
+Decided: the 「角色一覽」 bold title is 3 px narrower in the port because the port draws the caption with its own bold strike; the original uses GDI synthetic bold of the system face. A 3 px caption width
+difference on a title bar is not worth a hand-made glyph path; recorded, no change.
+
+### 7. Confusable glyph pairs: no action
+
+Scanned every string `glyph_audit` walks (event text, ITEMCOM / MAGICCOM, RACECOM, names, credits, the Big5 literals of `src/`) for the code points of the identical pairs, per face and size:
+- 0 / O (identical at MingLiU 12 / 15): no MingLiU-drawn string contains an ASCII `O` (the `O` hits in `ui_strings.h` are Big5 trail bytes of 力 / 是 / 可, not letters); `0` occurs only inside number fields.  In the game font (staff list) the two are not identical.
+- 卜 / ト (identical at PMingLiU / MingLiU 12): `ト` occurs (item 23 of FS1, magic 79 of FS2, OPENING line 3) but `卜` occurs nowhere, so there is no pair to confuse.
+- 一 / — U+2014 (identical at PMingLiU / MingLiU 12): `—` occurs only in event SAY text drawn with the game font at 16 / 24 px, where the two are not identical.
+Decision: no action, no player-visible occurrence.
