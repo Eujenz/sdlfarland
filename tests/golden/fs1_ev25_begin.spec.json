@@ -22,19 +22,11 @@
   "E",
   "WAVE/MYTURN.WAV"
  ],
- "timing_exempt_sigs": [
-  "2.2.8",
-  "2.2.10"
- ],
  "ignore_boxes": [
   [
    16,
    4
   ]
- ],
- "sprite_ignore_sigs": [
-  "2.2.8",
-  "2.2.10"
  ],
  "text_skip_rects": [
   [
@@ -51,5 +43,9 @@
   ]
  ],
  "ignore_hint_bar": true,
- "timing_gate": true
+ "timing_gate": true,
+ "timing_exempt_sigs": [
+  "2.2.8",
+  "2.2.10"
+ ]
 }

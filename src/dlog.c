@@ -142,3 +142,13 @@ void dl_panel(int tile_x)
 {
     put("U %d\n", tile_x);
 }
+
+int dl_msg_new(const char *text)
+{
+    static char last[96];
+    static unsigned last_frame = ~0u;
+    int fresh = strcmp(last, text) != 0 || last_frame + 1 != g_frame;
+    snprintf(last, sizeof last, "%s", text);
+    last_frame = g_frame;
+    return fresh;
+}

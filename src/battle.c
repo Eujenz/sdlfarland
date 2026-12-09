@@ -4846,7 +4846,9 @@ static void begin_player_phase(Game *g, Uint32 now, int battle_start)
         }
     game_save(g, 31); /* per-turn autosave */
     int sfx_after_card = g->from_1d && tables_game() != 2; /* FS1 op 0x1D: the title card (0x40db07) is composited before the wave (0x40db35) */
-    if (!sfx_after_card)
+    /* FS1: `myturn` is played by op 0x1D (0x40db35) and at the start of a new player phase after an enemy phase, not when a battle is entered
+     * without them (EVENT25 / 50 `AUTOSAVE; END`: the script's own WAVE myturn is the only one; display-list golden of EVENT25) */
+    if (!sfx_after_card && (tables_game() == 2 || b->new_phase))
         audio_play_sfx("WAVE/myturn.WAV");
     /* The modal wait FS.EXE runs at a player phase start (0x43e614(seconds, format, turn), WM_KEYDOWN / LBUTTONDOWN /
      * RBUTTONDOWN or the timer ends it): from the end of an enemy phase (0x41b5c4) it shows the message frame with

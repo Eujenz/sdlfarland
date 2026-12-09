@@ -97,7 +97,12 @@ static void unit_idle(Unit *u, Uint32 now)
 {
     u->dead_hold = 0; /* a reload (0x435ee0) rebuilds the status sprite from the current state */
     const char *base = unit_idle_base(u, facing_prefix(u->facing));
-    if (!unit_play(u, base, APD_RUN | APD_LOOP, now) && g_unit_script_mode && u->is_char && u->apd) {
+    /* 0x4361e0: a unit whose two turn-done flags are set (LoadStageUnits sets them) and whose mode is neither 0 (party: COMPLETE) nor 7 (object)
+     * gets STAND without the run / loop bits and with 0x80 (start stopped): it stands frozen on the first pattern.  EVENT25's race 71 / 72
+     * objects (STAND = M0,-4 | M0,4) stand still in the original; the port made them bob. */
+    int frozen = (u->state == 0 || u->state == 6 || u->state == 7) && strcmp(base, "STAND") == 0 && u->moved && u->acted && u->mode != 7 &&
+                 u->mode != 0;
+    if (!unit_play(u, base, frozen ? 0 : APD_RUN | APD_LOOP, now) && g_unit_script_mode && u->is_char && u->apd) {
         /* 0x435ee0 / 0x433a13: the row has no such anim: the fresh instance stays without an animation (invisible)
          * until an ANIM / PATH (V1 P10, EVENT10 unit 99 after `21 99` + PATH: CHAR_21B has no STAND) */
         u->hidden = 1;

@@ -35,5 +35,7 @@ void dl_map(int map_no, int sx, int sy);
 void dl_box(int x, int y, int wcells, int hcells);
 /* unit info panel: screen x of the cursor tile it was asked for */
 void dl_panel(int tile_x);
+/* a message the port redraws every frame while it is up (turn banner) is one event: returns 1 the first frame (or when the text changes), 0 while it goes on */
+int dl_msg_new(const char *text);
 
 #endif

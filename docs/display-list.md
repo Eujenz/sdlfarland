@@ -2,7 +2,7 @@
 
 Compares WHAT was drawn and played, not pixels. Both sides emit one text record per primitive; the original is recorded once into
 `tests/golden/*.dl.gz` (340 KB for 11 goldens), the port emits the same log in-process and `tools/dlcap/dlcmp.py` prints only the first divergence.
-`check_all.sh` step `dl_check` runs the fast subset (7 scenes, all in parallel, about 7 s); `python tools/dlcap/dl_check.py --all [--timing]` runs all 12.
+`check_all.sh` step `dl_check` runs the fast subset (5 FS1 scenes, one process each, in parallel): about 4.7 s cold, 0.4 s when the port exe is unchanged (port logs are cached in `out/dl_cache` by exe hash + scene definition, `--no-cache` to force); `python tools/dlcap/dl_check.py --all [--timing]` runs all 12 (about 8 s cold: FS2 and ev25 are the long ones).
 
 ## Record format (`src/dlog.c`, `farland --dl FILE`)
 
@@ -52,9 +52,15 @@ Port bugs found and fixed: FS1 units of race 66 / 71 / 72 (the EVENT25 space obj
 anims); the original never mirrors them (docs/battle-fx.md rule, `battle.c` already had it).
 Port-side oddities that follow the original's draw order only in the log: the FS1 battle start plays `myturn` after the title card (reordered in `battle.c`, no
 gameplay change), PlayWave(NULL) is logged for an empty script wave.
-Reported, not changed: EVENT25 pods (races 71 / 72) bob continuously in the port (y 102-106 / 162-170) and stand still in the original (`sprite_ignore_sigs`,
-timing exempt); EVENT25 enemy phase: the port's units cast MAGIC01 / MAGIC09 and the turn banner repeats, the original's enemies stayed silent (scene `fs1_ev25_turn`
-is marked `known`, AI difference, owner decides).
+EVENT25 enemy phase (was reported as an AI difference): not an AI or turn-flow bug. The original's bosses (ids 26 / 27, spells 83 / 86 on the whole party) act exactly
+like the port's (state trace of the original: two `act` states in the enemy phase); the golden had missed their sounds because the spell effects load their
+own DirectSound buffers (`LoadWave` 0x40a14b, hooked as tag 12 and logged as a wave play for `WAVE/MAGICnn`). The one real difference was a doubled `myturn`
+at an `AUTOSAVE; END` battle entry (the script's own WAVE plus the phase init): the exe plays it only from op 0x1D and after an enemy phase; fixed in `battle.c`.
+The port's turn banner is redrawn every frame, the original draws it once: `dl_msg_new` logs it once.
+EVENT25 pods (races 71 / 72, STAND = `M0,-4 | M0,4`): the unit reload 0x435ee0 gives a unit whose two turn-done flags are set (LoadStageUnits sets them) and whose mode
+is neither 0 nor 7 the anim STAND without the run / loop bits and with 0x80 (start stopped): it stands frozen. The port always played STAND looping, so the pods bobbed in
+script mode. Fixed in `field.c` `unit_idle` (the sprite exemption is gone). Left over, reported: in the battle phase the port clears the flags and the pods bob again,
+while the original's pods only drift slowly (timing of sigs 2.2.8 / 2.2.10 stays exempt in the EVENT25 specs).
 Original-side oddities only: the original's motion occasionally stalls 300-600 ms mid-walk (host hiccup), two walk segments of EVENT28 split; the original's FS2
 opening scene starts the BGM through CD track 0 before the first record (the port logs `B 0`, skipped by `start_at_event`).
 

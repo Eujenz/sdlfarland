@@ -30,6 +30,7 @@ def convert(recs, game=1):
     dst = Counter(r[2][6] if r[1] == 8 else r[2][0] for r in recs if r[1] in (2, 8))
     screen = dst.most_common(1)[0][0] if dst else 0
     out = ['# dl1 (original)']
+    last_e = []
     nf = 0
     t0 = recs[0][0] if recs else 0
     for t, tag, a, s in recs:
@@ -62,6 +63,11 @@ def convert(recs, game=1):
             except ValueError:
                 files = '?'
             out.append('S %s %s %d %d %d %d %d' % (sig, files, pat, x, y, flags & 3, lvl))
+        elif tag == 12:
+            w = wave_name(s)       # the spell / effect buffers (MAGICnn) are loaded by LoadWave and started by their own call: the port logs them as plays
+            if w.startswith('WAVE/MAGIC') and not (last_e and last_e[0] == 'E wave ' + w):
+                out.append('E wave %s' % w)
+                last_e[:] = [out[-1]]
         elif tag == 11:
             out.append('E battle WAVE/BATTLE%02d.WAV' % a[0])
         elif tag == 9:
@@ -78,6 +84,7 @@ def convert(recs, game=1):
             out.append('B %d' % a[0])
         elif tag == 7:
             out.append('E wave %s' % wave_name(s))
+            last_e[:] = [out[-1]]
     return '\n'.join(out) + '\n', screen
 
 

@@ -8,6 +8,7 @@ Scenes are listed in tests/golden/dl_scenes.json ("gate": true = in the default 
 first-divergence block on failure.  exit 0 = pass.  --all runs the full set, --timing adds the motion duration report (never fails),
 --calibrate prints the port_ms each scene needs (the virtual time of the last golden event plus 2 s)."""
 import argparse
+import glob
 import json
 import os
 import shutil
@@ -15,7 +16,8 @@ import subprocess
 import sys
 import tempfile
 import time
-from concurrent.futures import ThreadPoolExecutor
+import hashlib
+from concurrent.futures import ProcessPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -42,6 +44,75 @@ def run_scene(sc, exe, tmp, env, timeout=180):
     return out, time.time() - t
 
 
+CACHE = os.path.join(ROOT, 'out', 'dl_cache')
+
+
+def exe_key(exe):
+    h = hashlib.sha1()
+    with open(exe, 'rb') as f:
+        h.update(f.read())
+    return h.hexdigest()[:16]
+
+
+def work(sc, exe, ekey, tmp, env, timing, calibrate, keep):
+    """port log of one scene (cached by the exe hash and the scene definition) and its comparison; returns (rc, text lines, frames, seconds)"""
+    L = []
+    key = hashlib.sha1((ekey + json.dumps(sc, sort_keys=True)).encode()).hexdigest()[:16]
+    cached = os.path.join(CACHE, '%s_%s.dl' % (sc['id'], key))
+    t = time.time()
+    if os.path.exists(cached):
+        out, how = cached, 'cached'
+    else:
+        out, _ = run_scene(sc, exe, tmp, env)
+        how = 'run'
+        if os.path.exists(out):
+            os.makedirs(CACHE, exist_ok=True)
+            for old in glob.glob(os.path.join(CACHE, sc['id'] + '_*.dl')):
+                os.remove(old)
+            shutil.copyfile(out, cached)
+            out = cached
+    if not os.path.exists(out):
+        return 1, ['dl_check %s: port wrote no display list -> FAIL' % sc['id']], 0, 0
+    spec = dict(dlcmp.DEFAULT_SPEC)
+    sp = os.path.join(GOLD, sc.get('spec', sc.get('golden', sc['id'])) + '.spec.json')
+    if os.path.exists(sp):
+        spec.update(json.load(open(sp)))
+    gold = os.path.join(GOLD, sc.get('golden', sc['id']) + '.dl.gz')
+    r = dlcmp.compare(gold, out, spec)
+    ok = not r['div'] and not r['sdiv']
+    known = sc.get('known')
+    rc = 0 if (ok or known) else 1
+    L.append('dl_check %s: %s %.1f s, %d frames, events %d/%d, sprite sync bad %d of %d -> %s' % (
+        sc['id'], how, time.time() - t, r['port_frames'], r['matched_events'], r['golden_events'], r['sync_bad'], r['sync_points'],
+        'PASS' if ok else ('KNOWN' if known else 'FAIL')))
+    if known and not ok:
+        L.append('  known: %s' % known)
+    if r['div']:
+        d = r['div']
+        L.append('  first event divergence #%d: golden %s | port %s' % (d[1], dlcmp.show(d[2]), dlcmp.show(d[3])))
+    if r['sdiv']:
+        k, fa, fb, oa, ob = r['sdiv']
+        L.append('  first sprite divergence at sync %d: golden-only %s | port-only %s' % (k, oa[:3], ob[:3]))
+    if timing or spec.get('timing_gate'):
+        rows, summ = dlcmp.timing(gold, out, spec)
+        bad = [x for x in rows if x[6] == 'OUT']
+        L.append('  timing: %d segments, %d outside the band (golden %d / port %d segments)' % (len(rows), len(bad), summ['golden_segments'], summ['port_segments']))
+        for x in bad[:8]:
+            L.append('    %s #%d: original %d ms, port %d ms, displacement %s / %s' % x[:6])
+        if bad and spec.get('timing_gate') and not known:
+            rc = 1
+    if calibrate:
+        ge = dlcmp.events(dlcmp.load(gold), spec)
+        pe = dlcmp.events(dlcmp.load(out), spec)
+        n = min(len(ge), len(pe))
+        pf = dlcmp.load(out)
+        L.append('  calibrate: matched %d events, last at port ms %d' % (n, pf[pe[n - 1][1]]['t'] if n else 0))
+    if keep:
+        os.makedirs(keep, exist_ok=True)
+        shutil.copyfile(out, os.path.join(keep, sc['id'] + '.dl'))
+    return rc, L, r['port_frames'], 0
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--exe', default=os.path.join(ROOT, 'build3', 'farland.exe'))
@@ -49,6 +120,7 @@ def main():
     ap.add_argument('--only')
     ap.add_argument('--timing', action='store_true')
     ap.add_argument('--calibrate', action='store_true')
+    ap.add_argument('--no-cache', action='store_true')
     ap.add_argument('--keep')
     a = ap.parse_args()
     sys.stdout.reconfigure(encoding='utf-8', errors='replace')
@@ -58,62 +130,25 @@ def main():
         scenes = [s for s in scenes if s['id'] in ids]
     elif not a.all:
         scenes = [s for s in scenes if s.get('gate')]
+    if a.no_cache:
+        shutil.rmtree(CACHE, ignore_errors=True)
     tmp = tempfile.mkdtemp(prefix='dl_check_')
     env = dict(os.environ, SDL_VIDEODRIVER='offscreen', SDL_AUDIODRIVER='dummy')
     for d in ('C:/msys64/ucrt64/bin', '/c/msys64/ucrt64/bin', '/ucrt64/bin'):
         if os.path.isdir(d):
             env['PATH'] = d + os.pathsep + env.get('PATH', '')
     exe = os.path.abspath(a.exe)
-    rc, t0 = 0, time.time()
+    ekey = exe_key(exe)
+    rc, t0, frames = 0, time.time(), 0
     try:
-        with ThreadPoolExecutor(max_workers=min(len(scenes), os.cpu_count() or 4) or 1) as ex:
-            futs = [(sc, ex.submit(run_scene, sc, exe, tmp, env)) for sc in scenes]
-            results = [(sc, f.result()) for sc, f in futs]
-        wall = time.time() - t0
-        tot_frames = 0
-        for sc, (out, dt) in results:
-            if not os.path.exists(out):
-                print('dl_check %s: port wrote no display list -> FAIL' % sc['id'])
-                rc = 1
-                continue
-            spec = dict(dlcmp.DEFAULT_SPEC)
-            sp = os.path.join(GOLD, sc.get('spec', sc.get('golden', sc['id'])) + '.spec.json')
-            if os.path.exists(sp):
-                spec.update(json.load(open(sp)))
-            gold = os.path.join(GOLD, sc.get('golden', sc['id']) + '.dl.gz')
-            r = dlcmp.compare(gold, out, spec)
-            tot_frames += r['port_frames']
-            ok = not r['div'] and not r['sdiv']
-            known = sc.get('known')
-            rc |= 0 if (ok or known) else 1
-            print('dl_check %s: %.1f s, %d frames, events %d/%d, sprite sync bad %d of %d -> %s' % (
-                sc['id'], dt, r['port_frames'], r['matched_events'], r['golden_events'], r['sync_bad'], r['sync_points'], ('PASS' if ok else ('KNOWN' if known else 'FAIL'))))
-            if known and not ok:
-                print('  known: %s' % known)
-            if r['div']:
-                d = r['div']
-                print('  first event divergence #%d: golden %s | port %s' % (d[1], dlcmp.show(d[2]), dlcmp.show(d[3])))
-            if r['sdiv']:
-                k, fa, fb, oa, ob = r['sdiv']
-                print('  first sprite divergence at sync %d: golden-only %s | port-only %s' % (k, oa[:3], ob[:3]))
-            if a.timing or spec.get('timing_gate'):
-                rows, summ = dlcmp.timing(gold, out, spec)
-                bad = [x for x in rows if x[6] == 'OUT']
-                print('  timing: %d segments, %d outside the band (golden %d / port %d segments)' % (len(rows), len(bad), summ['golden_segments'], summ['port_segments']))
-                for x in bad[:8]:
-                    print('    %s #%d: original %d ms, port %d ms, displacement %s / %s' % x[:6])
-                if bad and spec.get('timing_gate'):
-                    rc = 1
-            if a.calibrate:
-                ge = dlcmp.events(dlcmp.load(gold), spec)
-                pe = dlcmp.events(dlcmp.load(out), spec)
-                n = min(len(ge), len(pe))
-                pf = dlcmp.load(out)
-                print('  calibrate: matched %d events, last at port ms %d' % (n, pf[pe[n - 1][1]]['t'] if n else 0))
-            if a.keep:
-                os.makedirs(a.keep, exist_ok=True)
-                shutil.copyfile(out, os.path.join(a.keep, sc['id'] + '.dl'))
-        print('dl_check: %d scenes, %d port frames, wall %.1f s -> %s' % (len(results), tot_frames, wall, 'PASS' if rc == 0 else 'FAIL'))
+        with ProcessPoolExecutor(max_workers=min(len(scenes), os.cpu_count() or 4) or 1) as ex:
+            futs = [ex.submit(work, sc, exe, ekey, tmp, env, a.timing, a.calibrate, a.keep) for sc in scenes]
+            for f in futs:
+                r, lines, fr, _ = f.result()
+                rc |= r
+                frames += fr
+                print(chr(10).join(lines))
+        print('dl_check: %d scenes, %d port frames, wall %.1f s -> %s' % (len(scenes), frames, time.time() - t0, 'PASS' if rc == 0 else 'FAIL'))
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     return rc

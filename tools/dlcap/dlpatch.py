@@ -20,6 +20,7 @@ Record: u32 tag, u32 a1..a7, then a 96 byte NUL terminated string (text / wave n
   7 WAVE   0x409df0           string = wave path, a1 arg 2, a2 arg 3
   9 BOX    0x41598a           ornate frame: a1 surface, a2 x, a3 y, a4 width cells, a5 height cells
   11 SE_N  0x425764           the "(n)" sound events of the APD scripts (find / load WAVE/BATTLEnn.WAV): a1 = n
+  12 LOADWAVE 0x40a14b        LoadWave(path): the spell / effect buffers of their own (the port logs them as WAVE plays): string = wave path
   10 PANEL 0x436d31           unit info panel: a1 screen x of the cursor tile
   8 SPRITE 0x434c9c           the unit / script sprite instance draw: a1 global pattern index, a2 frame base, a3 flags (1 H, 2 V), a4 x, a5 y,
                               a6 level (word, 8 = not drawn), a7 target surface [0x45f854]
@@ -45,6 +46,7 @@ HOOKS1 = {
     8: (0x434c9c, 6, [1, 2, 3, 4, 5, 6, ('g', 0x45f854)], None),
     9: (0x41598a, 6, [1, 2, 3, 4, 5], None),
     10: (0x436d31, 9, [1], None),
+    12: (0x40a14b, 6, [], 1),
 }
 # FS2: the same functions found by tools/dlcap/fs2find.py (masked code bytes) and by their callers; the text function has one more argument
 HOOKS2 = {
@@ -59,6 +61,7 @@ HOOKS2 = {
     9: (0x41c8f6, 6, [1, 2, 3, 4, 5], None),
     10: (0x43ea2e, 9, [1], None),
     11: (0x42d637, 7, [1], None),
+    12: (0x40e43a, 6, [], 1),
 }
 HOOKS = HOOKS1
 ROWS_PTR = {1: 0x45ee10, 2: 0x4711b8}

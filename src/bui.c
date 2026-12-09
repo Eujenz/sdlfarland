@@ -140,10 +140,14 @@ void bui_hint(SDL_Surface *dst, const char *text, int fixed_cells)
 void bui_message(SDL_Surface *dst, const char *text)
 {
     int len = (int)strlen(text), w = (len + 3) / 2, x = (640 - (len * 8 + 0x30)) / 2, y = 0xd2;
+    int dl_was = g_dl_on;
+    if (dl_was && !dl_msg_new(text))
+        g_dl_on = 0; /* the original draws the banner once; the port redraws it every frame */
     game_draw_frame(dst, x, y, w, 1);
     dl_text_bias(3);
     game_text(dst, x + 0x12, y + 0x12 - 3, text);
     dl_text_bias(0);
+    g_dl_on = dl_was;
 }
 
 /* The name the original shows: the unit's own (named monsters), the character name of its id (the party: 雷龍 ...), else the
