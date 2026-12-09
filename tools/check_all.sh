@@ -82,6 +82,8 @@ if [[ "${summary[*]}" != *"tests_build=FAIL"* ]]; then
     # bar / number boundary test: HUD, roster and EXP bars measured from the pixels, "%3d/%3d" fields at 999/999 (both games)
     step bar_test_fs1 60 ./build3/bar_test.exe "$BASE/gamedata/FS"
     step bar_test_fs2 60 ./build3/bar_test.exe "$BASE/gamedata/FS2" --fs2
+    # save file round trip (FS1 format, 5 slots; writes only below out/savetest/) + the original SAVE dir reads
+    step save_test 60 ./build3/save_test.exe "$BASE/gamedata/FS"
     # WAVE loop / slot release (needs the FS2 WAVE folder of the data root)
     if [ -d "$BASE/gamedata/FS2/WAVE" ]; then
         SDL_AUDIODRIVER=dummy step wave_test 120 ./build3/wave_loop_test.exe "$BASE/gamedata/FS2"
@@ -128,6 +130,13 @@ if [ $built -eq 1 ]; then
 else
     summary+=("regress_smoke=SKIP(build failed)")
     overall=1
+fi
+
+# 3a. draw path (regress --smoke runs --nodraw): 5 events drawn offscreen to their first battle, twice; not blank, no crash, stable hashes
+if [ $built -eq 1 ]; then
+    step draw_smoke 120 "$PYTHON" tools/draw_smoke.py --exe build3/farland.exe
+else
+    summary+=("draw_smoke=SKIP(build failed)")
 fi
 
 line="check_all: ${summary[*]}"

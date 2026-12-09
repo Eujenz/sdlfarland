@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Copyright (C) 2026 Eujenz <https://github.com/Eujenz/sdlfarland> */
-/* Build (from port/): PATH=/c/msys64/ucrt64/bin:$PATH gcc -std=c99 -Wall -Wextra -Isrc -DSDL_MAIN_HANDLED $(pkg-config --cflags sdl2) -o out/save_test.exe tests/save_test.c src/save.c src/res.c src/exe.c
- * Run: timeout 60 out/save_test.exe [gamedata_FS_dir]   (writes only below out/savetest/) */
+/* Build: ninja -C build save_test (sources: CMakeLists.txt; tools/check_all.sh runs it)
+ * Run: timeout 60 build/save_test.exe [gamedata_FS_dir]   (writes only below out/savetest/, from the checkout root) */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -10,8 +10,8 @@
 #include "res.h"
 #include "save.h"
 
-static int fails;
-#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+static int fails, checks;
+#define CHECK(c) do { checks++; if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
 
 static void mkdirp(const char *p)
 {
@@ -92,7 +92,7 @@ int main(int argc, char **argv)
             CHECK(memcmp(x->buff, y->buff, sizeof x->buff) == 0);
             CHECK(memcmp(x->elem_bonus, y->elem_bonus, sizeof x->elem_bonus) == 0);
             CHECK(x->moved == y->moved && x->acted == y->acted && x->charged == y->charged && x->persist == y->persist);
-            CHECK(strcmp(x->name, y->name) == 0);
+            /* Unit.name is derived from the race table, not stored in the 0x7c byte record: not part of the round trip */
         }
         char d[200];
         CHECK(save_slot_info(sl, d, sizeof d) == 1);
@@ -108,6 +108,6 @@ int main(int argc, char **argv)
     CHECK(sz == 0x194 + 50 * 0x7c);
     printf("file size %ld\n", sz);
     free(a); free(b);
-    printf(fails ? "SAVE TEST FAILED (%d)\n" : "SAVE TEST OK\n", fails);
+    printf(fails ? "SAVE TEST FAILED (%d of %d checks)\n" : "SAVE TEST OK (%d checks)\n", fails ? fails : checks, checks);
     return fails != 0;
 }

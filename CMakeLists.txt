@@ -131,6 +131,7 @@ farland_test(ai_test tests/ai_test.c src/ai.c src/rules.c src/stage.c src/tables
     src/clock.c)
 farland_test(desc_fit_test tests/desc_fit_test.c src/text.c tests/scenes_stub.c)
 target_link_libraries(desc_fit_test PRIVATE PkgConfig::SDL2_TTF)
+farland_test(save_test tests/save_test.c src/save.c src/res.c src/exe.c src/clock.c)
 farland_test(video_map_test tests/video_map_test.c src/video.c src/res.c src/clock.c)
 farland_test(wave_loop_test tests/wave_loop_test.c src/audio.c src/cue.c src/res.c src/clock.c)
 if(WIN32)
