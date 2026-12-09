@@ -736,10 +736,11 @@ static void draw_list(const W95Popup *p, int which, SDL_Surface *d)
                         fillr(d, l->box.x + CHK[r][k] + pass, ry + 5 + r + pass, 1, 1, pass ? C_WHITE : cc);
         }
         if (it->sub > 0) { /* right arrow */
-            int ax = l->box.x + l->box.w - 12, ay = ry + 5;
+            /* the standard Windows menu arrow, 4 columns of 7 / 5 / 3 / 1 rows (captured F8 popup: x 487..490, y 265..271 for the row at 261) */
+            int ax = l->box.x + l->box.w - 13, ay = ry + 4;
             uint32_t ac = (it->flags & W95_GREY) ? C_SHADOW : col;
             for (int k = 0; k < 4; k++)
-                fillr(d, ax + k, ay + k, 1, 8 - 2 * k, ac);
+                fillr(d, ax + k, ay + k, 1, 7 - 2 * k, ac);
         }
     }
 }

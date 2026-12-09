@@ -1,0 +1,458 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Copyright (C) 2026 Eujenz <https://github.com/Eujenz/sdlfarland> */
+/* UI atom profiles (coverage audit G3).  tests/data/ui_atoms.txt holds compact geometry extracted ONCE from the original's captures by
+ * tools/extract_ui_profiles.py (solid chrome rectangles by colour class, text bands, bar runs).  This test renders the same atoms with the
+ * port's own draw functions, offscreen, in-process (the whole engine is linked, only main.c is not), runs the same extraction on the
+ * result and compares: every expected rectangle must exist exactly, the port may have no other chrome rectangle in the atom's cut-out, and
+ * every text band must sit where the original's does (+-1 px).  Differences the README documents are named exceptions in the data file
+ * (`except` lines); each prints when it applies.  Atoms without an original capture are listed, not invented.
+ * Run (from the checkout root): ui_atom_test GAMEDATA_ROOT [DATA_FILE]
+ * Build: ninja -C build ui_atom_test (sources: CMakeLists.txt). */
+#define SDL_MAIN_HANDLED
+#include <SDL.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "apd.h"
+#include "bui.h"
+#include "exe.h"
+#include "game.h"
+#include "res.h"
+#include "rules.h"
+#include "text.h"
+#include "ui_strings.h"
+#include "video.h"
+
+#define MINSIDE 8
+#define MAXR 600
+#define MAXT 80
+#define MAXI 24
+#define MAXX 16
+
+typedef struct { char c; int x, y, w, h; } Rc;
+typedef struct { int x0, y0, x1, y1; } Band;
+typedef struct { int x, y, w, h; } Zone;
+typedef struct { char kind[24]; char name[32]; Zone z; char note[160]; int used; } Except;
+typedef struct {
+    char name[40], src[64];
+    int game;
+    Zone cut;
+    Zone ign[MAXI], mask[MAXI];
+    int nign, nmask;
+    Rc rc[MAXR];
+    int nrc;
+    Band tb[MAXT];
+    int tbz[MAXT]; /* zone of each band */
+    int ntb;
+    Zone tz[MAXI];
+    int ntz;
+    Except ex[MAXX];
+    int nex;
+    int has_bar, bx, by, blen, brows;
+} Atom;
+
+static int fails, checks, g_cases;
+#define CHECK(c, ...) do { checks++; if (!(c)) { fails++; printf("FAIL: "); printf(__VA_ARGS__); printf("\n"); } } while (0)
+
+/* ---------- extraction (mirrors tools/extract_ui_profiles.py) ---------- */
+
+static char classify(uint32_t p)
+{
+    int r = (p >> 16) & 255, g = (p >> 8) & 255, b = p & 255;
+    int grey = abs(r - g) <= 6 && abs(g - b) <= 6;
+    if (grey && r <= 0x30) return 'K';
+    if (grey && r >= 0x70 && r <= 0x90) return 'D';
+    if (grey && r >= 0xB8 && r <= 0xC8) return 'L';
+    if (grey && r >= 0xF0) return 'W';
+    if (r <= 0x20 && g <= 0x20 && b >= 0x70 && b <= 0xD0) return 'N';
+    return '.';
+}
+
+static char *classes_of(SDL_Surface *s, const Zone *z, const Atom *a)
+{
+    char *c = malloc((size_t)z->w * z->h);
+    for (int y = 0; y < z->h; y++)
+        for (int x = 0; x < z->w; x++) {
+            int sx = z->x + x, sy = z->y + y;
+            c[y * z->w + x] = sx >= 0 && sx < s->w && sy >= 0 && sy < s->h ? classify(((uint32_t *)((uint8_t *)s->pixels + sy * s->pitch))[sx]) : '.';
+        }
+    if (a)
+        for (int m = 0; m < a->nmask; m++)
+            for (int y = a->mask[m].y; y < a->mask[m].y + a->mask[m].h; y++)
+                for (int x = a->mask[m].x; x < a->mask[m].x + a->mask[m].w; x++)
+                    if (x >= z->x && x < z->x + z->w && y >= z->y && y < z->y + z->h) c[(y - z->y) * z->w + (x - z->x)] = '.';
+    return c;
+}
+
+static int in_ignore(const Atom *a, const Rc *r)
+{
+    for (int i = 0; i < a->nign; i++) {
+        const Zone *z = &a->ign[i];
+        if (r->x >= z->x && r->y >= z->y && r->x + r->w <= z->x + z->w && r->y + r->h <= z->y + z->h) return 1;
+    }
+    return 0;
+}
+
+static int cmp_rc(const void *pa, const void *pb)
+{
+    const Rc *a = pa, *b = pb;
+    if (a->y != b->y) return a->y - b->y;
+    if (a->x != b->x) return a->x - b->x;
+    return (int)a->c - (int)b->c;
+}
+
+/* rows of runs >= MINSIDE merged vertically, then uncovered vertical lines >= MINSIDE, then the ignore zones removed, sorted (y, x, class) */
+static int extract_rects(const Atom *a, const char *cls, Rc *out)
+{
+    const int w = a->cut.w, h = a->cut.h;
+    static Rc open_r[MAXR];
+    static int open_live[MAXR];
+    int nopen = 0, n = 0;
+    Rc all[MAXR * 2];
+    int nall = 0;
+    memset(open_live, 0, sizeof open_live);
+    for (int y = 0; y < h; y++) {
+        int seen[MAXR] = { 0 };
+        int x = 0;
+        while (x < w) {
+            char c = cls[y * w + x];
+            if (strchr("KDWN", c) && c != '.') {
+                int e = x;
+                while (e < w && cls[y * w + e] == c) e++;
+                int ln = e - x;
+                if (ln >= MINSIDE) {
+                    int k;
+                    for (k = 0; k < nopen; k++)
+                        if (open_live[k] && open_r[k].x == x && open_r[k].w == ln && open_r[k].c == c) break;
+                    if (k < nopen) { open_r[k].h++; seen[k] = 1; }
+                    else if (nopen < MAXR) {
+                        open_r[nopen] = (Rc){ c, x, y, ln, 1 };
+                        open_live[nopen] = 1;
+                        seen[nopen] = 1;
+                        nopen++;
+                    }
+                }
+                x = e;
+            } else x++;
+        }
+        for (int k = 0; k < nopen; k++)
+            if (open_live[k] && !seen[k]) { if (nall < MAXR * 2) all[nall++] = open_r[k]; open_live[k] = 0; }
+    }
+    for (int k = 0; k < nopen; k++)
+        if (open_live[k] && nall < MAXR * 2) all[nall++] = open_r[k];
+    char *cov = calloc((size_t)w * h, 1);
+    for (int i = 0; i < nall; i++)
+        for (int y = 0; y < all[i].h; y++)
+            for (int x = 0; x < all[i].w; x++) cov[(all[i].y + y) * w + all[i].x + x] = 1;
+    for (int x = 0; x < w; x++) {
+        int y = 0;
+        while (y < h) {
+            char c = cls[y * w + x];
+            if (strchr("KDWN", c) && c != '.' && !cov[y * w + x]) {
+                int e = y;
+                while (e < h && cls[e * w + x] == c && !cov[e * w + x]) e++;
+                if (e - y >= MINSIDE && nall < MAXR * 2) all[nall++] = (Rc){ c, x, y, 1, e - y };
+                y = e > y ? e : y + 1;
+            } else y++;
+        }
+    }
+    free(cov);
+    for (int i = 0; i < nall; i++) {
+        Rc r = all[i];
+        r.x += a->cut.x; r.y += a->cut.y;
+        if (!in_ignore(a, &r) && n < MAXR) out[n++] = r;
+    }
+    qsort(out, (size_t)n, sizeof out[0], cmp_rc);
+    return n;
+}
+
+/* ink (K / D) rows inside a zone grouped into bands (an empty row separates them) */
+static int text_bands(SDL_Surface *s, const Zone *z, Band *out, int cap, const Atom *a)
+{
+    char *cls = classes_of(s, z, a);
+    int n = 0, y = 0;
+    while (y < z->h) {
+        int rowhas = 0;
+        for (int x = 0; x < z->w; x++) rowhas |= cls[y * z->w + x] == 'K' || cls[y * z->w + x] == 'D';
+        if (!rowhas) { y++; continue; }
+        int e = y, x0 = z->w, x1 = -1;
+        for (;; e++) {
+            int has = 0;
+            if (e >= z->h) break;
+            for (int x = 0; x < z->w; x++)
+                if (cls[e * z->w + x] == 'K' || cls[e * z->w + x] == 'D') { has = 1; if (x < x0) x0 = x; if (x > x1) x1 = x; }
+            if (!has) break;
+        }
+        if (n < cap) out[n++] = (Band){ z->x + x0, z->y + y, z->x + x1, z->y + e - 1 };
+        y = e;
+    }
+    free(cls);
+    return n;
+}
+
+/* ---------- the data file ---------- */
+
+static Atom *atoms;
+static int natoms;
+
+static int load_atoms(const char *path)
+{
+    FILE *f = fopen(path, "r");
+    char line[512];
+    if (!f) return -1;
+    atoms = calloc(64, sizeof *atoms);
+    Atom *cur = NULL;
+    while (fgets(line, sizeof line, f)) {
+        if (line[0] == '#' || line[0] == '\n') continue;
+        if (!strncmp(line, "atom ", 5)) {
+            cur = &atoms[natoms++];
+            sscanf(line, "atom %39s %d %63s %d %d %d %d", cur->name, &cur->game, cur->src, &cur->cut.x, &cur->cut.y, &cur->cut.w, &cur->cut.h);
+        } else if (!cur) continue;
+        else if (!strncmp(line, "mask ", 5) && cur->nmask < MAXI) {
+            Zone *z = &cur->mask[cur->nmask++];
+            sscanf(line, "mask %d %d %d %d", &z->x, &z->y, &z->w, &z->h);
+        } else if (!strncmp(line, "ignore ", 7) && cur->nign < MAXI) {
+            Zone *z = &cur->ign[cur->nign++];
+            sscanf(line, "ignore %d %d %d %d", &z->x, &z->y, &z->w, &z->h);
+        } else if (!strncmp(line, "rect ", 5) && cur->nrc < MAXR) {
+            Rc *r = &cur->rc[cur->nrc++];
+            char c;
+            sscanf(line, "rect %c %d %d %d %d", &c, &r->x, &r->y, &r->w, &r->h);
+            r->c = c;
+        } else if (!strncmp(line, "tzone ", 6) && cur->ntz < MAXI) {
+            Zone *z = &cur->tz[cur->ntz++];
+            sscanf(line, "tzone %d %d %d %d", &z->x, &z->y, &z->w, &z->h);
+        } else if (!strncmp(line, "text ", 5) && cur->ntb < MAXT) {
+            cur->tbz[cur->ntb] = cur->ntz - 1;
+            Band *b = &cur->tb[cur->ntb++];
+            sscanf(line, "text %d %d %d %d", &b->x0, &b->y0, &b->x1, &b->y1);
+        } else if (!strncmp(line, "bar hp ", 7)) {
+            cur->has_bar = 1;
+            sscanf(line, "bar hp %d %d %d %d", &cur->bx, &cur->by, &cur->blen, &cur->brows);
+        } else if (!strncmp(line, "except ", 7) && cur->nex < MAXX) {
+            Except *e = &cur->ex[cur->nex++];
+            char *p = strstr(line, " | ");
+            sscanf(line, "except %23s %31s %d %d %d %d", e->kind, e->name, &e->z.x, &e->z.y, &e->z.w, &e->z.h);
+            if (p) { snprintf(e->note, sizeof e->note, "%s", p + 3); e->note[strcspn(e->note, "\r\n")] = 0; }
+        }
+    }
+    fclose(f);
+    return natoms;
+}
+
+/* tests/data/ui_atoms_exceptions.txt: `except ATOM KIND NAME x y w h | note`, KIND = rect (an original rectangle the port lacks) / extra (a port
+ * rectangle the original lacks) / text.  Each is a named, documented difference; the note says where it comes from. */
+static void load_exceptions(const char *path)
+{
+    FILE *f = fopen(path, "r");
+    char line[512], an[40];
+    if (!f) return;
+    while (fgets(line, sizeof line, f)) {
+        if (strncmp(line, "except ", 7)) continue;
+        char *p = strstr(line, " | ");
+        Except e;
+        memset(&e, 0, sizeof e);
+        if (sscanf(line, "except %39s %23s %31s %d %d %d %d", an, e.kind, e.name, &e.z.x, &e.z.y, &e.z.w, &e.z.h) != 7) continue;
+        if (p) { snprintf(e.note, sizeof e.note, "%s", p + 3); e.note[strcspn(e.note, "\r\n")] = 0; }
+        for (int i = 0; i < natoms; i++)
+            if (!strcmp(atoms[i].name, an) && atoms[i].nex < MAXX) atoms[i].ex[atoms[i].nex++] = e;
+    }
+    fclose(f);
+}
+
+/* ---------- port atoms ---------- */
+
+static SDL_Surface *blank(void)
+{
+    SDL_Surface *s = SDL_CreateRGBSurfaceWithFormat(0, 640, 480, 32, SDL_PIXELFORMAT_ARGB8888);
+    SDL_FillRect(s, NULL, 0xFFFF00FF); /* magenta: class '.', so only what the atom draws counts */
+    return s;
+}
+
+/* the F8 popup of the capture: a player unit's "action" row, items, the 地圖 rows and the 系統 sub-menu (battle.c popup_open) */
+static SDL_Surface *draw_popup_f8(void)
+{
+    SDL_Surface *s = blank();
+    W95Popup *p = w95_popup_new();
+    w95_popup_add(p, 0, "\xa8\xa4\xa6\xe2\xa4\x40" UI_P_ACT, "(HP:37/37)", 1, 0, 0); /* 3 characters + 的行動, as 拉魯福的行動 (the geometry needs only the width) */
+    w95_popup_add(p, 0, UI_P_ITEMS "(&U)", NULL, 0, 0, 2);
+    w95_popup_add(p, 0, "", NULL, 0, W95_SEP, 0);
+    w95_popup_add(p, 0, UI_P_ROSTER "(&L)", "F2", 2, 0, 0);
+    w95_popup_add(p, 0, UI_P_MAP "(V)", "F3", 3, 0, 0);
+    w95_popup_add(p, 0, UI_P_ENDTURN "(&T)", "F10", 4, 0, 0);
+    w95_popup_add(p, 0, UI_P_FULL "(&F)", "F4", 5, W95_CHECK | W95_GREY, 0);
+    w95_popup_add(p, 0, UI_P_OBJ "(&C)", NULL, 6, 0, 0);
+    w95_popup_add(p, 0, "", NULL, 0, W95_SEP, 0);
+    w95_popup_add(p, 0, UI_P_SYSTEM "(&S)", NULL, 0, 0, 3);
+    w95_popup_add(p, 3, UI_P_LOAD "(&L)", "F1", 7, 0, 0);
+    w95_popup_open(p, 320, 240);
+    w95_popup_draw(p, s);
+    w95_popup_free(p);
+    return s;
+}
+
+/* the unit panel on the right (tile x <= 320): a unit with 37 / 37 HP, as the F8 capture's 拉魯福 */
+static SDL_Surface *draw_hud_right(void)
+{
+    SDL_Surface *s = blank();
+    static Unit u;
+    memset(&u, 0, sizeof u);
+    u.id = generic_id();
+    u.race = 1;
+    u.hp = u.maxhp = 37;
+    u.mp = u.maxmp = 9;
+    bui_unit_panel(s, &u, 0, 300);
+    return s;
+}
+
+static SDL_Surface *draw_yesno_endturn(void)
+{
+    SDL_Surface *s = blank();
+    w95_dialog_draw(s, UI_D_CONFIRM, UI_D_ENDTURN, 0, -1);
+    return s;
+}
+
+typedef struct { const char *name; SDL_Surface *(*draw)(void); } AtomDraw;
+static const AtomDraw draws[] = {
+    { "popup_f8", draw_popup_f8 },
+    { "yesno_endturn", draw_yesno_endturn },
+    { "hud_panel_right", draw_hud_right },
+};
+
+/* ---------- compare ---------- */
+
+static int is_excused(Atom *a, const char *kind, int x, int y, int w, int h, const char **note)
+{
+    for (int i = 0; i < a->nex; i++) {
+        Except *e = &a->ex[i];
+        if (strcmp(e->kind, kind)) continue;
+        if (x >= e->z.x && y >= e->z.y && x + w <= e->z.x + e->z.w && y + h <= e->z.y + e->z.h) {
+            e->used++;
+            *note = e->note;
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static void compare_atom(Atom *a, SDL_Surface *s)
+{
+    static Rc got[MAXR];
+    static Band gb[MAXT];
+    char *cls = classes_of(s, &a->cut, a);
+    int ng = extract_rects(a, cls, got), exp_n = a->nrc;
+    free(cls);
+    int miss = 0, extra = 0, excused = 0;
+    for (int i = 0; i < exp_n; i++) {
+        const Rc *e = &a->rc[i];
+        int found = 0;
+        for (int k = 0; k < ng && !found; k++) found = got[k].c == e->c && got[k].x == e->x && got[k].y == e->y && got[k].w == e->w && got[k].h == e->h;
+        g_cases++;
+        if (found) { checks++; continue; }
+        const char *note;
+        if (is_excused(a, "rect", e->x, e->y, e->w, e->h, &note)) { excused++; checks++; continue; }
+        miss++;
+        CHECK(0, "[%s] original rect %c %d,%d %dx%d is missing in the port", a->name, e->c, e->x, e->y, e->w, e->h);
+    }
+    for (int k = 0; k < ng; k++) {
+        int found = 0;
+        for (int i = 0; i < exp_n && !found; i++) found = got[k].c == a->rc[i].c && got[k].x == a->rc[i].x && got[k].y == a->rc[i].y && got[k].w == a->rc[i].w && got[k].h == a->rc[i].h;
+        g_cases++;
+        if (found) { checks++; continue; }
+        const char *note;
+        if (is_excused(a, "extra", got[k].x, got[k].y, got[k].w, got[k].h, &note)) { excused++; checks++; continue; }
+        extra++;
+        CHECK(0, "[%s] port has a rect %c %d,%d %dx%d the original does not", a->name, got[k].c, got[k].x, got[k].y, got[k].w, got[k].h);
+    }
+    /* text bands per text zone: same band count, each within 1 px */
+    int nb = a->ntb, tbad = 0;
+    for (int z = 0; z < a->ntz; z++) {
+        int ngb = text_bands(s, &a->tz[z], gb, MAXT, a), ne = 0;
+        for (int i = 0; i < nb; i++) {
+            if (a->tbz[i] != z) continue;
+            ne++;
+            int best = -1, bd = 1 << 30;
+            for (int k = 0; k < ngb; k++) {
+                int d = abs(gb[k].y0 - a->tb[i].y0) + abs(gb[k].y1 - a->tb[i].y1);
+                if (d < bd) { bd = d; best = k; }
+            }
+            g_cases++;
+            if (best >= 0 && abs(gb[best].x0 - a->tb[i].x0) <= 1 && abs(gb[best].x1 - a->tb[i].x1) <= 1 && abs(gb[best].y0 - a->tb[i].y0) <= 1 && abs(gb[best].y1 - a->tb[i].y1) <= 1) {
+                checks++;
+                continue;
+            }
+            const char *note;
+            if (is_excused(a, "text", a->tb[i].x0, a->tb[i].y0, a->tb[i].x1 - a->tb[i].x0 + 1, a->tb[i].y1 - a->tb[i].y0 + 1, &note)) { excused++; checks++; continue; }
+            tbad++;
+            CHECK(0, "[%s] text band x %d..%d y %d..%d of the original; port nearest x %d..%d y %d..%d", a->name, a->tb[i].x0, a->tb[i].x1, a->tb[i].y0, a->tb[i].y1,
+                  best >= 0 ? gb[best].x0 : -1, best >= 0 ? gb[best].x1 : -1, best >= 0 ? gb[best].y0 : -1, best >= 0 ? gb[best].y1 : -1);
+        }
+        g_cases++;
+        CHECK(ngb == ne, "[%s] text zone %d: %d bands in the original, %d in the port", a->name, z, ne, ngb);
+    }
+    if (a->has_bar) { /* the HP bar: first column / row of the green fill, its length and the rows that carry it */
+        int fx = -1, fy = -1, fl = 0, rows = 0;
+        for (int y = a->cut.y; y < a->cut.y + a->cut.h; y++) {
+            for (int x = a->cut.x; x < a->cut.x + a->cut.w;) {
+                uint32_t px = ((uint32_t *)((uint8_t *)s->pixels + y * s->pitch))[x];
+                int r = (px >> 16) & 255, g = (px >> 8) & 255, b = px & 255;
+                if (g > r + 40 && g > b + 40) {
+                    int e = x;
+                    while (e < a->cut.x + a->cut.w) {
+                        uint32_t q = ((uint32_t *)((uint8_t *)s->pixels + y * s->pitch))[e];
+                        if (!(((q >> 8) & 255) > ((q >> 16) & 255) + 40 && ((q >> 8) & 255) > (q & 255) + 40)) break;
+                        e++;
+                    }
+                    if (e - x >= 12) {
+                        if (fx < 0) { fx = x; fy = y; fl = e - x; }
+                        if (x == fx && e - x == fl) rows++;
+                    }
+                    x = e;
+                } else x++;
+            }
+        }
+        g_cases++;
+        CHECK(fx == a->bx && fy == a->by && fl == a->blen && rows == a->brows, "[%s] HP bar: original x %d y %d len %d rows %d, port x %d y %d len %d rows %d", a->name, a->bx, a->by, a->blen,
+              a->brows, fx, fy, fl, rows);
+    }
+    printf("  %-16s FS%d  %3d rects, %d text bands: %d missing, %d extra, %d text off, %d excused exceptions (capture %s)\n", a->name, a->game, exp_n, nb, miss, extra,
+           tbad, excused, a->src);
+    for (int i = 0; i < a->nex; i++)
+        if (a->ex[i].used) printf("       exception %s %s x%d: %s\n", a->ex[i].kind, a->ex[i].name, a->ex[i].used, a->ex[i].note);
+}
+
+int main(int argc, char **argv)
+{
+    const char *root = argc > 1 ? argv[1] : "../gamedata";
+    const char *data = argc > 2 ? argv[2] : "tests/data/ui_atoms.txt";
+    char p[1024];
+    snprintf(p, sizeof p, "%s/FS", root);
+    char exc[1024];
+    snprintf(exc, sizeof exc, "%.*s_exceptions.txt", (int)(strlen(data) - 4), data);
+    if (load_atoms(data) <= 0) { printf("ui_atom_test: cannot read %s\n", data); return 1; }
+    load_exceptions(exc);
+    if (res_init(p) != 0) { printf("ui_atom_test: no game data at %s\n", p); return 1; }
+    SDL_Init(SDL_INIT_VIDEO);
+    if (video_init("ui_atom_test", 1) != 0) { printf("ui_atom_test: SKIP (no video: %s)\n", SDL_GetError()); return 0; }
+    exe_set_game(1);
+    tables_load(1);
+    if (text_init(NULL) != 0 || !text_init_ui("auto")) { printf("ui_atom_test: SKIP (no CJK / MingLiU face)\n"); return 0; }
+    if (SDL_getenv("UI_ATOM_WIDTHS")) printf("widths: paren %d Y %d N %d close %d\n", w95_text_w("("), w95_text_w("Y"), w95_text_w("N"), w95_text_w(")"));
+    for (int i = 0; i < natoms; i++) {
+        const AtomDraw *d = NULL;
+        for (size_t k = 0; k < sizeof draws / sizeof draws[0]; k++)
+            if (!strcmp(draws[k].name, atoms[i].name)) d = &draws[k];
+        if (!d) { CHECK(0, "no port renderer for atom %s", atoms[i].name); continue; }
+        SDL_Surface *s = d->draw();
+        compare_atom(&atoms[i], s);
+        if (SDL_getenv("UI_ATOM_DUMP")) { /* debugging aid: the port's render of each atom as a BMP in that folder */
+            char fp[512];
+            snprintf(fp, sizeof fp, "%s/%s.bmp", SDL_getenv("UI_ATOM_DUMP"), atoms[i].name);
+            SDL_SaveBMP(s, fp);
+        }
+        SDL_FreeSurface(s);
+    }
+    printf("ui_atom_test: %d atoms, %d cases, %d checks, %d failed: %s\n", natoms, g_cases, checks, fails, fails ? "FAIL" : "PASS");
+    return fails != 0;
+}

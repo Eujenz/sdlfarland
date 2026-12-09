@@ -1,0 +1,63 @@
+# UI atom geometry extracted from the original's captures by tools/extract_ui_profiles.py (see its header for the format)
+atom popup_f8 1 f8_popup_at_pointer_original.png 318 238 186 170
+mask 318 238 18 22
+ignore 344 246 130 156
+rect K 499 240 1 167
+rect W 336 241 162 1
+rect D 498 241 1 165
+rect W 321 260 1 146
+rect D 323 282 174 1
+rect W 323 283 174 1
+rect D 323 381 174 1
+rect W 323 382 174 1
+rect D 321 406 178 1
+rect K 320 407 180 1
+tzone 344 246 130 156
+text 344 246 472 257
+text 344 264 406 275
+text 344 282 473 282
+text 344 291 436 302
+text 344 309 436 320
+text 345 327 442 338
+text 344 345 436 356
+text 344 363 406 374
+text 344 381 473 381
+text 344 390 380 401
+atom yesno_endturn 1 state9_confirm.png 202 172 238 112
+mask 206 175 80 20
+mask 318 238 20 28
+ignore 214 200 60 70
+ignore 284 200 150 36
+rect K 435 172 1 107
+rect W 204 173 230 1
+rect D 434 173 1 105
+rect W 204 174 1 104
+rect N 286 175 147 18
+rect K 279 242 39 1
+rect K 342 242 1 24
+rect K 343 242 1 24
+rect W 356 242 65 1
+rect K 421 242 1 23
+rect W 279 243 39 1
+rect W 356 243 1 22
+rect D 420 243 1 21
+rect W 279 244 1 20
+rect D 341 244 1 20
+rect K 375 248 11 1
+rect K 392 248 1 9
+rect K 396 248 1 9
+rect K 297 253 11 1
+rect K 391 258 9 1
+rect D 280 263 38 1
+rect K 279 264 39 2
+rect D 357 264 64 1
+rect K 356 265 66 1
+rect D 204 278 231 1
+rect K 203 279 233 1
+tzone 284 200 150 36
+text 290 208 405 218
+atom hud_panel_right 1 f8_popup_at_pointer_original.png 352 376 288 104
+mask 352 376 150 33
+mask 318 238 18 22
+ignore 352 376 288 104
+bar hp 458 424 37 9
