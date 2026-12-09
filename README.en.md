@@ -3,15 +3,14 @@
 [繁體中文](README.md) | **English** | [日本語](README.ja.md)
 
 <p align="center">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--or--later-blue?style=for-the-badge&logo=gnu&logoColor=white" alt="License: GPL-3.0-or-later"></a>
-  <a href="https://github.com/Eujenz/sdlfarland/releases"><img src="https://img.shields.io/badge/release-v1.0.6-blue?style=for-the-badge&logo=github&logoColor=white" alt="Release: v1.0.6"></a>
-  <img src="https://img.shields.io/badge/language-C99-A8B9CC?style=for-the-badge&logo=c&logoColor=white" alt="Language: C99">
-  <img src="https://img.shields.io/badge/library-SDL2%20(sdl2--compat%20on%20SDL3)-1d4f91?style=for-the-badge" alt="Library: SDL2 (sdl2-compat on SDL3)">
-  <a href="docs/DEVELOPMENT.md"><img src="https://img.shields.io/badge/build-CMake%20%2B%20Ninja-064F8C?style=for-the-badge&logo=cmake&logoColor=white" alt="Build: CMake + Ninja"></a>
-  <img src="https://img.shields.io/badge/platform-Windows%2064--bit%20(tested)-0078D6?style=for-the-badge" alt="Platform: Windows 64-bit (tested)">
-  <img src="https://img.shields.io/badge/Linux-builds-blue?style=for-the-badge&logo=linux&logoColor=white" alt="Linux: builds (CI), not play-tested">
-  <img src="https://img.shields.io/badge/macOS-builds-blue?style=for-the-badge&logo=apple&logoColor=white" alt="macOS: builds (CI), not play-tested">
-  <a href="docs/ROADMAP.md"><img src="https://img.shields.io/badge/tests-3632%20rules%20%C2%B7%2072%20regress%20%C2%B7%20531%20UI-brightgreen?style=for-the-badge" alt="Tests: 3632 rules, 72 regress, 531 UI"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--or--later-blue?style=flat&logo=gnu&logoColor=white" alt="License: GPL-3.0-or-later"></a>
+  <a href="https://github.com/Eujenz/sdlfarland/releases"><img src="https://img.shields.io/github/v/release/Eujenz/sdlfarland?style=flat&logo=github&logoColor=white" alt="Latest release"></a>
+  <img src="https://img.shields.io/badge/language-C99-A8B9CC?style=flat&logo=c&logoColor=white" alt="Language: C99">
+  <img src="https://img.shields.io/badge/library-SDL2%20(sdl2--compat%20on%20SDL3)-1d4f91?style=flat" alt="Library: SDL2 (sdl2-compat on SDL3)">
+  <a href="docs/DEVELOPMENT.md"><img src="https://img.shields.io/badge/build-CMake%20%2B%20Ninja-064F8C?style=flat&logo=cmake&logoColor=white" alt="Build: CMake + Ninja"></a>
+  <img src="https://img.shields.io/badge/platform-Windows%2064--bit%20(tested)-0078D6?style=flat" alt="Platform: Windows 64-bit (tested)">
+  <img src="https://img.shields.io/badge/Linux%20%C2%B7%20macOS-builds-blue?style=flat&logo=linux&logoColor=white" alt="Linux, macOS: builds (CI), not play-tested">
+  <a href="docs/ROADMAP.md"><img src="https://img.shields.io/badge/tests-3632%20rules%20%C2%B7%2072%20regress%20%C2%B7%20531%20UI-brightgreen?style=flat" alt="Tests: 3632 rules, 72 regress, 531 UI"></a>
 </p>
 
 > Translated from [README.md](README.md) (Traditional Chinese), which is authoritative if the two differ. See [docs/TRANSLATING.md](docs/TRANSLATING.md).

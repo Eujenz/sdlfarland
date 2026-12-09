@@ -131,7 +131,7 @@ def readme_shape(path):
         "h3 count": len([ln for ln in lines if ln.startswith("### ")]),
         "table rows": tables,
         "code blocks": blocks,
-        "badges": [b for b in badges if not re.match(r"(Linux|macOS)-", b)],
+        "badges": [b for b in badges if not re.match(r"(Linux|macOS)[-%]", b)],
         "badge count": len(badges),
         "relative links": sorted({t for t in md_links(path) if not t.startswith("README")}),
         "language bar": [ln for ln in lines[:6] if "README.en.md" in ln or "README.ja.md" in ln or "README.md" in ln][:1] != [],
