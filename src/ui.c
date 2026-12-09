@@ -258,6 +258,36 @@ static void draw_text_block(SDL_Surface *d, int x, int y, int w, int maxlines, i
         text_draw(d, x, y + i * lh, (const uint8_t *)buf + lines[i].start, lines[i].len, &lines[i].style);
 }
 
+/* Like draw_text_block, but the text's own hard line breaks are joined (Big5 text needs no space: a break survives only as a space between two
+ * ASCII characters), so it wraps to the full width of the box.  Intentional difference from the original (dialog 145 wraps ~10 characters
+ * and shows 2 lines): README, "Intentional differences". */
+static void draw_text_flow(SDL_Surface *d, int x, int y, int w, int maxlines, int lh, uint32_t col, const char *s)
+{
+    char buf[512];
+    int n = 0, lead = 0, last_ascii = 0; /* Big5 trail bytes can look like ASCII: follow the lead bytes */
+    for (; s && *s && n < (int)sizeof(buf) - 2; s++) {
+        if (*s == '\r')
+            continue;
+        if (*s == '\n') {
+            const char *nx = s + 1;
+            while (*nx == '\r' || *nx == '\n')
+                nx++;
+            if (last_ascii && buf[n - 1] != ' ' && *nx > 0 && *nx != ' ')
+                buf[n++] = ' ';
+            continue;
+        }
+        if (lead)
+            lead = last_ascii = 0;
+        else if ((unsigned char)*s >= 0x80)
+            lead = 1, last_ascii = 0;
+        else
+            last_ascii = 1;
+        buf[n++] = *s;
+    }
+    buf[n] = 0;
+    draw_text_block(d, x, y, w, maxlines, lh, col, buf);
+}
+
 /* Frame whose outer box is about (x,y,w,h); content should start 20 px inside. The frame's fill
  * is a colour-key checkerboard, so a dark underlay (alpha `a`, 255 for popups) keeps text legible. */
 static void panel_a(SDL_Surface *d, int x, int y, int w, int h, int a)
@@ -1900,7 +1930,13 @@ static void roster_draw(UiScreen *s, Game *g, SDL_Surface *d)
                         snprintf(desc, sizeof desc, "%s", UI_SELL_HINT);
                 }
             }
-            sunken(d, mkr(332, 327, 248, 69));
+            /* the description box is a 1 px frame, not the 2 px sunken edge: grey (128) on the top / left, white on the bottom / right, 249 x 70 from
+             * (332, 327) (measured on the original FS1 roster 道具 page, out/after_ui/roster_items_orig_vs_port.png: the old 2 px edge put a black line
+             * under the text's first row) */
+            fillr_rgb(d, mkr(332, 327, 248, 1), 0x808080u);
+            fillr_rgb(d, mkr(332, 327, 1, 69), 0x808080u);
+            fillr_rgb(d, mkr(333, 396, 248, 1), 0xFFFFFFu);
+            fillr_rgb(d, mkr(580, 328, 1, 69), 0xFFFFFFu);
             /* the original's description box uses the 12 px face on a 13 px pitch (FS2 capture of the 裝備 page: four lines, ink from box + (2, 1));
              * ITEMCOM / MAGICCOM texts run to five lines, the last one often the stat bonus. The old 15 px / 18 px layout showed three. */
             if (desc[0]) {
@@ -2067,7 +2103,7 @@ static void unit_draw(UiScreen *s, Game *g, SDL_Surface *d)
         snprintf(buf, sizeof buf, "L%d", u->level);
         du_text(s, d, 161, 101, 14, 0, buf);
         du_text(s, d, 180, 100, 24, 2, bui_state_name(u->state));
-        draw_text_block(d, DU_X(2) + 2, DU_Y(100) - 2, 117 * 2, 2, 17, RC_TEXT, com_text(2, u->race + 1));
+        draw_text_flow(d, DU_X(2) + 2, DU_Y(100) - 2, 120 * 2, 3, 17, RC_TEXT, com_text(2, u->race + 1)); /* du 2..123, up to the boxes at 124; 3 lines end above the frame */
     }
     SDL_Rect cb = big ? du_rect(s, 161, 114, 44, 14) : du_rect(s, 41, 136, 44, 14);
     win_button(d, cb, UI_CLOSE "(C)", 1, 1, 0);
@@ -2800,6 +2836,13 @@ int ui_event(UiScreen *s, Game *g, const SDL_Event *e)
     } else if (e->type == SDL_MOUSEBUTTONDOWN || e->type == SDL_MOUSEBUTTONUP) {
         g_pmx = e->button.x;
         g_pmy = e->button.y;
+    }
+    if (s->kind == K_SLOTS && s->ask && !s->done && (e->type == SDL_MOUSEBUTTONDOWN || e->type == SDL_MOUSEBUTTONUP)) {
+        /* the 確認 box answers on the release: hand it both halves of the click, past the generic press capture */
+        g_press_on = 0;
+        refresh(s, g);
+        slots_ask_event(s, g, e);
+        return 1;
     }
     if (e->type == SDL_MOUSEBUTTONUP && e->button.button == SDL_BUTTON_LEFT)
         s->qty.hold = 0;

@@ -193,8 +193,21 @@ def flow_save_load(s):
         s.key("Return", settle=3)  # 否 has the focus
         still = P(s.cur)["uis"] == UIK["SAVE"] and not any("要取代現有的嗎" in big5(t[5]) for t in P(s.cur)["texts"])
         s.check("SAVE-overwrite-no", still, "Enter on the overwrite question (否 focused) did not keep the save list", "否 keeps the save list open")
+        # the same with real mouse clicks (down + up): 否 keeps the list, 是 writes the save (the 確認 box answers on the release)
+        def ask_up():
+            return any("要取代現有的嗎" in big5(t[5]) for t in P(s.cur)["texts"])
         s.click(b[0] + b[2] // 2, b[1] + b[3] // 2, settle=3)
-        s.key("y", settle=8)
+        s.check("SAVE-overwrite-ask2", ask_up(), "saving over a used slot did not ask the second time")
+        s.click(388, 253, settle=3)  # 否 (x 356..421, y 242..265)
+        s.check("SAVE-overwrite-click-no", P(s.cur)["uis"] == UIK["SAVE"] and not ask_up(),
+                "clicking 否 on the overwrite question did not close the question and keep the list", "clicking 否 keeps the save list open")
+        s.click(b[0] + b[2] // 2, b[1] + b[3] // 2, settle=3)
+        saves = Path(s.out, "saves")
+        mt0 = {f.name: f.stat().st_mtime_ns for f in saves.glob("SAVE*.DAT")}
+        s.click(310, 253, settle=8)  # 是 (x 278..343, y 242..265)
+        mt1 = {f.name: f.stat().st_mtime_ns for f in saves.glob("SAVE*.DAT")}
+        s.check("SAVE-overwrite-click-yes", any(mt1[k] != v for k, v in mt0.items() if k in mt1) and not ask_up(),
+                "clicking 是 on the overwrite question did not write the save", "clicking 是 overwrites the slot")
         s.textlog(False)
         reset_idle(s)
         s.check("SAVE-overwrite-yes", P(s.cur)["uis"] != UIK["SAVE"], "是 on the overwrite question did not save and close", "是 overwrites the slot and closes the list")
@@ -346,7 +359,27 @@ def flow_loot_pickup(s):
             "after the walk the bag is %s and gold %d -> %d" % ("gone" if gone else "still there", gold0, s.cur.get("gold", 0)),
             "standing on the gold bag takes it: gold + value, the bag is removed")
 
+def flow_hud_mp_bar(s):
+    """the unit panel draws the MP track (max MP) under the current MP (FS1 0x436d31 / FS2 0x43ea2e): a unit with 0 MP still shows a track"""
+    start_idle(s)
+    u = next((x for x in s.units() if x["slot"] < 10 and x["hp"] > 0 and x.get("mp", 0) > 0), None)  # a caster: max MP > 0
+    if not u:
+        s.check("HUD-MP-unit", False, "no party unit with MP")
+        return
+    s.setu(u["slot"], "mp", 0)
+    right = u["sx"] <= 320
+    s.move(u["sx"], u["sy"], settle=6)
+    im = s.image("hud_mp0")
+    px = 348 if right else 0
+    n = 0
+    for x in range(px + 112, px + 262):
+        n += any(im.getpixel((x, y)) in ((159, 227, 255), (28, 102, 255)) for y in range(442, 458))  # the track strip: FS1 light edge row, FS2 blue body
+    s.check("HUD-MP-track", n >= 4, "a unit with 0 MP shows a %d px wide MP track in the battle panel (the max-MP strip is missing)" % n,
+            "the battle unit panel draws the max-MP track under the current MP")
+
+
 FLOWS = [
+    ("hud_mp_bar", [(1, 6), (2, 2)], flow_hud_mp_bar),
     ("enemy_phase", [(1, 6), (1, 0), (2, 2), (2, 3)], flow_enemy_phase),
     ("dead_units", [(1, 6), (2, 2)], flow_dead_units),
     ("save_load", [(1, 6), (2, 2)], flow_save_load),
