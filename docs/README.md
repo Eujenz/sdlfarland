@@ -58,6 +58,7 @@
 - [verify/v2-scripted-defeats.md](verify/v2-scripted-defeats.md)：V2，腳本式戰敗與無法獲勝的戰鬥。
 - [verify/v3-v5-battle.md](verify/v3-v5-battle.md)：V3 / V4 / V5，戰鬥行動、敵方 AI 與數值。
 - [verify/v6-v11.md](verify/v6-v11.md)：V6–V11，腳本效果、系統畫面、FS2 城鎮、劇情與音效時機。
+- [verify/occlusion.md](verify/occlusion.md)：單位被樹冠等高物件遮擋的繪製順序，EVENT06 分身只剩頭的 bug（SYS 16/17 不應改 tile 記錄）與全圖掃描。
 - [verify/v12-owner-slot2.md](verify/v12-owner-slot2.md)：V12，FS1 第 2 格存檔的 8 項差異。
 - [verify/v13-fs2-targeted-spells.md](verify/v13-fs2-targeted-spells.md)：V13，FS2 指定目標法術。
 - [verify/v14-staffroll-seethrough.md](verify/v14-staffroll-seethrough.md)：V14，FS2 工作人員名單場景與透視選項。

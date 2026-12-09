@@ -115,6 +115,12 @@ if [ $built -eq 1 ]; then
 else
     summary+=("input_sweep=SKIP")
 fi
+# 2f. depth-sort key of script effect sprites: EVENT06 clones keep their PLACE_UNIT tile records (docs/verify/occlusion.md)
+if [ $built -eq 1 ]; then
+    step depth_probe 300 "$PYTHON" tools/depth_probe.py --exe build3/farland.exe
+else
+    summary+=("depth_probe=SKIP")
+fi
 
 # 3. smoke regression: first battle of every start event (needs a fresh build3/farland.exe)
 if [ $built -eq 1 ]; then

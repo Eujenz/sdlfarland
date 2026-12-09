@@ -639,8 +639,8 @@ static void sys_op(Game *g, const Inst *in, Uint32 now)
             /* 0x415528: unit 9's screen pixel position (feet incl. walk offset) goes into the sprite instance */
             int sx, sy;
             field_unit_screen(f, h, &sx, &sy);
-            u->x = h->x;
-            u->y = h->y;
+            /* the tile record stays where PLACE_UNIT put it (verified live: EVENT06 clones 102 / 103 keep (11,26) / (11,28)); the
+             * depth-sort key x + y comes from that tile, so a clone shown low on screen is drawn in front of the trees there */
             u->px_set = 1;
             u->px_x = sx;
             u->px_y = sy;
