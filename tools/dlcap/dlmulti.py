@@ -105,6 +105,7 @@ def main():
     ap.add_argument('--adv', type=float, default=0.8)
     ap.add_argument('--max-scene', type=float, default=240)
     ap.add_argument('--turn', default='', help='events whose battle is played one enemy phase (F10) after the story')
+    ap.add_argument('--snap', action='store_true', help='start from a booted-guest snapshot (built on first use, tools/dlcap/dlsnap.py) instead of a cold boot')
     ap.add_argument('--settle', type=float, default=8)
     a = ap.parse_args()
     events = [int(x) for x in a.events.split(',')]
@@ -113,19 +114,35 @@ def main():
     t_start = time.time()
     build_inject(events, inj, os.path.join(ROOT, 'build3', 'farland.exe'), env, a.game)
     head, _, _ = dlpatch.build(instmod.EXE[a.game], os.path.join(inj, 'FS.EXE'), a.game)
-    I = instmod.Instance(a.inst, game=a.game, inject_dir=inj)
-    I.prepare()
+    if a.snap:
+        import dlsnap
+        name = dlsnap.snap_name(a.game, inj)
+        if not dlsnap.exists(name):
+            dlsnap.make(a.game, inj)
+        I = dlsnap.restore(name, tag=a.inst + 960)
+    else:
+        I = instmod.Instance(a.inst, game=a.game, inject_dir=inj)
+        I.prepare()
     log = lambda s: print(s, flush=True)
     costs = []
     try:
         t0 = time.time()
-        I.boot()
-        I.launch_game()
+        if not a.snap:
+            I.boot()
+            I.launch_game()
         log('booted + launcher after %.0f s' % (time.time() - t0))
-        poller, m, start = None, None, 0
+        m = GuestMem(I.pid)
+        for _ in range(10):
+            if m.locate(os.path.join(inj, 'FS.EXE')):
+                break
+            time.sleep(2)
+        else:
+            raise SystemExit('could not locate the game')
+        poller = dlread.DLPoller(m, game=a.game, head=head)   # started before the first load: nothing the game draws can be older than the poller
+        poller.start()
         for k, n in enumerate(events):
             ts = time.time()
-            mark = len(poller.recs) if poller else 0
+            mark = len(poller.recs)
             if k == 0:
                 I.load_slot(1)
             else:
@@ -133,20 +150,6 @@ def main():
                 time.sleep(2.5)
                 I.load_slot(k + 1)
             time.sleep(a.settle)
-            if m:
-                m.close()
-            m = GuestMem(I.pid)
-            for _ in range(10):
-                if m.locate(os.path.join(inj, 'FS.EXE')):
-                    break
-                time.sleep(2)
-            else:
-                raise SystemExit('could not locate the game')
-            if poller is None:
-                poller = dlread.DLPoller(m, game=a.game, head=head)
-                poller.start()
-            else:
-                poller.m = m
             end, npress = drive_scene(I, poller, mark, a.adv, a.max_scene, log, str(n) in a.turn.split(','))
             recs = poller.recs[mark:end]
             pickle.dump(recs, open('%s_%d.pkl' % (a.out, n), 'wb'))
@@ -155,8 +158,8 @@ def main():
             costs.append(time.time() - ts)
             log('event %d: %d records, %d frames, %d Enter presses, segment %.0f s' % (n, len(recs), txt.count('\nF '), npress, costs[-1]))
         poller.stop()
-        log('total original side: %.0f s (boot %.0f s, segments %s), lost %d' % (
-            time.time() - t0, costs and (time.time() - t0 - sum(costs)), ' '.join('%.0f' % c for c in costs), poller.lost))
+        log('total original side: %.0f s (boot %.0f s, segments %s), lost %d records (max backlog %d of %d, longest poll gap %.0f ms)' % (
+            time.time() - t0, costs and (time.time() - t0 - sum(costs)), ' '.join('%.0f' % c for c in costs), poller.lost, poller.max_backlog, dlread.N, poller.max_gap * 1000))
     finally:
         I.stop()
 

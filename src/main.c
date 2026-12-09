@@ -1207,6 +1207,8 @@ int main(int argc, char **argv)
             g_ffwd = atoi(argv[++a]);
             continue;
         }
+        if (a == 1 && SDL_getenv("FARLAND_DL") && !g_dl_on)
+            dl_open(SDL_getenv("FARLAND_DL")); /* the same log without a command line flag (scripts that cannot add one) */
         if (strcmp(argv[a], "--dl") == 0 && a + 1 < argc) {
             dl_open(argv[++a]); /* display-list log (docs/display-list.md) */
             continue;

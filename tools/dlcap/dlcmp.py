@@ -40,6 +40,7 @@ DEFAULT_SPEC = {
     "text_skip_rects": [],         # [[x0, y0, x1, y1]]: text runs starting inside are not compared (the unit panel labels of the tile under the pointer, the hint bar the driver's keys bring up)
     "ignore_hint_bar": False,      # frame boxes at (0, 0): the one-line hint bar ("移動目的地請按左鍵") the original's driver keys bring up
     "ignore_boxes": [],            # [[wcells, hcells]]: frame boxes left out ([16, 4] = the unit info panel: it shows for the tile under the pointer, which the original's hidden desktop decides)
+    "effect_order_sigs": [],       # APD signatures whose pattern sequence (order of first appearance of each pattern) must be the same: spell effect sprites
     "stop_after_event": [],        # ['E', 'WAVE/MYTURN.WAV']: both streams end after the first such event (the battle start: later events depend on the host driver / pointer)
     "stop_after_last_event": True, # frames after the last event of the shorter stream are not compared
 }
@@ -233,6 +234,23 @@ def compare(golden, port, spec):
     else:
         if len(ge) != len(pe) and not spec['stop_after_last_event']:
             div = ('event-count', n, ge[n] if len(ge) > n else None, pe[n] if len(pe) > n else None, ge[n - 1] if n else None)
+    eo = None
+    for sig in spec['effect_order_sigs']:
+        def order(fr):
+            seen, out = set(), []
+            for f in fr:
+                for line in f['recs']:
+                    if line[0] == 'S':
+                        p_ = line.split()
+                        if p_[1] == sig and int(p_[3]) not in seen:
+                            seen.add(int(p_[3]))
+                            out.append(int(p_[3]))
+            return out
+        og, op = order(g), order(p)
+        if og != op:
+            eo = (sig, og[:12], op[:12])
+            break
+    res['eo'] = eo
     res['matched_events'] = (div[1] if div and div[0] == 'event' else n)
     # sprite sync points (only over the events that matched)
     gs, ps = sync_frames(g, ge[:res['matched_events']]), sync_frames(p, pe[:res['matched_events']])

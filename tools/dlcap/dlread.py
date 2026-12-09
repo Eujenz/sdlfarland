@@ -22,6 +22,9 @@ class DLPoller(threading.Thread):
         self.polls = 0
         self.stop_flag = False
         self.t0 = time.perf_counter()
+        self.max_gap = 0.0
+        self.max_backlog = 0
+        self._rows_cache, self._rows_t = None, 0.0
 
     def _phys(self, va):
         m = self.m
@@ -45,36 +48,50 @@ class DLPoller(threading.Thread):
             n -= c
         return out
 
+    def _heap(self, va, n):
+        """guest heap read without the retry sleeps of GuestMem.read (an unmapped page must not stall the ring poll: 6 x 20 ms per page was the loss)"""
+        out = b''
+        while n > 0:
+            c = min(n, 0x1000 - (va & 0xfff))
+            p = self.m.v2p(va)
+            if p is None:
+                return None
+            d = self.m.phys_read(p, c)
+            if not d or len(d) != c:
+                return None
+            out += d
+            va += c
+            n -= c
+        return out
+
     def _rows(self):
-        """b'nf.np.na,...' of the loaded-APD rows (row r, 1 based = entry r-1): [0x45ee10] -> 0xe bytes {frame_base, nframes, pattern_base, npatterns, anim_base, nanims, valid}"""
+        """b'nf.np.na.pattern_base,...' per loaded-APD row ([rows_ptr], 0xe bytes each: frame_base, nframes, pattern_base, npatterns, anim_base, nanims, valid);
+        refreshed at most every 40 ms, the last good table is kept when a read fails"""
+        now = time.perf_counter()
+        if self._rows_cache is not None and now - self._rows_t < 0.04:
+            return self._rows_cache
         p = self._read(self.rows_ptr, 4)
-        if not p:
-            return b''
-        base = struct.unpack('<I', p)[0]
-        raw = self.m.read(base, 0xe * 96) if base else b''
+        base = struct.unpack('<I', p)[0] if p else 0
+        raw = self._heap(base, 0xe * 96) if base else None
+        if raw is None:
+            return self._rows_cache or b''
         out = []
         for i in range(96):
             fb, nf, pb, npat, ab, na, v = struct.unpack_from('<7H', raw, i * 0xe)
             out.append(b'%d.%d.%d.%d' % (nf, npat, na, pb) if v else b'-')
-        return b','.join(out)
-
-    def _rows(self):
-        """b'nf.np.na.pattern_base,...' per loaded-APD row ([0x45ee10], 0xe bytes each: frame_base, nframes, pattern_base, npatterns, anim_base, nanims, valid)"""
-        p = self._read(self.rows_ptr, 4)
-        base = struct.unpack('<I', p)[0] if p else 0
-        raw = self.m.read(base, 0xe * 96) if base else b''
-        out = []
-        for i in range(len(raw) // 0xe):
-            fb, nf, pb, npat, ab, na, v = struct.unpack_from('<7H', raw, i * 0xe)
-            out.append(b'%d.%d.%d.%d' % (nf, npat, na, pb) if v else b'-')
-        return b','.join(out)
+        self._rows_cache, self._rows_t = b','.join(out), now
+        return self._rows_cache
 
     def run(self):
         last = 0
+        t_prev = time.perf_counter()
         while not self.stop_flag:
             t = time.perf_counter()
+            self.max_gap = max(self.max_gap, t - t_prev)
+            t_prev = t
             self.polls += 1
             h = self._read(self.head, 4)
+            backlog = 0
             if h is not None:
                 head = struct.unpack('<I', h)[0]
                 if head < last:          # the game restarted (ring reset)
@@ -82,12 +99,14 @@ class DLPoller(threading.Thread):
                 if head - last > N:
                     self.lost += head - last - N
                     last = head - N
+                backlog = head - last
+                self.max_backlog = max(self.max_backlog, backlog)
+                rows = None
                 while last < head:
-                    n = min(head - last, N - (last & (N - 1)), 32)
+                    n = min(head - last, N - (last & (N - 1)), 128)
                     d = self._read(self.ring + (last & (N - 1)) * REC, n * REC)
                     if d is None:
                         break
-                    rows = None
                     for i in range(n):
                         r = d[i * REC:(i + 1) * REC]
                         tag = struct.unpack_from('<I', r, 0)[0]
@@ -99,9 +118,10 @@ class DLPoller(threading.Thread):
                             s = rows
                         self.recs.append((t - self.t0, tag, a, s))
                     last += n
-            dt = self.dt - (time.perf_counter() - t)
-            if dt > 0:
-                time.sleep(dt)
+            if backlog < 64:
+                dt = self.dt - (time.perf_counter() - t)
+                if dt > 0:
+                    time.sleep(dt)
 
     def stop(self):
         self.stop_flag = True

@@ -262,14 +262,20 @@ void bui_unit_panel(SDL_Surface *dst, const Unit *u, Uint32 now, int tile_screen
 void bui_exp_dialog(SDL_Surface *dst, int gain, int pct_from, int pct_to, float t, int lvl)
 {
     const int X = 160, Y = 300;
+    int dl_was = g_dl_on;
+    if (dl_was && !dl_msg_new("exp"))
+        g_dl_on = 0; /* the original draws the box once, the port every frame */
     game_draw_frame(dst, X, Y, 19, 4);
     char buf[64];
     snprintf(buf, sizeof buf, UI_D_EXP, gain);
+    if (g_dl_on)
+        dl_text_as(X + 0x10, Y + 0x14, (const uint8_t *)UI_D_EXP, (int)strlen(UI_D_EXP)); /* the exe logs its format string */
     game_text(dst, X + 0x10, Y + 0x14 - 3, buf);
     if (lvl > 0) {
         snprintf(buf, sizeof buf, UI_D_LVUP, lvl);
         game_text(dst, X + 0x10, Y + 0x28 - 3, buf);
     }
+    g_dl_on = dl_was;
     /* meter: 300 px = 100 % of the level (3 px per percent); the part up to the animated value is bright */
     int bx = X + 0x14, by = Y + 0x40 + 2;
     float p = pct_from + (pct_to - pct_from) * (t < 0 ? 0 : t > 1 ? 1 : t);

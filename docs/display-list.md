@@ -2,7 +2,7 @@
 
 Compares WHAT was drawn and played, not pixels. Both sides emit one text record per primitive; the original is recorded once into
 `tests/golden/*.dl.gz` (340 KB for 11 goldens), the port emits the same log in-process and `tools/dlcap/dlcmp.py` prints only the first divergence.
-`check_all.sh` step `dl_check` runs the fast subset (5 FS1 scenes, one process each, in parallel): about 4.7 s cold, 0.4 s when the port exe is unchanged (port logs are cached in `out/dl_cache` by exe hash + scene definition, `--no-cache` to force); `python tools/dlcap/dl_check.py --all [--timing]` runs all 12 (about 8 s cold: FS2 and ev25 are the long ones).
+`check_all.sh` step `dl_check` runs the fast subset (3 FS1 scenes, one process each, in parallel): about 1.8 s cold, 0.4 s when the port exe is unchanged (port logs are cached in `out/dl_cache` by exe hash + scene definition, `--no-cache` to force); `python tools/dlcap/dl_check.py --all [--timing]` runs all 13 (about 9 s cold: FS2 and ev25 are the long ones).
 
 ## Record format (`src/dlog.c`, `farland --dl FILE`)
 
@@ -27,10 +27,31 @@ the last text / portrait / voice record, Esc Alt+R Alt+Y out of a shop, F10 for 
 `dlnew.py` records a new game; `dlconv.py` writes the text format. Why not (a) polling the sprite table: no text, no frame boundary, no sounds, a 4 Hz reader;
 (c) debugger breakpoints: slow, no ring.
 
-Recording cost (measured, 16 core host): one boot 92 s, then the scene itself in real time. FS1 events 12, 7, 28, 4, 25 each with one enemy phase on one boot:
-475 s (boot 92 + 44 + 60 + 76 + 81 + 122 s) against about 5 x 150 s = 750 s one by one. FS2 new game (opening 160 s + story + town map) 357 s (boot 96 + 261).
-Commands: `python tools/dlcap/dlmulti.py --game 1 --events 12,7,28,4,25 --turn 12,7,28,4,25 --out out/dl/t` then `dlconv.py`-style conversion is done by the script
-(`<out>_<N>.dl`), gzip it into `tests/golden/<id>.dl.gz` and add the scene to `tests/golden/dl_scenes.json`; `python tools/dlcap/dlnew.py --game 2 --secs 260 --out out/dl/n`.
+Recording cost (measured, 16 core host). Cold boot: 92 s per batch. From a snapshot (`--snap`, `dlsnap.py`: origfarm's DOSBox save state + the c.img of that moment, the
+patched FS.EXE and the injected saves inside the image): restore 1.8 - 2.4 s, the snapshot of a scene set is built once (95 s, one per inject set; 103 s for the battle one).
+Scenes then run in real time (44 - 121 s each, set by the game's own pace). FS1 events 12, 7, 28, 4, 25, each with one enemy phase: cold 475 s (92 + 383), from the snapshot
+380 s (1 + 379), against 5 x 146 s = 730 s when recorded one by one. One scene alone: 146 s cold, about 50 s from the snapshot (event 12: 44 s + 2.4 s). Snapshots are
+about 850 MB each under `out/origfarm/snaps/dl<game>-<hash of the inject set>`. FS2 new game (opening 160 s + story + town map) 357 s (boot 96 + 261), not snapshotted (an FS2 state
+with a playing CD track cannot be restored, docs/verify/origfarm.md).
+Ring losses: the earlier "lost" counts (1144, 7438, 6680 records) were not records dropped while polling: the poller was started after the first load and an 8 s settle, so the
+ring (16384 records, oldest overwritten) had already wrapped over what the game drew in between, and that overwritten part was counted as lost (the first scene's start could be
+clipped). Now the poller starts before the first load and the ring / row reads never sleep (a heap page that is not mapped for a moment used to cost 6 x 20 ms of retries inside
+`GuestMem.read`): EVENT25 with an enemy phase, 157474 records, `lost 0`, max backlog 353 of 16384 records, longest poll gap 141 ms (the ring holds 0.7 s of the busiest rate seen,
+23000 records per second).
+
+Commands: `python tools/dlcap/dlmulti.py --game 1 --events 12,7,28,4,25 --turn 12,7,28,4,25 --snap --out out/dl/t` writes `<out>_<N>.dl`; gzip it into
+`tests/golden/<id>.dl.gz` and list the scene in `tests/golden/dl_scenes.json`; `python tools/dlcap/dlnew.py --game 2 --secs 260 --out out/dl/n` for the FS2 new game.
+
+## Battle step (player spell, effect sprites)
+
+`tools/dlcap/dlbattle.py --step N --out out/dl/b` records one injected spell cast of FS1's targeted-spell layout (`tools/origfarm/mkt1.py` steps, the origfarm `CastRun`
+machinery: WM_COMMAND cast, dummies placed by guest memory writes, the three RNG words written before the cast) on a snapshot with the patched exe and the ring; `--port`
+replays the same plan in the port (`FARLAND_TEST_SEQ`, real-time logic on the virtual clock with drawing: `--vclock` + `FARLAND_VCLOCK_DRAW=1`, because `--turbo` skips the spell
+waves). The layout save and the plan line of step 4 (spell 5 FLASH, caster 3, target (35,38)) are in `tests/golden/fs1_bat_s4.*`; scene `fs1_bat_s4` (`--all` only, 2.5 s).
+Compared: the spell wave (`E MAGIC08`), the result box with its format string (`獲得%3d 點的經驗值`, logged as the exe logs it) and the order in which the effect APD's patterns first
+appear (`effect_order_sigs`). The RNG words are aligned, so hit / damage / exp are the same on both sides (the port's SEQ lines: dummy hp 300 -> 236).
+Not covered: weapon attacks and enemy counters (the step kinds of origfarm are spells and items); floating damage numbers are sprites of the system sheet and are part of the
+sprite stream only, not compared by value.
 
 ## Comparison (`dlcmp.py`, specs `tests/golden/<id>.spec.json`)
 
@@ -61,6 +82,7 @@ EVENT25 pods (races 71 / 72, STAND = `M0,-4 | M0,4`): the unit reload 0x435ee0 g
 is neither 0 nor 7 the anim STAND without the run / loop bits and with 0x80 (start stopped): it stands frozen. The port always played STAND looping, so the pods bobbed in
 script mode. Fixed in `field.c` `unit_idle` (the sprite exemption is gone). Left over, reported: in the battle phase the port clears the flags and the pods bob again,
 while the original's pods only drift slowly (timing of sigs 2.2.8 / 2.2.10 stays exempt in the EVENT25 specs).
+FS1 spell 5 (FLASH) effect, scene `fs1_bat_s4` (marked `known`, not fixed): the effect sheet's patterns come out as 72, 73, 74, 75, 104, 76, 105, 106, 77 ... in the original (the second layer, patterns 104.., joins about 100 ms after the first, at pattern 75) and as 72 + 104, 73 + 105 ... in the port (both layers from the first frame). A candidate effect-entry delay difference of the port; the origfarm windows (total length) agree, so only the layer onset differs.
 Original-side oddities only: the original's motion occasionally stalls 300-600 ms mid-walk (host hiccup), two walk segments of EVENT28 split; the original's FS2
 opening scene starts the BGM through CD track 0 before the first record (the port logs `B 0`, skipped by `start_at_event`).
 

@@ -29,8 +29,32 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 GOLD = os.path.join(ROOT, 'tests', 'golden')
 
 
+def seq_data(sc, tmp):
+    """scratch data dir of a battle-step scene: junctions to gamedata/FS, SAVE30 = the layout with the dummy pool parked (tests/golden/<seq>.save30.dat)"""
+    data = os.path.join(tmp, 'd_' + sc['id'])
+    os.makedirs(os.path.join(data, 'SAVE'), exist_ok=True)
+    gd = os.path.join(fsroot.gamedata(), 'FS')
+    for sub in os.listdir(gd):
+        if sub.upper() == 'SAVE':
+            continue
+        src = os.path.join(gd, sub)
+        if os.path.isdir(src):
+            subprocess.run(['cmd', '/c', 'mklink', '/J', os.path.join(data, sub), src], check=True, stdout=subprocess.DEVNULL)
+        else:
+            shutil.copyfile(src, os.path.join(data, sub))
+    shutil.copyfile(os.path.join(GOLD, sc['seq'] + '.layout'), os.path.join(data, 'SAVE', 'SAVE30.DAT'))
+    return data
+
+
 def run_scene(sc, exe, tmp, env, timeout=180):
     out = os.path.join(tmp, sc['id'] + '.dl')
+    if sc.get('seq'):    # one injected spell cast (tools/dlcap/dlbattle.py): real-time game logic on the virtual clock, drawn
+        data = seq_data(sc, tmp)
+        e = dict(env, FARLAND_TEST_SEQ=os.path.join(GOLD, sc['seq'] + '.seq'), FARLAND_SAVE_DIR=os.path.join(data, 'SAVE'), FARLAND_VCLOCK_DRAW='1')
+        t = time.time()
+        subprocess.run([exe, data, '--load', '30', '--vclock', '--dl', out, '--max-ms', str(sc['port_ms'])], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=e,
+                       timeout=timeout, stdin=subprocess.DEVNULL)
+        return out, time.time() - t
     game_dir = os.path.join(fsroot.gamedata(), 'FS2' if sc['game'] == 2 else 'FS')
     cmd = [exe, game_dir, '--event', str(sc['event']), '--label', sc.get('label', 'begin'), '--play', '--autoplay', '--turbo', '--ro-data',
            '--dl', out, '--max-ms', str(sc['port_ms'])] + sc.get('args', [])
@@ -79,7 +103,7 @@ def work(sc, exe, ekey, tmp, env, timing, calibrate, keep):
         spec.update(json.load(open(sp)))
     gold = os.path.join(GOLD, sc.get('golden', sc['id']) + '.dl.gz')
     r = dlcmp.compare(gold, out, spec)
-    ok = not r['div'] and not r['sdiv']
+    ok = not r['div'] and not r['sdiv'] and not r.get('eo')
     known = sc.get('known')
     rc = 0 if (ok or known) else 1
     L.append('dl_check %s: %s %.1f s, %d frames, events %d/%d, sprite sync bad %d of %d -> %s' % (
@@ -90,6 +114,8 @@ def work(sc, exe, ekey, tmp, env, timing, calibrate, keep):
     if r['div']:
         d = r['div']
         L.append('  first event divergence #%d: golden %s | port %s' % (d[1], dlcmp.show(d[2]), dlcmp.show(d[3])))
+    if r.get('eo'):
+        L.append('  effect sprite order %s: golden %s | port %s' % r['eo'])
     if r['sdiv']:
         k, fa, fb, oa, ob = r['sdiv']
         L.append('  first sprite divergence at sync %d: golden-only %s | port-only %s' % (k, oa[:3], ob[:3]))

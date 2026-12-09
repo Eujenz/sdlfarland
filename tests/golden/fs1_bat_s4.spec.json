@@ -1,0 +1,51 @@
+{
+ "ignore_kinds": [
+  "C",
+  "U"
+ ],
+ "ignore_hint_bar": true,
+ "ignore_boxes": [
+  [
+   16,
+   4
+  ]
+ ],
+ "text_skip_rects": [
+  [
+   430,
+   396,
+   640,
+   480
+  ],
+  [
+   0,
+   10,
+   300,
+   30
+  ]
+ ],
+ "start_at_event": [
+  "E",
+  "WAVE/MAGIC08.WAV"
+ ],
+ "stop_after_event": [
+  "W",
+  160,
+  300,
+  19,
+  4
+ ],
+ "effect_order_sigs": [
+  "216.178.29"
+ ],
+ "text_skip_y": [
+  0,
+  0
+ ],
+ "sprite_clip": [
+  0,
+  16,
+  640,
+  480
+ ]
+}
