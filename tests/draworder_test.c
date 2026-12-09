@@ -14,7 +14,8 @@
  *   pairs   two probes on adjacent diagonals, on one diagonal (id order breaks the tie) and on the same tile;
  *   effect  B.EFFECT / F.EFFECT probes through field_draw() and its per-diagonal effect hook (audit G2, the battle's tile effects): same rank rule, so a tree crown
  *           of a later diagonal covers an effect on a tile behind it
- *   walk    a walking unit (audit O12): the probe moves from tile A to its neighbour B in four sub-steps; its key is the real unit_depth() of src/field.c.
+ *   walk    a walking unit (audit O12): the probe moves from tile A to its neighbour B in four sub-steps; its key is the real unit_depth() of src/field.c
+ *           (the larger tile key, which the original also uses: original_walk_rule() holds the traced steps, see below).
  *           Expected: the reference key = the larger of the two tile keys (the port's documented rule), i.e. the unit never sorts behind the tile it is
  *           leaving towards +x / +y, and never in front of the tile it has not left yet towards -x / -y.  The same frames are also painted with the key of the
  *           nearer tile centre; the number of frames whose pixels differ is REPORTED (data for the owner), not asserted.
@@ -422,6 +423,36 @@ static int one_game(const char *root, const char *sub, const char *name, int *bi
     return maps;
 }
 
+/* O12 measured on the ORIGINAL (tools/origtrace/v31walk.py + v31sum.py, FS1 battle save, walker sprite 50, whole sprite table polled at
+ * ~250 Hz; out/v31 not kept): while a unit steps from tile A to tile B the walker's sort word (+0x46) is the larger of the two tile keys:
+ * +x and +y steps carry the destination's key (A + 1), -x and -y steps keep the source's (A).  Every traced step: (dx, dy, key - key(A)). */
+static void original_walk_rule(void)
+{
+    static const struct {
+        char dir;
+        int dx, dy, rel;
+    } traced[] = {
+        {'e', 1, 0, 1}, {'e', 1, 0, 1}, {'e', 1, 0, 1}, /* 36 -> 39 along x: keys 66, 67, 68 from A = 65 */
+        {'w', -1, 0, 0}, {'w', -1, 0, 0}, {'w', -1, 0, 0}, /* 39 -> 36: keys 68, 67, 66 (A = 68, 67, 66) */
+        {'s', 0, 1, 1}, {'s', 0, 1, 1}, {'s', 0, 1, 1}, /* y 31 -> 33 and 30 -> 31: key = destination */
+        {'n', 0, -1, 0}, {'n', 0, -1, 0}, {'n', 0, -1, 0}, /* y 33 -> 31 and 31 -> 30: key = source */
+    };
+    for (size_t i = 0; i < sizeof traced / sizeof traced[0]; i++) {
+        Unit u;
+        memset(&u, 0, sizeof u);
+        u.used = 1;
+        u.x = 34;
+        u.y = 31;
+        u.moving = 1;
+        u.path[0] = traced[i].dir;
+        u.path_len = 1;
+        g_checks++;
+        int got = unit_depth(&u) - (u.x + u.y);
+        if (got != traced[i].rel)
+            FAIL("original walk rule: step %c: key - key(A) = %d, the original's walker has %d", traced[i].dir, got, traced[i].rel);
+    }
+}
+
 int main(int argc, char **argv)
 {
     const char *root = argc > 1 ? argv[1] : "../gamedata";
@@ -432,6 +463,7 @@ int main(int argc, char **argv)
     if (!g_a || !g_b)
         return 2;
     int bite = 0;
+    original_walk_rule();
     int m1 = one_game(root, "FS", "FS1", &bite, 2);
     int m2 = one_game(root, "FS2", "FS2", &bite, 2);
     g_checks++;

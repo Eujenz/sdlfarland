@@ -191,10 +191,28 @@ Found and fixed in the load list: (a) two saves with the same time: the original
 (tile grid anchored at the first row's offset); the port kept it fixed (`w95_wall_at`).  Both guarded by `slots_load_used` (reverting (a) fails the atom: 41 / 41 differences against the baseline).
 
 **Decision for the owner (player-visible, not a clear bug):** the FS1 save / load list date.  The original draws it at x 0x160 of the row (x 470) where the time is clipped by the scroll bar, so the list shows `12/ 2`; the port appends the whole
-`12/ 2  1:08` to the title (documented in `save.c`, a deliberate improvement).  Recorded as exceptions `SAVE-LIST-DATE-COLUMN`; nothing changed.
+`12/ 2  1:08` to the title (documented in `save.c`, a deliberate improvement).  Recorded as exceptions `SAVE-LIST-DATE-COLUMN` (defined in `tests/data/ui_atoms_exceptions.txt`); nothing changed.
+**Owner decision (2026-12-10): intentional difference, kept; listed under the known differences of README.md, README.en.md and README.ja.md.**
 
 Not captured, and why:
 - **message box (`bui_message`)**: it is shown by script / battle events (chest found, cannot carry); no keyboard-reachable state exists in the available saves, and the mouse does not reach the guest.
 - **shop frame, quantity box, shop description box (FS1 and FS2)**: they need a save inside a shop scene.  The shop events are only reachable by playing to a town (or by a patched EVENT via `mkinject.py`, not done); there is no shop save, and mouse clicks do not reach the guest for the quantity box.
 - **FS2 yes / no and popup menu**: no FS2 capture of them exists and the FS2 runs (new 2-minute boots) were not made; the FS2 roster and save list atoms above are what the existing captures support.
 - Findings from the FS2 atoms (not fixed, in the baselines): the FS2 save window is 1 px taller / the right edge 1 px wider than the capture's, its buttons 1 px taller, and the list bottom edge differs; the FS2 roster differs in frame details.
+
+## Follow-up pass (2026-12-10, third)
+
+### O12: walking-unit depth key measured on the original: port rule confirmed, no change
+
+`tools/origtrace/v31walk.py` (served FS1 instance, original `Save30.dat`, real ENTER on the unit, ENTER on the destination, ENTER on the facing question, which is when the walk plays) polls the whole sprite table (`[0x45ee14]`, 128 x 0x60) at about 250 Hz and logs every change of a sprite's screen position (`+0x2e / +0x30`), tile (`+0x42 / +0x44`) and sort word (`+0x46`); `v31sum.py` summarises one walker.  The unit's own sprite does not move during a battle walk (it jumps to the destination); a separate **walker sprite** (handle 50) carries the step anims and its tile / key words change at every step boundary.  12 steps in all four directions:
+
+| step | walker tile / key during the step | rule |
+|---|---|---|
+| +x, 36 -> 39 (3 steps) | 37 / 66, 38 / 67, 39 / 68 | destination key (A + 1) |
+| -x, 39 -> 36 (3 steps) | 39 / 68, 38 / 67, 37 / 66 | source key (A) |
+| +y, 31 -> 33 and 30 -> 31 (3 steps) | 32 / 66, 33 / 67, 31 / 65 | destination key |
+| -y, 33 -> 31 and 31 -> 30 (3 steps) | 33 / 67, 32 / 66, 31 / 65 | source key |
+
+So the original's key is the larger of the two tile keys, exactly `unit_depth()`; the O12 suspicion is closed.  Priority: the whole 0x60 record was kept in the jsonl (`raw`) but no priority word could be told apart from the flag bytes `+0x56..+0x59` without more static work; the priority order of the passes is already derived from the exe (G1 / G2), so it was not pursued.  No tall object was needed: the key word is the whole rule (a frame next to a tree would only repeat the key through the already-verified map sweep).
+Check: `draworder_test` `original_walk_rule()` (12 traced steps, asserted against `unit_depth`, runs first).  Proof it bites: making `unit_depth` add the step also toward -x / -y (`dx + dy != 0`) fails the 6 table steps and 282 checks in all; restored.
+Decided: no code change (port equals the original); the draworder walk frames keep using the larger-key rule, now backed by a trace.
