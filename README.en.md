@@ -11,7 +11,7 @@
   <img src="https://img.shields.io/badge/platform-Windows%2064--bit%20(tested)-0078D6?style=for-the-badge" alt="Platform: Windows 64-bit (tested)">
   <img src="https://img.shields.io/badge/Linux-builds-blue?style=for-the-badge&logo=linux&logoColor=white" alt="Linux: builds (CI), not play-tested">
   <img src="https://img.shields.io/badge/macOS-builds-blue?style=for-the-badge&logo=apple&logoColor=white" alt="macOS: builds (CI), not play-tested">
-  <a href="docs/ROADMAP.md"><img src="https://img.shields.io/badge/tests-3632%20rules%20%C2%B7%2068%20regress%20%C2%B7%20495%20UI-brightgreen?style=for-the-badge" alt="Tests: 3632 rules, 68 regress, 495 UI"></a>
+  <a href="docs/ROADMAP.md"><img src="https://img.shields.io/badge/tests-3632%20rules%20%C2%B7%2072%20regress%20%C2%B7%20531%20UI-brightgreen?style=for-the-badge" alt="Tests: 3632 rules, 72 regress, 531 UI"></a>
 </p>
 
 > Translated from [README.md](README.md) (Traditional Chinese), which is authoritative if the two differ. See [docs/TRANSLATING.md](docs/TRANSLATING.md).
@@ -90,11 +90,13 @@ Common `farland.cfg` entries (full description in [farland.cfg.example](farland.
 - `scale_filter`: `sharp` (default), `nearest`, `linear`; `border`: `blur` (default), `black`.
 - `master_volume`, `bgm_volume`, `voice_volume`, `sfx_volume` (0-100); `swap_mouse`: swap the buttons.
 - `font`, `ui_font`: fonts for game text and for the Windows 95 style windows; by default the system's Microsoft JhengHei and MingLiU are found automatically.
+- No text visible (a message at start says no Chinese font was found): install the Traditional Chinese fonts (Windows optional feature "Chinese (Traditional) Supplemental Fonts"), or set `font=` to a TTF/TTC file with Chinese characters.
+- Without a sound device (or when it cannot be opened) the game still runs, silently.
 
 ## Verified
 
 The original (running in DOSBox) and this engine were made to do the same things and compared item by item: characters and positions on entry, the part 2 town screen (pixel-identical), damage / hit / experience and level-ups, spells and items, enemy movement in the first turns, Game Over, story effects, the layout and position of dialogue text (mixed text sizes and line spacing, measured point by point against screenshots of the original), the whole-map view (F3: unit positions and backdrops), and the timing and pictures of the opening, ending and staff credits.
-Automatic tests: all 50 chapters of part 1 and 18 of part 2 can be played through, and all 495 interface-flow tests pass. Details in [docs/ROADMAP.md](docs/ROADMAP.md) and `docs/verify/`.
+Automatic tests: all 50 chapters of part 1 and 18 of part 2 can be played through, and all 531 interface-flow tests pass. Details in [docs/ROADMAP.md](docs/ROADMAP.md) and `docs/verify/`.
 
 ## Known differences
 

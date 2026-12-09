@@ -11,7 +11,7 @@
   <img src="https://img.shields.io/badge/platform-Windows%2064--bit%20(tested)-0078D6?style=for-the-badge" alt="Platform: Windows 64-bit (tested)">
   <img src="https://img.shields.io/badge/Linux-%E3%83%93%E3%83%AB%E3%83%89%E5%8F%AF-blue?style=for-the-badge&logo=linux&logoColor=white" alt="Linux: builds (CI), not play-tested">
   <img src="https://img.shields.io/badge/macOS-%E3%83%93%E3%83%AB%E3%83%89%E5%8F%AF-blue?style=for-the-badge&logo=apple&logoColor=white" alt="macOS: builds (CI), not play-tested">
-  <a href="docs/ROADMAP.md"><img src="https://img.shields.io/badge/tests-3632%20rules%20%C2%B7%2068%20regress%20%C2%B7%20495%20UI-brightgreen?style=for-the-badge" alt="Tests: 3632 rules, 68 regress, 495 UI"></a>
+  <a href="docs/ROADMAP.md"><img src="https://img.shields.io/badge/tests-3632%20rules%20%C2%B7%2072%20regress%20%C2%B7%20531%20UI-brightgreen?style=for-the-badge" alt="Tests: 3632 rules, 72 regress, 531 UI"></a>
 </p>
 
 > [README.md](README.md)（繁体中文）からの翻訳です。内容が食い違う場合は README.md が正となります。翻訳方針は [docs/TRANSLATING.md](docs/TRANSLATING.md) を参照してください。
@@ -90,11 +90,13 @@ F11 のオプションか `farland.cfg` でオンにします。
 - `scale_filter`：`sharp`（既定）、`nearest`、`linear`。`border`：`blur`（既定）、`black`。
 - `master_volume`、`bgm_volume`、`voice_volume`、`sfx_volume`（0～100）。`swap_mouse`：左右ボタンの入れ替え。
 - `font`、`ui_font`：ゲーム内の文字と Windows 95 風ウィンドウのフォント。既定ではシステムの Microsoft JhengHei と MingLiU（繁体中文フォント）を自動で探します。
+- 文字が表示されない（起動時に中国語フォントが見つからないと表示される）場合：繁体中文フォント（Windows のオプション機能「中国語 (繁体字) 補助フォント」）を追加するか、`font=` に漢字を含む TTF/TTC ファイルを指定してください。
+- サウンドデバイスがない（または開けない）場合も、音なしでそのまま動作します。
 
 ## 検証済みの内容
 
 オリジナル版（DOSBox 上で実行）と本エンジンに同じ操作をさせ、項目ごとに比較しました。登場キャラクターと位置、2 作目の街画面（ピクセル単位で一致）、ダメージ・命中・経験値とレベルアップ、魔法と道具、敵の最初の数ターンの移動、ゲームオーバー、シナリオ中の演出、会話テキストの配置（大小の文字の混在や行間を、オリジナルのスクリーンショットと 1 ドットずつ比較）、全体マップ（F3）のユニット位置と背景、オープニング・エンディング・スタッフロールのタイミングと画面です。
-自動テスト：1 作目の全 50 話と 2 作目の全 18 話をクリアでき、インターフェースのテスト 495 項目もすべて通っています。詳しくは [docs/ROADMAP.md](docs/ROADMAP.md) と `docs/verify/` を参照してください。
+自動テスト：1 作目の全 50 話と 2 作目の全 18 話をクリアでき、インターフェースのテスト 531 項目もすべて通っています。詳しくは [docs/ROADMAP.md](docs/ROADMAP.md) と `docs/verify/` を参照してください。
 
 ## 既知の相違点
 

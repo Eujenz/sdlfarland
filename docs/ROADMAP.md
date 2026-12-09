@@ -27,8 +27,8 @@
 |---|---|---|
 | 1. 功能完整 | 1 代 50 話（含隱藏篇）、2 代 18 話的劇情、戰鬥、商店、存讀檔、片頭片尾都能從頭玩到尾，結局正確 | 已達成（`campaign-report.md`、`fs2-verify-report.md`、`tools/regress.py --full`） |
 | 2. 還原度 | 時間差落在原版自身的執行間差異內，原版沒量過的地方以 ±50 ms 為準；畫面版面、位置、顏色一致（字型渲染的細微差異不算）；音效觸發點、次數、音量一致；傷害、命中、經驗、升級公式一致；刻意差異寫進 README；量不到或做不到的項目在 `docs/verify/` 列出原因 | 已達成（V35，`docs/verify/v35-per-phase-and-coverage.md`）：有效果的法術與道具 153 項中 143 項量過，全部 within；其餘 10 項原版本身沒有可量的效果（說明見該文件）；1 代 19 個有目標法術以實測視窗中位數收尾，機制未完全找出，已記錄 |
-| 3. 品質 | `tools/check_all.sh`、`tools/uiflow/run_all.py`、`tools/regress.py --full`、`tools/origfarm/compare.py`（虛擬時鐘對原版資料庫）全部通過；發行包可從原始碼重現；至少一次完整實際遊玩沒有當機或卡關 | 自動檢查已達成；完整遊玩紀錄待擁有者實測 |
-| 4. 發行 | 發行包、README、授權說明齊全；擁有者實測簽核後換上 release 檔；repo 公開（時機由擁有者決定） | 已達成：v1.0.0 起正式發行，最新 v1.0.6；repo 已公開 |
+| 3. 品質 | `tools/check_all.sh`、`tools/uiflow/run_all.py`、`tools/regress.py --full`、`tools/origfarm/compare.py`（虛擬時鐘對原版資料庫）全部通過；發行包可從原始碼重現；至少一次完整實際遊玩沒有當機或卡關 | 自動檢查已達成（v1.0.7 發佈前重跑：`compare.py` 8 份工作檔 186 步全部 within；v1.0.6 寫的存檔新版照常讀取）；完整遊玩紀錄待擁有者實測 |
+| 4. 發行 | 發行包、README、授權說明齊全；擁有者實測簽核後換上 release 檔；repo 公開（時機由擁有者決定） | 已達成：v1.0.0 起正式發行，最新 v1.0.6，v1.0.7 發行包已備妥；repo 已公開 |
 | 5. 平台 | Windows 完成；Linux、macOS 實機驗證與 CI | 不屬 1.0：CI（`.github/workflows/build.yml`）在發行標籤、PR 與手動觸發時於 Linux、macOS 編譯並跑不需遊戲資料的測試；實機遊玩未驗證 |
 
 明確不在完成範圍內：
@@ -44,7 +44,7 @@
 - **M3 戰鬥**（完成）— 移動、攻擊/魔法、公式、AI、勝敗條件。
 - **M4 系統**（完成）— 選單、道具、裝備、商店、存讀檔、標題、片頭片尾。
 - **M5 完整度**（完成）— 隱藏篇（26–50 話）、2 代支援、設定檔、全螢幕；Linux/macOS 可編譯（CI），未實機驗證。
-- **M6 發行**（完成）— Windows 發行包與玩家說明（README 三語、LICENSE、AUTHORS、發行包內的 LICENSE-NOTE.txt、farland.cfg.example）；git 歷史改寫（2026-12-03）；v1.0.0 正式版（2026-12-05），之後依玩家回報修到 v1.0.6（2026-12-08）；repo 已公開；Linux、macOS 編譯 CI 已啟用。
+- **M6 發行**（完成）— Windows 發行包與玩家說明（README 三語、LICENSE、AUTHORS、發行包內的 LICENSE-NOTE.txt、farland.cfg.example）；git 歷史改寫（2026-12-03）；v1.0.0 正式版（2026-12-05），之後依玩家回報修到 v1.0.6（2026-12-08）；v1.0.7（劇情指令與介面逐項對照原版、分支與執行環境檢查，2026-12-09 備妥）；repo 已公開；Linux、macOS 編譯 CI 已啟用。
 
 ## 剩餘工作
 

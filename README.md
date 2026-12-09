@@ -11,7 +11,7 @@
   <img src="https://img.shields.io/badge/platform-Windows%2064--bit%20(tested)-0078D6?style=for-the-badge" alt="Platform: Windows 64-bit (tested)">
   <img src="https://img.shields.io/badge/Linux-%E5%8F%AF%E7%B7%A8%E8%AD%AF-blue?style=for-the-badge&logo=linux&logoColor=white" alt="Linux: builds (CI), not play-tested">
   <img src="https://img.shields.io/badge/macOS-%E5%8F%AF%E7%B7%A8%E8%AD%AF-blue?style=for-the-badge&logo=apple&logoColor=white" alt="macOS: builds (CI), not play-tested">
-  <a href="docs/ROADMAP.md"><img src="https://img.shields.io/badge/tests-3632%20rules%20%C2%B7%2068%20regress%20%C2%B7%20495%20UI-brightgreen?style=for-the-badge" alt="Tests: 3632 rules, 68 regress, 495 UI"></a>
+  <a href="docs/ROADMAP.md"><img src="https://img.shields.io/badge/tests-3632%20rules%20%C2%B7%2072%20regress%20%C2%B7%20531%20UI-brightgreen?style=for-the-badge" alt="Tests: 3632 rules, 72 regress, 531 UI"></a>
 </p>
 
 讓《神奇傳說》（*Farland Saga*，TGL，2001）1、2 代在新版 Windows 上重玩的免費引擎，做法參考 [SDLPAL](https://github.com/sdlpal/sdlpal)。
@@ -88,11 +88,13 @@
 - `scale_filter`：`sharp`（預設）、`nearest`、`linear`；`border`：`blur`（預設）、`black`。
 - `master_volume`、`bgm_volume`、`voice_volume`、`sfx_volume`（0～100）；`swap_mouse`：左右鍵對調。
 - `font`、`ui_font`：遊戲文字與 Windows 95 風格視窗的字型，預設自動找系統的正黑體、細明體。
+- 看不到文字（啟動時提示找不到中文字型）：安裝繁體中文字型（Windows 的「繁體中文補充字型」），或在 `font=` 指定一個含中文字的 TTF/TTC 檔。
+- 電腦沒有音效裝置（或裝置無法開啟）時，遊戲照常執行，只是沒有聲音。
 
 ## 已驗證
 
 讓原版（在 DOSBox 執行）和本引擎做同樣的事，逐項比對：登場人物與位置、2 代城鎮畫面（逐像素一致）、傷害／命中／經驗與升級、法術與道具、敵人開頭幾回合的移動、Game Over、劇情特效、對話文字的排版與位置（大小字混排、行距，與原版擷圖逐點量測）、整體地圖（F3）的單位位置與背景、片頭片尾與工作人員名單的時間與畫面。
-自動測試：1 代 50 話、2 代 18 話都能打通，介面流程 495 項全過。詳見 [docs/ROADMAP.md](docs/ROADMAP.md) 與 `docs/verify/`。
+自動測試：1 代 50 話、2 代 18 話都能打通，介面流程 531 項全過。詳見 [docs/ROADMAP.md](docs/ROADMAP.md) 與 `docs/verify/`。
 
 ## 已知差異
 
