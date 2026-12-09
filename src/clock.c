@@ -9,6 +9,7 @@ int farland_nodraw;
 int farland_vclock;
 static Uint32 g_virt;
 static Uint64 g_virt_us; /* vclock: microseconds, one frame = FARLAND_VCLOCK_FRAME_US (60 Hz), so the frame spacing is the real vsync's 16 / 17 ms */
+static Uint64 g_frame_us = FARLAND_VCLOCK_FRAME_US; /* FARLAND_VCLOCK_HZ: another display rate (frame-rate independence test) */
 
 void farland_turbo_init(int flag)
 {
@@ -26,6 +27,9 @@ void farland_turbo_init(int flag)
     }
     g_virt = 0;
     g_virt_us = 0;
+    e = getenv("FARLAND_VCLOCK_HZ");
+    if (e && atoi(e) >= 10 && atoi(e) <= 1000)
+        g_frame_us = 1000000u / (unsigned)atoi(e);
 }
 
 Uint32 farland_ticks(void)
@@ -38,7 +42,7 @@ void farland_clock_advance(Uint32 ms)
     if (farland_turbo)
         g_virt += ms;
     else if (farland_vclock) {
-        g_virt_us += (Uint64)ms * FARLAND_VCLOCK_FRAME_US / FARLAND_TURBO_STEP_MS;
+        g_virt_us += (Uint64)ms * g_frame_us / FARLAND_TURBO_STEP_MS;
         g_virt = (Uint32)(g_virt_us / 1000);
     }
 }

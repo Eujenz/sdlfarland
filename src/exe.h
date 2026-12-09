@@ -9,6 +9,10 @@
 #include <stdint.h>
 
 int exe_load(void); /* loads FS.EXE from the game dir; 0 on success */
+/* The game being run (1 / 2). exe_va() and the string tables only answer for the known build of that game (FS1 / FS2 as
+ * released, linked 2001-04-24): another FS.EXE (another release, the other game's exe) would put other bytes at the fixed
+ * addresses, so the callers' built-in texts are used instead. Resources (cursors) are looked up by id and still come from it. */
+void exe_set_game(int game);
 
 /* Pointer to the bytes at virtual address va (NULL if unmapped). */
 const uint8_t *exe_va(uint32_t va, size_t *avail);

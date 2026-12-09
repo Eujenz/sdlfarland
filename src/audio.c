@@ -1515,6 +1515,8 @@ static Uint32 smf_duration_ms(const uint8_t *d, size_t sz)
     return (Uint32)(us / 1000);
 }
 
+static int g_vmidi_rt; /* real time, no MIDI output (or no sound device): the silent song timer stands in for the music */
+
 static int vmidi_play(int bgm_no, int loop)
 {
     /* Turbo keeps the virtual clock of the regression digests: the song lasts as long as the set-up file (midi/bgmNN_gs.mid, ~1 s) used to,
@@ -1523,8 +1525,15 @@ static int vmidi_play(int bgm_no, int loop)
      * time limit when turbo uses the real length (fs2_00 digest). */
     char rel[64];
     size_t sz = 0;
-    snprintf(rel, sizeof(rel), "MIDI/BGM%02d_GS.MID", bgm_no);
-    uint8_t *d = res_load(rel, &sz);
+    uint8_t *d = NULL;
+    if (!farland_virtual_time()) { /* the stand-in for real play: the song's own length (the scenes wait on it: scenes.c bgm_busy) */
+        snprintf(rel, sizeof(rel), "MIDI/BGM%02d.MID", bgm_no);
+        d = res_load(rel, &sz);
+    }
+    if (!d) {
+        snprintf(rel, sizeof(rel), "MIDI/BGM%02d_GS.MID", bgm_no);
+        d = res_load(rel, &sz);
+    }
     if (!d) {
         snprintf(rel, sizeof(rel), "MIDI/BGM%02d.MID", bgm_no);
         d = res_load(rel, &sz);
@@ -1569,9 +1578,14 @@ int audio_play_bgm(int bgm_no, int loop)
     }
     if (farland_virtual_time())
         return vmidi_play(bgm_no, loop);
-    if (g_offline)
+    if (!g_offline && midi_play(bgm_no, loop) == 0)
+        return 0;
+    /* no MIDI output (or no sound device): silent, but "BGM playing" lasts as long as the song, as with music */
+    fprintf(stderr, "audio: BGM %d silent (no MIDI output), song length kept\n", bgm_no);
+    if (vmidi_play(bgm_no, loop) != 0)
         return -1;
-    return midi_play(bgm_no, loop);
+    g_vmidi_rt = 1;
+    return 0;
 }
 
 int audio_restart_bgm(void)
@@ -1587,6 +1601,8 @@ void audio_stop_bgm(void)
     g_cd_active = 0;
     SDL_UnlockMutex(g_lock);
     midi_stop();
+    g_vmidi_rt = 0;
+    g_midi_playing = 0;
 }
 
 int audio_bgm_playing(void)
@@ -1598,7 +1614,17 @@ void audio_update(void)
 {
     if (!g_inited)
         return;
-    if (farland_virtual_time()) {
+    if (g_vmidi_rt && !g_offline) { /* real time, sound device but no MIDI output: only the song timer */
+        Uint32 now = farland_ticks();
+        if (g_midi_playing && now >= g_vmidi_end) {
+            if (g_midi_loop && g_vmidi_len)
+                g_vmidi_end = now + g_vmidi_len;
+            else
+                g_midi_playing = 0;
+        }
+        return;
+    }
+    if (farland_virtual_time() || g_offline) {
         /* no device: advance voice/sfx/CD by the virtual time elapsed since the last call, so "is it still
          * playing" waits last as long as in real time */
         static Uint32 last;

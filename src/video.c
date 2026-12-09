@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "video.h"
 
+#include <stdio.h>
 #include <stdlib.h>
 
 #include "clock.h"
@@ -88,6 +89,24 @@ static void apply_snap(void)
     SDL_SetWindowSize(g_window, tw, th);
 }
 
+/* the largest scale <= `scale` whose window (frame included) fits the display's usable area: at window_scale 2 (1280x960) a 1366x768
+ * laptop or a 1080p screen at 150 % (1280x720 for a DPI-unaware program) had the title bar or the bottom off the screen */
+static int fit_scale(int scale)
+{
+    SDL_Rect ub;
+    int top = 0, left = 0, bottom = 0, right = 0;
+    if (!g_window || g_snap_off || SDL_GetDisplayUsableBounds(SDL_GetWindowDisplayIndex(g_window), &ub) != 0 || ub.w <= 0 || ub.h <= 0)
+        return scale;
+    if (SDL_GetWindowBordersSize(g_window, &top, &left, &bottom, &right) != 0)
+        top = 32, left = right = bottom = 8; /* not known before the window is shown: a typical Windows frame */
+    int want = scale;
+    while (scale > 1 && (SCREEN_W * scale + left + right > ub.w || SCREEN_H * scale + top + bottom > ub.h))
+        scale--;
+    if (scale != want)
+        fprintf(stderr, "video: window scale %d does not fit the usable %dx%d desktop, using %d\n", want, ub.w, ub.h, scale);
+    return scale;
+}
+
 int video_init(const char *title, int scale)
 {
     if (scale < 1)
@@ -100,6 +119,11 @@ int video_init(const char *title, int scale)
                                 SCREEN_W * scale, SCREEN_H * scale, SDL_WINDOW_RESIZABLE);
     if (!g_window)
         return -1;
+    int fit = fit_scale(scale);
+    if (fit != scale) {
+        SDL_SetWindowSize(g_window, SCREEN_W * fit, SCREEN_H * fit);
+        SDL_SetWindowPosition(g_window, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
+    }
     /* turbo (test) mode: no vsync wait */
     g_renderer = SDL_CreateRenderer(g_window, -1,
                                     SDL_RENDERER_ACCELERATED | (farland_virtual_time() ? 0 : SDL_RENDERER_PRESENTVSYNC));
@@ -135,6 +159,7 @@ void video_set_scale(int scale)
         return;
     if (SDL_GetWindowFlags(g_window) & SDL_WINDOW_FULLSCREEN_DESKTOP)
         return;
+    scale = fit_scale(scale);
     SDL_SetWindowSize(g_window, SCREEN_W * scale, SCREEN_H * scale);
     SDL_SetWindowPosition(g_window, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
 }

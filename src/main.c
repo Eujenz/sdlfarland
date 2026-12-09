@@ -23,6 +23,7 @@
 #include "u8file.h"
 #include "clock.h"
 #include "cursors.h"
+#include "exe.h"
 #include "apd.h"
 #include "field.h"
 #include "fs2.h"
@@ -1289,7 +1290,7 @@ int main(int argc, char **argv)
     if (g_input_file)
         input_load(g_input_file);
     farland_turbo_init(turbo);
-    if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_TIMER) != 0) {
+    if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_TIMER) != 0) { /* audio separately (audio_init): no sound device must not stop the game */
         fprintf(stderr, "SDL_Init: %s\n", SDL_GetError());
         return 1;
     }
@@ -1299,13 +1300,24 @@ int main(int argc, char **argv)
         return 1;
     }
 
+    exe_set_game(game_no);
     tables_load(game_no);
-    text_init(g_cfg.font[0] ? g_cfg.font : NULL);
+    if (text_init(g_cfg.font[0] ? g_cfg.font : NULL) != 0) {
+        /* no CJK font: the game would run with every line of text blank; say so instead */
+        fprintf(stderr, "text: %s\n", SDL_GetError());
+        if (!farland_virtual_time())
+            SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_WARNING, game_no == 2 ? "Farland Saga 2" : "Farland Saga",
+                                     "No Chinese font was found, so the game text cannot be shown.\n"
+                                     "Install a Traditional Chinese font (Microsoft JhengHei, MingLiU or Noto Sans CJK TC),\n"
+                                     "or set font=<path to a .ttf / .ttc file> in farland.cfg.",
+                                     NULL);
+    }
     text_init_ui(g_cfg.ui_font);
     if (farland_virtual_time())
         audio_init_offline(); /* silent; mixer position follows the virtual clock (audio_update) */
-    else
-        audio_init();
+    else if (audio_init() != 0 && audio_init_offline() == 0)
+        /* no sound device: a silent mixer on the real clock, so every wait on a voice / sound / BGM keeps its length */
+        fprintf(stderr, "audio: no output device, running silent (sound lengths kept)\n");
     apd_sound_cb = audio_play_battle_se; /* the "(n)" sound events of the APD scripts: footsteps, attacks, falls, hit marks */
     apply_cfg(&g_cfg, NULL);
     if (g_win_w > 0 && g_win_h > 0)

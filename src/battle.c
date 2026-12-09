@@ -1939,7 +1939,8 @@ static void sq_update(Game *g, Uint32 now)
             /* 0x4208d4: a tick when (now - clock) / 20 >= s; after entry 90 one tick per game-loop pass (original traced: 127 ticks in
              * 0.405 s = 3.2 ms each, s = 91 at 3.251 s, the end at 3.656 s) instead of one per 16 ms frame, which made the tail 2.1 s long */
             if (b->sq.qr_s <= 90) {
-                if ((now - b->sq.st0) / 20 >= (Uint32)b->sq.qr_s) {
+                /* while, not if: a frame longer than 20 ms (a slow machine, a 30 Hz display) catches up instead of stretching the ripple */
+                while (b->sq.qr_s <= 90 && (now - b->sq.st0) / 20 >= (Uint32)b->sq.qr_s) {
                     fx_ripple_tick(b);
                     FXT(b, now, "35 tick s=%d r90=%d", b->sq.qr_s, b->sq.qr_r[90]);
                     if (b->sq.qr_s > 90) {

@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "exe.h"
 
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -14,6 +15,9 @@ static struct {
     uint32_t va, vsize, raw, rsize;
 } g_sec[16];
 static int g_is_fs1;
+static int g_build; /* 1 / 2: the known FS1 / FS2 build; 0: another exe */
+static int g_want;  /* exe_set_game */
+static int g_va_ok = -1; /* -1 not decided yet */
 static uint32_t g_rsrc_rva; /* resource directory RVA (data directory 2) */
 
 static uint32_t rd32(const uint8_t *p)
@@ -45,14 +49,34 @@ int exe_load(void)
         g_sec[i].raw = rd32(s + 20);
     }
     g_rsrc_rva = rd32(g_exe + pe + 24 + 96 + 16);
-    /* FS1 build: linked 2001-04-24, .text size 0x49d80 */
-    g_is_fs1 = g_nsec > 0 && g_sec[0].vsize == 0x49d80;
+    /* the released builds, both linked 2001-04-24: FS1 .text size 0x49d80, FS2 0x5a3c2 */
+    uint32_t stamp = rd32(g_exe + pe + 8);
+    g_build = g_nsec > 0 && stamp == 0x3ae552f6u && g_sec[0].vsize == 0x49d80 ? 1
+            : g_nsec > 0 && stamp == 0x3ae55a40u && g_sec[0].vsize == 0x5a3c2 ? 2 : 0;
+    g_is_fs1 = g_build == 1;
     return 0;
+}
+
+void exe_set_game(int game)
+{
+    g_want = game;
+    g_va_ok = -1;
+}
+
+static int va_ok(void)
+{
+    if (g_va_ok < 0) {
+        g_va_ok = g_build && (!g_want || g_build == g_want);
+        if (!g_va_ok)
+            fprintf(stderr, "exe: FS.EXE is not the released FS%s build; texts kept in the exe use the port's own copies\n",
+                    g_want == 2 ? "2" : g_want == 1 ? "1" : "1/FS2");
+    }
+    return g_va_ok;
 }
 
 const uint8_t *exe_va(uint32_t va, size_t *avail)
 {
-    if (!g_exe || va < g_base)
+    if (!g_exe || va < g_base || !va_ok())
         return NULL;
     uint32_t rva = va - g_base;
     for (int i = 0; i < g_nsec; i++) {

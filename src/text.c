@@ -110,13 +110,23 @@ int text_init(const char *font_path)
         { "C:\\Windows\\Fonts\\msjhbd.ttc", 0 },
         { "C:\\Windows\\Fonts\\msjh.ttc", 0 },
         { "C:\\Windows\\Fonts\\mingliu.ttc", 0 },
+        { "C:\\Windows\\Fonts\\msyh.ttc", 0 },   /* Windows without the Traditional Chinese fonts: YaHei / SimSun / Meiryo */
+        { "C:\\Windows\\Fonts\\simsun.ttc", 0 }, /* still cover the Big5 characters (other glyph shapes, but readable) */
+        { "C:\\Windows\\Fonts\\meiryo.ttc", 0 },
         { "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc", 3 },
         { "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc", 3 },
         { "/usr/share/fonts/noto-cjk/NotoSansCJK-Bold.ttc", 3 },
         { "/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc", 3 },
         { "/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc", 3 },
+        { "/usr/share/fonts/google-noto-cjk/NotoSansCJK-Bold.ttc", 3 },
+        { "/usr/share/fonts/google-noto-cjk/NotoSansCJK-Regular.ttc", 3 },
+        { "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc", 0 },
+        { "/usr/share/fonts/wenquanyi/wqy-zenhei/wqy-zenhei.ttc", 0 },
+        { "/usr/share/fonts/truetype/droid/DroidSansFallbackFull.ttf", 0 },
         { "/System/Library/Fonts/PingFang.ttc", 0 },
         { "/System/Library/Fonts/STHeiti Medium.ttc", 0 },
+        { "/System/Library/Fonts/Hiragino Sans GB.ttc", 0 },
+        { "/System/Library/Fonts/Supplemental/Arial Unicode.ttf", 0 },
         { "/Library/Fonts/Arial Unicode.ttf", 0 },
     };
     const char *env = getenv("FARLAND_FONT");
