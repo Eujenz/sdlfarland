@@ -75,7 +75,7 @@ class Instance:
             g = r'c:\tgl\fs2' if self.game == 2 else r'c:\tgl\fs'
             ae.append('mount e "%s"' % hostdir)
             for f in sorted(os.listdir(hostdir)):
-                dst = g + (r'\save' if f.upper().startswith('SAVE') else r'\data')
+                dst = g if f.upper() == 'FS.EXE' else g + (r'\save' if f.upper().startswith('SAVE') else r'\data')
                 ae.append(r'copy e:\%s %s\ ' % (f, dst))
             ae.append('mount -u e')
         ae.append('boot -l c')

@@ -1,0 +1,17 @@
+{
+ "pal_keep": [
+  [
+   10,
+   236
+  ]
+ ],
+ "text_skip_y_below": 8,
+ "text_cont_x_tol": 24,
+ "start_at_first": "B",
+ "sprite_clip": [
+  0,
+  0,
+  640,
+  480
+ ]
+}

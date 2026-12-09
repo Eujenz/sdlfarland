@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Copyright (C) 2026 Eujenz <https://github.com/Eujenz/sdlfarland> */
 #include "audio.h"
+#include "dlog.h"
 #include <math.h>
 #include "res.h"
 #include "cue.h"
@@ -112,6 +113,7 @@ static void warn_missing_once(const char *relpath)
 
 static Sample *sample_decode(const char *relpath);
 static void play_trace(const char *kind, const char *rel);
+static void bgm_stop_impl(void);
 
 /* The gameplay SFX (top-level WAVE/NAME.WAV, played again and again: every footstep and swing) are decoded once; each play gets its own copy
  * (the callers change the rate and the channels free their sample).  Voice files in the stage folders are not cached. */
@@ -494,6 +496,8 @@ static void play_trace(const char *kind, const char *rel)
 {
     static int on = -1;
     g_play_count++;
+    if (g_dl_on)
+        dl_se(kind, rel);
     if (on < 0)
         on = SDL_getenv("FARLAND_AUDIO_TRACE") != NULL;
     if (on)
@@ -1559,7 +1563,9 @@ int audio_play_bgm(int bgm_no, int loop)
 {
     if (!g_inited)
         return -1;
-    audio_stop_bgm();
+    if (g_dl_on)
+        dl_bgm(bgm_no);
+    bgm_stop_impl();
     g_bgm_no = bgm_no;
     g_bgm_loop = loop;
     if (bgm_no < 0)
@@ -1595,6 +1601,13 @@ int audio_restart_bgm(void)
 }
 
 void audio_stop_bgm(void)
+{
+    if (g_dl_on)
+        dl_bgm(-1);
+    bgm_stop_impl();
+}
+
+static void bgm_stop_impl(void)
 {
     if (!g_inited)
         return;

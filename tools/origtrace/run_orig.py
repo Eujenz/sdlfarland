@@ -485,6 +485,7 @@ def main():
     ap.add_argument('--fast-text', action='store_true', help='hold Ctrl during script mode (click-through of dialogue; changes evt timing)')
     ap.add_argument('--settle', type=float, default=8, help='seconds between starting the game and the first sample (FS2 opening: use 2)')
     ap.add_argument('--force-win', action='store_true', help="win the loaded battle at once through the debug menu (F8 D C) and trace on into the next event")
+    ap.add_argument('--dl', metavar='OUT', help='display-list capture (tools/dlcap): needs FS.EXE patched by dlpatch.py in --inject-dir; raw records to OUT')
     ap.add_argument('--skip-waits', action='store_true', help='clear the script wait deadline (0x453e70) while a WAIT op runs')
     a = ap.parse_args()
     limit = a.secs or (float(a.until) if a.until.replace('.', '').isdigit() else 900)
@@ -515,20 +516,32 @@ def main():
     try:
         m = GuestMem(pid, writable=a.skip_waits or a.game == 2 or bool(a.force_win))
         ok = False
+        exe_loc = os.path.join(a.inject_dir, 'FS.EXE') if a.dl else instmod.EXE[a.game]   # the hooked code pages differ from the original file
         for _ in range(10):
-            if m.locate(instmod.EXE[a.game]) and m.u16((A2 if a.game == 2 else A1)['mode']) < 20:
+            if m.locate(exe_loc) and m.u16((A2 if a.game == 2 else A1)['mode']) < 20:
                 ok = True
                 break
             time.sleep(2)
         if not ok:
             raise SystemExit('could not locate the game in guest memory')
         r = Reader(m, a.game)
-        s = Sampler(r, a.out, relocate=lambda: m.locate(instmod.EXE[a.game]))
+        s = Sampler(r, a.out, relocate=lambda: m.locate(exe_loc))
+        poller = None
+        if a.dl:
+            sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'dlcap'))
+            import dlread
+            poller = dlread.DLPoller(m)
+            poller.start()
         drv = Driver(desk, a.adv, a.after_keys, a.until, m, a.skip_waits, a.game, r, bool(a.shots_dir),
                     'F8 WAIT600 D WAIT600 C' if a.force_win else '')
         drv.fast = a.fast_text
         s.run(limit, drv)
         s.close()
+        if poller:
+            import pickle
+            recs = poller.stop()
+            pickle.dump(recs, open(a.dl, 'wb'))
+            print('dl records %d lost %d polls %d' % (len(recs), poller.lost, poller.polls), file=sys.stderr)
         print('samples %d written %d errors %d (%s), %.1f s, %d advance presses' % (s.n, s.written, s.errors, s.last_err,
               time.time() - s.t0, drv.pressed),
               file=sys.stderr)

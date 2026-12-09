@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "dlog.h"
 #include "map.h"
 #include "res.h"
 #include "video.h"
@@ -566,6 +567,8 @@ void apd_draw_pattern_lvl(const Apd *a, int p, SDL_Surface *dst, int x, int y, i
         return;
     if (!a || p < 0 || p >= a->npatterns)
         return;
+    if (g_dl_on && dst == video_screen())
+        dl_sprite(a->name, a->nframes, a->npatterns, a->nanims, p, x, y, flip, level);
     const ApdPattern *pt = &a->patterns[p];
     y -= (int16_t)pt->h2;
     for (int k = 0; k < pt->count; k++) {

@@ -10,6 +10,7 @@
 - [ROADMAP.md](ROADMAP.md)：移植路線圖與待辦的驗證項目。
 - [ui-flows.md](ui-flows.md)：UI 流程測試套件（`tools/uiflow`）與逐幀不變量。
 - [state-trace.md](state-trace.md)：以狀態追蹤比對原版與移植版的方法（`tools/origtrace`、`farland --trace`）。
+- [display-list.md](display-list.md)：以繪製清單（精靈、文字、頭像、音效、BGM、淡入淡出）比對原版與移植版的試行（`tools/dlcap`、`farland --dl`）。
 
 ## 設計與原版逆向
 

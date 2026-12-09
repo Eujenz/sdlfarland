@@ -9,6 +9,7 @@
 #include <string.h>
 
 #include "audio.h"
+#include "dlog.h"
 #include "bui.h"
 #include "autoplay_shop.h"
 #include "exe.h"
@@ -107,6 +108,8 @@ static void face_op(Game *g, int top, int face, const char *letter, Uint32 now)
         snprintf(path, sizeof(path), "BMP/FACE%02d%c.BMP", face, 'A' + expr);
         SDL_Surface *raw = video_load_bmp(path);
         if (raw) {
+            if (g_dl_on)
+                dl_face(face, 'a' + expr, top);
             g->face_prev[top ? 0 : 1] = face;
             /* FS2 0x410c8c: the top face is blitted with DDBLT_DDFX, DDBLTFX_MIRRORLEFTRIGHT (the only mirrored Blt of the
              * exe); the bottom face and FS1 are drawn as stored */
@@ -146,7 +149,11 @@ static int fs2_ascent(int size) { return (size * 8 + 5) / 10; }
  * the cell by size * 3 / 16 (measured on original captures: 3 px at 16 px, 6 px at 32 px, name, bracket and text alike). */
 static int say_draw(Game *g, int x, int y, const uint8_t *s, int n, const TextStyle *st)
 {
-    return text_draw(g->ui, x, y - (st->size * 3 + 8) / 16, s, n, st);
+    int r;
+    dl_text_bias((st->size * 3 + 8) / 16); /* the display list records the y the exe passes, before this font compensation */
+    r = text_draw(g->ui, x, y - (st->size * 3 + 8) / 16, s, n, st);
+    dl_text_bias(0);
+    return r;
 }
 
 static void say_op(Game *g, const char *text)
@@ -360,6 +367,8 @@ static void start_fade(Game *g, int to, int v, Uint32 now)
     }
     if (to) /* FADE_IN = master palette 0xa..0xf5: ends every SYS grade (0x40a53f) */
         palfx_set_all(0xa, 0xec, palfx_op_master(), 0, now);
+    else if (g_dl_on)
+        dl_pal(0xa, 0xec, v); /* FADE_OUT: the exe's 0x4087e6 call (the port fades a brightness instead) */
     g->fade_from = g->brightness;
     g->fade_to = to;
     g->fade_start = now;

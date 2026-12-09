@@ -8,6 +8,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "dlog.h"
 #include "res.h"
 #include "rules.h"
 #include "video.h"
@@ -723,6 +724,8 @@ static void shadow_pattern_draw(Field *f, int ai, SDL_Surface *dst, int x, int y
     SDL_Surface *sheet = f->system->sheets[0];
     const ApdAnim *an = &f->system->anims[ai];
     const ApdPattern *pt = &f->system->patterns[an->entries[0].pattern];
+    if (g_dl_on && dst == video_screen())
+        dl_sprite(f->system->name, f->system->nframes, f->system->npatterns, f->system->nanims, an->entries[0].pattern, x, y, 0, 0);
     if (SDL_MUSTLOCK(sheet))
         SDL_LockSurface(sheet);
     for (int k = 0; k < pt->count; k++) {
@@ -931,6 +934,8 @@ void field_draw(Field *f, SDL_Surface *dst, Uint32 now)
         weather_draw_back(dst, bgx, bgy);
     }
     /* 0x41c86b: option on and mode word 0x47020c == 1 (field / battle UI), or Shift held (GetAsyncKeyState(VK_SHIFT)) */
+    if (g_dl_on)
+        dl_map(f->map_no, f->scroll_x, f->scroll_y);
     map_set_see_through(g_see_fs2 && ((g_see_opt && !f->script_mode) || (SDL_GetModState() & KMOD_SHIFT)));
     map_set_after_bg(weather_draw_stars);
     map_set_bg_shift(f->map->bg ? weather_bg_shift(f->map->bg->w) : 0);

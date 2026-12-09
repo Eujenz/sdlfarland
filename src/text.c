@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Copyright (C) 2026 Eujenz <https://github.com/Eujenz/sdlfarland> */
 #include "text.h"
+#include "dlog.h"
 #include "trace.h"
 #include "codepage_tables.h"
 #include <SDL_ttf.h>
@@ -448,6 +449,8 @@ int text_draw(SDL_Surface *dst, int x, int y, const uint8_t *s, int len, const T
     TextStyle st = style ? *style : text_style_default();
     int pen = x, i = 0;
     if (!cache || !dst) return 0;
+    if (g_dl_on)
+        dl_text(x, y, s, len, st.size);
     while (i < len) {
         uint32_t cp;
         if (s[i] == '[') {

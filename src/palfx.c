@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Copyright (C) 2026 Eujenz <https://github.com/Eujenz/sdlfarland> */
 #include "palfx.h"
+#include "dlog.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -128,6 +129,8 @@ uint32_t palfx_serial(void)
 
 void palfx_set(int start, int count, const PalOp *ops, int speed, Uint32 now)
 {
+    if (g_dl_on)
+        dl_pal(start, count, speed);
     palfx_tick(now);
     if (SDL_getenv("FS2_TRACE_PAL")) /* test aid */
         fprintf(stderr, "PAL 0x%x+0x%x kind %d pct %d,%d,%d speed %d t=%u\n", start, count, count ? ops[0].kind : 0,

@@ -59,6 +59,7 @@ set(FARLAND_CORE_SOURCES
     src/clock.c
     src/weather.c
     src/trace.c
+    src/dlog.c
 )
 add_executable(farland src/main.c src/selftest_input.c ${FARLAND_CORE_SOURCES})
 target_include_directories(farland PRIVATE src ${CMAKE_BINARY_DIR}/generated)
@@ -117,7 +118,7 @@ target_link_libraries(config_detect_test PRIVATE PkgConfig::SDL2)
 
 # Headless tests run by tools/check_all.sh (the source lists live only here): ninja -C build <name>
 function(farland_test name)
-    add_executable(${name} EXCLUDE_FROM_ALL ${ARGN} src/u8file.c)
+    add_executable(${name} EXCLUDE_FROM_ALL ${ARGN} src/u8file.c src/dlog.c)
     target_include_directories(${name} PRIVATE src)
     if(NOT MSVC)
         target_compile_options(${name} PRIVATE -include clock.h -Wall)

@@ -41,6 +41,7 @@
 #include "config.h"
 #include "launch.h"
 #include "options.h"
+#include "dlog.h"
 #include "trace.h"
 #include "video.h"
 #include "weather.h"
@@ -894,6 +895,8 @@ static void run_event(int game_no, int event_no, const char *label, int autoplay
         }
         PROF_LAP(3);
         Uint32 fm_d = SDL_GetTicks();
+        if (g_dl_on)
+            dl_frame(now);
         video_present(g.scene ? 256 : g.brightness); /* scenes fade themselves */
         Uint32 fm_e = SDL_GetTicks();
         PROF_LAP(4);
@@ -1204,6 +1207,10 @@ int main(int argc, char **argv)
             g_ffwd = atoi(argv[++a]);
             continue;
         }
+        if (strcmp(argv[a], "--dl") == 0 && a + 1 < argc) {
+            dl_open(argv[++a]); /* display-list log (docs/display-list.md) */
+            continue;
+        }
         if (strcmp(argv[a], "--trace") == 0 && a + 1 < argc) {
             trace_open(argv[++a]); /* state trace JSONL (docs/state-trace.md) */
             continue;
@@ -1409,6 +1416,7 @@ int main(int argc, char **argv)
     if (g_selftest_input) {
         int fails = selftest_input_run(game_no);
         trace_close();
+        dl_close();
         audio_shutdown();
         text_shutdown();
         video_shutdown();
@@ -1451,6 +1459,7 @@ int main(int argc, char **argv)
         if (g_launch || argc == 1 || SDL_getenv("FARLAND_LAUNCH_SHOT")) {
             if (!launch_dialog(&g_cfg, game_no)) {
                 trace_close();
+                dl_close();
                 audio_shutdown();
                 text_shutdown();
                 video_shutdown();
@@ -1478,6 +1487,7 @@ int main(int argc, char **argv)
     }
 
     trace_close();
+    dl_close();
     audio_shutdown();
     text_shutdown();
     video_shutdown();
