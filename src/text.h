@@ -72,4 +72,8 @@ typedef struct {
 int  text_wrap(const uint8_t *game_text, int len, int max_width, const TextStyle *style,
                TextLine *lines, int max_lines);
 
+/* Description texts: move a 。 ， 、 that starts a hard line to the end of the previous line (README, intentional differences); see text.c.
+ * In place, same length, '\r' already removed.  Returns the marks moved; *skipped (optional) counts those left because the line would overflow. */
+int  text_fix_leading_punct(char *buf, int len, const TextStyle *style, int max_width, int *skipped);
+
 #endif

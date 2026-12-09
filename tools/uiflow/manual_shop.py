@@ -85,7 +85,7 @@ def flow_shop_fs1(s):
     # V22: measured on the live original (FS1 shop): the price column is CENTRED, '30' and '300' share the centre x = 404 (8 px per digit)
     s.check("SHOP-price-aligned", len(centres) == 1 and abs(list(centres)[0] - 404) <= 1, "price column centres %s" % sorted(centres), "the price column is centred on x 404 like the original")
     # description box (left), gold box (right): no overlap
-    desc = [t for t in texts(s) if t[0] == 116 and 335 <= t[1] <= 420 and t[5]]
+    desc = [t for t in texts(s) if t[0] == 117 and 335 <= t[1] <= 420 and t[5]]
     gold_lbl = find_text(s, "持有金")
     s.check("SHOP-desc-width", all(t[0] + t[2] <= (gold_lbl[0][0] - 8 if gold_lbl else 400) for t in desc), "description lines %s overlap the gold box" % [(t[0], t[2]) for t in desc],
             "the description text stays left of the gold box")
@@ -95,7 +95,7 @@ def flow_shop_fs1(s):
     seen = []
     for (y, name) in rows[:5]:
         s.click(200, y + 10, settle=3)
-        seen.append(tuple(t[5] for t in texts(s) if t[0] == 116 and 335 <= t[1] <= 420 and t[5]))
+        seen.append(tuple(t[5] for t in texts(s) if t[0] == 117 and 335 <= t[1] <= 420 and t[5]))
     s.check("SHOP-desc-changes", len(set(seen)) == len(seen), "descriptions of the first rows: %s" % [x[0][:6] if x else None for x in seen], "each row has its own description")
     # ---- buy a weapon: 購買 -> who dialog
     g0 = s.cur["gold"]

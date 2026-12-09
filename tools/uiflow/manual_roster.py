@@ -84,7 +84,7 @@ def flow_roster_equip(s):
     # dialog 119 (FS1 0x4393fa, FS2 0x44117b): the text box shows the template's hint until an item row is drawn selected; a click on a
     # worn slot writes its text and clears the slot's selection at once (no highlight stays); hovering does nothing
     def desc_now():
-        return [x[5] for x in texts(s) if x[0] == 334 and x[1] >= 325 and x[5].strip()]
+        return [x[5] for x in texts(s) if x[0] == 337 and x[1] >= 325 and x[5].strip()]
 
     def blue_in(r):
         im = s.image()
@@ -174,7 +174,7 @@ def flow_roster_items(s):
     sellb = find_text(s, "販賣")
     s.check("RIT-sell-button", bool(sellb), "no 販賣 button")
     # FS2 selects the first item when the page is created (LB_SETCURSEL 0, 0x44247f): its text instead of the hint; FS1 shows the hint
-    d_first = [t[5].strip() for t in texts(s) if t[0] == 334 and t[1] >= 325 and t[5].strip()]
+    d_first = [t[5].strip() for t in texts(s) if t[0] == 337 and t[1] >= 325 and t[5].strip()]
     hint_shown = d_first == ["連續按兩下滑鼠鈕即可販賣"]
     s.check("RIT-open-state", hint_shown == (s.game == 1), "item page text box at the creation: %s" % d_first,
             "the item page opens with the sell hint in FS1 and with the first item selected in FS2")
@@ -183,7 +183,7 @@ def flow_roster_items(s):
     y0, name = rows[0]
     price = items.get(name, (None,))[0]
     s.click(400, y0 + 9, settle=3)
-    desc0 = [t[5] for t in texts(s) if t[0] == 334 and t[1] >= 325]
+    desc0 = [t[5] for t in texts(s) if t[0] == 337 and t[1] >= 325]
     nl = item_desc_lines(s.game, name)
     s.check("RIT-desc-lines", nl is None or len([d for d in desc0 if d.strip()]) == nl, "%s: %d description lines shown, the text has %s" % (name, len(desc0), nl),
             "the description box shows every line of the item text (12 px on a 13 px pitch, as the original; the last line is often the bonus)")
@@ -191,13 +191,13 @@ def flow_roster_items(s):
         # a list box: hovering another row keeps the selection, a drag with the button held moves it
         y1 = rows[1][0]
         s.move(400, y1 + 9, settle=3)
-        desc_h = [t[5] for t in texts(s) if t[0] == 334 and t[1] >= 325]
+        desc_h = [t[5] for t in texts(s) if t[0] == 337 and t[1] >= 325]
         s.check("RIT-hover-keeps", desc_h == desc0, "hovering row 2 changed the description %s -> %s" % (desc0, desc_h),
                 "hovering another item row does not move the selection (Windows list box)")
         s.down(400, y0 + 9)
         s.move(400, y1 + 9, settle=3)
         s.up(400, y1 + 9)
-        desc_d = [t[5] for t in texts(s) if t[0] == 334 and t[1] >= 325]
+        desc_d = [t[5] for t in texts(s) if t[0] == 337 and t[1] >= 325]
         s.check("RIT-drag-moves", desc_d != desc0, "dragging to row 2 kept the description %s" % desc0,
                 "dragging with the button held moves the selection (Windows list box)")
         s.click(400, y0 + 9, settle=3)
@@ -257,11 +257,11 @@ def flow_roster_skills(s):
                 # the MAGICCOM text
                 im = s.image()
                 blue = sum(1 for yy in range(107, 125) for xx in range(334, 579) if im.getpixel((xx, yy)) == (0, 0, 128))
-                d0 = [t[5] for t in texts(s) if t[0] == 334 and t[1] >= 325 and t[5].strip()]
+                d0 = [t[5] for t in texts(s) if t[0] == 337 and t[1] >= 325 and t[5].strip()]
                 s.check("RSK-no-sel", blue == 0 and not d0, "skill page at its creation: %d highlighted pixels in row 0, text box %s" % (blue, d0),
                         "the skill list has no selection and the text box is empty until a skill is clicked")
                 s.click(450, 107 + 9, settle=3)
-                d1 = [t[5] for t in texts(s) if t[0] == 334 and t[1] >= 325 and t[5].strip()]
+                d1 = [t[5] for t in texts(s) if t[0] == 337 and t[1] >= 325 and t[5].strip()]
                 s.check("RSK-click-desc", bool(d1), "clicking the first skill showed no description", "a click on a skill shows its MAGICCOM description")
                 s.click(150, 70 + 80 * i, settle=3)  # back to the page as it was for the next unit
     s.check("RSK-some-caster", got >= 1, "no unit of the roster had a skill row")

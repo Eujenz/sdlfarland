@@ -237,6 +237,85 @@ static uint32_t make_key(int ui, int size, int outline, uint32_t cp)
     return (((uint32_t)ui << 24) /* bits 0-1 face, bit 2 italic */ | ((uint32_t)size << 17) | ((uint32_t)outline << 16) | (cp & 0xFFFF)) + 1;
 }
 
+/* Alpha mask of one glyph of f (no outline, upright); NULL on failure. */
+static uint8_t *glyph_mask(TTF_Font *f, uint32_t cp, int *w, int *h)
+{
+    SDL_Color white = { 255, 255, 255, 255 };
+    SDL_Surface *s, *c;
+    uint8_t *m;
+    if (!TTF_GlyphIsProvided32(f, cp)) return NULL;
+    s = TTF_RenderGlyph32_Blended(f, cp, white);
+    if (!s) return NULL;
+    c = SDL_ConvertSurfaceFormat(s, SDL_PIXELFORMAT_ARGB8888, 0);
+    SDL_FreeSurface(s);
+    if (!c) return NULL;
+    m = (uint8_t *)malloc((size_t)c->w * c->h);
+    if (m) {
+        for (int y = 0; y < c->h; y++) {
+            const uint32_t *row = (const uint32_t *)((uint8_t *)c->pixels + y * c->pitch);
+            for (int x = 0; x < c->w; x++) m[y * c->w + x] = (uint8_t)(row[x] >> 24);
+        }
+        *w = c->w;
+        *h = c->h;
+    }
+    SDL_FreeSurface(c);
+    return m;
+}
+
+/* Intentional difference from the original (README): the full-width plus U+FF0B (data text such as 「防禦力＋20點」). In the MingLiU / PMingLiU
+ * embedded bitmap strikes at 12 and 13 px the font draws it as a bitmap identical to 十 (the horizontal bar sits above the middle), so the two cannot be
+ * told apart. When the face's ＋ bitmap equals its 十 bitmap (at most 2 pixels differ: true for those strikes only; at 14 px and above, and in the
+ * game font, the two already differ and nothing changes), ＋ is replaced by a plus with 1 px strokes and equal arms, crossing at the vertical centre of the
+ * digits (rows of the 0 glyph) on the font's own vertical stroke column, so the advance and the wrapping are unchanged. */
+static void synth_plus(TTF_Font *f, Glyph *g, int outline)
+{
+    int w = 0, h = 0, w2 = 0, h2 = 0, dw = 0, dh = 0;
+    uint8_t *pl = glyph_mask(f, 0xFF0B, &w, &h), *ju = glyph_mask(f, 0x5341, &w2, &h2), *dg = glyph_mask(f, '0', &dw, &dh);
+    uint8_t *out = NULL;
+    int diff = 0, top = -1, bot = -1, cx = 0, best = 0, cy, r;
+    if (!pl || !ju || !dg || w != w2 || h != h2 || g->w != w + (outline ? 2 : 0) || g->h != h + (outline ? 2 : 0)) goto done;
+    for (int i = 0; i < w * h; i++)
+        diff += (pl[i] >= 128) != (ju[i] >= 128);
+    if (diff > 2) goto done;
+    for (int y = 0; y < dh; y++)
+        for (int x = 0; x < dw; x++)
+            if (dg[y * dw + x] >= 128) {
+                if (top < 0) top = y;
+                bot = y;
+            }
+    for (int x = 0; x < w; x++) {
+        int n = 0;
+        for (int y = 0; y < h; y++) n += pl[y * w + x] >= 128;
+        if (n > best) best = n, cx = x;
+    }
+    if (top < 0 || bot - top < 2) goto done;
+    cy = (top + bot) / 2;
+    r = (bot - top) / 2;
+    if (r > cx) r = cx;
+    if (r > w - 1 - cx) r = w - 1 - cx;
+    if (r > cy) r = cy;
+    if (r > h - 1 - cy) r = h - 1 - cy;
+    if (r < 1) goto done;
+    out = (uint8_t *)calloc((size_t)g->w * g->h, 1);
+    if (!out) goto done;
+    for (int k = -r; k <= r; k++) {
+        int px[2] = { cx + k, cx }, py[2] = { cy, cy + k };
+        for (int q = 0; q < 2; q++) {
+            if (!outline) {
+                out[py[q] * g->w + px[q]] = 255;
+            } else /* the outline face's own 1 px ring around the plus (the surface is 2 px larger) */
+                for (int dy = 0; dy < 3; dy++)
+                    for (int dx = 0; dx < 3; dx++) out[(py[q] + dy) * g->w + px[q] + dx] = 255;
+        }
+    }
+    free(g->alpha);
+    g->alpha = out;
+done:
+    free(pl);
+    free(ju);
+    free(dg);
+}
+
 static void render_glyph(Glyph *g, int uiflags, int size, int outline, uint32_t cp)
 {
     int ui = uiflags & 3, italic = (uiflags & 4) != 0;
@@ -287,6 +366,7 @@ static void render_glyph(Glyph *g, int uiflags, int size, int outline, uint32_t 
         }
     }
     SDL_FreeSurface(c);
+    if (cp == 0xFF0B && g->alpha && !italic) synth_plus(f, g, outline);
 }
 
 static const Glyph *get_glyph(int ui, int size, int outline, uint32_t cp)
@@ -507,4 +587,50 @@ int text_wrap(const uint8_t *s, int len, int max_width, const TextStyle *style,
 #undef EMIT
     free(ch);
     return nlines;
+}
+
+/* Intentional difference from the original (README): description texts whose hard line break is followed by 。 ， or 、 (Big5 A1 43 / A1 41 / A1 42,
+ * e.g. FS2 ITEMCOM 「…法衣
+。因為…」) would start a line with the punctuation mark.  The mark moves to the end of the previous line (the break stays
+ * where it is).  Done only when the previous hard line, wrapped to max_width, keeps its line count with the mark appended (it must not push the line past
+ * the width); otherwise the text is left alone and counted in *skipped (may be NULL).  In place, same length; '\n' must already be removed.  Returns
+ * the number of marks moved. */
+int text_fix_leading_punct(char *buf, int len, const TextStyle *style, int max_width, int *skipped)
+{
+    int moved = 0, i = 0, ls = 0;
+    if (skipped) *skipped = 0;
+    while (i < len) {
+        unsigned char c = (unsigned char)buf[i];
+        if (c >= 0x81 && i + 1 < len) { i += 2; continue; }
+        if (c == '\n') {
+            if (i + 2 < len && i > ls && (unsigned char)buf[i + 1] == 0xA1 &&
+                ((unsigned char)buf[i + 2] == 0x41 || (unsigned char)buf[i + 2] == 0x42 || (unsigned char)buf[i + 2] == 0x43)) {
+                TextLine a[8], b[8];
+                char *tmp = (char *)malloc((size_t)(i - ls) + 3);
+                int ok = 0;
+                if (tmp) {
+                    memcpy(tmp, buf + ls, (size_t)(i - ls));
+                    int n0 = text_wrap((const uint8_t *)tmp, i - ls, max_width, style, a, 8);
+                    tmp[i - ls] = (char)0xA1;
+                    tmp[i - ls + 1] = buf[i + 2];
+                    int n1 = text_wrap((const uint8_t *)tmp, i - ls + 2, max_width, style, b, 8);
+                    ok = n0 == n1 && n1 < 8;
+                    free(tmp);
+                }
+                if (ok) {
+                    buf[i] = (char)0xA1;
+                    buf[i + 1] = buf[i + 2];
+                    buf[i + 2] = '\n';
+                    moved++;
+                    i += 3;
+                    ls = i;
+                    continue;
+                }
+                if (skipped) (*skipped)++;
+            }
+            ls = i + 1;
+        }
+        i++;
+    }
+    return moved;
 }

@@ -10,6 +10,7 @@
 
 #include "apd.h"
 #include "bui.h"
+#include "desc_box.h"
 #include "audio.h"
 #include "exe.h"
 #include "fs2.h"
@@ -253,6 +254,7 @@ static void draw_text_block(SDL_Surface *d, int x, int y, int w, int maxlines, i
     TextLine lines[8];
     if (maxlines > 8)
         maxlines = 8;
+    text_fix_leading_punct(buf, n, &st, w, NULL); /* no line starts with 。 ， 、 (intentional difference, README) */
     int nl = text_wrap((const uint8_t *)buf, n, w, &st, lines, maxlines);
     for (int i = 0; i < nl; i++)
         text_draw(d, x, y + i * lh, (const uint8_t *)buf + lines[i].start, lines[i].len, &lines[i].style);
@@ -1132,15 +1134,17 @@ static void shop_draw(UiScreen *s, Game *g, SDL_Surface *d)
     if (shop_has_sbar(s))
         sbar95(d, l.x + l.w - 2 - 18, l.y + 2, l.h - 4, s->nitems, shop_rows(s), s->top);
     /* description box (sunken static) */
-    SDL_Rect db = s->fs2 ? mkr(cx, cy + 252, 250, 93) : mkr(cx, cy + 310, 286, 94);
+    SDL_Rect db = s->fs2 ? mkr(cx, cy + 252, DESC_SHOP_FS2_W, DESC_SHOP_FS2_H) : mkr(cx, cy + 310, DESC_SHOP_FS1_W, DESC_SHOP_FS1_H);
     fillr_rgb(d, db, 0xC0C0C0u);
     fillr_rgb(d, mkr(db.x, db.y, db.w, 1), 0x808080u);
     fillr_rgb(d, mkr(db.x, db.y, 1, db.h), 0x808080u);
     fillr_rgb(d, mkr(db.x, db.y + db.h - 1, db.w, 1), 0xFFFFFFu);
     fillr_rgb(d, mkr(db.x + db.w - 1, db.y, 1, db.h), 0xFFFFFFu);
     if (s->nitems) {
-        g_text_size = s->fs2 ? 13 : 16; /* V22: FS1 description = 16 px lines on a 16 px pitch (measured) */
-        draw_text_block(d, db.x + 3, db.y + 1, db.w - 6, 5, s->fs2 ? 14 : 16, RC_TEXT, com_text(0, s->items[s->cur]));
+        g_text_size = s->fs2 ? DESC_SHOP_FS2_SIZE : DESC_SHOP_FS1_SIZE; /* V22: FS1 description = 16 px lines on a 16 px pitch (measured) */
+        /* padded off the frame (intentional difference, src/desc_box.h): the original's ink starts 1 px below and 3 px right of it */
+        draw_text_block(d, db.x + DESC_SHOP_TX, db.y + DESC_SHOP_TY, db.w - 2 * DESC_SHOP_TX, DESC_LINES,
+                        s->fs2 ? DESC_SHOP_FS2_PITCH : DESC_SHOP_FS1_PITCH, RC_TEXT, com_text(0, s->items[s->cur]));
         g_text_size = 0;
     }
     /* 持有金 and the gold amount */
@@ -1931,18 +1935,19 @@ static void roster_draw(UiScreen *s, Game *g, SDL_Surface *d)
                 }
             }
             /* the description box is a 1 px frame, not the 2 px sunken edge: grey (128) on the top / left, white on the bottom / right, 249 x 70 from
-             * (332, 327) (measured on the original FS1 roster 道具 page, out/after_ui/roster_items_orig_vs_port.png: the old 2 px edge put a black line
-             * under the text's first row) */
-            fillr_rgb(d, mkr(332, 327, 248, 1), 0x808080u);
-            fillr_rgb(d, mkr(332, 327, 1, 69), 0x808080u);
-            fillr_rgb(d, mkr(333, 396, 248, 1), 0xFFFFFFu);
-            fillr_rgb(d, mkr(580, 328, 1, 69), 0xFFFFFFu);
+             * (332, 327) in the original (measured on the original FS1 roster 道具 page, out/after_ui/roster_items_orig_vs_port.png: the old 2 px edge put
+             * a black line under the text's first row).  The port's frame is 249 x 72: two rows taller, so the text can keep clear of all four edges
+             * (intentional difference, README; layout in src/desc_box.h). */
+            fillr_rgb(d, mkr(DESC_ROSTER_X, DESC_ROSTER_Y, DESC_ROSTER_W - 1, 1), 0x808080u);
+            fillr_rgb(d, mkr(DESC_ROSTER_X, DESC_ROSTER_Y, 1, DESC_ROSTER_H - 1), 0x808080u);
+            fillr_rgb(d, mkr(DESC_ROSTER_X + 1, DESC_ROSTER_Y + DESC_ROSTER_H - 1, DESC_ROSTER_W - 1, 1), 0xFFFFFFu);
+            fillr_rgb(d, mkr(DESC_ROSTER_X + DESC_ROSTER_W - 1, DESC_ROSTER_Y + 1, 1, DESC_ROSTER_H - 1), 0xFFFFFFu);
             /* the original's description box uses the 12 px face on a 13 px pitch (FS2 capture of the 裝備 page: four lines, ink from box + (2, 1));
              * ITEMCOM / MAGICCOM texts run to five lines, the last one often the stat bonus. The old 15 px / 18 px layout showed three. */
             if (desc[0]) {
                 int ts = g_text_size;
-                g_text_size = 12;
-                draw_text_block(d, 334, 328, 244, 5, 13, RC_TEXT, desc);
+                g_text_size = DESC_ROSTER_SIZE;
+                draw_text_block(d, DESC_ROSTER_X + DESC_ROSTER_TX, DESC_ROSTER_Y + DESC_ROSTER_TY, DESC_ROSTER_TW, DESC_LINES, DESC_ROSTER_PITCH, RC_TEXT, desc);
                 g_text_size = ts;
             }
         }
