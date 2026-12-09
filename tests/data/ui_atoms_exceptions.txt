@@ -5,3 +5,14 @@ except yesno_endturn rect YESNO-DEFAULT-FRAME-LEFT 278 242 42 24 | FINDING: both
 except yesno_endturn extra YESNO-DEFAULT-FRAME-LEFT 278 242 42 24 | same as above (the port's full frame)
 except yesno_endturn rect YESNO-UNDERLINE-9PX 391 258 9 1 | FINDING: the original underlines the (N) hot key 9 px wide from x 391; the port draws 8 px from x 392 (and the (Y) one 1 px left / 1 px short); owner decides
 except yesno_endturn extra YESNO-UNDERLINE-9PX 392 258 8 1 | same as above
+except roster_equip rect DESC-PADDING 330 325 256 76 | README intentional difference: the description box is 2 rows taller (72 vs the original's 70) and its text keeps clear of the frame (src/desc_box.h)
+except roster_equip extra DESC-PADDING 330 325 256 76 | README intentional difference: the description box is 2 rows taller (72 vs the original's 70) and its text keeps clear of the frame (src/desc_box.h)
+except roster_skill rect DESC-PADDING 330 325 256 76 | README intentional difference: the description box is 2 rows taller (72 vs the original's 70) and its text keeps clear of the frame (src/desc_box.h)
+except roster_skill extra DESC-PADDING 330 325 256 76 | README intentional difference: the description box is 2 rows taller (72 vs the original's 70) and its text keeps clear of the frame (src/desc_box.h)
+except roster_items rect DESC-PADDING 330 325 256 76 | README intentional difference: the description box is 2 rows taller (72 vs the original's 70) and its text keeps clear of the frame (src/desc_box.h)
+except roster_items extra DESC-PADDING 330 325 256 76 | README intentional difference: the description box is 2 rows taller (72 vs the original's 70) and its text keeps clear of the frame (src/desc_box.h)
+baseline roster_stats 46 47
+baseline roster_equip 28 28
+baseline roster_skill 29 24
+baseline roster_items 44 37
+baseline slots_save 10 9

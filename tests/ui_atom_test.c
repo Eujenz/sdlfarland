@@ -4,12 +4,20 @@
  * tools/extract_ui_profiles.py (solid chrome rectangles by colour class, text bands, bar runs).  This test renders the same atoms with the
  * port's own draw functions, offscreen, in-process (the whole engine is linked, only main.c is not), runs the same extraction on the
  * result and compares: every expected rectangle must exist exactly, the port may have no other chrome rectangle in the atom's cut-out, and
- * every text band must sit where the original's does (+-1 px).  Differences the README documents are named exceptions in the data file
+ * every text band must sit exactly where the original's does.  Differences the README documents are named exceptions in the data file
  * (`except` lines); each prints when it applies.  Atoms without an original capture are listed, not invented.
  * Run (from the checkout root): ui_atom_test GAMEDATA_ROOT [DATA_FILE]
  * Build: ninja -C build ui_atom_test (sources: CMakeLists.txt). */
 #define SDL_MAIN_HANDLED
 #include <SDL.h>
+#ifdef _WIN32
+#include <direct.h>
+#define MKDIR(p) _mkdir(p)
+#else
+#include <sys/stat.h>
+#define MKDIR(p) mkdir(p, 0777)
+#endif
+#include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -19,8 +27,10 @@
 #include "exe.h"
 #include "game.h"
 #include "res.h"
+#include "save.h"
 #include "rules.h"
 #include "text.h"
+#include "ui.h"
 #include "ui_strings.h"
 #include "video.h"
 
@@ -38,8 +48,8 @@ typedef struct {
     char name[40], src[64];
     int game;
     Zone cut;
-    Zone ign[MAXI], mask[MAXI];
-    int nign, nmask;
+    Zone ign[MAXI], kign[MAXI], mask[MAXI];
+    int nign, nkign, nmask;
     Rc rc[MAXR];
     int nrc;
     Band tb[MAXT];
@@ -50,6 +60,8 @@ typedef struct {
     Except ex[MAXX];
     int nex;
     int has_bar, bx, by, blen, brows;
+    int base_miss, base_extra, has_base; /* ratchet: reported differences that are not yet resolved (the list goes to out/ui_atom/) */
+    FILE *detail;
 } Atom;
 
 static int fails, checks, g_cases;
@@ -91,6 +103,11 @@ static int in_ignore(const Atom *a, const Rc *r)
         const Zone *z = &a->ign[i];
         if (r->x >= z->x && r->y >= z->y && r->x + r->w <= z->x + z->w && r->y + r->h <= z->y + z->h) return 1;
     }
+    if (r->c == 'K')
+        for (int i = 0; i < a->nkign; i++) {
+            const Zone *z = &a->kign[i];
+            if (r->x >= z->x && r->y >= z->y && r->x + r->w <= z->x + z->w && r->y + r->h <= z->y + z->h) return 1;
+        }
     return 0;
 }
 
@@ -212,6 +229,9 @@ static int load_atoms(const char *path)
         else if (!strncmp(line, "mask ", 5) && cur->nmask < MAXI) {
             Zone *z = &cur->mask[cur->nmask++];
             sscanf(line, "mask %d %d %d %d", &z->x, &z->y, &z->w, &z->h);
+        } else if (!strncmp(line, "kignore ", 8) && cur->nkign < MAXI) {
+            Zone *z = &cur->kign[cur->nkign++];
+            sscanf(line, "kignore %d %d %d %d", &z->x, &z->y, &z->w, &z->h);
         } else if (!strncmp(line, "ignore ", 7) && cur->nign < MAXI) {
             Zone *z = &cur->ign[cur->nign++];
             sscanf(line, "ignore %d %d %d %d", &z->x, &z->y, &z->w, &z->h);
@@ -249,10 +269,17 @@ static void load_exceptions(const char *path)
     char line[512], an[40];
     if (!f) return;
     while (fgets(line, sizeof line, f)) {
-        if (strncmp(line, "except ", 7)) continue;
+        if (strncmp(line, "except ", 7) && strncmp(line, "baseline ", 9)) continue;
         char *p = strstr(line, " | ");
         Except e;
         memset(&e, 0, sizeof e);
+        if (!strncmp(line, "baseline ", 9)) {
+            int bm = 0, be = 0;
+            if (sscanf(line, "baseline %39s %d %d", an, &bm, &be) == 3)
+                for (int i = 0; i < natoms; i++)
+                    if (!strcmp(atoms[i].name, an)) { atoms[i].base_miss = bm; atoms[i].base_extra = be; atoms[i].has_base = 1; }
+            continue;
+        }
         if (sscanf(line, "except %39s %23s %31s %d %d %d %d", an, e.kind, e.name, &e.z.x, &e.z.y, &e.z.w, &e.z.h) != 7) continue;
         if (p) { snprintf(e.note, sizeof e.note, "%s", p + 3); e.note[strcspn(e.note, "\r\n")] = 0; }
         for (int i = 0; i < natoms; i++)
@@ -313,11 +340,76 @@ static SDL_Surface *draw_yesno_endturn(void)
     return s;
 }
 
+/* ---- the F2 roster (ui.c) on a game state with the stage 1 party; page 0 stats, 1 equipment, 2 skills, 3 items; the third unit selected ---- */
+static Game g_game;
+static int g_game_ready;
+static void click(UiScreen *u, int x, int y)
+{
+    SDL_Event e;
+    memset(&e, 0, sizeof e);
+    e.type = SDL_MOUSEMOTION; e.motion.x = x; e.motion.y = y;
+    ui_event(u, &g_game, &e);
+    e.type = SDL_MOUSEBUTTONDOWN; e.button.button = SDL_BUTTON_LEFT; e.button.x = x; e.button.y = y; e.button.state = SDL_PRESSED;
+    ui_event(u, &g_game, &e);
+    e.type = SDL_MOUSEBUTTONUP; e.button.state = SDL_RELEASED;
+    ui_event(u, &g_game, &e);
+}
+static SDL_Surface *draw_roster_page(int page)
+{
+    SDL_Surface *s = blank();
+    if (!g_game_ready) {
+        game_init(&g_game, 1);
+        g_game.field.script_mode = 1;
+        if (field_load(&g_game.field, 1, 1) == 0) g_game.have_field = 1;
+        g_game_ready = 1;
+    }
+    UiScreen *u = ui_roster_open(&g_game);
+    click(u, 100, 235);
+    static const int tabx[4] = { 352, 410, 472, 538 };
+    click(u, tabx[page], 45);
+    SDL_Event e;
+    memset(&e, 0, sizeof e);
+    e.type = SDL_MOUSEMOTION; e.motion.x = 639; e.motion.y = 479; /* the pointer is not drawn; keep hover off the page */
+    ui_event(u, &g_game, &e);
+    ui_update(u, &g_game, 5000);
+    ui_draw(u, &g_game, s, 5000);
+    ui_close(u);
+    return s;
+}
+static SDL_Surface *draw_slots_save(void)
+{
+    SDL_Surface *s = blank();
+    static int init;
+    if (!init) {
+        init = 1;
+        game_init(&g_game, 1);
+        save_set_root("out/ui_atom/no_saves"); /* a folder without SAVE: every slot empty (未登錄), as in the capture */
+    }
+    UiScreen *u = ui_slots_open(&g_game, 1);
+    SDL_Event e;
+    memset(&e, 0, sizeof e);
+    e.type = SDL_MOUSEMOTION; e.motion.x = 639; e.motion.y = 479;
+    ui_event(u, &g_game, &e);
+    ui_update(u, &g_game, 5000);
+    ui_draw(u, &g_game, s, 5000);
+    ui_close(u);
+    return s;
+}
+static SDL_Surface *draw_roster_stats(void) { return draw_roster_page(0); }
+static SDL_Surface *draw_roster_equip(void) { return draw_roster_page(1); }
+static SDL_Surface *draw_roster_skill(void) { return draw_roster_page(2); }
+static SDL_Surface *draw_roster_items(void) { return draw_roster_page(3); }
+
 typedef struct { const char *name; SDL_Surface *(*draw)(void); } AtomDraw;
 static const AtomDraw draws[] = {
     { "popup_f8", draw_popup_f8 },
     { "yesno_endturn", draw_yesno_endturn },
     { "hud_panel_right", draw_hud_right },
+    { "slots_save", draw_slots_save },
+    { "roster_stats", draw_roster_stats },
+    { "roster_equip", draw_roster_equip },
+    { "roster_skill", draw_roster_skill },
+    { "roster_items", draw_roster_items },
 };
 
 /* ---------- compare ---------- */
@@ -334,6 +426,23 @@ static int is_excused(Atom *a, const char *kind, int x, int y, int w, int h, con
         }
     }
     return 0;
+}
+
+/* a difference: failing at once for atoms without a baseline, else to out/ui_atom/<atom>.txt and counted against the baseline */
+static void report(Atom *a, const char *fmt, ...)
+{
+    char buf[256];
+    va_list ap;
+    va_start(ap, fmt);
+    vsnprintf(buf, sizeof buf, fmt, ap);
+    va_end(ap);
+    if (!a->has_base) { checks++; fails++; printf("FAIL: [%s] %s\n", a->name, buf); return; }
+    if (!a->detail) {
+        char fp[128];
+        snprintf(fp, sizeof fp, "out/ui_atom/%s.txt", a->name);
+        a->detail = fopen(fp, "w");
+    }
+    if (a->detail) fprintf(a->detail, "%s\n", buf);
 }
 
 static void compare_atom(Atom *a, SDL_Surface *s)
@@ -353,7 +462,7 @@ static void compare_atom(Atom *a, SDL_Surface *s)
         const char *note;
         if (is_excused(a, "rect", e->x, e->y, e->w, e->h, &note)) { excused++; checks++; continue; }
         miss++;
-        CHECK(0, "[%s] original rect %c %d,%d %dx%d is missing in the port", a->name, e->c, e->x, e->y, e->w, e->h);
+        report(a, "original rect %c %d,%d %dx%d is missing in the port", e->c, e->x, e->y, e->w, e->h);
     }
     for (int k = 0; k < ng; k++) {
         int found = 0;
@@ -363,7 +472,7 @@ static void compare_atom(Atom *a, SDL_Surface *s)
         const char *note;
         if (is_excused(a, "extra", got[k].x, got[k].y, got[k].w, got[k].h, &note)) { excused++; checks++; continue; }
         extra++;
-        CHECK(0, "[%s] port has a rect %c %d,%d %dx%d the original does not", a->name, got[k].c, got[k].x, got[k].y, got[k].w, got[k].h);
+        report(a, "port has a rect %c %d,%d %dx%d the original does not", got[k].c, got[k].x, got[k].y, got[k].w, got[k].h);
     }
     /* text bands per text zone: same band count, each within 1 px */
     int nb = a->ntb, tbad = 0;
@@ -378,7 +487,7 @@ static void compare_atom(Atom *a, SDL_Surface *s)
                 if (d < bd) { bd = d; best = k; }
             }
             g_cases++;
-            if (best >= 0 && abs(gb[best].x0 - a->tb[i].x0) <= 1 && abs(gb[best].x1 - a->tb[i].x1) <= 1 && abs(gb[best].y0 - a->tb[i].y0) <= 1 && abs(gb[best].y1 - a->tb[i].y1) <= 1) {
+            if (best >= 0 && abs(gb[best].x0 - a->tb[i].x0) <= 0 && abs(gb[best].x1 - a->tb[i].x1) <= 0 && abs(gb[best].y0 - a->tb[i].y0) <= 0 && abs(gb[best].y1 - a->tb[i].y1) <= 0) {
                 checks++;
                 continue;
             }
@@ -416,6 +525,12 @@ static void compare_atom(Atom *a, SDL_Surface *s)
         CHECK(fx == a->bx && fy == a->by && fl == a->blen && rows == a->brows, "[%s] HP bar: original x %d y %d len %d rows %d, port x %d y %d len %d rows %d", a->name, a->bx, a->by, a->blen,
               a->brows, fx, fy, fl, rows);
     }
+    if (a->has_base) {
+        g_cases++;
+        CHECK(miss <= a->base_miss && extra <= a->base_extra, "[%s] differences grew: %d missing / %d extra, baseline %d / %d (list: out/ui_atom/%s.txt)", a->name, miss, extra, a->base_miss, a->base_extra, a->name);
+        if (miss < a->base_miss || extra < a->base_extra) printf("       baseline can be tightened: %d / %d now\n", miss, extra);
+        if (a->detail) { fclose(a->detail); a->detail = NULL; }
+    }
     printf("  %-16s FS%d  %3d rects, %d text bands: %d missing, %d extra, %d text off, %d excused exceptions (capture %s)\n", a->name, a->game, exp_n, nb, miss, extra,
            tbad, excused, a->src);
     for (int i = 0; i < a->nex; i++)
@@ -429,6 +544,8 @@ int main(int argc, char **argv)
     char p[1024];
     snprintf(p, sizeof p, "%s/FS", root);
     char exc[1024];
+    (void)MKDIR("out");
+    (void)MKDIR("out/ui_atom");
     snprintf(exc, sizeof exc, "%.*s_exceptions.txt", (int)(strlen(data) - 4), data);
     if (load_atoms(data) <= 0) { printf("ui_atom_test: cannot read %s\n", data); return 1; }
     load_exceptions(exc);

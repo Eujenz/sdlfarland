@@ -70,6 +70,7 @@ step lint_selftest 60 "$PYTHON" tests/lint_repo_test.py
 
 # 2. headless tests: CMake targets, so the source lists live only in CMakeLists.txt
 step tests_build 600 cmake --build build3 --target rules_test ai_test config_detect_test video_map_test wave_loop_test desc_fit_test bar_test
+step tests_build 600 cmake --build build3 --target rules_test ai_test config_detect_test video_map_test wave_loop_test desc_fit_test save_test glyph_audit ui_atom_test
 if [[ "${summary[*]}" != *"tests_build=FAIL"* ]]; then
     step rules_test 120 ./build3/rules_test.exe "$BASE/extracted/TGL/FS"
     step ai_test 120 ./build3/ai_test.exe "$BASE/extracted/TGL/FS"
@@ -84,6 +85,8 @@ if [[ "${summary[*]}" != *"tests_build=FAIL"* ]]; then
     step bar_test_fs2 60 ./build3/bar_test.exe "$BASE/gamedata/FS2" --fs2
     # glyph audit (coverage audit G5): every code point of every displayed string drawn at its face and size, plus the confusable-pairs table (out/glyph_audit/)
     SDL_VIDEODRIVER=offscreen step glyph_audit 120 ./build3/glyph_audit.exe "$BASE/gamedata" src
+    # UI atom profiles (coverage audit G3): popup, yes/no box, unit panel bar, roster pages, save list drawn in-process against geometry extracted from the original's captures (tests/data/)
+    SDL_VIDEODRIVER=offscreen step ui_atom_test 120 ./build3/ui_atom_test.exe "$BASE/gamedata"
     # save file round trip (FS1 format, 5 slots; writes only below out/savetest/) + the original SAVE dir reads
     step save_test 60 ./build3/save_test.exe "$BASE/gamedata/FS"
     # WAVE loop / slot release (needs the FS2 WAVE folder of the data root)

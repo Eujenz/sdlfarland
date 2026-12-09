@@ -16,7 +16,8 @@ Table lines (one atom per `atom` header, coordinates absolute in the 640x480 scr
     atom NAME GAME SOURCE x y w h     the cut-out rectangle the rest refers to
     rect C x y w h                    a solid rectangle of class C (frame lines are 1 px wide ones), only those with a side >= MINSIDE
     mask x y w h                      pixels set to 'no class' before anything is extracted (the mouse pointer of the capture, caption text)
-    ignore x y w h                    zone where chrome-class runs are NOT compared (text, portraits); `text` bands are compared there
+    ignore x y w h                    zone where rectangles inside it are NOT compared (portraits, sprites)
+    kignore x y w h                   zone where only black (K) rectangles are not compared (text strokes: the capture's data differs, the frames in it still count)
     tzone x y w h                     a text zone; the `text` lines after it are its bands
     text x0 y0 x1 y1                  ink bounding box (black / dark pixels) of one text band: rows with ink, separated by an empty row
     bar hp x y len rows               the green HP bar fill: first column / row, length, number of rows that carry it
@@ -100,7 +101,10 @@ def rects(cls, x0, y0, w, h, ignore, classes="KDWN"):
                 y += 1
     def inside_ignore(r):
         c, x, y, ww, hh = r
-        for ix, iy, iw, ih in ignore:
+        for z in ignore:
+            ix, iy, iw, ih = z[:4]
+            if len(z) > 4 and c != 'K':
+                continue
             if x >= ix and y >= iy and x + ww <= ix + iw and y + hh <= iy + ih:
                 return True
         return False
@@ -162,13 +166,26 @@ def load(path, panel):
 # (name, game, file under CAPTURE_ROOT, panel, x, y, w, h, masks, ignore zones, text zones)
 ATOMS = [
     ("popup_f8", 1, "f8_popup_at_pointer_original.png", 0, 318, 238, 186, 170,
-     [(318, 238, 18, 22)], [(344, 246, 130, 156)], [(344, 246, 130, 156)]),
+     [(318, 238, 18, 22)], [(344, 246, 130, 156)], [(344, 246, 130, 156), (480, 258, 18, 24)]),
     ("yesno_endturn", 1, "state9_confirm.png", 1, 202, 172, 238, 112,
      [(206, 175, 80, 20), (318, 238, 20, 28)], [(214, 200, 60, 70), (284, 200, 150, 36)], [(284, 200, 150, 36)]),
     # the right-hand unit panel of the F8 capture (the popup covers the panel's upper left: masked); only the HP bar and the text are
     # compared (the white-on-texture text and the ornate frame art are not made of chrome-class colours: not covered)
     ("hud_panel_right", 1, "f8_popup_at_pointer_original.png", 0, 352, 376, 288, 104,
      [(352, 376, 150, 33), (318, 238, 18, 22)], [(352, 376, 288, 104)], []),
+    # the four F2 roster pages (v7v8 panel 0 = original).  The capture's party and the test's differ: portraits and sprites are ignored, the
+    # text strokes (K) of the list and of the page are not compared, the frames and bevels around them are.  The caption text is masked.
+    ("roster_stats", 1, "v7v8/roster_stats_orig_port_diff.png", 0, 14, 10, 624, 436,
+     [(316, 236, 22, 26), (20, 14, 56, 16)], [(24, 34, 62, 396), (88, 34, 232, 396, "k"), (338, 60, 190, 172), (336, 238, 240, 170, "k")], []),
+    ("roster_equip", 1, "v7v8/roster_equip_orig_port_diff.png", 0, 14, 10, 624, 436,
+     [(316, 236, 22, 26), (20, 14, 56, 16)], [(24, 34, 62, 396), (88, 34, 232, 396, "k"), (336, 60, 240, 340, "k")], []),
+    ("roster_skill", 1, "v7v8/roster_skill_orig_port_diff.png", 0, 14, 10, 624, 436,
+     [(316, 236, 22, 26), (20, 14, 56, 16)], [(24, 34, 62, 396), (88, 34, 232, 396, "k"), (336, 60, 240, 340, "k")], []),
+    ("roster_items", 1, "v7v8/roster_items_orig_port_diff.png", 0, 14, 10, 624, 436,
+     [(316, 236, 22, 26), (20, 14, 56, 16)], [(24, 34, 62, 396), (88, 34, 232, 396, "k"), (336, 60, 240, 340, "k")], []),
+    # the save list with 30 empty slots (v7v8 ingame_save panel 0 = original): list text is not compared, frames / bevels / buttons are
+    ("slots_save", 1, "v7v8/ingame_save_orig_port_diff.png", 0, 106, 38, 430, 380,
+     [(316, 236, 22, 26), (108, 44, 60, 16)], [(118, 68, 392, 296, "k")], []),
 ]
 BARS = {"hud_panel_right"}
 
@@ -190,8 +207,8 @@ def main():
         lines.append("atom %s %d %s %d %d %d %d" % (name, game, fn, x, y, w, h))
         for mx, my, mw, mh in masks:
             lines.append("mask %d %d %d %d" % (mx, my, mw, mh))
-        for ix, iy, iw, ih in ign:
-            lines.append("ignore %d %d %d %d" % (ix, iy, iw, ih))
+        for z in ign:
+            lines.append("%s %d %d %d %d" % ("kignore" if len(z) > 4 else "ignore", z[0], z[1], z[2], z[3]))
         for c, rx, ry, rw, rh in rects(cls, x, y, w, h, ign):
             lines.append("rect %s %d %d %d %d" % (c, rx, ry, rw, rh))
         for tx, ty, tw, th in txt:
