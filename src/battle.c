@@ -5131,11 +5131,21 @@ static void popup_open(Game *g, int x, int y, Unit *u)
             w95_popup_add(p, 0, UI_P_ITEMS "(&U)", NULL, 0, (u->acted || bad) ? W95_GREY : 0, 2);
         w95_popup_add(p, 0, "", NULL, 0, W95_SEP, 0);
     }
-    w95_popup_add(p, 0, UI_P_ROSTER "(&L)", "F2", CMD_ROSTER, 0, 0);
-    w95_popup_add(p, 0, UI_P_MAP "(V)", "F3", CMD_MAP, 0, 0);
-    w95_popup_add(p, 0, UI_P_ENDTURN "(&T)", "F10", CMD_ENDTURN, 0, 0);
-    w95_popup_add(p, 0, UI_P_FULL "(&F)", "F4", CMD_FULL, video_is_fullscreen() ? W95_CHECK : 0, 0);
-    w95_popup_add(p, 0, UI_P_OBJ "(&C)", NULL, CMD_OBJ, 0, 0);
+    if (tables_game() == 2) {
+        /* FS2 menu resource 103 (captured on the original, 2026-12-10): 表示(&D) > {人物一覽 F2, 整體地圖 F3, 全畫面顯示 F4, 過關條件}, 結束回合 F10, separator, 系統 */
+        w95_popup_add(p, 0, "\xaa\xed\xa5\xdc(&D)", NULL, 0, 0, 4);
+        w95_popup_add(p, 4, "\xa4\x48\xaa\xab\xa4\x40\xc4\xfd(&L)", "F2", CMD_ROSTER, 0, 0);
+        w95_popup_add(p, 4, UI_P_MAP "(V)", "F3", CMD_MAP, 0, 0);
+        w95_popup_add(p, 4, UI_P_FULL "(&F)", "F4", CMD_FULL, video_is_fullscreen() ? W95_CHECK : 0, 0);
+        w95_popup_add(p, 4, UI_P_OBJ "(&C)", NULL, CMD_OBJ, 0, 0);
+        w95_popup_add(p, 0, "\xb5\xb2\xa7\xf4\xa6\x5e\xa6\x58(&T)", "F10", CMD_ENDTURN, 0, 0);
+    } else {
+        w95_popup_add(p, 0, UI_P_ROSTER "(&L)", "F2", CMD_ROSTER, 0, 0);
+        w95_popup_add(p, 0, UI_P_MAP "(V)", "F3", CMD_MAP, 0, 0);
+        w95_popup_add(p, 0, UI_P_ENDTURN "(&T)", "F10", CMD_ENDTURN, 0, 0);
+        w95_popup_add(p, 0, UI_P_FULL "(&F)", "F4", CMD_FULL, video_is_fullscreen() ? W95_CHECK : 0, 0);
+        w95_popup_add(p, 0, UI_P_OBJ "(&C)", NULL, CMD_OBJ, 0, 0);
+    }
     w95_popup_add(p, 0, "", NULL, 0, W95_SEP, 0);
     w95_popup_add(p, 0, UI_P_SYSTEM "(&S)", NULL, 0, 0, 3);
     w95_popup_add(p, 3, UI_P_LOAD "(&L)", "F1", CMD_LOAD, 0, 0);
@@ -5145,6 +5155,13 @@ static void popup_open(Game *g, int x, int y, Unit *u)
     w95_popup_add(p, 3, UI_P_QUIT "(&Q)", "ALT+F4", CMD_QUIT, 0, 0);
     w95_popup_open(p, x, y);
     clear_range(g);
+}
+
+/* test aid (tests/ui_atom_test.c): the F8 popup of unit u (NULL: no unit under the pointer) exactly as the game builds it */
+W95Popup *battle_test_popup(Game *g, Unit *u, int x, int y)
+{
+    popup_open(g, x, y, u);
+    return g->battle.pop;
 }
 
 static void push_key(SDL_Keycode k)

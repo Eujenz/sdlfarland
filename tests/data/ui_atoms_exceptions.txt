@@ -28,3 +28,21 @@ except slots_save_used text SAVE-LIST-DIGIT 129 190 95 15 | same
 baseline slots_load_used 21 20
 except slots_load_used text SAVE-LIST-DATE-COLUMN 125 330 378 15 | the same intentional difference as in slots_save_used: the original's date column at x 470 (time clipped), the port appends the whole date to the title
 except slots_load_used text SAVE-LIST-DATE-COLUMN 125 348 385 16 | same, the selected row (the band starts one pixel right of the port's: font level)
+except yesno_endturn_fs2 rect YESNO-PAREN-GLYPH 391 258 9 1 | same as the FS1 end-turn box: the original's (N) underline run (9 px, x 391..399); the port's run also holds the '(' bottom pixel at x 390
+except yesno_endturn_fs2 extra YESNO-PAREN-GLYPH 390 258 10 1 | same as the FS1 end-turn box
+except yesno_endturn_fs2 rect YESNO-FS2-GLYPH 374 248 11 1 | one 11 px glyph stroke of the 是(Y) / 否(N) label, one pixel left of the port's (FS1 has none: the FS2 dialog text is another strike, glyph level, not an origin error: glyph_origin_probe shows no shift that fixes it)
+except yesno_endturn_fs2 extra YESNO-FS2-GLYPH 375 248 11 1 | one 11 px glyph stroke of the 是(Y) / 否(N) label, one pixel left of the port's (FS1 has none: the FS2 dialog text is another strike, glyph level, not an origin error: glyph_origin_probe shows no shift that fixes it)
+except yesno_endturn_fs2 rect YESNO-FS2-GLYPH 296 253 11 1 | one 11 px glyph stroke of the 是(Y) / 否(N) label, one pixel left of the port's (FS1 has none: the FS2 dialog text is another strike, glyph level, not an origin error: glyph_origin_probe shows no shift that fixes it)
+except yesno_endturn_fs2 extra YESNO-FS2-GLYPH 297 253 11 1 | one 11 px glyph stroke of the 是(Y) / 否(N) label, one pixel left of the port's (FS1 has none: the FS2 dialog text is another strike, glyph level, not an origin error: glyph_origin_probe shows no shift that fixes it)
+except popup_f8_fs2 rect FS2-POPUP-GLYPH 395 246 1 11 | glyph stroke of a popup label (K run), one pixel off the original's bitmap strike (glyph_origin_probe: no shift fixes it, font level, not an origin error)
+except popup_f8_fs2 rect FS2-POPUP-GLYPH 344 247 11 1 | glyph stroke of a popup label (K run), one pixel off the original's bitmap strike (glyph_origin_probe: no shift fixes it, font level, not an origin error)
+except popup_f8_fs2 rect FS2-POPUP-GLYPH 356 248 10 1 | glyph stroke of a popup label (K run), one pixel off the original's bitmap strike (glyph_origin_probe: no shift fixes it, font level, not an origin error)
+except popup_f8_fs2 rect FS2-POPUP-GLYPH 345 276 9 1 | glyph stroke of a popup label (K run), one pixel off the original's bitmap strike (glyph_origin_probe: no shift fixes it, font level, not an origin error)
+except popup_f8_fs2 rect FS2-POPUP-GLYPH 372 284 9 1 | glyph stroke of a popup label (K run), one pixel off the original's bitmap strike (glyph_origin_probe: no shift fixes it, font level, not an origin error)
+except popup_f8_fs2 rect FS2-POPUP-GLYPH 396 302 8 1 | glyph stroke of a popup label (K run), one pixel off the original's bitmap strike (glyph_origin_probe: no shift fixes it, font level, not an origin error)
+except popup_f8_fs2 extra FS2-POPUP-GLYPH 394 246 1 11 | glyph stroke of a popup label (K run), one pixel off the original's bitmap strike (glyph_origin_probe: no shift fixes it, font level, not an origin error)
+except popup_f8_fs2 extra FS2-POPUP-GLYPH 358 248 8 1 | glyph stroke of a popup label (K run), one pixel off the original's bitmap strike (glyph_origin_probe: no shift fixes it, font level, not an origin error)
+except popup_f8_fs2 extra FS2-POPUP-GLYPH 371 284 10 1 | glyph stroke of a popup label (K run), one pixel off the original's bitmap strike (glyph_origin_probe: no shift fixes it, font level, not an origin error)
+except popup_f8_fs2 extra FS2-POPUP-GLYPH 395 302 9 1 | glyph stroke of a popup label (K run), one pixel off the original's bitmap strike (glyph_origin_probe: no shift fixes it, font level, not an origin error)
+except popup_f8_fs2 extra FS2-POPUP-GLYPH 371 329 8 1 | glyph stroke of a popup label (K run), one pixel off the original's bitmap strike (glyph_origin_probe: no shift fixes it, font level, not an origin error)
+baseline roster_open 13 8

@@ -23,6 +23,7 @@
 #include <string.h>
 
 #include "apd.h"
+#include "battle.h"
 #include "bui.h"
 #include "exe.h"
 #include "game.h"
@@ -326,6 +327,25 @@ static SDL_Surface *draw_popup_f8(void)
     return s;
 }
 
+static Game g_game; /* tentative: the shared game state of the roster / shop / popup atoms, defined below */
+static int g_game_ready;
+/* the FS2 F8 popup of the capture (艾魯, 39 / 39 HP, nothing in the pack): built by the game's own popup_open through a test hook */
+static SDL_Surface *draw_popup_fs2(void)
+{
+    SDL_Surface *s = blank();
+    if (!g_game_ready) {
+        game_init(&g_game, 2);
+        g_game_ready = 1;
+    }
+    static Unit u;
+    memset(&u, 0, sizeof u);
+    u.used = 1; u.id = 2; u.race = 2; u.level = 2; u.hp = u.maxhp = 39; u.mp = u.maxmp = 0;
+    memset(g_game.inv, 0, sizeof g_game.inv);
+    W95Popup *p = battle_test_popup(&g_game, &u, 320, 240);
+    w95_popup_draw(p, s);
+    return s;
+}
+
 /* the unit panel on the right (tile x <= 320): a unit with 37 / 37 HP, as the F8 capture's 拉魯福 */
 static SDL_Surface *draw_hud_right(void)
 {
@@ -362,6 +382,7 @@ static void click(UiScreen *u, int x, int y)
     e.type = SDL_MOUSEBUTTONUP; e.button.state = SDL_RELEASED;
     ui_event(u, &g_game, &e);
 }
+static int g_roster_noclick; /* 1: no click on the third unit (the freshly opened F2 roster, first unit selected, as captured) */
 static SDL_Surface *draw_roster_page(int page)
 {
     SDL_Surface *s = blank();
@@ -380,7 +401,7 @@ static SDL_Surface *draw_roster_page(int page)
         g_game_ready = 1;
     }
     UiScreen *u = ui_roster_open(&g_game);
-    if (!g_fs2) click(u, 100, 235);
+    if (!g_fs2 && !g_roster_noclick) click(u, 100, 235);
     static const int tabx[4] = { 352, 410, 472, 538 };
     click(u, tabx[page], 45);
     SDL_Event e;
@@ -466,6 +487,7 @@ static SDL_Surface *draw_yesno_overwrite(void)
     return s;
 }
 static SDL_Surface *draw_roster_stats(void) { return draw_roster_page(0); }
+static SDL_Surface *draw_roster_open(void) { g_roster_noclick = 1; SDL_Surface *s = draw_roster_page(0); g_roster_noclick = 0; return s; }
 static SDL_Surface *draw_roster_stats_fs2(void) { return draw_roster_page(0); }
 static SDL_Surface *draw_slots_save_fs2(void) { return draw_slots_save(); }
 static SDL_Surface *draw_roster_equip(void) { return draw_roster_page(1); }
@@ -511,7 +533,10 @@ static const AtomDraw draws[] = {
     { "slots_save_used", draw_slots_save_used },
     { "slots_load_used", draw_slots_load_used },
     { "yesno_overwrite", draw_yesno_overwrite },
+    { "yesno_endturn_fs2", draw_yesno_endturn },
+    { "popup_f8_fs2", draw_popup_fs2 },
     { "roster_stats", draw_roster_stats },
+    { "roster_open", draw_roster_open },
     { "roster_equip", draw_roster_equip },
     { "roster_skill", draw_roster_skill },
     { "roster_items", draw_roster_items },

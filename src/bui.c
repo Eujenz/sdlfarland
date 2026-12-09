@@ -426,6 +426,7 @@ void bui_bar(SDL_Surface *d, int x, int y, int w, int kind)
 /* ---- popup menu ------------------------------------------------------------------------------------------ */
 
 #define PI_MAX 16
+#define PL_MAX 5 /* popup lists: 0 main, 1 magic, 2 items, 3 system, 4 FS2 display (the 4th sub-menu of the FS2 menu) */
 typedef struct {
     char text[64], accel[24];
     int id, flags, sub;
@@ -440,10 +441,10 @@ typedef struct {
     int accel_x;
 } PList;
 struct W95Popup {
-    PList l[4];
+    PList l[PL_MAX];
     int x, y;
     int open;  /* sub-menu list currently shown (0 none) */
-    int hot[4]; /* highlighted row per list, -1 none */
+    int hot[PL_MAX]; /* highlighted row per list, -1 none */
     int focus; /* list that has the keyboard focus */
     int minw;  /* minimum width of the main list (the action popup is wide, the cast confirmation is not) */
 };
@@ -452,7 +453,7 @@ W95Popup *w95_popup_new(void)
 {
     W95Popup *p = calloc(1, sizeof *p);
     p->minw = 150;
-    for (int i = 0; i < 4; i++)
+    for (int i = 0; i < PL_MAX; i++)
         p->hot[i] = -1;
     return p;
 }
@@ -520,7 +521,7 @@ static void layout(W95Popup *p, int which, int x, int y)
 static void relayout(W95Popup *p)
 {
     layout(p, 0, p->x, p->y);
-    for (int s = 1; s < 4; s++) {
+    for (int s = 1; s < PL_MAX; s++) {
         if (!p->l[s].n)
             continue;
         int row = -1;
@@ -555,7 +556,7 @@ void w95_popup_open(W95Popup *p, int x, int y)
     p->y = y;
     p->open = 0;
     p->focus = 0;
-    for (int i = 0; i < 4; i++)
+    for (int i = 0; i < PL_MAX; i++)
         p->hot[i] = -1;
     relayout(p);
 }
@@ -891,7 +892,7 @@ void w95_dialog_draw_k(SDL_Surface *dst, const char *title, const char *text, in
 
 int w95_popup_find(const W95Popup *p, int id, int *list, SDL_Rect *r)
 {
-    for (int s = 0; s < 4; s++)
+    for (int s = 0; s < PL_MAX; s++)
         for (int i = 0; i < p->l[s].n; i++)
             if (p->l[s].it[i].id == id && id != 0 && !(p->l[s].it[i].flags & W95_SEP)) {
                 const PList *l = &p->l[s];
@@ -905,7 +906,7 @@ int w95_popup_find(const W95Popup *p, int id, int *list, SDL_Rect *r)
 int w95_popup_items(const W95Popup *p, W95TestItem *out, int max)
 {
     int n = 0;
-    for (int s = 0; s < 4; s++) {
+    for (int s = 0; s < PL_MAX; s++) {
         const PList *l = &p->l[s];
         for (int i = 0; i < l->n && n < max; i++) {
             if (l->it[i].flags & W95_SEP)
@@ -959,7 +960,7 @@ int w95_popup_dump(const W95Popup *p, char *buf, size_t cap)
     size_t n = 0;
     n += (size_t)snprintf(buf + n, cap - n, "{\"x\":%d,\"y\":%d,\"open\":%d,\"focus\":%d,\"hot\":[%d,%d,%d,%d],\"lists\":[", p->x, p->y,
                           p->open, p->focus, p->hot[0], p->hot[1], p->hot[2], p->hot[3]);
-    for (int s = 0; s < 4; s++) {
+    for (int s = 0; s < PL_MAX; s++) {
         const PList *l = &p->l[s];
         n += (size_t)snprintf(buf + n, cap - n, "%s{\"n\":%d,\"shown\":%d,\"box\":[%d,%d,%d,%d],\"items\":[", s ? "," : "", l->n,
                               s == 0 || s == p->open, l->box.x, l->box.y, l->box.w, l->box.h);

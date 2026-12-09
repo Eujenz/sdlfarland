@@ -250,5 +250,7 @@ void battle_set_zoom_enabled(int on); /* option DisableZoom (不執行縮放處�
 void battle_set_exp_double(int on);  /* port option exp_double */
 /* The cursor FS.EXE shows now (CUR_* of cursors.h). */
 int battle_cursor(struct Game *g);
+/* test aid: the F8 popup of a unit (NULL: none) built as in the game (tests/ui_atom_test.c) */
+W95Popup *battle_test_popup(struct Game *g, Unit *u, int x, int y);
 
 #endif

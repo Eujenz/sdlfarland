@@ -180,6 +180,10 @@ ATOMS = [
     # text strokes (K) of the list and of the page are not compared, the frames and bevels around them are.  The caption text is masked.
     ("roster_stats", 1, "v7v8/roster_stats_orig_port_diff.png", 0, 14, 10, 624, 436,
      [(316, 236, 22, 26), (20, 14, 56, 16)], [(24, 34, 62, 396), (88, 34, 232, 396, "k"), (338, 60, 190, 172), (336, 238, 240, 170, "k")], []),
+    # the F2 roster as it opens (FS1 original Save30, captured 2026-12-10 with uicap.py: F8 closed, F2, 2.5 s): the first unit selected, no key pressed since, so the focus is the default button 關閉(C) and the tab row holds no keyboard focus
+    ("roster_open", 1, "roster_open_original.png", 0, 14, 10, 624, 436,
+     [(316, 236, 22, 26), (20, 14, 56, 16), (622, 10, 16, 436), (14, 441, 624, 5)],  # the town map behind the window (right and bottom strips)
+     [(24, 34, 300, 402), (338, 60, 190, 172), (336, 238, 240, 170, "k")], []),  # the party list column: the capture's party (5 units, scroll bar) is not the test state
     ("roster_equip", 1, "v7v8/roster_equip_orig_port_diff.png", 0, 14, 10, 624, 436,
      [(316, 236, 22, 26), (20, 14, 56, 16)], [(24, 34, 62, 396), (88, 34, 232, 396, "k"), (336, 60, 240, 340, "k")], []),
     ("roster_skill", 1, "v7v8/roster_skill_orig_port_diff.png", 0, 14, 10, 624, 436,
@@ -206,6 +210,12 @@ ATOMS = [
      [(316, 236, 22, 26), (70, 48, 60, 16),
       (64, 40, 3, 380), (64, 40, 512, 3), (573, 40, 3, 380), (64, 409, 512, 11)],  # the strips outside the window: the town map behind it in the capture
      [(82, 66, 475, 302)], []),  # the list's wall texture (speckle) and rows: the frames around it are compared
+    # FS2: the end-turn box (F10) in the FS2 battle (captured 2026-12-10 with out/origtrace/uicap.py, an FS2 event 14 battle save injected): the same dialog 126 at the same place
+    ("yesno_endturn_fs2", 2, "fs2_yesno_original.png", 0, 202, 172, 238, 112,
+     [(206, 175, 80, 20), (318, 238, 20, 28), (436, 172, 4, 112)], [(214, 200, 60, 70), (284, 200, 150, 36)], [(284, 200, 150, 36)]),
+    # FS2 F8 popup (same capture session): 艾魯的行動 / separator / 表示(D) > / 結束回合(T) F10 / separator / 系統(S) >; the pointer sits at the popup corner (322, 245)
+    ("popup_f8_fs2", 2, "fs2_popup_original.png", 0, 318, 238, 186, 130,
+     [(318, 238, 18, 22)], [], [(344, 246, 150, 88)]),
     # the FS1 shop (EVENT03 begin, captured with out/origtrace/v30shop1.py: the injected save, Enter presses): the list on row 0 (gold 170) and the quantity box (Enter on the first row, gold 200).
     # The list rows, icons, header art and wall texture are not chrome-class pixels: ignored; the window, list frame, description box, gold text frame and buttons are compared
     ("shop_fs1_list", 1, "shop_fs1_list_original.png", 0, 106, 4, 428, 444,

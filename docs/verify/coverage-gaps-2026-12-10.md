@@ -216,3 +216,35 @@ Not captured, and why:
 So the original's key is the larger of the two tile keys, exactly `unit_depth()`; the O12 suspicion is closed.  Priority: the whole 0x60 record was kept in the jsonl (`raw`) but no priority word could be told apart from the flag bytes `+0x56..+0x59` without more static work; the priority order of the passes is already derived from the exe (G1 / G2), so it was not pursued.  No tall object was needed: the key word is the whole rule (a frame next to a tree would only repeat the key through the already-verified map sweep).
 Check: `draworder_test` `original_walk_rule()` (12 traced steps, asserted against `unit_depth`, runs first).  Proof it bites: making `unit_depth` add the step also toward -x / -y (`dx + dy != 0`) fails the 6 table steps and 282 checks in all; restored.
 Decided: no code change (port equals the original); the draworder walk frames keep using the larger-key rule, now backed by a trace.
+
+### FS2 UI geometry (items 2, 3, 4, 5 of the pass): pixel probes, fixes, new captures
+
+New exact check: **pixel probes** (`tools/extract_ui_profiles.py` `PROBES`, `probe` lines of `tests/data/ui_atoms.txt`, compared in `ui_atom_test`): the class of every pixel (K D W N and the face grey L, `.` = not compared) of small regions of the captures: window corners, scroll-bar buttons / arrows / dither, list corners.  The rect method only sees solid runs of K / D / W / N of 8 px or more; the probes see what it cannot.  First run against the old code: 20 of the probes failed (8 FS1, 12 FS2), i.e. real bugs of **every** window in both games, all fixed:
+
+| Finding (measured on the captures) | Fix |
+|---|---|
+| the outer top / left edge of every window and box is the face grey (192), not the light grey (223): the 256-colour screen maps the 3D light grey DFDFDF to C0C0C0 | `bui.c C_LIGHT` = C0C0C0 (windows, raised / sunken edges) |
+| scroll-bar arrows are centred on bar x + 8 (the port drew them 1 px right) | `sbar95` |
+| the scroll-bar track dither is anchored at the origin of the **list control** (white where `(x - list x) + (y - list y)` is odd): FS1 slots, FS1 shop and FS2 slots all fit, the port's own anchor flipped the FS2 phase | `sbar95` takes the anchor |
+| the FS2 save list keeps its white right edge (x 559); the face-grey right edge is FS1 only | `slots_draw` |
+| FS1 shop: the scroll bar covers the list frame's right edge (bar x 509..526, D / K at the top rows, grey at the second bottom row) | `shop` draw |
+| FS1 shop: while the quantity box is open the main window is inactive: 購買(B) shows no default frame | `push95(..., !qty.active)` |
+| FS1 quantity box: the line 藥草持有N個 is 2 px lower, the 持有金 / 金額 lines 1 px higher, the spin box digit 1 px up-left of the port's | `qty_draw` |
+| **FS2 battle popup (F8) has another structure**: 行動 / separator / 表示(D) > {人物一覽 F2, 整體地圖 F3, 全畫面顯示 F4, 過關條件} / 結束回合(T) F10 / separator / 系統(S) > (menu resource 103 of the FS2 exe, confirmed by the capture); the port built the FS1 flat menu | `popup_open` (battle.c): FS2 branch; `bui.c` popups get a fifth list.  Found with it: the first version wrote list 4 into a 4-list array (heap corruption, intermittent segfaults in the new atom): `PL_MAX` = 5 |
+
+Captured this pass (reference driver, hidden DOSBox, `tools/origtrace/uicap.py` / `v30shop1.py` / `v31walk.py`; images stay under `out/`, only the extracted tables are committed): FS1 shop list and quantity box (the FS1 EVENT03 shop injected with `mkinject.py`, Enter presses), FS2 end-turn box and F8 popup (an FS2 event 14 battle save written by the port, injected), FS1 roster as it opens, FS1 original popup.
+
+| Atom | Result |
+|---|---|
+| `shop_fs1_list` (frame, list frame, bar, description box, gold, buttons) | exact (0 baseline); the description box is the shop's `DESC-PADDING` intentional difference, its text is not compared |
+| `shop_fs1_qty` (quantity box over the list) | exact; the dialog caption's glyphs differ at font level (below) and are masked |
+| `yesno_endturn_fs2` | exact except 4 glyph strokes (`YESNO-FS2-GLYPH`) |
+| `popup_f8_fs2` | frame, separators, arrows, width exact; 11 glyph strokes (`FS2-POPUP-GLYPH`) |
+| `roster_open` (the roster as it opens, FS1) | 13 / 8, all text strokes (below) |
+| `roster_stats_fs2`, `slots_save_fs2` | 73 / 17 and 97 / 23 became 35 / 17 and 37 / 17 after the fixes above and after masking what is not the dialog (the town map behind the window, the wall texture speckle); what remains is text strokes, map-merge artefacts of the rect extractor and the capture's party |
+
+**Tab-row focus state (item 4): resolved.** The FS1 roster as it opens (F2, no key since) has the default button 關閉(C) focused and **no focus on the tab row**: with that known state the port's tab row matches the capture at chrome level (not one tab frame rect differs; only text strokes).  Tab moves the focus 移動 -> 關閉; Ctrl+Tab does not switch the pages (the tabs are not a property sheet).  The old `roster_*` baselines compared against a capture of an unknown state.
+**Text-stroke 1 px differences (item 5): font level, not an origin error.**  `tools/glyph_origin_probe.py` (new) cuts a region into tiles and compares every tile at its place and at all 24 shifts of the port's tile: a wrongly placed string would have a clear minimum at a non-zero shift.  Over the roster pages (FS1 + FS2), the shop, the FS2 save list, the FS2 end-turn box and the popup: the large majority of the differing tiles have no shift that helps (tab labels, 移動 / 關閉, captions: the original's GDI glyph bitmaps are slightly bolder / differently hinted: the 12 px 請 of the quantity box caption has other strokes, not another position); the few tiles that name a shift are state differences (the capture's hint line, the FS2 `否(N)` label tile where only that one glyph moves).  Using the fixed-pitch MingLiU face for FS2 dialog text made the FS2 end-turn box worse, not better.  Recorded, no code change.
+**Message box (`bui_message`): not reached.**  In the original the 過關條件(C) item of the F8 popup (the port's DLG_OBJ message) executes (the popup closes, the tile cursor appears) but no box is in the capture taken 0.3, 1 and 3 s later; the other callers are timed battle messages and the chest / cannot-carry cases that need a played battle.  No capture, no atom.
+**FS2 shops: still blocked.**  The port-written `--fs2 --event 0 --label store` save with the label-patched EVENT00 (the V28 method) was tried again with the FS2 save format of this session (town block): the guest loads the slot, falls back to the title's load dialog and then the Win95 desktop (the game exits).  The FS1 shop is covered instead.
+**Walk key (O12): closed**, see above.  Decisions taken: the F8 popup structure of FS2 and the face-grey window edge are clear port bugs (the originals are measured), fixed; the glyph-level differences are named exceptions, not changed.
