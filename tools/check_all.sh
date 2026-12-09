@@ -213,5 +213,13 @@ if [ $overall -eq 0 ]; then
     echo "$line -> PASS"
 else
     echo "$line -> FAIL (logs in $ROOT/$LOG)"
+    # the first failure lines of each failed step, so a reader needs no log dump
+    for item in "${summary[@]}"; do
+        case $item in *=FAIL*)
+            n=${item%%=*}
+            echo "--- $n"
+            { grep -m3 -E "^ *(FAIL|ERROR|Error|error|Traceback|Assertion)" "$LOG/$n.log" || grep -m3 -iE "fail|error|mismatch" "$LOG/$n.log" || tail -n 3 "$LOG/$n.log"; } 2>/dev/null | cut -c1-200
+        ;; esac
+    done
 fi
 exit $overall
