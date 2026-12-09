@@ -20,6 +20,26 @@ static void mkdirp(const char *p)
     (void)system(cmd);
 }
 
+static void check_units(const SaveGame *a, const SaveGame *b)
+{
+    for (int i = 0; i < SAVE_NUM_UNITS; i++) {
+        const Unit *x = &a->units[i], *y = &b->units[i];
+        CHECK(x->used == y->used);
+        if (!x->used) continue;
+        CHECK(x->id == y->id && x->race == y->race && x->level == y->level && x->facing == y->facing);
+        CHECK(x->x == y->x && x->y == y->y && x->state == y->state && x->mode == y->mode);
+        CHECK(memcmp(x->equip, y->equip, sizeof x->equip) == 0);
+        CHECK(x->loot_item == y->loot_item && x->loot_gold == y->loot_gold);
+        CHECK(x->maxhp == y->maxhp && x->hp == y->hp && x->maxmp == y->maxmp && x->mp == y->mp && x->exp == y->exp);
+        CHECK(x->str == y->str && x->def == y->def && x->wis == y->wis && x->mgr == y->mgr && x->agr == y->agr);
+        CHECK(memcmp(x->magic, y->magic, sizeof x->magic) == 0);
+        CHECK(memcmp(x->buff, y->buff, sizeof x->buff) == 0);
+        CHECK(memcmp(x->elem_bonus, y->elem_bonus, sizeof x->elem_bonus) == 0);
+        CHECK(x->moved == y->moved && x->acted == y->acted && x->charged == y->charged && x->persist == y->persist);
+        /* Unit.name is derived from the race table, not stored in the 0x7c byte record: not part of the round trip */
+    }
+}
+
 int main(int argc, char **argv)
 {
     const char *orig = argc > 1 ? argv[1] : "../gamedata/FS";
@@ -78,22 +98,7 @@ int main(int argc, char **argv)
         CHECK(memcmp(b->inv_count, a->inv_count, sizeof a->inv_count) == 0);
         CHECK(memcmp(b->blob_tail, a->blob_tail, 4) == 0);
         CHECK(b->time[0] >= 2024 && b->time[1] >= 1 && b->time[1] <= 12);
-        for (int i = 0; i < SAVE_NUM_UNITS; i++) {
-            const Unit *x = &a->units[i], *y = &b->units[i];
-            CHECK(x->used == y->used);
-            if (!x->used) continue;
-            CHECK(x->id == y->id && x->race == y->race && x->level == y->level && x->facing == y->facing);
-            CHECK(x->x == y->x && x->y == y->y && x->state == y->state && x->mode == y->mode);
-            CHECK(memcmp(x->equip, y->equip, sizeof x->equip) == 0);
-            CHECK(x->loot_item == y->loot_item && x->loot_gold == y->loot_gold);
-            CHECK(x->maxhp == y->maxhp && x->hp == y->hp && x->maxmp == y->maxmp && x->mp == y->mp && x->exp == y->exp);
-            CHECK(x->str == y->str && x->def == y->def && x->wis == y->wis && x->mgr == y->mgr && x->agr == y->agr);
-            CHECK(memcmp(x->magic, y->magic, sizeof x->magic) == 0);
-            CHECK(memcmp(x->buff, y->buff, sizeof x->buff) == 0);
-            CHECK(memcmp(x->elem_bonus, y->elem_bonus, sizeof x->elem_bonus) == 0);
-            CHECK(x->moved == y->moved && x->acted == y->acted && x->charged == y->charged && x->persist == y->persist);
-            /* Unit.name is derived from the race table, not stored in the 0x7c byte record: not part of the round trip */
-        }
+        check_units(a, b);
         char d[200];
         CHECK(save_slot_info(sl, d, sizeof d) == 1);
         printf("slot %d: %s\n", sl, d);
@@ -107,6 +112,67 @@ int main(int argc, char **argv)
     if (f) { fseek(f, 0, SEEK_END); sz = ftell(f); fclose(f); }
     CHECK(sz == 0x194 + 50 * 0x7c);
     printf("file size %ld\n", sz);
+
+    /* 3. the FS2 format (header 0x1d4, title, stage, town block): same slots, own directory */
+    {
+        const char *tmp2 = "out/savetest_fs2";
+        mkdirp(tmp2);
+        res_init(tmp2);
+        save_set_root(tmp2);
+        a->fs2 = 1;
+        a->stage = 7;
+        memcpy(a->title, "\xa4\xa4\xa4\xe5 episode", 12);
+        a->turn = 12;
+        for (int i = 0; i < SAVE_FS2_TOWN; i++) a->town[i] = (uint8_t)(i * 7 + 3);
+        a->town[0] = SAVE_FS2_TOWN; a->town[1] = a->town[2] = a->town[3] = 0; /* the size dword is rewritten by save_write */
+        for (unsigned si = 0; si < sizeof slots / sizeof *slots; si++) {
+            int sl = slots[si];
+            memset(b, 0xAA, sizeof *b);
+            CHECK(save_write(sl, a) == 0);
+            CHECK(save_read(sl, b) == 0);
+            CHECK(b->fs2 == 1);
+            CHECK(b->event == a->event && b->turn == a->turn && b->bgm == a->bgm && b->gold == a->gold);
+            CHECK(b->stage == a->stage);
+            CHECK(memcmp(b->title, a->title, 0x1f) == 0);
+            CHECK(memcmp(b->vars, a->vars, sizeof a->vars) == 0);
+            CHECK(memcmp(b->inv_item, a->inv_item, sizeof a->inv_item) == 0);
+            CHECK(memcmp(b->inv_count, a->inv_count, sizeof a->inv_count) == 0);
+            CHECK(memcmp(b->town, a->town, SAVE_FS2_TOWN) == 0);
+            CHECK(b->time[0] >= 2024 && b->time[1] >= 1 && b->time[1] <= 12 && b->time[3] >= 1 && b->time[3] <= 31);
+            check_units(a, b);
+            CHECK(save_slot_info(sl, d, sizeof d) == 1);
+            printf("FS2 slot %d: %s\n", sl, d);
+        }
+        CHECK(save_slot_info(5, d, sizeof d) == 0);
+        CHECK(save_read(5, b) == -1);
+        /* negative stage (town hub) and a different turn survive */
+        a->stage = -1; a->turn = 0;
+        CHECK(save_write(3, a) == 0 && save_read(3, b) == 0 && b->stage == -1 && b->turn == 0);
+        f = fopen("out/savetest_fs2/SAVE/SAVE00.DAT", "rb");
+        sz = 0;
+        if (f) { fseek(f, 0, SEEK_END); sz = ftell(f); fclose(f); }
+        CHECK(sz == 0x1d4 + 50 * 0x7c + SAVE_FS2_TOWN);
+        printf("FS2 file size %ld\n", sz);
+        /* the original FS2 SAVE dir (read only): the sibling of the FS1 folder */
+        char fs2dir[512];
+        size_t ol = strlen(orig);
+        if (ol >= 2 && ol < sizeof fs2dir - 2 && !strcmp(orig + ol - 2, "FS")) {
+            snprintf(fs2dir, sizeof fs2dir, "%s2", orig);
+            res_init(fs2dir);
+            save_set_root(fs2dir);
+            int used2 = 0;
+            for (int i = 0; i < SAVE_SLOTS; i++) {
+                SaveGame *g = calloc(1, sizeof *g);
+                int r = save_slot_info(i, d, sizeof d);
+                int rr = save_read(i, g);
+                CHECK(r >= 0);
+                if (r == 1) { used2++; CHECK(rr == 0 && g->time[0] >= 1990); } /* any layout: the folder may hold a file of either format */
+                if (r == 0) CHECK(rr == -1);
+                free(g);
+            }
+            printf("original FS2 SAVE dir: %d of %d slots hold data\n", used2, SAVE_SLOTS);
+        }
+    }
     free(a); free(b);
     printf(fails ? "SAVE TEST FAILED (%d of %d checks)\n" : "SAVE TEST OK (%d checks)\n", fails ? fails : checks, checks);
     return fails != 0;

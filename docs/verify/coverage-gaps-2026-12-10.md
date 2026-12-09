@@ -156,3 +156,11 @@ The port drew them over the finished frame and redrew the unit over the B layer,
 Fix: `field_draw` calls an effect hook per diagonal (B after the shadows, F after the bodies; `battle_fx_hook` in `battle.c`); `battle_draw` keeps only the screen-space effects and no longer redraws the unit.
 Check: the `effect` frames of `draworder_test` (equality with the reference painter); the old order differs in 59 of 159 (FS1) and 15 of 190 (FS2) frames, and disabling the hook fails 218 frames.
 Decided: static proof from FS.EXE instead of a DOSBox capture (the code path is explicit; a capture would only repeat it).  Script-sequence sprites (`sq`, tile mode) still draw over the frame; they were not part of O11 and are not changed.
+
+### 4. FS2 save format (`save_test`)
+
+`save_test` now also round-trips the FS2 layout (header `0x1d4`, title, stage, episode, turn at `+0x1b0`, town block of 180 bytes, size `0x1af0` = 6848) through slots 0 / 13 / 29 / 30 / 31 (every header field, inventory, 50 unit records,
+the town block byte for byte, the slot list line), a negative `stage` (town hub) and a turn of 0, and reads the original FS2 `SAVE` folder.  Now 2638 checks (was 1310), 0.3 s.
+Proof it bites: moving the FS2 reader's gold offset from `+0x6c` to `+0x6e` fails 5 checks.
+Found while doing it (not changed): `gamedata/FS2/SAVE/SAVE02.DAT` is a 6604-byte file dated 2026-12-02, i.e. an FS1-layout save sitting in the FS2 data folder (the other 31 slots are the original 0-byte files).
+It is not an original file; most likely an older port test run wrote it there.  The game data folder is read-only for us, so the owner may want to restore it from the pristine copy.
