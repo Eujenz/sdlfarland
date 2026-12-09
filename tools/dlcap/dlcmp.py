@@ -21,7 +21,7 @@ DEFAULT_SPEC = {
     "ignore_kinds": [],            # record kinds left out of the event stream ('C' palette, 'B', 'E', 'P', 'T')
     "text_tol": 0,                 # pixels of x / y slack for text runs
     "text_cont_x_tol": 0,          # extra x slack of a run that continues a line already started on this page (the port's font advances differ)
-    "text_skip_y_below": 0,        # text runs above this y are not compared (the shop list EVENT06 opens; the port's autoplay skips the shop)
+    "text_skip_y": [0, 0],         # text runs with y in [lo, hi) are not compared (the shop list EVENT06 opens at y 1..2; the port's autoplay skips the shop)
     "pal_keep": [],                # when not empty: only palette calls with (first entry, count) in this list are compared (the original also restores
                                    # the face ranges at every portrait load, which the port's FS1 palette model has no call for)
     "sprite_clip": [0, 0, 0, 0],   # [x0, y0, x1, y1]: sprites whose anchor lies outside are not compared (the original skips off-screen units before its blit, the port
@@ -31,6 +31,16 @@ DEFAULT_SPEC = {
     "sprite_ignore_ys": [0, 0],    # sprites whose y lies in [lo, hi) are not compared (HUD rows that only one side draws); [0, 0] = none
     "start_at_first": "",          # event kind ('B') of the first event to compare: the original capture is cut there, so earlier port events (the script's
                                    # first FADE_OUT) are dropped as well
+    "timing_band": 0.25,           # a motion segment may last this fraction longer / shorter in the port than in the original ...
+    "timing_floor_ms": 250,        # ... or this many ms, whichever is more (the original's frame rate is ~29 fps on the host, the port steps 16 ms)
+    "timing_exempt_sigs": [],      # APD signatures whose durations depend on the host CPU (docs: fx_fit_window, FS1 spells)
+    "start_at_event": [],          # ['B', -1]: both streams start at the first event equal to this (FS2: the opening scene's own BGM start is not in the golden)
+    "ignore_se_prefixes": [],      # wave paths left out of the event stream: FS1's "(n)" APD sound events (WAVE/BATTLEnn.WAV) go through a function of the exe that cannot
+                                   # be hooked (the patched copy does not start), so only the port's side of them is known
+    "text_skip_rects": [],         # [[x0, y0, x1, y1]]: text runs starting inside are not compared (the unit panel labels of the tile under the pointer, the hint bar the driver's keys bring up)
+    "ignore_hint_bar": False,      # frame boxes at (0, 0): the one-line hint bar ("移動目的地請按左鍵") the original's driver keys bring up
+    "ignore_boxes": [],            # [[wcells, hcells]]: frame boxes left out ([16, 4] = the unit info panel: it shows for the tile under the pointer, which the original's hidden desktop decides)
+    "stop_after_event": [],        # ['E', 'WAVE/MYTURN.WAV']: both streams end after the first such event (the battle start: later events depend on the host driver / pointer)
     "stop_after_last_event": True, # frames after the last event of the shorter stream are not compared
 }
 
@@ -84,13 +94,27 @@ def event_key(line, spec, cont=False):
     if k in spec['ignore_kinds']:
         return None
     if k == 'T':
-        if int(p[2]) < spec['text_skip_y_below']:
+        if spec['text_skip_y'][0] <= int(p[2]) < spec['text_skip_y'][1]:
             return ('SHOP',)
+        for r in spec['text_skip_rects']:
+            if r[0] <= int(p[1]) < r[2] and r[1] <= int(p[2]) < r[3]:
+                return None
+        if len(p) > 4 and int(p[2]) >= 3 and b'%' in bytes.fromhex(p[4]):
+            return ('SHOP',) if False else None   # a format string drawn below the title card: the unit panel of the cursor tile (depends on the pointer)
         return ('T', int(p[1]), int(p[2]), canon_big5(p[4]) if len(p) > 4 else '', cont)
     if k == 'P':
         return ('P', int(p[1]), p[2], int(p[3]))
     if k == 'E':
-        return ('E', p[-1].upper())
+        path = ' '.join(p[2:]).upper()
+        if any(path.startswith(x) for x in spec['ignore_se_prefixes']):
+            return None
+        return ('E', path)
+    if k == 'W':
+        if [int(p[3]), int(p[4])] in spec['ignore_boxes'] or (spec['ignore_hint_bar'] and p[1] == '0' and p[2] == '0'):
+            return None
+        return ('W',) + tuple(int(x) for x in p[1:5])
+    if k == 'U':
+        return ('U', int(p[1]))
     if k == 'B':
         return ('B', int(p[1]))
     if k == 'C':
@@ -157,11 +181,12 @@ def sprites(fr, spec):
 
 def sync_frames(frames, ev):
     """frame index of the first text run of every page (a page starts at a T that follows a non-T event)"""
-    out, prev = [], None
+    out, prev, prev_k = [], None, None
     for k, fi in ev:
-        if k[0] == 'T' and prev != 'T':
+        # the turn banner ("第 N 回合", frame box 6 x 1) is a redraw transition: the original has not redrawn the shadows yet in that frame
+        if k[0] == 'T' and prev != 'T' and k[2] >= 3 and not (prev_k and prev_k[0] == 'W' and prev_k[3:5] == (6, 1)):   # the stage title card (y 0) is a scene transition: the sprites still swap variants
             out.append(fi)
-        prev = k[0]
+        prev, prev_k = k[0], k
     return out
 
 
@@ -188,8 +213,16 @@ def compare(golden, port, spec):
     g, p = load(golden), load(port)
     ge, pe = events(g, spec), events(p, spec)
     if spec['start_at_first']:
-        pe = pe[next((i for i, e in enumerate(pe) if e[0][0] == spec['start_at_first']), 0):]
-        ge = ge[next((i for i, e in enumerate(ge) if e[0][0] == spec['start_at_first']), 0):]
+        pe = pe[next((i for i, e in enumerate(pe) if e[0][0] in spec['start_at_first']), 0):]
+        ge = ge[next((i for i, e in enumerate(ge) if e[0][0] in spec['start_at_first']), 0):]
+    if spec['start_at_event']:
+        key0 = tuple(spec['start_at_event'])
+        ge = ge[next((i for i, e in enumerate(ge) if e[0] == key0), 0):]
+        pe = pe[next((i for i, e in enumerate(pe) if e[0] == key0), 0):]
+    if spec['stop_after_event']:
+        key = tuple(spec['stop_after_event'])
+        cut = lambda e: e[:next((i + 1 for i, x in enumerate(e) if x[0] == key), len(e))]
+        ge, pe = cut(ge), cut(pe)
     res = {'golden_frames': len(g), 'port_frames': len(p), 'golden_events': len(ge), 'port_events': len(pe)}
     div = None
     n = min(len(ge), len(pe))
@@ -219,6 +252,105 @@ def compare(golden, port, spec):
     return res
 
 
+def motions(frames, clip):
+    """Sprite motion segments: [(sig, t_start_ms, t_end_ms, dx, dy)] in order of start.  A sprite is followed from frame to frame by the nearest
+    sprite of the same signature within 80 px; a segment is a run of frames in which it moves (one stationary frame ends it)."""
+    tracks, done, pmap = [], [], None
+    for fr in frames:
+        if fr['map'] != pmap:   # a camera jump or map change moves every sprite at once: not a motion
+            for tr in tracks:
+                if tr['seg'] is not None:
+                    done.append((tr['sig'],) + tuple(tr['seg']))
+            tracks, pmap = [], fr['map']
+        cur = []
+        for line in fr['recs']:
+            if line[0] != 'S':
+                continue
+            p = line.split()
+            x, y = int(p[4]), int(p[5])
+            if clip[2] and not (clip[0] <= x < clip[2] and clip[1] <= y < clip[3]):
+                continue
+            cur.append([p[1], x, y])
+        used = set()
+        for tr in tracks:
+            best, bd = None, 81
+            for i, c in enumerate(cur):
+                if i in used or c[0] != tr['sig']:
+                    continue
+                d = abs(c[1] - tr['x']) + abs(c[2] - tr['y'])
+                if d < bd:
+                    best, bd = i, d
+            if best is None:
+                tr['gone'] = True
+                continue
+            used.add(best)
+            c = cur[best]
+            if (c[1], c[2]) != (tr['x'], tr['y']):
+                tr['still'] = None
+                if tr['seg'] is None:
+                    tr['seg'] = [tr['t'], fr['t'], tr['x'], tr['y'], c[1], c[2]]
+                else:
+                    tr['seg'][1], tr['seg'][4], tr['seg'][5] = fr['t'], c[1], c[2]
+            elif tr['seg'] is not None:
+                # a walk is one motion: the original redraws every ~30 ms, a unit steps every ~100 ms, so single still frames lie inside it
+                if tr.get('still') is None:
+                    tr['still'] = fr['t']
+                if fr['t'] - tr['still'] >= 500:
+                    done.append((tr['sig'],) + tuple(tr['seg']))
+                    tr['seg'], tr['still'] = None, None
+            tr['x'], tr['y'], tr['t'] = c[1], c[2], fr['t']
+        for tr in [t for t in tracks if t.get('gone')]:
+            if tr['seg'] is not None:
+                done.append((tr['sig'],) + tuple(tr['seg']))
+        tracks = [t for t in tracks if not t.get('gone')]
+        for i, c in enumerate(cur):
+            if i not in used:
+                tracks.append({'sig': c[0], 'x': c[1], 'y': c[2], 't': fr['t'], 'seg': None})
+    for tr in tracks:
+        if tr['seg'] is not None:
+            done.append((tr['sig'],) + tuple(tr['seg']))
+    done.sort(key=lambda d: d[1])
+    return [(d[0], d[1], d[2], d[5] - d[3], d[6] - d[4]) for d in done]
+
+
+def timing(golden, port, spec):
+    """Compare motion segment durations per signature in order.  Returns (rows, summary); a row is (sig, k, g_ms, p_ms, g_disp, p_disp, status)."""
+    g, p = load(golden), load(port)
+    clip = spec['sprite_clip']
+    gm, pm = motions(g, clip), motions(p, clip)
+    gs, ps = {}, {}
+    for m in gm:
+        gs.setdefault(m[0], []).append(m)
+    for m in pm:
+        ps.setdefault(m[0], []).append(m)
+    rows = []
+    band, floor = spec['timing_band'], spec['timing_floor_ms']
+    exempt = spec['timing_exempt_sigs']
+    last_t = g[-1]['t'] if g else 0
+    for sig in sorted(set(gs) | set(ps)):
+        a, b = gs.get(sig, []), ps.get(sig, [])
+        usedp, start = set(), 0
+        for k, ma in enumerate(a):
+            # pair with the next port segment of the same displacement (a scene part only one side has, e.g. the shop, is skipped)
+            j = next((j for j in range(start, len(b)) if j not in usedp and abs(b[j][3] - ma[3]) <= 6 and abs(b[j][4] - ma[4]) <= 6), None)
+            if j is None:
+                continue
+            usedp.add(j)
+            start = j + 1
+            mb = b[j]
+            gd, pd_ = ma[2] - ma[1], mb[2] - mb[1]
+            if ma[2] >= last_t - 100:
+                continue     # a segment cut by the end of the recorded scene is not a duration
+            if sig in exempt:
+                st = 'exempt'
+            elif abs(pd_ - gd) <= max(floor, band * gd):
+                st = 'ok'
+            else:
+                st = 'OUT'
+            rows.append((sig, k, gd, pd_, (ma[3], ma[4]), (mb[3], mb[4]), st))
+    return rows, {'golden_segments': len(gm), 'port_segments': len(pm)}
+
+
 def show(k):
     if not k:
         return '-'
@@ -234,7 +366,8 @@ def show(k):
 
 def main():
     sys.stdout.reconfigure(encoding='utf-8', errors='replace')
-    a = sys.argv[1:]
+    a = [x for x in sys.argv[1:] if x != '--timing']
+    want_timing = '--timing' in sys.argv
     spec = dict(DEFAULT_SPEC)
     if '--spec' in a:
         i = a.index('--spec')
@@ -257,6 +390,13 @@ def main():
         print('FIRST SPRITE DIVERGENCE at sync point #%d (golden frame %d, port frame %d)' % (k, fa, fb))
         print('  golden only: %s' % oa[:6])
         print('  port only:   %s' % ob[:6])
+    if want_timing:
+        rows, summ = timing(a[0], a[1], spec)
+        out = [r for r in rows if r[6] == 'OUT']
+        print('timing: %d motion segments compared (golden %d / port %d), %d outside the band, %d exempt' % (
+            len(rows), summ['golden_segments'], summ['port_segments'], len(out), sum(1 for r in rows if r[6] == 'exempt')))
+        for r in out[:12]:
+            print('  %s #%d: original %d ms, port %d ms, displacement %s / %s' % r[:6])
     print('dlcmp: %s' % ('PASS' if ok else 'FAIL'))
     return 0 if ok else 1
 

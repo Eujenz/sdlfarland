@@ -34,13 +34,14 @@ def main():
     ap.add_argument('event', type=int)
     ap.add_argument('outdir')
     ap.add_argument('--label', default='begin', help='start the event at this label instead of `begin` (restart is re-pointed to it)')
+    ap.add_argument('--game', type=int, default=1, help='2: FS2 (EVENTnn is an episode)')
     ap.add_argument('--port-exe', default=os.path.join(os.path.dirname(__file__), '..', '..', 'build3', 'farland.exe'))
     a = ap.parse_args()
     os.makedirs(a.outdir, exist_ok=True)
-    gd = os.path.join(BASE, 'gamedata', 'FS')
+    gd = os.path.join(BASE, 'gamedata', 'FS2' if a.game == 2 else 'FS')
     env = dict(os.environ, SDL_VIDEODRIVER='offscreen', FARLAND_SAVE_DIR=os.path.abspath(a.outdir),
                PATH='C:/msys64/ucrt64/bin;' + os.environ['PATH'])
-    subprocess.run([a.port_exe, gd, '--event', str(a.event), '--label', a.label, '--save-at-start', '30', '--max-ms', '5000'], env=env,
+    subprocess.run([a.port_exe, gd] + (['--fs2'] if a.game == 2 else []) + ['--event', str(a.event), '--label', a.label, '--save-at-start', '30', '--max-ms', '5000'], env=env,
                    timeout=90, check=True)
     n = 'EVENT%02d.DAT' % a.event
     print('begin offset %d, restart relabelled: %s' % patch_event(os.path.join(gd, 'DATA', n), os.path.join(a.outdir, n), a.label))

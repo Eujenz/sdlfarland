@@ -3,6 +3,7 @@
 /* Battle HUD and Win95 widgets, see bui.h. Geometry measured from the original (screenshots of the owner's game and
  * a live DOSBox capture) and FS.EXE 0x403d9e (EXP dialog), 0x418018 (hint), 0x436d31 (unit panel), 0x417709 (arrows). */
 #include "bui.h"
+#include "dlog.h"
 #include "trace.h"
 
 #include <ctype.h>
@@ -77,6 +78,8 @@ int w95_text_w(const char *s)
 
 static void draw_frame(SDL_Surface *ui, int x, int y, int wcells, int hcells, int ungraded)
 {
+    if (g_dl_on)
+        dl_box(x, y, wcells, hcells);
     Apd *sys = apd_get("SYSTEM");
     SDL_Surface *s = sys && sys->nsheets > 0 ? sys->sheets[0] : NULL;
     if (!s)
@@ -129,14 +132,18 @@ void bui_hint(SDL_Surface *dst, const char *text, int fixed_cells)
 {
     int cells = fixed_cells > 0 ? fixed_cells : (int)strlen(text) / 2 + 1;
     game_draw_frame(dst, 0, 0, cells, 1);
+    dl_text_bias(3); /* the display list records the exe's y (see say_draw) */
     game_text(dst, 16, 20 - 3, text);
+    dl_text_bias(0);
 }
 
 void bui_message(SDL_Surface *dst, const char *text)
 {
     int len = (int)strlen(text), w = (len + 3) / 2, x = (640 - (len * 8 + 0x30)) / 2, y = 0xd2;
     game_draw_frame(dst, x, y, w, 1);
+    dl_text_bias(3);
     game_text(dst, x + 0x12, y + 0x12 - 3, text);
+    dl_text_bias(0);
 }
 
 /* The name the original shows: the unit's own (named monsters), the character name of its id (the party: 雷龍 ...), else the
@@ -212,6 +219,8 @@ void bui_unit_sprite(SDL_Surface *dst, const Unit *u, int x, int y)
 
 void bui_unit_panel(SDL_Surface *dst, const Unit *u, Uint32 now, int tile_screen_x)
 {
+    if (g_dl_on)
+        dl_panel(tile_screen_x);
     int right = tile_screen_x <= 320;
     int px = right ? 348 : 0, py = 380; /* V25: the right panel starts at x 348 (name 438, state 582 measured; was 352) */
     game_draw_frame(dst, px, py - 4, 16, 4); /* V25: frame origin (348 / 0, 376): its white edge pixel is at +4 (measured at 352,380) */

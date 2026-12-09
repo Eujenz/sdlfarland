@@ -448,7 +448,7 @@ static void fs1_dir_anim(Game *g, Unit *u, const char *name, int loop, Uint32 no
     snprintf(nm, sizeof nm, "%s%s", (u->facing == 0 || u->facing == 1) ? "F." : "B.", name);
     ai = apd_find_anim(u->apd, nm);
     if (ai >= 0) {
-        apd_play(&u->anim, u->apd, ai, APD_RUN | (loop ? APD_LOOP : 0) | ((u->facing == 1 || u->facing == 2) ? APD_HFLIP : 0), now);
+        apd_play(&u->anim, u->apd, ai, APD_RUN | (loop ? APD_LOOP : 0) | ((u->facing == 1 || u->facing == 2) && !(g->game == 1 && (u->race == 66 || u->race == 71 || u->race == 72)) ? APD_HFLIP : 0), now);
         u->anim_base[0] = 0;
     }
     u->hidden = 0;
@@ -510,6 +510,8 @@ void game_fs1_title_text(Game *g)
         snprintf(buf, sizeof buf, "Final Stage");
     else
         snprintf(buf, sizeof buf, "Stage %d  ", g->event_no);
+    if (g_dl_on)
+        dl_text_as(0, 0, (const uint8_t *)(g->event_no == 0x32 ? "Final Stage" : "Stage %d  "), g->event_no == 0x32 ? 11 : 10);
     text_draw(g->ui, 100, 120, (const uint8_t *)buf, (int)strlen(buf), &st);
     if (nm) {
         int h = 0, w;
@@ -517,6 +519,8 @@ void game_fs1_title_text(Game *g)
         st.italic = 0;
         snprintf(buf, sizeof buf, "%s", nm); /* the quote marks are Shift-JIS in the exe; shown bare */
         w = text_measure((const uint8_t *)buf, (int)strlen(buf), &st, &h);
+        if (g_dl_on)
+            dl_text_as(0, 0, (const uint8_t *)"\x81" "u%s" "\x81" "v", 6);
         text_draw(g->ui, (640 - w) / 2, (480 - h) / 2, (const uint8_t *)buf, (int)strlen(buf), &st);
     }
 }
@@ -1030,8 +1034,11 @@ static void run(Game *g, Uint32 now)
              * a loop always uses slot 0 and replaces what sits there, `WAVE ""` stops slot 0, a finished one-shot frees its slot at the next tick).
              * FS1 has one current buffer and no loop ever appears in its scripts. */
             /* FS1 0x40d33c: an empty name is passed as NULL and 0x409df0 returns at once (the playing sound goes on) */
-            if (g->game == 1 && (!in->strs[0] || !in->strs[0][0]))
+            if (g->game == 1 && (!in->strs[0] || !in->strs[0][0])) {
+                if (g_dl_on)
+                    dl_se("wave", ""); /* the exe still calls PlayWave(NULL) */
                 break;
+            }
             int sl = audio_script_wave(in->strs[0], now);
             if (g_trace)
                 fprintf(stderr, "[%6u] WAVE slot %d \"%s\"\n", now, sl, in->strs[0]);

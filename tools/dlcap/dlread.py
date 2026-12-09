@@ -8,13 +8,14 @@ import time
 
 HEAD = 0x472000
 RING = 0x482000
-N = 8192
+N = 16384
 REC = 128
 
 
 class DLPoller(threading.Thread):
-    def __init__(self, mem, hz=400):
+    def __init__(self, mem, hz=400, game=1, head=HEAD):
         super().__init__(daemon=True)
+        self.head, self.ring, self.rows_ptr = head, head + 0x10000, {1: 0x45ee10, 2: 0x4711b8}[game]
         self.m, self.dt = mem, 1.0 / hz
         self.recs = []
         self.lost = 0
@@ -46,7 +47,7 @@ class DLPoller(threading.Thread):
 
     def _rows(self):
         """b'nf.np.na,...' of the loaded-APD rows (row r, 1 based = entry r-1): [0x45ee10] -> 0xe bytes {frame_base, nframes, pattern_base, npatterns, anim_base, nanims, valid}"""
-        p = self._read(0x45ee10, 4)
+        p = self._read(self.rows_ptr, 4)
         if not p:
             return b''
         base = struct.unpack('<I', p)[0]
@@ -59,7 +60,7 @@ class DLPoller(threading.Thread):
 
     def _rows(self):
         """b'nf.np.na.pattern_base,...' per loaded-APD row ([0x45ee10], 0xe bytes each: frame_base, nframes, pattern_base, npatterns, anim_base, nanims, valid)"""
-        p = self._read(0x45ee10, 4)
+        p = self._read(self.rows_ptr, 4)
         base = struct.unpack('<I', p)[0] if p else 0
         raw = self.m.read(base, 0xe * 96) if base else b''
         out = []
@@ -73,7 +74,7 @@ class DLPoller(threading.Thread):
         while not self.stop_flag:
             t = time.perf_counter()
             self.polls += 1
-            h = self._read(HEAD, 4)
+            h = self._read(self.head, 4)
             if h is not None:
                 head = struct.unpack('<I', h)[0]
                 if head < last:          # the game restarted (ring reset)
@@ -83,7 +84,7 @@ class DLPoller(threading.Thread):
                     last = head - N
                 while last < head:
                     n = min(head - last, N - (last & (N - 1)), 32)
-                    d = self._read(RING + (last & (N - 1)) * REC, n * REC)
+                    d = self._read(self.ring + (last & (N - 1)) * REC, n * REC)
                     if d is None:
                         break
                     rows = None

@@ -691,6 +691,8 @@ static void wslot_free(int k)
 int audio_script_wave(const char *name, uint32_t now_ms)
 {
     if (!name || !name[0]) {
+        if (g_dl_on)
+            dl_se("wave", ""); /* PlayWave with an empty name (the exe's call stops the looping buffer) */
         wslot_free(0);
         return -1;
     }

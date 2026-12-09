@@ -24,7 +24,7 @@ def wave_name(raw):
 
 def convert(recs, game=1):
     # the scene starts at the first BGM start (label `begin` of the injected save): earlier records are the save list and the load
-    first = next((i for i, r in enumerate(recs) if r[1] == 6), 0)
+    first = next((i for i, r in enumerate(recs) if r[1] in (6, 4, 7, 9)), 0)
     recs = recs[first:]
     idx = ApdIndex(os.path.join(fsroot.base(), 'gamedata', 'FS2' if game == 2 else 'FS', 'SPRITE'))
     dst = Counter(r[2][6] if r[1] == 8 else r[2][0] for r in recs if r[1] in (2, 8))
@@ -62,6 +62,12 @@ def convert(recs, game=1):
             except ValueError:
                 files = '?'
             out.append('S %s %s %d %d %d %d %d' % (sig, files, pat, x, y, flags & 3, lvl))
+        elif tag == 11:
+            out.append('E battle WAVE/BATTLE%02d.WAV' % a[0])
+        elif tag == 9:
+            out.append('W %d %d %d %d' % (a[1], a[2], a[3], a[4]))
+        elif tag == 10:
+            out.append('U %d' % a[0])
         elif tag == 3:
             out.append('T %d %d - %s' % (a[1], a[2], s.hex()))
         elif tag == 4:

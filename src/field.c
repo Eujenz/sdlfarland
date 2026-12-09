@@ -47,7 +47,8 @@ int unit_play(Unit *u, const char *base, int flags, Uint32 now)
         ai = apd_find_anim(u->apd, base);
     if (ai < 0)
         return 0; /* keep current anim */
-    if (facing_flip(u->facing) && apd_find_anim(u->apd, base) != ai)
+    /* FS1 name builder 0x437477 / 0x4244a4: no mirroring for races 66, 71, 72 (the EVENT25 space objects stand unflipped in the original) */
+    if (facing_flip(u->facing) && apd_find_anim(u->apd, base) != ai && !(tables_game() == 1 && (u->race == 66 || u->race == 71 || u->race == 72)))
         flags |= APD_HFLIP;
     snprintf(u->anim_base, sizeof(u->anim_base), "%s", base);
     apd_play(&u->anim, u->apd, ai, flags, now);

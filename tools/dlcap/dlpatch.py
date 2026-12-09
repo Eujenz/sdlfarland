@@ -1,6 +1,6 @@
 """Build a display-list-logging COPY of the original FS1 FS.EXE (never touches the source).
 
-  python dlpatch.py SRC_FS.EXE OUT_FS.EXE
+  python dlpatch.py SRC_FS.EXE OUT_FS.EXE [GAME 1|2]
 
 Adds one RWX section `.dlog` (stubs + a 8192 x 128 byte ring) and redirects the entry of the draw / play primitives to a stub that appends a
 record to the ring and then runs the stolen instructions and jumps back.  Guest layout (FS1, image base 0x400000):
@@ -18,19 +18,23 @@ Record: u32 tag, u32 a1..a7, then a 96 byte NUL terminated string (text / wave n
   5 PAL    0x4087e6           a1 src, a2 start, a3 count, a4 level, a5 async
   6 BGM    0x41606e           a1 bgm number (< 0 stop)
   7 WAVE   0x409df0           string = wave path, a1 arg 2, a2 arg 3
+  9 BOX    0x41598a           ornate frame: a1 surface, a2 x, a3 y, a4 width cells, a5 height cells
+  11 SE_N  0x425764           the "(n)" sound events of the APD scripts (find / load WAVE/BATTLEnn.WAV): a1 = n
+  10 PANEL 0x436d31           unit info panel: a1 screen x of the cursor tile
   8 SPRITE 0x434c9c           the unit / script sprite instance draw: a1 global pattern index, a2 frame base, a3 flags (1 H, 2 V), a4 x, a5 y,
                               a6 level (word, 8 = not drawn), a7 target surface [0x45f854]
 """
+import os
 import struct
 import sys
 
 IMG = 0x400000
-RING_N = 8192
+RING_N = 16384
 REC = 128
 SEC_VSIZE = 0x10000 + RING_N * REC
 
 # tag -> (function VA, stolen byte count, args [(index of the stack arg 1.., or ('g', global VA))], string arg index or None)
-HOOKS = {
+HOOKS1 = {
     1: (0x40934e, 6, [('g', 0x45cfb8), ('g', 0x45ccb0), ('g', 0x45ccb4), ('g', 0x45de6c)], None),
     2: (0x435930, 9, [1, 2, 3, 4, 5, 6], None),
     3: (0x43d654, 9, [1, 2, 3], 5),
@@ -39,7 +43,25 @@ HOOKS = {
     6: (0x41606e, 8, [1], None),
     7: (0x409df0, 6, [2, 3], 1),
     8: (0x434c9c, 6, [1, 2, 3, 4, 5, 6, ('g', 0x45f854)], None),
+    9: (0x41598a, 6, [1, 2, 3, 4, 5], None),
+    10: (0x436d31, 9, [1], None),
 }
+# FS2: the same functions found by tools/dlcap/fs2find.py (masked code bytes) and by their callers; the text function has one more argument
+HOOKS2 = {
+    1: (0x409aea, 6, [('g', 0x46f188), ('g', 0x46f0e0), ('g', 0x46f0e4), ('g', 0x47020c)], None),
+    2: (0x43cd09, 6, [1, 2, 3, 4, 5, 6], None),
+    3: (0x4457a4, 9, [1, 2, 3], 6),
+    4: (0x4404ef, 6, [1, 2, 3], None),
+    5: (0x408df0, 6, [1, 2, 3, 4, 5], None),
+    6: (0x41d206, 8, [1], None),
+    7: (0x40e010, 6, [2, 3], 1),
+    8: (0x43c70e, 6, [1, 2, 3, 4, 5, 6, ('g', 0x471608)], None),
+    9: (0x41c8f6, 6, [1, 2, 3, 4, 5], None),
+    10: (0x43ea2e, 9, [1], None),
+    11: (0x42d637, 7, [1], None),
+}
+HOOKS = HOOKS1
+ROWS_PTR = {1: 0x45ee10, 2: 0x4711b8}
 
 
 class Asm:
@@ -55,7 +77,7 @@ class Asm:
             self.b += bytes(x) if isinstance(x, (bytes, bytearray, list, tuple)) else bytes([x])
 
 
-def stub(a, tag, fva, nsteal, args, stridx, head, ring, stolen):
+def stub(a, tag, fva, nsteal, args, stridx, head, ring, stolen, target=0):
     start = a.va()
     a.emit(0x9C, 0x60)                                   # pushfd, pushad
     a.emit(0x8B, 0x1D, struct.pack('<I', head))          # mov ebx, [head]
@@ -92,11 +114,15 @@ def stub(a, tag, fva, nsteal, args, stridx, head, ring, stolen):
     a.emit(0x61, 0x9D)                                   # popad, popfd
     a.emit(stolen)
     jmp_from = a.va() + 5
-    a.emit(0xE9, struct.pack('<i', (fva + nsteal) - jmp_from))
+    a.emit(0xE9, struct.pack('<i', (target if nsteal == 'call' else fva + nsteal) - jmp_from))
     return start
 
 
-def build(src, dst):
+def build(src, dst, game=1):
+    hooks = dict(HOOKS1 if game == 1 else HOOKS2)
+    for t in os.environ.get('DL_SKIP_TAGS', '').split(','):
+        if t:
+            hooks.pop(int(t), None)
     d = bytearray(open(src, 'rb').read())
     pe = struct.unpack_from('<I', d, 0x3C)[0]
     assert d[pe:pe + 4] == b'PE\0\0'
@@ -117,8 +143,14 @@ def build(src, dst):
     ring = head + 0x10000
     a = Asm(head + 0x100)
     jumps = []
-    for tag, (fva, n, args, stridx) in sorted(HOOKS.items()):
+    for tag, (fva, n, args, stridx) in sorted(hooks.items()):
         fo = fva - IMG                                    # file offset == RVA for this exe (file align == section align, raw == va)
+        if n == 'call':                                   # a call site (`call rel32`) is redirected to the stub, which jumps on to the callee
+            assert d[fo] == 0xE8
+            target = fva + 5 + struct.unpack_from('<i', d, fo + 1)[0]
+            s = stub(a, tag, fva, n, args, stridx, head, ring, b'', target)
+            jumps.append((fo, n, s, fva))
+            continue
         stolen = bytes(d[fo:fo + n])
         s = stub(a, tag, fva, n, args, stridx, head, ring, stolen)
         jumps.append((fo, n, s, fva))
@@ -130,6 +162,9 @@ def build(src, dst):
     # patch the entries: jmp stub + nops
     for fo, n, s, fva in jumps:
         rel = s - (fva + 5)
+        if n == 'call':
+            d[fo:fo + 5] = bytes([0xE8]) + struct.pack('<i', rel)
+            continue
         d[fo:fo + n] = b'\xE9' + struct.pack('<i', rel) + b'\x90' * (n - 5)
     # section header
     struct.pack_into('<8sIIIIIIHHI', d, new, b'.dlog', SEC_VSIZE, sec_va, raw_size, len(d), 0, 0, 0, 0, 0xE0000020)
@@ -143,5 +178,5 @@ def build(src, dst):
 
 
 if __name__ == '__main__':
-    h, r, n = build(sys.argv[1], sys.argv[2])
+    h, r, n = build(sys.argv[1], sys.argv[2], int(sys.argv[3]) if len(sys.argv) > 3 else 1)
     print('section VA 0x%x head 0x%x ring 0x%x stub bytes %d' % (h, h, r, n))

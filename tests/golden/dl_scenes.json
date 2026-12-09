@@ -1,0 +1,114 @@
+[
+ {
+  "id": "fs1_ev06_begin",
+  "game": 1,
+  "event": 6,
+  "label": "begin",
+  "port_ms": 64500,
+  "gate": true
+ },
+ {
+  "id": "fs2_ev00_new",
+  "game": 2,
+  "event": 0,
+  "label": "begin",
+  "port_ms": 232000,
+  "gate": true
+ },
+ {
+  "id": "fs1_ev04_begin",
+  "golden": "fs1_ev04_turn",
+  "game": 1,
+  "event": 4,
+  "label": "begin",
+  "port_ms": 67900,
+  "gate": true
+ },
+ {
+  "id": "fs1_ev04_turn",
+  "game": 1,
+  "event": 4,
+  "label": "begin",
+  "port_ms": 200000,
+  "args": [
+   "--end-turn"
+  ]
+ },
+ {
+  "id": "fs1_ev07_begin",
+  "golden": "fs1_ev07_turn",
+  "game": 1,
+  "event": 7,
+  "label": "begin",
+  "port_ms": 20500,
+  "gate": true
+ },
+ {
+  "id": "fs1_ev07_turn",
+  "game": 1,
+  "event": 7,
+  "label": "begin",
+  "port_ms": 200000,
+  "args": [
+   "--end-turn"
+  ]
+ },
+ {
+  "id": "fs1_ev12_begin",
+  "golden": "fs1_ev12_turn",
+  "game": 1,
+  "event": 12,
+  "label": "begin",
+  "port_ms": 12300,
+  "gate": true
+ },
+ {
+  "id": "fs1_ev12_turn",
+  "game": 1,
+  "event": 12,
+  "label": "begin",
+  "port_ms": 200000,
+  "args": [
+   "--end-turn"
+  ]
+ },
+ {
+  "id": "fs1_ev25_begin",
+  "golden": "fs1_ev25_turn",
+  "game": 1,
+  "event": 25,
+  "label": "begin",
+  "port_ms": 78900,
+  "gate": true
+ },
+ {
+  "id": "fs1_ev25_turn",
+  "game": 1,
+  "event": 25,
+  "label": "begin",
+  "port_ms": 200000,
+  "args": [
+   "--end-turn"
+  ],
+  "known": "enemy phase: the port's units cast MAGIC01 / MAGIC09 and the banner repeats; the original's enemies stayed silent (AI difference, reported, not fixed)"
+ },
+ {
+  "id": "fs1_ev28_begin",
+  "golden": "fs1_ev28_turn",
+  "game": 1,
+  "event": 28,
+  "label": "begin",
+  "port_ms": 48100,
+  "gate": true
+ },
+ {
+  "id": "fs1_ev28_turn",
+  "game": 1,
+  "event": 28,
+  "label": "begin",
+  "port_ms": 200000,
+  "args": [
+   "--end-turn"
+  ]
+ }
+]

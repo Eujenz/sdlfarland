@@ -450,7 +450,7 @@ int text_draw(SDL_Surface *dst, int x, int y, const uint8_t *s, int len, const T
     int pen = x, i = 0;
     if (!cache || !dst) return 0;
     if (g_dl_on)
-        dl_text(x, y, s, len, st.size);
+        dl_text(x, y, s, len, st.size, st.ui);
     while (i < len) {
         uint32_t cp;
         if (s[i] == '[') {

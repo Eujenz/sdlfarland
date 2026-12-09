@@ -16,9 +16,11 @@ void dl_frame(uint32_t now);
  * to the blit (before the pattern's own y lift), flip bits (1 H, 2 V), dither level */
 void dl_sprite(const char *apd, int nf, int np, int na, int pat, int x, int y, int flip, int level);
 /* text run (TextOutA-level): position, Big5 bytes, font size */
-void dl_text(int x, int y, const uint8_t *s, int len, int size);
+void dl_text(int x, int y, const uint8_t *s, int len, int size, int ui);
 /* the caller shifted y up by `dy` to suit the port's font; the log adds it back (the exe's own y) until the bias is set to 0 again */
 void dl_text_bias(int dy);
+/* the next dl_text is logged as this text at this position (the exe formats and positions it differently: the stage title card draws a format string at (0, 0) of a work surface) */
+void dl_text_as(int x, int y, const uint8_t *s, int len);
 /* portrait: face id, expression letter, 1 = top box */
 void dl_face(int id, int letter, int top);
 /* palette fade request: first entry, count, speed */
@@ -29,5 +31,9 @@ void dl_bgm(int n);
 void dl_se(const char *kind, const char *rel);
 /* the map under the sprites: map number and scroll */
 void dl_map(int map_no, int sx, int sy);
+/* ornate frame (game_draw_frame): position and size in 16 px cells */
+void dl_box(int x, int y, int wcells, int hcells);
+/* unit info panel: screen x of the cursor tile it was asked for */
+void dl_panel(int tile_x);
 
 #endif

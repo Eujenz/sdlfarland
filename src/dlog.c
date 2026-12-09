@@ -71,15 +71,35 @@ void dl_sprite(const char *apd, int nf, int np, int na, int pat, int x, int y, i
 }
 
 static int g_text_bias;
+static int g_as_on, g_as_x, g_as_y, g_as_len;
+static uint8_t g_as_s[96];
+
+void dl_text_as(int x, int y, const uint8_t *s, int len)
+{
+    g_as_len = len > 95 ? 95 : len;
+    memcpy(g_as_s, s, (size_t)g_as_len);
+    g_as_x = x;
+    g_as_y = y;
+    g_as_on = 1;
+}
 
 void dl_text_bias(int dy)
 {
     g_text_bias = dy;
 }
 
-void dl_text(int x, int y, const uint8_t *s, int len, int size)
+void dl_text(int x, int y, const uint8_t *s, int len, int size, int ui)
 {
+    if (ui && !g_as_on) /* the Win95 face is the original's native dialogs / menus (no exe primitive), except the title card that dl_text_as marks */
+        return;
     y += g_text_bias;
+    if (g_as_on) {
+        g_as_on = 0;
+        x = g_as_x;
+        y = g_as_y;
+        s = g_as_s;
+        len = g_as_len;
+    }
     if (len > 96)
         len = 96;
     put("T %d %d %d ", x, y, size);
@@ -111,4 +131,14 @@ void dl_se(const char *kind, const char *rel)
 void dl_map(int map_no, int sx, int sy)
 {
     put("M %d %d %d\n", map_no, sx, sy);
+}
+
+void dl_box(int x, int y, int wcells, int hcells)
+{
+    put("W %d %d %d %d\n", x, y, wcells, hcells);
+}
+
+void dl_panel(int tile_x)
+{
+    put("U %d\n", tile_x);
 }

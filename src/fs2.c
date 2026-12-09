@@ -4,6 +4,7 @@
  * town-map hub. Everything here was recovered from FS2 FS.EXE; see docs/fs2.md
  * (SYS dispatcher 0x41325f, op table 0x4130a4, town mode 0x43cfdd..0x43d900). */
 #include "fs2.h"
+#include "dlog.h"
 #include "u8file.h"
 
 #include <stdio.h>
@@ -937,11 +938,15 @@ static void title_card(Game *g)
     st.italic = 1;
     st.size = 48;
     snprintf(l1, sizeof(l1), "\xb2\xc4%d\xa4\xd1%s ", g->vars[0], g->vars[0] == 17 ? "(Judgement Day)" : "");
+    if (g_dl_on)
+        dl_text_as(64, 120, (const uint8_t *)l1, (int)strlen(l1));
     text_draw(g->ui, 64, 120, (const uint8_t *)l1, (int)strlen(l1), &st);
     snprintf(l2, sizeof(l2), "\xa1u%s\xa1v ", S.title);
     text_cp950_blank(l2); /* Shift-JIS leftovers are blank cells in the original (see OP_FS2_SPEAKER) */
     st.size = 60;
     int h = 0, w = text_measure((const uint8_t *)l2, (int)strlen(l2), &st, &h);
+    if (g_dl_on)
+        dl_text_as(0, 0, (const uint8_t *)l2, (int)strlen(l2)); /* the exe draws the name at the work surface origin and blits it centred */
     text_draw(g->ui, (SCREEN_W - w) / 2, (SCREEN_H - h) / 2, (const uint8_t *)l2, (int)strlen(l2), &st);
     g->titlecard = 2;
 }

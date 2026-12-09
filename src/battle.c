@@ -4845,7 +4845,9 @@ static void begin_player_phase(Game *g, Uint32 now, int battle_start)
                     sx, sy, u->hp, u->maxhp);
         }
     game_save(g, 31); /* per-turn autosave */
-    audio_play_sfx("WAVE/myturn.WAV");
+    int sfx_after_card = g->from_1d && tables_game() != 2; /* FS1 op 0x1D: the title card (0x40db07) is composited before the wave (0x40db35) */
+    if (!sfx_after_card)
+        audio_play_sfx("WAVE/myturn.WAV");
     /* The modal wait FS.EXE runs at a player phase start (0x43e614(seconds, format, turn), WM_KEYDOWN / LBUTTONDOWN /
      * RBUTTONDOWN or the timer ends it): from the end of an enemy phase (0x41b5c4) it shows the message frame with
      * "第 <turn> 回合" for 4 s; from the op 0x1D (0x40db3d, format NULL, no timer) it draws nothing and waits for a click.
@@ -4867,6 +4869,8 @@ static void begin_player_phase(Game *g, Uint32 now, int battle_start)
              * 60 %) dims the map / unit / effect palette at once; after the wait 0x41abaa recomposites without the card
              * and 0x43de63(.., 100 %) restores it (0x40db49..0x40db72). */
             game_fs1_title_text(g);
+            if (sfx_after_card)
+                audio_play_sfx("WAVE/myturn.WAV");
             if (palfx_on)
                 palfx_set_all(0x20, 0xd0, palfx_op_scale(60, 60, 60), 0, now);
             b->title_card = 1;
