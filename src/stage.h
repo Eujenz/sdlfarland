@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Copyright (C) 2026 Eujenz <https://github.com/Eujenz/sdlfarland> */
 /* Units: STAGE placement records (DATA/STAGEnnn.DAT, 28 bytes) and the
  * runtime unit table. Mirrors FS.EXE's 50-slot table (0x463840): slots 0-9
  * are the player team and survive between stages, 10-49 everything else;

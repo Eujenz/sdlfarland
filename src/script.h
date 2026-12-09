@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Copyright (C) 2026 Eujenz <https://github.com/Eujenz/sdlfarland> */
 /* Event script byte-code (DATA/EVENTnn.DAT). See docs/formats/event.md.
  * The file is pre-decoded into an instruction array; labels map to indices. */
 #ifndef FARLAND_SCRIPT_H

@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Copyright (C) 2026 Eujenz <https://github.com/Eujenz/sdlfarland> */
 /* RACE / ITEM / MAGIC tables (docs/formats/tables.md, docs/battle.md 2.x). */
 #include <stdlib.h>
 #include <string.h>

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(farland C)
+project(farland VERSION 1.0.7 LANGUAGES C)
 
 set(CMAKE_C_STANDARD 99)
 set(CMAKE_C_STANDARD_REQUIRED ON)
@@ -59,7 +59,22 @@ add_executable(farland
     src/weather.c
     src/trace.c
 )
-target_include_directories(farland PRIVATE src)
+target_include_directories(farland PRIVATE src ${CMAKE_BINARY_DIR}/generated)
+# FARLAND_VERSION (src/version.h) from `git describe`, refreshed at every build; PROJECT_VERSION outside a git checkout
+add_custom_target(farland_version
+    COMMAND ${CMAKE_COMMAND} -DSRC=${CMAKE_SOURCE_DIR} -DOUT=${CMAKE_BINARY_DIR}/generated/farland_version.h
+            -DFALLBACK=${PROJECT_VERSION} -P ${CMAKE_SOURCE_DIR}/cmake/version.cmake
+    BYPRODUCTS ${CMAKE_BINARY_DIR}/generated/farland_version.h)
+add_dependencies(farland farland_version)
+if(WIN32 AND NOT MSVC)
+    # version information in the exe (win32/farland.rc.in): author, licence, source URL
+    enable_language(RC)
+    configure_file(win32/farland.rc.in ${CMAKE_BINARY_DIR}/generated/farland.rc @ONLY)
+    target_sources(farland PRIVATE ${CMAKE_BINARY_DIR}/generated/farland.rc)
+    set_property(SOURCE ${CMAKE_BINARY_DIR}/generated/farland.rc APPEND PROPERTY OBJECT_DEPENDS
+                 ${CMAKE_BINARY_DIR}/generated/farland_version.h)
+    target_include_directories(farland PRIVATE ${CMAKE_BINARY_DIR}/generated)
+endif()
 # virtual clock for the test-only --turbo mode: every source sees SDL_GetTicks() as farland_ticks()
 if(MSVC)
     target_compile_options(farland PRIVATE /FIclock.h)

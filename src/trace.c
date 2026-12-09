@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Copyright (C) 2026 Eujenz <https://github.com/Eujenz/sdlfarland> */
 /* State trace (--trace FILE): one JSON object per line whenever the observable game state changes, same field names
  * and units as tools/origtrace (which reads the original game's memory).  Schema: docs/state-trace.md. */
 #include "trace.h"

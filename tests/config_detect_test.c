@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Copyright (C) 2026 Eujenz <https://github.com/Eujenz/sdlfarland> */
 /* Game folder / CUE auto-detection (config_resolve). Builds temp trees with dummy FS.EXE / FS2.EXE and
  * checks which folder, game and CUE are picked. Writes only below out/detect_test/.
  * Build: ninja -C build config_detect_test (sources: CMakeLists.txt). Run: timeout 60 build/config_detect_test.exe */

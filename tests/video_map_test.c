@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Copyright (C) 2026 Eujenz <https://github.com/Eujenz/sdlfarland> */
 /* video_map_event_with / video_layout_rect: a real SDL mouse event (windowID != 0) is mapped from window to 640x480 game coordinates, an injected
  * event (windowID 0) is left alone. A fake layout stands in for the renderer, so no window or video driver is needed.
  * Build: ninja -C build video_map_test (sources: CMakeLists.txt). */

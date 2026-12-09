@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Copyright (C) 2026 Eujenz <https://github.com/Eujenz/sdlfarland> */
 /* Manual probe: play one BGM through the real audio back end for a few seconds so an outside meter can measure it
  * (tools/audio_loopback.c with this process's pid).  Prints "PID <n>" first.
  *   gcc -std=c99 -O1 -Wall -Isrc -include clock.h -o out/midi_probe.exe tests/midi_probe.c src/audio.c src/res.c src/clock.c \

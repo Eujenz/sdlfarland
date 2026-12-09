@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Copyright (C) 2026 Eujenz <https://github.com/Eujenz/sdlfarland> */
 /* Event-scene runtime: runs an EVENT script against a Field, with dialogue,
  * fades, camera, sound. Semantics: docs/script-semantics.md (FS.EXE 0x40c3b1). */
 #ifndef FARLAND_GAME_H

@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Copyright (C) 2026 Eujenz <https://github.com/Eujenz/sdlfarland> */
 /* Shop / roster / save-slot screens (docs/system-ui.md 2.2, 4, 5). See ui.h. */
 #include "ui.h"
 

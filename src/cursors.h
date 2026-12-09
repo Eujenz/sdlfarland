@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Copyright (C) 2026 Eujenz <https://github.com/Eujenz/sdlfarland> */
 /* The game's own mouse cursors: the RT_CURSOR resources of FS.EXE (groups 102 105 132 141 148 149, FS2 also 161),
  * turned into SDL cursors at run time (nothing is copied into the sources). Without the exe or without a cursor
  * the system arrow is used. */

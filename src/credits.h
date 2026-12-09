@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Copyright (C) 2026 Eujenz <https://github.com/Eujenz/sdlfarland> */
 /* Scrolling markup text: OPENING.TXT (story crawl), ENDING.TXT / STAFFLST.TXT (staff roll) and
  * the FS2 STAFF.LST. Behaviour reverse-engineered from FS.EXE 0x44145a / 0x44173e / 0x441a75 / 0x4426a6,
  * see docs/system-ui.md section 6. The renderer is self-contained: it draws only the text (transparent

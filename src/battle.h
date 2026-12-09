@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Copyright (C) 2026 Eujenz <https://github.com/Eujenz/sdlfarland> */
 /* Battle mode: phases, player input, action pipeline, enemy phase.
  * Rules live in rules.c (docs/battle.md), AI in ai.c; this file is flow + UI. */
 #ifndef FARLAND_BATTLE_H

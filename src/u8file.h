@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Copyright (C) 2026 Eujenz <https://github.com/Eujenz/sdlfarland> */
 /* File names are UTF-8 everywhere in the engine (SDL_GetBasePath, farland.cfg, the command line after u8_args).
  * On Windows the C library's fopen / stat / opendir / mkdir take the ANSI code page instead, so a game folder
  * named in Chinese or Japanese breaks them: every file-system call goes through these.  A path that is not valid

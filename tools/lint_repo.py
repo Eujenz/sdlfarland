@@ -10,6 +10,7 @@ Checks (each was a written rule before):
   readme-sync  README.md / README.en.md / README.ja.md keep the same structure (docs/TRANSLATING.md)
   dev-flags    every --flag named in docs/DEVELOPMENT.md is parsed somewhere in src/
   u8-paths     src/ opens, stats, lists and creates files only through src/u8file.h (UTF-8 names on Windows)
+  header       every src/ and tests/ C file starts with the SPDX licence line and the owner's copyright line
 """
 import os
 import re
@@ -173,6 +174,22 @@ def check_u8_paths(files):
                     % (p, n, m.group(1)))
 
 
+# ---- licence / copyright header -----------------------------------------------------------------------------
+SPDX_LINE = "/* SPDX-License-Identifier: GPL-3.0-or-later */"
+COPYRIGHT = re.compile(r"^/\* Copyright \(C\) \d{4}(-\d{4})? Eujenz\b")
+
+
+def header_ok(text):
+    lines = text.splitlines()
+    return len(lines) >= 2 and lines[0].strip() == SPDX_LINE and bool(COPYRIGHT.match(lines[1]))
+
+
+def check_header(files):
+    for p in files:
+        if re.match(r"^(src|tests)/[^/]+\.[ch]$", p) and not header_ok(read(p).decode("utf-8", "replace")):
+            bad("header", p + " does not start with the SPDX line and \"/* Copyright (C) <year> Eujenz ...\"")
+
+
 # ---- DEVELOPMENT.md flags ------------------------------------------------------------------------------------
 def check_dev_flags(files):
     if "docs/DEVELOPMENT.md" not in files:
@@ -194,6 +211,7 @@ def main():
     check_readme_sync(files)
     check_dev_flags(files)
     check_u8_paths(files)
+    check_header(files)
     for f in findings:
         print(f)
     print("lint_repo: %s" % ("%d finding(s)" % len(findings) if findings else "OK"))

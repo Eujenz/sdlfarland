@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Copyright (C) 2026 Eujenz <https://github.com/Eujenz/sdlfarland> */
 /* Virtual clock (test-only TURBO mode).  Force-included into every game source by CMake, so existing
  * SDL_GetTicks() call sites read farland_ticks() without any edits.  In normal mode this is the real
  * SDL tick counter; in turbo mode (--turbo / FARLAND_TURBO=1) time only moves when the main loop calls

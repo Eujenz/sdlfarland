@@ -33,6 +33,11 @@ expect("u8_fopen allowed", not L.RAW_FS.search(L.strip_c_comments('    FILE *f =
 expect("comment ignored", not L.RAW_FS.search(L.strip_c_comments("/* a plain fopen( breaks here */")))
 expect("struct stat allowed", not L.RAW_FS.search(L.strip_c_comments("    struct stat st;")))
 
+H = L.SPDX_LINE + "\n/* Copyright (C) 2026 Eujenz <https://github.com/Eujenz/sdlfarland> */\n"
+expect("header ok", L.header_ok(H + "int x;\n"))
+expect("header missing copyright", not L.header_ok(L.SPDX_LINE + "\nint x;\n"))
+expect("header missing spdx", not L.header_ok("/* Copyright (C) 2026 Eujenz */\nint x;\n"))
+
 # readme-sync: a dropped section in a translation is reported
 real = L.readme_shape
 try:

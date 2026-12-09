@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Copyright (C) 2026 Eujenz <https://github.com/Eujenz/sdlfarland> */
 /* Launch settings dialog. FS.EXE shows dialog 156 before its window exists (WinMain 0x421bbe, proc 0x4217e1):
  * three radio groups 全畫面顯示 ON/OFF (1092/1093), 使用音源 MIDI/CD-DA (1090/1091), 效果音 ON/OFF (1094/1095), a
  * read-only hint box (1096) that shows the help text of the group that got the focus (全畫面 / 音源: the

@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Copyright (C) 2026 Eujenz <https://github.com/Eujenz/sdlfarland> */
 /* Battle-map UI as drawn by the original FS.EXE (docs/system-ui.md "Battle HUD"): the hint box (top left), the unit
  * information panel (bottom left / right), the EXP dialog, the facing arrows, and the Win95 widgets the original gets
  * from Windows itself (right-click popup menu with sub-menus, yes/no dialog with the WHAT.BMP mascot). */

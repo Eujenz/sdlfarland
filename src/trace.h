@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Copyright (C) 2026 Eujenz <https://github.com/Eujenz/sdlfarland> */
 /* State trace for original-vs-port comparison (docs/state-trace.md). */
 #ifndef FARLAND_TRACE_H
 #define FARLAND_TRACE_H

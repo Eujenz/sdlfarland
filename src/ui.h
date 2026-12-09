@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Copyright (C) 2026 Eujenz <https://github.com/Eujenz/sdlfarland> */
 /* In-game replacements for the original's Windows dialogs (docs/system-ui.md sections 2.2, 4, 5):
  * shop (op 0x31), unit roster (F2) and the 32-slot load/save list (F1 / F5 / title).
  *

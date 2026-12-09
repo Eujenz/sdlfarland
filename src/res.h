@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Copyright (C) 2026 Eujenz <https://github.com/Eujenz/sdlfarland> */
 /* Resource access: locates files inside the user-supplied game directory.
  * Original files may be SZDD-compressed (MS COMPRESS / LZ32); they are
  * transparently decompressed on load, so users can copy the install as-is. */

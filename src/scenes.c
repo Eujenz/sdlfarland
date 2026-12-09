@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Copyright (C) 2026 Eujenz <https://github.com/Eujenz/sdlfarland> */
 /* Story picture sequences of FS.EXE (script op 0x34 STAFF_ROLL n). See docs/scenes.md.
  *
  * The original is a tiny palettised "layer engine" (4 layers of 640x480x8, 8 flip-book sprites, a 256-entry

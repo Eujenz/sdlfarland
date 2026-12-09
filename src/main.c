@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Copyright (C) 2026 Eujenz <https://github.com/Eujenz/sdlfarland> */
 /* Farland Saga engine reimplementation — entry point.
  *
  *   farland <game_dir> [--fs2] [--cd file.cue]
@@ -11,6 +12,7 @@
  * --event N: play EVENTnn.DAT from a label (milestone 2). Click/Enter/Space
  *            advances dialogue; --autoplay advances by itself; --shots saves a
  *            screenshot every MS milliseconds into DIR (testing). */
+#include "version.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -1107,6 +1109,8 @@ static void run_stage_viewer(int map_no, int stage_no)
     field_free(&f);
 }
 
+const char farland_ident[] = FARLAND_IDENT;
+
 int main(int argc, char **argv)
 {
     tables_set_name_filter(text_cp950_blank);
@@ -1115,6 +1119,13 @@ int main(int argc, char **argv)
     int stage = -1, units = -1, decode_game = 0;
     int turbo = 0, event = -1, autoplay = 0, game_no = 1, shots_ms = 500, max_ms = 0;
     const char *label = "begin", *shots_dir = NULL, *cue = NULL;
+    for (int a = 1; a < argc; a++) {
+        if (strcmp(argv[a], "--version") == 0) {
+            printf("%s\n", farland_ident);
+            return 0;
+        }
+    }
+    fprintf(stderr, "%s\n", farland_ident);
     for (int a = 1; a < argc; a++) {
         if (strcmp(argv[a], "--event") == 0 && a + 1 < argc) {
             event = atoi(argv[++a]);

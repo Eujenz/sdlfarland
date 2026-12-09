@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Copyright (C) 2026 Eujenz <https://github.com/Eujenz/sdlfarland> */
 /* Farland Saga 2 runtime: SYS sub-command table, FS2-only opcodes and the
  * town-map hub. Everything here was recovered from FS2 FS.EXE; see docs/fs2.md
  * (SYS dispatcher 0x41325f, op table 0x4130a4, town mode 0x43cfdd..0x43d900). */

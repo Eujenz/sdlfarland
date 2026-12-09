@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Copyright (C) 2026 Eujenz <https://github.com/Eujenz/sdlfarland> */
 /* Headless AI test: prints every enemy plan of the first enemy phase of stage 1.
  * Run: build/ai_test.exe [GAME_DIR]   (default: ../extracted/TGL/FS)
  * Units are moved to their planned tile (and flagged moved/acted) so later enemies see them; no damage is resolved.

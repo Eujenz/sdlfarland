@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Copyright (C) 2026 Eujenz <https://github.com/Eujenz/sdlfarland> */
 /* Story-scene renderer demo (headless). Build, from the port/ directory in an MSYS2 UCRT64 shell:
  *   gcc -std=c99 -Wall -Wextra -Isrc tests/scenes_demo.c src/scenes.c src/credits.c src/text.c src/res.c src/video.c src/apd.c src/audio.c -o out/scenes_demo.exe $(pkg-config --cflags --libs sdl2 SDL2_ttf) -lwinmm
  * Run: timeout 120 out/scenes_demo.exe [GAME_DIR] [n ...] [-d]

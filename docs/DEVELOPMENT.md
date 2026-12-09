@@ -44,6 +44,12 @@ CD 音軌（`--cd *.CUE`）由內建混音器直接讀 BIN，與後端無關。�
 
 發佈版：`powershell -File win32/package.ps1`（輸出到 `dist/farland/`，含所需 DLL）。
 
+版本與作者標記：
+- 版本號取自 `git describe`（`cmake/version.cmake`，每次建置更新；不在 git 裡建置時用 `CMakeLists.txt` 的 `project(VERSION)`）。發佈新版時，打標籤前把 `project(VERSION)` 改成新版號。
+- `farland.exe --version` 印出版本、版權、授權與原始碼網址；同一行也寫在每次執行的記錄開頭。
+- Windows 版的檔案內容（「內容」→「詳細資料」）有同樣的資訊（`win32/farland.rc.in`）。
+- `src/`、`tests/` 的每個 C 檔開頭必須有 SPDX 授權行與 `Copyright (C) 2026 Eujenz` 版權行，`tools/lint_repo.py` 會檢查。
+
 ## 執行
 
 ```text

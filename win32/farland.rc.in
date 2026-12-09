@@ -1,0 +1,36 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Eujenz <https://github.com/Eujenz/sdlfarland>
+// Version information of farland.exe (Explorer: Properties > Details). CMake fills the numbers from project(VERSION);
+// the text version is FARLAND_VERSION (`git describe`, cmake/version.cmake).
+#include <winver.h>
+#include "farland_version.h"
+
+VS_VERSION_INFO VERSIONINFO
+FILEVERSION     @PROJECT_VERSION_MAJOR@,@PROJECT_VERSION_MINOR@,@PROJECT_VERSION_PATCH@,0
+PRODUCTVERSION  @PROJECT_VERSION_MAJOR@,@PROJECT_VERSION_MINOR@,@PROJECT_VERSION_PATCH@,0
+FILEFLAGSMASK   VS_FFI_FILEFLAGSMASK
+FILEFLAGS       0
+FILEOS          VOS_NT_WINDOWS32
+FILETYPE        VFT_APP
+FILESUBTYPE     VFT2_UNKNOWN
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "CompanyName",      "Eujenz"
+            VALUE "FileDescription",  "Farland Saga engine reimplementation (sdlfarland)"
+            VALUE "FileVersion",      FARLAND_VERSION
+            VALUE "InternalName",     "farland"
+            VALUE "LegalCopyright",   "Copyright (C) 2026 Eujenz. GPL-3.0-or-later. https://github.com/Eujenz/sdlfarland"
+            VALUE "OriginalFilename", "farland.exe"
+            VALUE "ProductName",      "sdlfarland"
+            VALUE "ProductVersion",   FARLAND_VERSION
+            VALUE "Comments",         "Source code: https://github.com/Eujenz/sdlfarland"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x0409, 1200
+    END
+END

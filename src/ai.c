@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Copyright (C) 2026 Eujenz <https://github.com/Eujenz/sdlfarland> */
 /* Enemy AI (FS1): faithful transcription of FS.EXE 0x40a800 / 0x40a4a3 / 0x40a320.
  * Behaviour is documented in docs/battle.md section 8.x; comments name the exe function each
  * block comes from.  Quirks of the original are kept on purpose and flagged "(quirk)".

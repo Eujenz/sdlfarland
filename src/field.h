@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Copyright (C) 2026 Eujenz <https://github.com/Eujenz/sdlfarland> */
 /* Field: a loaded stage scene — map + units with sprites, camera, drawing.
  * Rules from docs/engine-exe.md "M1 answers" and docs/script-semantics.md. */
 #ifndef FARLAND_FIELD_H

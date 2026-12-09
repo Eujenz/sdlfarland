@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Copyright (C) 2026 Eujenz <https://github.com/Eujenz/sdlfarland> */
 /* Launch settings dialog (FS.EXE dialog 156, WinMain 0x421bbe, proc 0x4217e1; docs/system-ui.md 2.1). */
 #ifndef FARLAND_LAUNCH_H
 #define FARLAND_LAUNCH_H

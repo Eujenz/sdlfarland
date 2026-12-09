@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Copyright (C) 2026 Eujenz <https://github.com/Eujenz/sdlfarland> */
 /* Enemy AI (FS1), transcribed from FS.EXE 0x40a800 (tile/action evaluator),
  * 0x40a4a3 (one unit step) and 0x40a320 (phase driver). See docs/battle.md 8.x.
  * Pure logic: it only reads the stage and returns a plan, nothing is moved or paid. */

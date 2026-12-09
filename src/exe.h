@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Copyright (C) 2026 Eujenz <https://github.com/Eujenz/sdlfarland> */
 /* Read-only access to the user's original FS.EXE for small data tables that
  * live only in the executable (e.g. speaker names). Nothing is copied into
  * this project's sources; absent tables just degrade gracefully. */

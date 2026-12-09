@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Copyright (C) 2026 Eujenz <https://github.com/Eujenz/sdlfarland> */
 /* farland.cfg load / save / auto-detection. See config.h. */
 #include "config.h"
 #include "cue.h"

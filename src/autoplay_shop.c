@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Copyright (C) 2026 Eujenz <https://github.com/Eujenz/sdlfarland> */
 /* Test harness only (--autoplay / --autobattle): shop like a sensible player. See autoplay_shop.h. */
 #include <SDL.h>
 #include "autoplay_shop.h"

@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Copyright (C) 2026 Eujenz <https://github.com/Eujenz/sdlfarland> */
 /* CUE sheet reader for the CD-DA music image.  See cue.h. */
 #include "cue.h"
 #include "u8file.h"
