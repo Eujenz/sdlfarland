@@ -239,6 +239,17 @@ static void render_glyph(Glyph *g, int uiflags, int size, int outline, uint32_t 
         f = get_font(size, 0);
         if (!f) return;
     }
+    /* The original draws all text in MingLiU (CHINESEBIG5): its ， and 、 sit low in the cell. The game font (JhengHei / Noto)
+     * centres them, which at 16 px reads as a dot (traced: event03 「這下子，我們得出遠門了。」). When the MingLiU UI face is
+     * loaded these two come from it; every other glyph keeps the game font. */
+    int dy = 0; /* the borrowed glyph sits on the game font's baseline */
+    if (!ui && (cp == 0xFF0C || cp == 0x3001) && SDL_strcasestr(ui_file, "mingliu")) {
+        TTF_Font *m = get_font(size, 1);
+        if (m && TTF_GlyphIsProvided32(m, cp)) {
+            dy = TTF_FontAscent(f) - TTF_FontAscent(m);
+            f = m;
+        }
+    }
     TTF_SetFontStyle(f, italic ? TTF_STYLE_ITALIC : TTF_STYLE_NORMAL);
     if (TTF_GlyphIsProvided32(f, cp) && TTF_GlyphMetrics32(f, cp, &minx, &maxx, &miny, &maxy, &adv) == 0)
         g->adv = adv;
@@ -255,7 +266,8 @@ static void render_glyph(Glyph *g, int uiflags, int size, int outline, uint32_t 
     SDL_FreeSurface(s);
     if (!c) return;
     g->w = c->w; g->h = c->h;
-    g->ox = g->oy = outline ? -1 : 0;
+    g->ox = outline ? -1 : 0;
+    g->oy = (outline ? -1 : 0) + dy;
     g->alpha = (uint8_t *)malloc((size_t)c->w * c->h);
     if (g->alpha) {
         for (int y = 0; y < c->h; y++) {
