@@ -228,6 +228,13 @@ loading them, `run_orig.py --until seg:M | chg | win:0` (end turn through F10 + 
 post-battle story, blind answers for the Win32 boxes the reader cannot see: SYS 8 confirm, shop item list, the reward EXP split box), port hooks
 `FS2_TEST_ENDTURN`, `FS2_TEST_WIN`, `FS2_TEST_STOP_*`, `diff.py --turn-norm`, `v1sum_fs2.py` / `v1table.py` / `v1events.py` for the report tables.
 
+Branch runs (V36, `docs/verify/v36-branches-and-environment.md`), the same switch on both sides:
+- `FS2_TEST_ANSWER_NO` / `ORIG_ANSWER_NO` = `ev:pc,ev:pc` (`pc` = the `SYS 8` offset as `parse_event.py` prints it) or `all`: those
+  confirm boxes get **No**, each the first time only (a "no" that loops back to the same box is then answered yes).
+- `FS2_TEST_PICKS` / `ORIG_HUB_PICKS` = `label,label,...`: the town locations clicked first, in this order (a label not enabled at that
+  moment is skipped), then the usual rule; e.g. `weapon,weapon` for the second visit branches (`weapon2`, `*_search2`).
+- `FARLAND_VCLOCK_HZ` = display rate of the `--vclock` run (default 60): the frame-rate independence check.
+
 ## 11. Driving the original's spell / item commands without the mouse (V3, 2026-12-01)
 
 The popup menu (right-click on a unit, `0x4186b0`) cannot be reached by keys: F8 only selects / ends the turn, the mouse does not reach the

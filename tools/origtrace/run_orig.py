@@ -80,6 +80,34 @@ class Driver:
         self.busy = True
         threading.Thread(target=run, daemon=True).start()
 
+    def answer_no_key(self, s):
+        """ORIG_ANSWER_NO = "ev:pc,..." (pc = the SYS 8 offset) or "all" / "first": the box of state s gets No, each box the first
+        time only (as the port's FS2_TEST_ANSWER_NO).  While the box is open the reader may already see the next instruction
+        (pc + the string), so a pc up to 64 bytes past the SYS 8 counts.  Returns the box key, or None.
+        A box counts as answered only once the script is seen outside that window (no_seen): an Alt+N sent while the
+        reader already shows the SYS 8 but the box is not open yet is lost, and the box must still get No afterwards."""
+        spec = os.environ.get('ORIG_ANSWER_NO', '')
+        done = self.__dict__.setdefault('answered_no', set())
+        if not spec or not s or s.get('pc') is None:
+            return None
+        if spec in ('all', 'first'):
+            key = '%s:%s' % (s.get('ev'), s.get('pc'))
+            return key if spec == 'all' or key not in done else None
+        for it in spec.split(','):
+            e, _, p = it.partition(':')
+            if e.isdigit() and p.isdigit() and int(e) == s.get('ev') and int(p) <= s['pc'] <= int(p) + 64 and it not in done:
+                return it
+        return None
+
+    def no_seen(self, s):
+        """Confirm the pending No answers whose box the script has left (see answer_no_key)."""
+        pend = self.__dict__.setdefault('no_pending', set())
+        for it in list(pend):
+            e, _, p = it.partition(':')
+            if s.get('pc') is not None and (s.get('ev') != int(e) or not int(p) <= s['pc'] <= int(p) + 64):
+                pend.discard(it)
+                self.answered_no.add(it)
+
     def fail(self, t):
         """Unreadable samples for > 2.5 s right after a script state: the SYS 8 confirm box (nested message loop) leaves the script
         pointer unreadable, so the normal path never sees it; answer it blind (Alt+Y = yes, like the port's autoplay)."""
@@ -92,6 +120,11 @@ class Driver:
                 # SYS 8 confirm: Alt+Y.  Shop item list: Alt+R (走出商店) opens a yes/no box, then Alt+Y.  Reward EXP split dialog
                 # (分配經驗值, SYS 9): Alt+B (均衡分配) then Tab Tab Space (決定).  Tried in turn while the state stays unreadable.
                 k = ('A+Y', 'A+R WAIT700 A+Y', 'A+B WAIT400 TAB TAB SPACE', 'ESC WAIT300 A+R WAIT700 A+Y')[(self.fail_n - 1) % 4]
+                ls = self.last_s or {}
+                key = self.answer_no_key(ls)
+                if k == 'A+Y' and key:
+                    k = 'A+N'                                # ORIG_ANSWER_NO: this confirm box gets No (see __call__)
+                    self.__dict__.setdefault('no_pending', set()).add(key)
                 print('unreadable state at %.1f s: %s' % (t, k), file=sys.stderr)
                 self._press(k)
 
@@ -258,8 +291,17 @@ class Driver:
         if self.until.startswith('win:'):
             if self.win_done and s['mode_raw'] == 4:
                 self.win_script = True
+                self.msg_seen_t = None
             pending2 = os.environ.get('ORIG_WIN_LABEL2') and not getattr(self, 'win2_done', False)
-            if self.win_done and self.win_script and s['mode_raw'] != 4 and not pending2:    # script over: hub (9) or post-battle (7)
+            if self.win_done and self.win_script and s['mode_raw'] == 7 and os.environ.get('ORIG_WIN_MSG'):
+                # ORIG_WIN_MSG=1: a mode-7 wait inside the story is a script message box (SYS 37 give item...): Enter, go on
+                if getattr(self, 'msg_seen_t', None) is None:
+                    self.msg_seen_t = self.msg_key_t = t     # first sighting: leave the box up 1.5 s (ORIG_SHOT_MODE7 grabs it)
+                elif t - self.msg_key_t > 1.5 and not self.busy:
+                    self.msg_key_t = t
+                    self._press('ENTER')
+                self.hub_ep = t
+            elif self.win_done and self.win_script and s['mode_raw'] != 4 and not pending2:    # script over: hub (9) or post-battle (7)
                 self.hub_ep = getattr(self, 'hub_ep', t)
                 if t - self.hub_ep > 2.0:
                     return False
@@ -311,7 +353,9 @@ def _fs2_methods():
                 time.sleep(0.15)
                 self.d.grab(os.path.join(d, 'm7_ev%d_%d.png' % (s['ev'], k)))
             return
-        if raw == 4 and s.get('op') in (0x3e, 0x3b, 0x33, 0) and not self.busy:
+        self.no_seen(s)
+        nokey = self.answer_no_key(s) if raw == 4 else None
+        if raw == 4 and (s.get('op') in (0x3e, 0x3b, 0x33, 0) or (nokey and s.get('op') == 0x27)) and not self.busy:
             pc = s.get('pc')
             if s.get('op') == 0:
                 try:
@@ -330,7 +374,11 @@ def _fs2_methods():
                     self._press('C+F5 WAIT800 ENTER')
                     return
                 # SYS 8 is a Win32 confirm box whose default button is No: answer yes (Alt+Y), like the port's autoplay
-                self._press('A+Y' if s.get('op') == 0 else 'ENTER')
+                # ORIG_ANSWER_NO="ev:pc,..." (or "all"): answer No (Alt+N) there, like the port's FS2_TEST_ANSWER_NO
+                no = bool(nokey)
+                if no:
+                    self.__dict__.setdefault('no_pending', set()).add(nokey)
+                self._press(('A+N' if no else 'A+Y') if s.get('op') in (0, 0x27) else 'ENTER')
             return
         if raw == 4 and not self.busy and 'say' not in s:         # any other script state that never moves: nudge with Enter
             if s.get('pc') != self.stuck_pc:
@@ -371,6 +419,14 @@ def _fs2_methods():
         en = s['town']['en']
         episode = s['vars'][0]
         labels = self.reader.hot_labels()
+        picks = [p for p in os.environ.get('ORIG_HUB_PICKS', '').split(',') if p]   # as the port's FS2_TEST_PICKS
+        while getattr(self, 'picks_used', 0) < len(picks):
+            self.picks_used = getattr(self, 'picks_used', 0) + 1
+            want = picks[self.picks_used - 1].lower()
+            for i in range(15):
+                if (en >> i) & 1 and labels[i] and labels[i].lower() == want:
+                    self.clicks[i] = self.clicks.get(i, 0) + 1
+                    return (i, labels[i], episode)
         sig = hash((tuple(v for i, v in enumerate(s['vars']) if i != 1), en))
         best = None
         for tier, evn in enumerate((episode, 0)):

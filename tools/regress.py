@@ -29,6 +29,9 @@ OUT = os.path.join(ROOT, "out", "regress")
 
 FS1_EVENTS = list(range(1, 51))
 FS2_EVENTS = list(range(0, 18))
+# FS2 events with SYS 8 confirm boxes, run a second time with every box answered No the first time it opens (V36: the
+# autoplay otherwise always answers yes, so the "no" branches would never run)
+FS2_NO_EVENTS = [1, 2, 3, 13]
 
 
 def find_data():
@@ -106,10 +109,11 @@ def parse(log):
 
 def run_one(job, a, exe, data):
     game, n = job["game"], job["n"]
-    tag = "%s_%02d" % (game, n)
+    tag = job.get("name") or "%s_%02d" % (game, n)
     tmp = os.path.join(OUT, "tmp" + a.tag, tag)
     logp = os.path.join(OUT, "logs" + a.tag, tag + ".log")
     env = dict(os.environ, SDL_VIDEODRIVER="offscreen", FARLAND_DEBUG="1")
+    env.update(job.get("env", {}))
     src = os.path.join(data, "FS" if game == "fs1" else "FS2")
     shutil.rmtree(tmp, ignore_errors=True)
     os.makedirs(tmp, exist_ok=True)
@@ -193,6 +197,10 @@ def main():
         if only and ("%s:%d" % (game, n)) not in only and str(n) not in only:
             continue
         jobs.append({"game": game, "n": n, "tier": tier})
+    for n in FS2_NO_EVENTS:
+        if only and ("fs2no:%d" % n) not in only:
+            continue
+        jobs.append({"game": "fs2", "n": n, "tier": tier, "name": "fs2no_%02d" % n, "env": {"FS2_TEST_ANSWER_NO": "first"}})
 
     if a.verify_nodraw:
         return verify_nodraw(a, exe, data, jobs)

@@ -56,6 +56,43 @@ typedef struct {
 
 enum { M_NONE, M_TOWN, M_MSG, M_CONFIRM, M_EXP };
 
+/* test-only: FS2_TEST_ANSWER_NO="ev:pc,ev:pc" ("first" = every box) lists the SYS 8 boxes (event, script offset) the autoplay answers 否, each the first
+ * time only (a "no" that loops back to the same box is then answered yes); "all" = every box, every time */
+static int test_answer_no(int ev, int pc)
+{
+    static int done[16][2], ndone;
+    const char *e = getenv("FS2_TEST_ANSWER_NO");
+    if (!e || !*e)
+        return 0;
+    if (!strcmp(e, "all"))
+        return 1;
+    for (int i = 0; i < ndone; i++)
+        if (done[i][0] == ev && done[i][1] == pc)
+            return 0;
+    if (!strcmp(e, "first")) { /* every box, each the first time it opens (tools/regress.py fs2no_NN) */
+        if (ndone < 16) {
+            done[ndone][0] = ev;
+            done[ndone++][1] = pc;
+        }
+        return 1;
+    }
+    while (*e) {
+        int a = -1, b = -1, n = 0;
+        if (sscanf(e, "%d:%d%n", &a, &b, &n) == 2 && a == ev && b == pc) {
+            if (ndone < 16) {
+                done[ndone][0] = ev;
+                done[ndone++][1] = pc;
+            }
+            return 1;
+        }
+        const char *c = strchr(e, ',');
+        if (!c)
+            break;
+        e = c + 1;
+    }
+    return 0;
+}
+
 static void exp_begin(Game *g, int pool);
 static int exp_event(Game *g, const SDL_Event *e);
 static void exp_commit(Game *g);
@@ -88,6 +125,7 @@ static struct {
     Uint32 msg_ms;             /* M_MSG closes by itself after this many ms (0x44690e's seconds argument), 0 = click only */
     int confirm_result;
     int ask_small, ask_focus, ask_pressed; /* M_CONFIRM: dialog 163 ('+'), the focused button (0 是, 1 否), the held one */
+    int ask_ev, ask_pc;                    /* M_CONFIRM: the SYS 8 that opened it (FS2_TEST_ANSWER_NO) */
     int hot_loaded;
     int menu;                  /* right-click popup open */
     W95Popup *pop;             /* the popup (bui.c Win95 widget) */
@@ -267,8 +305,8 @@ static void sys_give_item(Game *g, const Inst *in, Uint32 now)
     if (ok) {
         play_sfx("find");
         snprintf(S.msg, sizeof(S.msg), exe_fmt(0x45e59c, "ss", "%s\xc0\xf2\xb1o%s"), u->name[0] ? u->name : race_name(u->race), iname);
-    } else {
-        snprintf(S.msg, sizeof(S.msg), exe_fmt(0x45e5a8, "s", "%s"), iname);
+    } else { /* 0x41425d: 無法再持有%s gets the unit's name (0x43e957), not the item's (event10 no_thank_you, V36) */
+        snprintf(S.msg, sizeof(S.msg), exe_fmt(0x45e5a8, "s", "\xb5L\xaak\xa6" "A\xab\xf9\xa6\xb3%s"), u->name[0] ? u->name : race_name(u->race));
     }
     modal(g, M_MSG, now);
 }
@@ -435,6 +473,8 @@ void fs2_sys(Game *g, const Inst *in, Uint32 now)
             t++;
         }
         S.ask_pressed = -1;
+        S.ask_ev = g->event_no;
+        S.ask_pc = (int)in->offset;
         snprintf(S.msg, sizeof(S.msg), "%s", t);
         text_cp950_blank(S.msg); /* event13 `？` + Shift-JIS `？`: the second one is a blank cell (see OP_FS2_SPEAKER) */
         modal(g, M_CONFIRM, now);
@@ -482,11 +522,15 @@ void fs2_sys(Game *g, const Inst *in, Uint32 now)
         break;
     }
     case 20: /* 0x413c25: the UI palette 0x10..0x20 and 0x90..0xd0 are restored from the master immediately, episode
-              * 0x46f184 := 0; the script then goes to the title, whose picture brings its own palette */
+              * 0x46f184 := 0; the script then goes to the title, whose picture brings its own palette.  Episode 0 is what sends
+              * the original back: the per-frame tick 0x422926 opens LoadGame(-1) (0x4445e2) whenever 0x46f184 == 0 and quits on
+              * cancel.  So after the ending (event17 `comp_sornvice`) the END goes to the title like the defeat script's does
+              * (the port went back to the episode 17 town, where the last battle could be fought again) */
         palfx_set_all(0x10, 0x10, palfx_op_master(), 0, now);
         palfx_set_all(0x90, 0x40, palfx_op_master(), 0, now);
         palfx_reset(0);
         g->blank = 0;
+        g->game_over = 1;
         break;
     case 17: /* U: unit knocked out: hp 0, state 1 (0x413ac9), redraw in the DOWN pose */
     case 43: /* U: same, also mp 0 (0x414552) */
@@ -854,6 +898,23 @@ static int autoplay_pick(Game *g)
 {
     int best = -1, best_score = 1 << 30;
     int stage = g->vars[0];
+    {   /* test-only FS2_TEST_PICKS="label,label,...": click these town locations in this order first (a label not enabled
+         * now is skipped); the original's runner has the same list (ORIG_HUB_PICKS), e.g. to visit a location twice */
+        static int used;
+        const char *e = SDL_getenv("FS2_TEST_PICKS");
+        int k = 0;
+        for (const char *p = e; p && *p; k++) {
+            const char *c = strchr(p, ',');
+            size_t n = c ? (size_t)(c - p) : strlen(p);
+            if (k == used) {
+                used++;
+                for (int i = 0; i < S.nhot; i++)
+                    if (S.enabled[i] && strlen(S.hot[i].event_label) == n && !SDL_strncasecmp(S.hot[i].event_label, p, n))
+                        return i;
+            }
+            p = c ? c + 1 : p + n;
+        }
+    }
     if (S.enabled[3] && autoplay_shop_wanted(g)) /* HOT 3 = weapon: gear up before the story locations */
         return 3;
     uint64_t sig = town_signature(g);
@@ -1234,7 +1295,7 @@ void fs2_town_update(Game *g, Uint32 now)
         break;
     case M_CONFIRM:
         if (g->fast || (g->autoplay && now - S.t0 > 600)) {
-            g->flag_eq = 1; /* test-only: answer yes */
+            g->flag_eq = !test_answer_no(S.ask_ev, S.ask_pc); /* test-only: answer yes unless FS2_TEST_ANSWER_NO names it */
             modal_close(g);
         }
         break;

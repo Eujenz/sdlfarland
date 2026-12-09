@@ -64,6 +64,7 @@ def main():
             cmd += ['--until', 'seg:' + stop, '--after-keys', 'F10 WAIT700 A+Y']
         else:
             cmd += ['--until', 'win:0', '--after-keys', 'F10 WAIT700 A+Y']
+        cmd += os.environ.get('V21_ORIG_ARGS', '').split()      # e.g. "--shots-dir D" (with ORIG_SHOT_MODE7=D2 for the message boxes)
         r = subprocess.run(cmd, env=env, timeout=a.secs + 600)
         print('orig rc', r.returncode, flush=True)
     if os.path.exists(o) and os.path.exists(p):
