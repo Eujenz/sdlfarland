@@ -85,5 +85,6 @@
 - [verify/v34-window-start.md](verify/v34-window-start.md)：V34：參考資料庫的視窗起點是「波形緩衝設定」（提問關閉後 184 - 219 ms，道具 64 - 79 ms），不是移植版量的 STAGE 2：度量不一致、偏移分類而非固定（V33 B6 關閉）；用客體毫秒量出原版的姿勢停頓（所有有姿勢的法術 143 / 120 ms）、效果時鐘（每法術 397 - 2850 ms）、波形結束到釋放，移植版改為 BUFSET 起算並換掉補償常數，全部步驟 within。
 - [verify/v35-per-phase-and-coverage.md](verify/v35-per-phase-and-coverage.md)：V35：V34 未完成項逐階段（FS1 重播函式探針：原版 capture 起點會混入波形自身的重複，c4 實為 12 次重啟、c47 / 2 代 c19 / c83 只有一次、s77 沒有波形）；每個有效果的法術與道具（兩代共 153 項，量到 143、全部 within，不可量 10 項與原因）、FS1 有目標法術新佈局 `t1`；快轉再試的排除表（c63 沒有波形也氣球 240 倍）。
 - [verify/v36-branches-and-environment.md](verify/v36-branches-and-environment.md)：V36：二代所有「否」答案、城鎮再訪、第 10 話給物品失敗都和原版從同一存檔比對（結局後回標題、給物品失敗訊息改填角色名）；一代隱藏篇（結局後存檔再讀檔進第 26 話）對原版（SYS 50 在讀檔後沒作用，已修）；EVENT99 特別關卡在發行版無法進入；環境差異：沒有音效裝置、MIDI、中文字型、小螢幕、30 / 144 Hz、其他版本 exe、中文路徑。
+- [verify/coverage-audit-2026-12-10.md](verify/coverage-audit-2026-12-10.md)：驗證覆蓋稽核：三層驗證（狀態、畫面、輸入）實際檢查什麼、哪些繪圖路徑沒有檢查（G1-G8），以及原版本身可疑之處。
 - [verify/origfarm.md](verify/origfarm.md)：原版量測農場（`tools/origfarm`）：存檔快照取代開機、並行實例、客體時間量測、宣告式工作檔、原版參考資料庫與免模擬器比對；各槓桿實測加速倍率與限制。
 - [verify/fs2-losses.md](verify/fs2-losses.md)：FS2 自動戰鬥在第 3 輪後的敗北紀錄與逐項判定。

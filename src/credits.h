@@ -23,6 +23,8 @@ typedef struct Credits Credits;
  * STAFFLST.TXT use the FS1 constants; a file with "/SIZE:" or "/SPACE/" directives (FS2 STAFF.LST) uses
  * the directive syntax. Returns NULL if the file cannot be read. */
 Credits *credits_load(const char *relpath);
+/* Audit hook: line i of the laid-out text (NULL / 0 past the end): its bytes, length and font size. Returns 1 if the line exists. */
+int credits_line_info(const Credits *c, int i, const uint8_t **text, int *len, int *size);
 void credits_free(Credits *c);
 
 /* Draw the text for `elapsed_ms` since the start. Returns 1 once the scroll has finished

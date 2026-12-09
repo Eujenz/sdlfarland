@@ -76,4 +76,17 @@ int  text_wrap(const uint8_t *game_text, int len, int max_width, const TextStyle
  * In place, same length, '\r' already removed.  Returns the marks moved; *skipped (optional) counts those left because the line would overflow. */
 int  text_fix_leading_punct(char *buf, int len, const TextStyle *style, int max_width, int *skipped);
 
+
+/* Audit hooks (tests/glyph_audit.c): one character as text_draw / text_wrap see it. */
+/* Decode the character at s[i] (game bytes); returns the bytes consumed (1 or 2), *cp = the Unicode code point (U+FFFD: no mapping). */
+int  text_decode_char(const uint8_t *s, int i, int len, uint32_t *cp);
+typedef struct {
+    int provided;           /* 1 = some face draws it (a blank by design, U+0020 / U+3000, counts as provided) */
+    int adv;                /* advance in px, as used for wrapping and drawing (spacing excluded) */
+    int w, h, ox, oy;       /* the glyph mask: size and offset from the pen position / line top */
+    int ink;                /* pixels with alpha > 0 */
+    const uint8_t *alpha;   /* w * h mask, NULL when blank; valid until the next probe */
+} GlyphProbe;
+void text_glyph_probe(int ui, int size, uint32_t cp, GlyphProbe *out);
+
 #endif

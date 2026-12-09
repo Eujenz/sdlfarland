@@ -634,3 +634,24 @@ int text_fix_leading_punct(char *buf, int len, const TextStyle *style, int max_w
     }
     return moved;
 }
+
+/* ---------- audit hooks ---------- */
+
+int text_decode_char(const uint8_t *s, int i, int len, uint32_t *cp)
+{
+    return decode_one(s, i, len, cp);
+}
+
+void text_glyph_probe(int ui, int size, uint32_t cp, GlyphProbe *out)
+{
+    const Glyph *g;
+    memset(out, 0, sizeof *out);
+    if (!cache) return;
+    g = get_glyph(ui, size, 0, cp);
+    out->adv = g->adv;
+    out->w = g->w; out->h = g->h; out->ox = g->ox; out->oy = g->oy;
+    out->alpha = g->alpha;
+    if (g->alpha)
+        for (int i = 0; i < g->w * g->h; i++) out->ink += g->alpha[i] > 0;
+    out->provided = g->alpha != NULL || cp == ' ' || cp == 0x3000;
+}

@@ -82,6 +82,8 @@ if [[ "${summary[*]}" != *"tests_build=FAIL"* ]]; then
     # bar / number boundary test: HUD, roster and EXP bars measured from the pixels, "%3d/%3d" fields at 999/999 (both games)
     step bar_test_fs1 60 ./build3/bar_test.exe "$BASE/gamedata/FS"
     step bar_test_fs2 60 ./build3/bar_test.exe "$BASE/gamedata/FS2" --fs2
+    # glyph audit (coverage audit G5): every code point of every displayed string drawn at its face and size, plus the confusable-pairs table (out/glyph_audit/)
+    SDL_VIDEODRIVER=offscreen step glyph_audit 120 ./build3/glyph_audit.exe "$BASE/gamedata" src
     # save file round trip (FS1 format, 5 slots; writes only below out/savetest/) + the original SAVE dir reads
     step save_test 60 ./build3/save_test.exe "$BASE/gamedata/FS"
     # WAVE loop / slot release (needs the FS2 WAVE folder of the data root)

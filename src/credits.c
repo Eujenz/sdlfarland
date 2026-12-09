@@ -278,3 +278,10 @@ int credits_draw(Credits *c, SDL_Surface *dst, Uint32 elapsed_ms)
     }
     return 0;
 }
+
+int credits_line_info(const Credits *c, int i, const uint8_t **text, int *len, int *size)
+{
+    if (!c || i < 0 || i >= c->n) return 0;
+    *text = c->lines[i].text; *len = c->lines[i].len; *size = c->lines[i].size;
+    return 1;
+}
