@@ -25,8 +25,8 @@ if(_audio STREQUAL "winmm" AND NOT WIN32)
 endif()
 message(STATUS "Farland MIDI backend: ${_audio}")
 
-add_executable(farland
-    src/main.c
+# every game source except main.c and the --selftest-input sweep: shared by the game and the tests that draw the real UI (bar_test)
+set(FARLAND_CORE_SOURCES
     src/autoplay_shop.c
     src/res.c
     src/video.c
@@ -59,6 +59,7 @@ add_executable(farland
     src/weather.c
     src/trace.c
 )
+add_executable(farland src/main.c src/selftest_input.c ${FARLAND_CORE_SOURCES})
 target_include_directories(farland PRIVATE src ${CMAKE_BINARY_DIR}/generated)
 # FARLAND_VERSION (src/version.h) from `git describe`, refreshed at every build; PROJECT_VERSION outside a git checkout
 add_custom_target(farland_version
@@ -135,6 +136,30 @@ farland_test(wave_loop_test tests/wave_loop_test.c src/audio.c src/cue.c src/res
 if(WIN32)
     target_link_libraries(wave_loop_test PRIVATE winmm)
 endif()
+
+# Bar / number boundary test (tools/check_all.sh runs it per game): renders the real HUD / roster / EXP bars and the
+# "%3d/%3d" fields offscreen and measures them.  Links the whole game minus main.c: ninja -C build bar_test
+add_executable(bar_test EXCLUDE_FROM_ALL tests/bar_test.c ${FARLAND_CORE_SOURCES})
+target_include_directories(bar_test PRIVATE src ${CMAKE_BINARY_DIR}/generated)
+if(MSVC)
+    target_compile_options(bar_test PRIVATE /FIclock.h)
+else()
+    target_compile_options(bar_test PRIVATE -include clock.h -Wall)
+endif()
+target_link_libraries(bar_test PRIVATE PkgConfig::SDL2 PkgConfig::SDL2_TTF)
+if(_audio STREQUAL "mixer")
+    target_link_libraries(bar_test PRIVATE PkgConfig::SDL2_MIXER)
+    if(NOT SDL2_MIXER_LINK_LIBRARIES AND SDL2_MIXER_FILE)
+        target_link_libraries(bar_test PRIVATE ${SDL2_MIXER_FILE})
+    endif()
+    target_compile_definitions(bar_test PRIVATE FARLAND_USE_MIXER=1)
+elseif(_audio STREQUAL "winmm")
+    target_link_libraries(bar_test PRIVATE winmm)
+endif()
+if(NOT WIN32)
+    target_link_libraries(bar_test PRIVATE m)
+endif()
+add_dependencies(bar_test farland_version)
 
 # Story-scene frame dumper (docs/scenes.md): ninja -C build scenesdump
 add_executable(scenesdump EXCLUDE_FROM_ALL tests/scenes_demo.c src/scenes.c src/credits.c src/text.c src/res.c src/video.c

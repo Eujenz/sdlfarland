@@ -41,6 +41,7 @@ static void push95(SDL_Surface *d, SDL_Rect r, const char *label, int enabled, i
 #define MAX_BTN 32
 static SDL_Rect g_btn[MAX_BTN];
 static int g_nbtn, g_draw_depth, g_modal_from; /* g_modal_from: first button of the modal box drawn over the screen (0 = none) */
+static int g_child_from; /* first button of the modal child screen drawn over this one (--selftest-input) */
 static SDL_Rect g_press_r;
 static int g_press_on, g_press_replay, g_pmx, g_pmy;
 static int btn_inside(const SDL_Rect *r, int x, int y)
@@ -2970,8 +2971,10 @@ void ui_draw(UiScreen *s, Game *g, SDL_Surface *dst, Uint32 now)
         popup_panel(dst, (640 - w) / 2, 214, w, 52);
         T(dst, (640 - w) / 2 + 20, 232, COL_WARN, s->msg);
     }
-    if (s->child)
+    if (s->child) {
+        g_child_from = g_nbtn;
         ui_draw(s->child, g, dst, now);
+    }
     g_draw_depth--;
 }
 
@@ -2982,6 +2985,43 @@ int ui_done(const UiScreen *s, int *result)
     if (s->done && result)
         *result = s->result;
     return s->done;
+}
+
+/* ---- --selftest-input hooks (src/selftest_input.c); only called by the sweep ---- */
+int ui_test_buttons(const UiScreen *s, SDL_Rect *out, int max)
+{
+    int n = 0, from = 0;
+    if (s && s->child) {
+        s = s->child; /* the modal child (FS2 shop -> roster) */
+        from = g_child_from;
+    }
+    if (s && (s->qty.active || s->menu.tag != MT_NONE))
+        from = g_modal_from;
+    for (int i = from; i < g_nbtn && n < max; i++)
+        out[n++] = g_btn[i];
+    return n;
+}
+
+unsigned ui_test_sig(const UiScreen *s)
+{
+    unsigned h = 2166136261u;
+    for (; s; s = s->child) {
+        int v[] = {s->kind, s->done, s->result, s->ask, s->afocus, s->apressed, s->tab, s->uc, s->row[0], s->row[1], s->row[2],
+                   s->row[3], s->rtop, s->lsel, s->isel, s->ssel, s->esel, s->edesc, s->cur, s->top, s->qty.active, s->qty.n,
+                   s->menu.tag, s->menu.cur, s->done_at != 0, s->msg[0] != 0, s->child != NULL, s->nitems, s->mode};
+        for (size_t i = 0; i < sizeof v / sizeof v[0]; i++)
+            h = (h ^ (unsigned)v[i]) * 16777619u;
+    }
+    return h;
+}
+
+void ui_test_force_ask(UiScreen *s, int ask)
+{
+    if (s && s->kind == K_SLOTS) {
+        s->ask = ask;
+        s->afocus = 1;
+        s->apressed = -1;
+    }
 }
 
 void ui_close(UiScreen *s)

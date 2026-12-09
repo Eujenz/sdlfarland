@@ -242,6 +242,20 @@ void uilog_text(int x, int y, int w, int h, const char *s, int len, int ui)
     g_ul_nt++;
 }
 
+/* tests/bar_test.c: read the text log of the frame (needs g_uilog_on) */
+int uilog_text_count(void) { return g_ul_nt; }
+int uilog_text_get(int i, int *x, int *y, int *w, int *h, char *s48)
+{
+    if (i < 0 || i >= g_ul_nt)
+        return 0;
+    *x = g_ul_t[i].x;
+    *y = g_ul_t[i].y;
+    *w = g_ul_t[i].w;
+    *h = g_ul_t[i].h;
+    memcpy(s48, g_ul_t[i].s, 48);
+    return 1;
+}
+
 void uilog_rect(int kind, int x, int y, int w, int h)
 {
     if (!g_uilog_on || g_ul_nr >= UL_RECTS)

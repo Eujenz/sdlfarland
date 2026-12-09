@@ -56,6 +56,17 @@ void w95_popup_draw(const W95Popup *p, SDL_Surface *dst);
 /* Locate the item with command `id` (non-zero): its list and screen rectangle; the row of a sub-menu's parent item. Test/script aids. */
 int w95_popup_find(const W95Popup *p, int id, int *list, SDL_Rect *r);
 int w95_popup_parent_rect(const W95Popup *p, int list, SDL_Rect *r);
+/* --selftest-input: every non-separator item of every list (lists 1..3 are the sub-menus), with its row rectangle */
+typedef struct {
+    int list, grey, sub, id;
+    SDL_Rect rect;
+    char text[64];
+} W95TestItem;
+int w95_popup_items(const W95Popup *p, W95TestItem *out, int max);
+unsigned w95_popup_sig(const W95Popup *p); /* open sub-menu + focused list (not the hot row) */
+/* --selftest-input: the buttons of the Yes / No box drawn since the last bui_test_clear() (0 = none, else 2 rectangles) */
+void bui_test_clear(void);
+int bui_test_dialog_buttons(SDL_Rect out[2]);
 /* test hook (tools/uiflow): items + hit rectangles as JSON, returns the length */
 int w95_popup_dump(const W95Popup *p, char *buf, size_t cap);
 

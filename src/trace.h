@@ -22,6 +22,8 @@ char *trace_probe(struct Game *g, Uint32 now, const char *extra);
 /* text / control rectangle log of one frame (text.c text_draw, bui.c w95_window / w95_bevel call these when g_uilog_on) */
 extern int g_uilog_on;
 void uilog_reset(void);
+int uilog_text_count(void);
+int uilog_text_get(int i, int *x, int *y, int *w, int *h, char *s48); /* tests/bar_test.c */
 void uilog_text(int x, int y, int w, int h, const char *s, int len, int ui);
 void uilog_rect(int kind, int x, int y, int w, int h); /* kind 0 window, 1 raised bevel, 2 sunken bevel */
 

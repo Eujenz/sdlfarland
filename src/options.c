@@ -473,6 +473,13 @@ void options_draw(OptionsScreen *s, SDL_Surface *d, Uint32 now)
     }
 }
 
+/* --selftest-input: the OK / Cancel rectangles */
+void options_test_buttons(SDL_Rect out[2])
+{
+    out[0] = ok_rect();
+    out[1] = cancel_rect();
+}
+
 int options_done(const OptionsScreen *s, int *result)
 {
     if (s->done && result)

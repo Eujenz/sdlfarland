@@ -775,8 +775,24 @@ void w95_dialog_draw(SDL_Surface *dst, const char *title, const char *text, int 
     w95_dialog_draw_k(dst, title, text, focus, pressed, 0);
 }
 
+/* --selftest-input registry: the buttons of the Yes / No box drawn since bui_test_clear() */
+static SDL_Rect g_dlg_btn[2];
+static int g_dlg_btn_n;
+void bui_test_clear(void) { g_dlg_btn_n = 0; }
+int bui_test_dialog_buttons(SDL_Rect out[2])
+{
+    if (g_dlg_btn_n) {
+        out[0] = g_dlg_btn[0];
+        out[1] = g_dlg_btn[1];
+    }
+    return g_dlg_btn_n;
+}
+
 void w95_dialog_draw_k(SDL_Surface *dst, const char *title, const char *text, int focus, int pressed, int small)
 {
+    g_dlg_btn[0] = w95_dialog_button_k(small, 0);
+    g_dlg_btn[1] = w95_dialog_button_k(small, 1);
+    g_dlg_btn_n = 2;
     const SDL_Rect DLG = small ? DLG_SMALL : (SDL_Rect){203, 172, 233, 108};
     static SDL_Surface *what;
     if (!what) {
@@ -875,6 +891,28 @@ int w95_popup_find(const W95Popup *p, int id, int *list, SDL_Rect *r)
             }
     return 0;
 }
+
+int w95_popup_items(const W95Popup *p, W95TestItem *out, int max)
+{
+    int n = 0;
+    for (int s = 0; s < 4; s++) {
+        const PList *l = &p->l[s];
+        for (int i = 0; i < l->n && n < max; i++) {
+            if (l->it[i].flags & W95_SEP)
+                continue;
+            out[n].list = s;
+            out[n].rect = (SDL_Rect){l->box.x + 3, l->ry[i], l->box.w - 6, l->rh[i]};
+            out[n].grey = (l->it[i].flags & W95_GREY) != 0;
+            out[n].sub = l->it[i].sub;
+            out[n].id = l->it[i].id;
+            snprintf(out[n].text, sizeof out[n].text, "%s", l->it[i].text);
+            n++;
+        }
+    }
+    return n;
+}
+
+unsigned w95_popup_sig(const W95Popup *p) { return p ? (unsigned)(p->open * 4 + p->focus + 1) : 0; }
 
 int w95_popup_parent_rect(const W95Popup *p, int list, SDL_Rect *r)
 {

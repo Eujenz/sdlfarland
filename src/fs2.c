@@ -1083,6 +1083,25 @@ int fs2_trace_popup(char *buf, size_t cap)
     return w95_popup_dump(S.pop, buf, cap);
 }
 
+/* ---- --selftest-input hooks (src/selftest_input.c) ---- */
+W95Popup *fs2_test_popup(void) { return S.mode == M_TOWN && S.menu ? S.pop : NULL; }
+
+unsigned fs2_test_sig(void)
+{
+    return (unsigned)(S.mode * 1000 + S.menu * 100 + S.show_all * 10 + (S.mode == M_CONFIRM ? S.ask_focus + 1 : 0)) * 2654435761u +
+           (unsigned)S.ask_pressed;
+}
+
+/* the yes / no box of script op 8 (the '+' question is the small dialog 163), as the op raises it */
+void fs2_test_ask(Game *g, int small, int focus_yes)
+{
+    S.ask_small = small;
+    S.ask_focus = focus_yes ? 0 : 1;
+    S.ask_pressed = -1;
+    snprintf(S.msg, sizeof S.msg, "%s", "test?");
+    modal(g, M_CONFIRM, SDL_GetTicks());
+}
+
 static int hit_hover(int x, int y)
 {
     int first = -1;

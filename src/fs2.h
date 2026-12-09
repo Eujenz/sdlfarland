@@ -29,6 +29,10 @@ typedef struct {
 int fs2_trace_town(const struct Game *g, Fs2TownTrace *t); /* 1 while the town block exists (any FS2 game) */
 /* state trace: the open right-click popup's items and rectangles as JSON (bui.c w95_popup_dump), 0 when none is open */
 int fs2_trace_popup(char *buf, size_t cap);
+/* --selftest-input hooks: the town's open right-click popup (or NULL), a hash of the town's modal state, and the yes / no box */
+struct W95Popup *fs2_test_popup(void);
+unsigned fs2_test_sig(void);
+void fs2_test_ask(struct Game *g, int small, int focus_yes);
 void fs2_preset_chain_start(void); /* test harness: state a chained run has entering episode N>=2 */
 int fs2_town_event(struct Game *g, const SDL_Event *e);
 void fs2_town_update(struct Game *g, Uint32 now);

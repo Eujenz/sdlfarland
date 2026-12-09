@@ -28,5 +28,7 @@ void options_draw(OptionsScreen *s, SDL_Surface *dst_argb, Uint32 now);
 /* 1 when finished; *result = 1 OK (saved), 0 cancelled. */
 int  options_done(const OptionsScreen *s, int *result);
 void options_close(OptionsScreen *s);
+/* --selftest-input: out[0] = OK, out[1] = Cancel */
+void options_test_buttons(SDL_Rect out[2]);
 
 #endif

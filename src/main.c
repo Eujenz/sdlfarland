@@ -35,6 +35,7 @@
 #include "rules.h"
 #include "save.h"
 #include "script.h"
+#include "selftest_input.h"
 #include "text.h"
 #include "ui.h"
 #include "config.h"
@@ -654,6 +655,90 @@ static int ro_data_setup(void)
     return 0;
 }
 
+/* One SDL event through the game: the quit box, options, modal screens, the FS2 town and the battle / script input
+ * (the body of the event loop of run_event; --selftest-input drives the same function). */
+static void dispatch_event(Game *g_, SDL_Event e)
+{
+    video_map_event(&e);
+    Uint32 tnow = SDL_GetTicks();
+    if ((e.type == SDL_KEYDOWN || e.type == SDL_KEYUP) &&
+        (e.key.keysym.sym == SDLK_LSHIFT || e.key.keysym.sym == SDLK_RSHIFT))
+        battle_set_shift(g_, e.type == SDL_KEYDOWN); /* map drag mode */
+    if (g_qdlg) {
+        if (e.type == SDL_QUIT)
+            g_quit = 1; /* a second close request while the box is up: no second box */
+        else
+            quit_dlg_event(&e);
+        return;
+    }
+    if (e.type == SDL_QUIT || (e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_F12)) {
+        quit_dlg_open();
+        return;
+    }
+    if (g_opt && e.type != SDL_QUIT) {
+        options_event(g_opt, &e);
+        return;
+    }
+    if (e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_F11 && !g_->ui_screen) {
+        g_opt = options_open(&g_cfg, config_default_path(), apply_cfg, NULL);
+        return;
+    }
+    if (e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_F4 && !g_->ui_screen) {
+        g_cfg.fullscreen = !g_cfg.fullscreen;
+        apply_cfg(&g_cfg, NULL);
+        return;
+    }
+    if (g_cfg.swap_mouse && (e.type == SDL_MOUSEBUTTONDOWN || e.type == SDL_MOUSEBUTTONUP)) {
+        if (e.button.button == SDL_BUTTON_LEFT)
+            e.button.button = SDL_BUTTON_RIGHT;
+        else if (e.button.button == SDL_BUTTON_RIGHT)
+            e.button.button = SDL_BUTTON_LEFT;
+    }
+    if (g_->ui_screen && e.type != SDL_QUIT) {
+        ui_event(g_->ui_screen, g_, &e);
+        return;
+    }
+    if (g_->game == 2 && fs2_town_active(g_) && fs2_town_event(g_, &e))
+        return;
+    if (e.type == SDL_KEYDOWN && g_->mode == 1 && g_->battle.state == BS_PLAYER) {
+        SDL_Keycode fk = e.key.keysym.sym;
+        if (fk == SDLK_F2) {
+            game_open_ui(g_, UIK_ROSTER, NULL, 0);
+            return;
+        }
+        if (fk == SDLK_F5) {
+            game_open_ui(g_, UIK_SAVE, NULL, 0);
+            return;
+        }
+        if (fk == SDLK_F1) {
+            game_open_ui(g_, UIK_LOAD, NULL, 0);
+            return;
+        }
+        if (game_quick_key(g_, fk))
+            return;
+    }
+    if (e.type == SDL_QUIT)
+        g_quit = 1;
+    else if (e.type == SDL_KEYDOWN) {
+        SDL_Keycode k = e.key.keysym.sym;
+        if (k == SDLK_F12) /* FS.EXE: 結束遊戲 = F12 / Alt+F4; Esc only closes the front dialog (accelerator 106) */
+            g_quit = 1;
+        else if (g_->mode == 1)
+            battle_key(g_, k, tnow);
+        else
+            game_click(g_); /* any key advances dialogue */
+    } else if (e.type == SDL_MOUSEBUTTONDOWN) {
+        if (g_->mode == 1)
+            battle_mouse(g_, e.button.x, e.button.y, e.button.button, tnow);
+        else if (e.button.button == SDL_BUTTON_LEFT || e.button.button == SDL_BUTTON_RIGHT)
+            game_click(g_);
+    } else if (e.type == SDL_MOUSEBUTTONUP && g_->mode == 1) {
+        battle_mouse_up(g_, e.button.x, e.button.y, e.button.button, tnow);
+    } else if (e.type == SDL_MOUSEMOTION && g_->mode == 1) {
+        battle_motion(g_, e.motion.x, e.motion.y);
+    }
+}
+
 static void run_event(int game_no, int event_no, const char *label, int autoplay, const char *shots_dir,
                       int shots_ms, int max_ms)
 {
@@ -735,84 +820,7 @@ static void run_event(int game_no, int event_no, const char *label, int autoplay
             SDL_PushEvent(&k);
         }
         while (SDL_PollEvent(&e)) {
-            video_map_event(&e);
-            Uint32 tnow = SDL_GetTicks();
-            if ((e.type == SDL_KEYDOWN || e.type == SDL_KEYUP) &&
-                (e.key.keysym.sym == SDLK_LSHIFT || e.key.keysym.sym == SDLK_RSHIFT))
-                battle_set_shift(&g, e.type == SDL_KEYDOWN); /* map drag mode */
-            if (g_qdlg) {
-                if (e.type == SDL_QUIT)
-                    g_quit = 1; /* a second close request while the box is up: no second box */
-                else
-                    quit_dlg_event(&e);
-                continue;
-            }
-            if (e.type == SDL_QUIT || (e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_F12)) {
-                quit_dlg_open();
-                continue;
-            }
-            if (g_opt && e.type != SDL_QUIT) {
-                options_event(g_opt, &e);
-                continue;
-            }
-            if (e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_F11 && !g.ui_screen) {
-                g_opt = options_open(&g_cfg, config_default_path(), apply_cfg, NULL);
-                continue;
-            }
-            if (e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_F4 && !g.ui_screen) {
-                g_cfg.fullscreen = !g_cfg.fullscreen;
-                apply_cfg(&g_cfg, NULL);
-                continue;
-            }
-            if (g_cfg.swap_mouse && (e.type == SDL_MOUSEBUTTONDOWN || e.type == SDL_MOUSEBUTTONUP)) {
-                if (e.button.button == SDL_BUTTON_LEFT)
-                    e.button.button = SDL_BUTTON_RIGHT;
-                else if (e.button.button == SDL_BUTTON_RIGHT)
-                    e.button.button = SDL_BUTTON_LEFT;
-            }
-            if (g.ui_screen && e.type != SDL_QUIT) {
-                ui_event(g.ui_screen, &g, &e);
-                continue;
-            }
-            if (g.game == 2 && fs2_town_active(&g) && fs2_town_event(&g, &e))
-                continue;
-            if (e.type == SDL_KEYDOWN && g.mode == 1 && g.battle.state == BS_PLAYER) {
-                SDL_Keycode fk = e.key.keysym.sym;
-                if (fk == SDLK_F2) {
-                    game_open_ui(&g, UIK_ROSTER, NULL, 0);
-                    continue;
-                }
-                if (fk == SDLK_F5) {
-                    game_open_ui(&g, UIK_SAVE, NULL, 0);
-                    continue;
-                }
-                if (fk == SDLK_F1) {
-                    game_open_ui(&g, UIK_LOAD, NULL, 0);
-                    continue;
-                }
-                if (game_quick_key(&g, fk))
-                    continue;
-            }
-            if (e.type == SDL_QUIT)
-                g_quit = 1;
-            else if (e.type == SDL_KEYDOWN) {
-                SDL_Keycode k = e.key.keysym.sym;
-                if (k == SDLK_F12) /* FS.EXE: 結束遊戲 = F12 / Alt+F4; Esc only closes the front dialog (accelerator 106) */
-                    g_quit = 1;
-                else if (g.mode == 1)
-                    battle_key(&g, k, tnow);
-                else
-                    game_click(&g); /* any key advances dialogue */
-            } else if (e.type == SDL_MOUSEBUTTONDOWN) {
-                if (g.mode == 1)
-                    battle_mouse(&g, e.button.x, e.button.y, e.button.button, tnow);
-                else if (e.button.button == SDL_BUTTON_LEFT || e.button.button == SDL_BUTTON_RIGHT)
-                    game_click(&g);
-            } else if (e.type == SDL_MOUSEBUTTONUP && g.mode == 1) {
-                battle_mouse_up(&g, e.button.x, e.button.y, e.button.button, tnow);
-            } else if (e.type == SDL_MOUSEMOTION && g.mode == 1) {
-                battle_motion(&g, e.motion.x, e.motion.y);
-            }
+            dispatch_event(&g, e);
         }
         Uint32 now = SDL_GetTicks();
         if (g.game == 2)
@@ -976,6 +984,63 @@ static void run_event(int game_no, int event_no, const char *label, int autoplay
     }
     game_shutdown(&g);
 }
+
+/* ---- --selftest-input host: the sweep (selftest_input.c) drives the very same event dispatch and frame order as run_event ---- */
+static int g_selftest_input;
+
+void st_frame(Game *g)
+{
+    SDL_Surface *scr = video_screen();
+    SDL_Event e;
+    while (SDL_PollEvent(&e))
+        dispatch_event(g, e);
+    Uint32 now = SDL_GetTicks();
+    if (g_opt) {
+        int r = 0;
+        options_update(g_opt, now);
+        if (options_done(g_opt, &r)) {
+            options_close(g_opt);
+            g_opt = NULL;
+        }
+    } else if (!g_qdlg)
+        game_update(g, now);
+    update_cursor(g, now);
+    bui_test_clear();
+    game_draw(g, scr, now);
+    if (g_opt)
+        options_draw(g_opt, scr, now);
+    if (g_qdlg)
+        w95_dialog_draw(scr, UI_D_CONFIRM, g->game == 2 ? UI_D_QUIT_FS2 : UI_D_QUIT, g_qfocus, g_qpressed);
+    farland_clock_advance(FARLAND_TURBO_STEP_MS);
+}
+
+void st_mouse(const char *cmd, int x, int y)
+{
+    int q = 0;
+    ev_push(cmd, "L", x, y, &q);
+}
+
+void st_key(SDL_Keycode k)
+{
+    int q = 0;
+    ev_push("key", SDL_GetKeyName(k), 0, 0, &q);
+}
+
+unsigned st_host_sig(void) { return (unsigned)(g_qdlg * 1 + g_qfocus * 2 + (g_qpressed + 1) * 4 + (g_opt != NULL) * 16 + g_quit * 32); }
+int st_quit_flag(void) { return g_quit; }
+void st_quit_reset(void)
+{
+    g_quit = 0;
+    g_qdlg = 0;
+    g_qpressed = -1;
+}
+void st_opt_open(void)
+{
+    if (!g_opt)
+        g_opt = options_open(&g_cfg, NULL, apply_cfg, NULL);
+}
+int st_opt_is_open(void) { return g_opt != NULL; }
+int st_qdlg_is_open(void) { return g_qdlg; }
 
 static void pump(void)
 {
@@ -1184,6 +1249,11 @@ int main(int argc, char **argv)
             turbo = 1;
             continue;
         }
+        if (strcmp(argv[a], "--selftest-input") == 0) { /* test aid: in-process input sweep (src/selftest_input.c); needs FARLAND_SAVE_DIR */
+            g_selftest_input = 1;
+            turbo = 1;
+            continue;
+        }
         if (strcmp(argv[a], "--see") == 0) { /* test aid: FS2 see-through option on */
             g_see_flag = 1;
             continue;
@@ -1336,6 +1406,15 @@ int main(int argc, char **argv)
     SDL_PumpEvents();
     g_shift_start = (SDL_GetModState() & KMOD_SHIFT) != 0 || SDL_getenv("FS2_TEST_SHIFT") != NULL; /* test aid FS2_TEST_SHIFT */
 
+    if (g_selftest_input) {
+        int fails = selftest_input_run(game_no);
+        trace_close();
+        audio_shutdown();
+        text_shutdown();
+        video_shutdown();
+        SDL_Quit();
+        return fails ? 1 : 0;
+    }
     if (event >= 0) {
         run_event(game_no, event, label, autoplay, shots_dir, shots_ms, max_ms);
     } else if (stage >= 0) {

@@ -51,4 +51,10 @@ void ui_draw(UiScreen *s, struct Game *g, SDL_Surface *dst_argb, Uint32 now);
 int  ui_done(const UiScreen *s, int *result);
 void ui_close(UiScreen *s);
 
+/* --selftest-input hooks (src/selftest_input.c): the buttons registered by the last ui_draw, a hash of the screen's logical
+ * state (no pointer position, no clock), and a way to raise the save list's 確認 box (1 overwrite, 2 save failed / retry). */
+int ui_test_buttons(const UiScreen *s, SDL_Rect *out, int max);
+unsigned ui_test_sig(const UiScreen *s);
+void ui_test_force_ask(UiScreen *s, int ask);
+
 #endif
