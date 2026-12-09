@@ -15,16 +15,16 @@ baseline roster_skill 13 11
 baseline roster_items 25 21
 baseline slots_save 9 7
 
-baseline roster_stats_fs2 73 17
-baseline slots_save_fs2 97 23
+baseline roster_stats_fs2 35 17
+baseline slots_save_fs2 37 17
 baseline slots_save_used 8 8
 except yesno_overwrite rect YESNO-PAREN-GLYPH 391 258 9 1 | same as the end-turn box: the original's (N) underline run; the port's run also holds the '(' bottom pixel at x 390
 except yesno_overwrite extra YESNO-PAREN-GLYPH 390 258 10 1 | same as the end-turn box (the '(' glyph's bottom pixel is one pixel right of the original's)
-except slots_save_used text SAVE-LIST-DATE-COLUMN 129 110 370 15 | DECISION FOR THE OWNER: the original draws the FS1 date at x 0x160 of the row (x 470), where the time is clipped by the scroll bar (the list shows `12/ 2`); the port keeps the whole `12/ 2  1:08` appended to the title (documented in save.c)
+except slots_save_used text SAVE-LIST-DATE-COLUMN 129 110 370 15 | OWNER DECISION 2026-12-10, intentional difference (listed in the three READMEs): the original draws the FS1 date at x 0x160 of the row (x 470), where the time is clipped by the scroll bar (the list shows `12/ 2`); the port keeps the whole `12/ 2  1:08` appended to the title (documented in save.c)
 except slots_save_used rect SAVE-LIST-DATE-COLUMN 428 114 1 8 | the white date glyph strokes of the selected row, see above
 except slots_save_used rect SAVE-LIST-DATE-COLUMN 488 114 1 8 | same
 except slots_save_used text SAVE-LIST-DIGIT 129 130 95 15 | rows 4 and 7: the bold sans digit glyph of the original starts one pixel right of the port's (font level, 1 px)
 except slots_save_used text SAVE-LIST-DIGIT 129 190 95 15 | same
 baseline slots_load_used 21 20
-except slots_load_used text SAVE-LIST-DATE-COLUMN 125 330 378 15 | the same DECISION FOR THE OWNER as in slots_save_used: the original's date column at x 470 (time clipped), the port appends the whole date to the title
+except slots_load_used text SAVE-LIST-DATE-COLUMN 125 330 378 15 | the same intentional difference as in slots_save_used: the original's date column at x 470 (time clipped), the port appends the whole date to the title
 except slots_load_used text SAVE-LIST-DATE-COLUMN 125 348 385 16 | same, the selected row (the band starts one pixel right of the port's: font level)

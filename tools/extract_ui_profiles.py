@@ -21,6 +21,9 @@ Table lines (one atom per `atom` header, coordinates absolute in the 640x480 scr
     tzone x y w h                     a text zone; the `text` lines after it are its bands
     text x0 y0 x1 y1                  ink bounding box (black / dark pixels) of one text band: rows with ink, separated by an empty row
     bar hp x y len rows               the green HP bar fill: first column / row, length, number of rows that carry it
+    probe x y w h ROWS                an exact pixel probe: the class of every pixel of a small region, rows joined by '/', '.' = not compared
+                                      (the rect method only sees solid runs of K D W N >= 8 px; the probes cover what it cannot: the face grey
+                                      L (0xC0) of window edges, dither, scroll-bar arrows, corners)
 """
 import argparse
 import os
@@ -196,11 +199,41 @@ ATOMS = [
      [(206, 175, 80, 20), (318, 238, 20, 28), (436, 172, 4, 112), (202, 172, 2, 112)], [(214, 200, 60, 70), (284, 200, 150, 36)], [(284, 200, 150, 36)]),
     # FS2 (the town F2 roster stat page and the save list; v7v8 panel 0 = original).  The unit rows and the stat text are not compared; the 移動 button (greyed in the town) is masked
     ("roster_stats_fs2", 2, "v7v8/fs2_town_f2_orig_port_diff.png", 0, 46, 6, 552, 440,
-     [(316, 236, 22, 26), (56, 14, 56, 16), (356, 406, 90, 30)], [(56, 34, 272, 400), (338, 60, 240, 176), (336, 238, 240, 170, "k")], []),
+     [(316, 236, 22, 26), (56, 14, 56, 16), (356, 406, 90, 30),
+      (46, 6, 5, 440), (46, 6, 552, 4), (590, 6, 8, 440), (46, 442, 552, 4)],  # the strips outside the window: the town map behind it in the capture
+     [(56, 34, 272, 400), (338, 60, 240, 176), (336, 238, 240, 170, "k")], []),
     ("slots_save_fs2", 2, "v7v8/fs2_town_save_orig_port_diff.png", 0, 64, 40, 512, 380,
-     [(316, 236, 22, 26), (70, 48, 60, 16)], [(88, 68, 448, 296)], []),
+     [(316, 236, 22, 26), (70, 48, 60, 16),
+      (64, 40, 3, 380), (64, 40, 512, 3), (573, 40, 3, 380), (64, 409, 512, 11)],  # the strips outside the window: the town map behind it in the capture
+     [(82, 66, 475, 302)], []),  # the list's wall texture (speckle) and rows: the frames around it are compared
+    # the FS1 shop (EVENT03 begin, captured with out/origtrace/v30shop1.py: the injected save, Enter presses): the list on row 0 (gold 170) and the quantity box (Enter on the first row, gold 200).
+    # The list rows, icons, header art and wall texture are not chrome-class pixels: ignored; the window, list frame, description box, gold text frame and buttons are compared
+    ("shop_fs1_list", 1, "shop_fs1_list_original.png", 0, 106, 4, 428, 444,
+     [(318, 238, 22, 26), (113, 12, 60, 16), (106, 4, 4, 444), (530, 4, 4, 444), (106, 4, 428, 4), (106, 443, 428, 5)], [(114, 38, 398, 292), (114, 334, 404, 104, "k")], []),
+    ("shop_fs1_qty", 1, "shop_fs1_qty_original.png", 0, 106, 4, 428, 444,
+     [(318, 238, 22, 26), (113, 12, 60, 16), (106, 4, 4, 444), (530, 4, 4, 444), (106, 4, 428, 4), (106, 443, 428, 5), (178, 163, 180, 13)], [(114, 38, 80, 118), (114, 157, 60, 138), (114, 296, 80, 34), (464, 38, 48, 292), (176, 38, 288, 120), (176, 296, 288, 34),
+      (186, 185, 150, 100, "k"), (340, 215, 104, 64, "k"), (114, 334, 404, 104, "k")], [(180, 175, 280, 120)]),
 ]
 BARS = {"hud_panel_right"}
+
+
+def _bar(x):  # the 18 px scroll bar of a list at screen column x: up button, track dither, down button
+    return [(x, 65, 18, 30), (x, 212, 18, 14), (x, 345, 18, 26)]
+
+
+def _win(x, y, w, h):  # four corners of a window: the 5 px column keeps clear of the caption text that starts at x + 5
+    return [(x, y, 5, 12), (x + w - 5, y, 5, 12), (x, y + h - 12, 5, 12), (x + w - 5, y + h - 12, 5, 12)]
+
+
+# exact pixel probes per atom (x, y, w, h)
+PROBES = {
+    "slots_save": _win(110, 43, 419, 366) + _bar(507),
+    "slots_save_fs2": _win(67, 43, 506, 366) + _bar(540) + [(553, 364, 10, 8), (553, 62, 10, 8)],
+    "roster_stats": _win(17, 10, 605, 431),
+    "roster_stats_fs2": _win(51, 10, 538, 431),
+    "shop_fs1_list": _win(110, 8, 420, 435),
+    "shop_fs1_qty": _win(110, 8, 420, 435),
+}
 
 
 def main():
@@ -228,6 +261,9 @@ def main():
             lines.append("tzone %d %d %d %d" % (tx, ty, tw, th))
             for b in text_bands(cls, im, tx, ty, tw, th):
                 lines.append("text %d %d %d %d" % b)
+        for px, py, pw, ph in PROBES.get(name, []):
+            rows = "/".join("".join(chr(c) for c in cls[py + r, px:px + pw]) for r in range(ph))
+            lines.append("probe %d %d %d %d %s" % (px, py, pw, ph, rows))
         if name in BARS:
             gb = [b for b in green_bars(im, x, y, w, h) if b[3] == "hp"]
             if gb:

@@ -290,7 +290,7 @@ void bui_turn_arrows(SDL_Surface *dst, Field *f, int cx, int cy, int sel)
 
 #define C_FACE 0xC0C0C0u
 #define C_WHITE 0xFFFFFFu
-#define C_LIGHT 0xDFDFDFu
+#define C_LIGHT 0xC0C0C0u /* the 3D light grey (DFDFDF) of the original's 256-colour screen is the face grey C0C0C0 (captured: window and box outer edges) */
 #define C_SHADOW 0x808080u
 #define C_BLACK 0x000000u
 #define C_NAVY 0x000080u

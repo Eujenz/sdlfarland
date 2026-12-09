@@ -60,6 +60,9 @@ typedef struct {
     Except ex[MAXX];
     int nex;
     int has_bar, bx, by, blen, brows;
+    Zone pz[16]; /* exact pixel probes: the class of every pixel of a small region, rows joined by '/' ('.' = not compared) */
+    char *pr[16];
+    int npr;
     int base_miss, base_extra, has_base; /* ratchet: reported differences that are not yet resolved (the list goes to out/ui_atom/) */
     FILE *detail;
 } Atom;
@@ -216,7 +219,7 @@ static int natoms;
 static int load_atoms(const char *path)
 {
     FILE *f = fopen(path, "r");
-    char line[512];
+    char line[4096];
     if (!f) return -1;
     atoms = calloc(64, sizeof *atoms);
     Atom *cur = NULL;
@@ -247,6 +250,10 @@ static int load_atoms(const char *path)
             cur->tbz[cur->ntb] = cur->ntz - 1;
             Band *b = &cur->tb[cur->ntb++];
             sscanf(line, "text %d %d %d %d", &b->x0, &b->y0, &b->x1, &b->y1);
+        } else if (!strncmp(line, "probe ", 6) && cur->npr < 16) {
+            Zone *z = &cur->pz[cur->npr];
+            char rows[2048];
+            if (sscanf(line, "probe %d %d %d %d %2047s", &z->x, &z->y, &z->w, &z->h, rows) == 5) cur->pr[cur->npr++] = strdup(rows);
         } else if (!strncmp(line, "bar hp ", 7)) {
             cur->has_bar = 1;
             sscanf(line, "bar hp %d %d %d %d", &cur->bx, &cur->by, &cur->blen, &cur->brows);
@@ -465,6 +472,36 @@ static SDL_Surface *draw_roster_equip(void) { return draw_roster_page(1); }
 static SDL_Surface *draw_roster_skill(void) { return draw_roster_page(2); }
 static SDL_Surface *draw_roster_items(void) { return draw_roster_page(3); }
 
+/* ---- the FS1 shop (EVENT03 begin: 18 items) as captured: the list opens on row 0; the quantity box is opened with Enter ---- */
+static SDL_Surface *draw_shop(int gold, int qty)
+{
+    SDL_Surface *s = blank();
+    if (!g_game_ready) {
+        game_init(&g_game, g_fs2 ? 2 : 1);
+        g_game_ready = 1;
+    }
+    static const int items[18] = {1, 3, 7, 10, 11, 12, 20, 21, 22, 40, 41, 42, 60, 61, 62, 100, 101, 102};
+    g_game.gold = gold;
+    UiScreen *u = ui_shop_open(&g_game, items, 18);
+    SDL_Event e;
+    memset(&e, 0, sizeof e);
+    if (qty) {
+        e.type = SDL_KEYDOWN; e.key.keysym.sym = SDLK_RETURN; e.key.state = SDL_PRESSED;
+        ui_event(u, &g_game, &e);
+        e.type = SDL_KEYUP; e.key.state = SDL_RELEASED;
+        ui_event(u, &g_game, &e);
+    }
+    memset(&e, 0, sizeof e);
+    e.type = SDL_MOUSEMOTION; e.motion.x = 639; e.motion.y = 479;
+    ui_event(u, &g_game, &e);
+    ui_update(u, &g_game, 5000);
+    ui_draw(u, &g_game, s, 5000);
+    ui_close(u);
+    return s;
+}
+static SDL_Surface *draw_shop_fs1_list(void) { return draw_shop(170, 0); }
+static SDL_Surface *draw_shop_fs1_qty(void) { return draw_shop(200, 1); }
+
 typedef struct { const char *name; SDL_Surface *(*draw)(void); } AtomDraw;
 static const AtomDraw draws[] = {
     { "popup_f8", draw_popup_f8 },
@@ -480,6 +517,8 @@ static const AtomDraw draws[] = {
     { "roster_items", draw_roster_items },
     { "roster_stats_fs2", draw_roster_stats_fs2 },
     { "slots_save_fs2", draw_slots_save_fs2 },
+    { "shop_fs1_list", draw_shop_fs1_list },
+    { "shop_fs1_qty", draw_shop_fs1_qty },
 };
 
 /* ---------- compare ---------- */
@@ -543,6 +582,23 @@ static void compare_atom(Atom *a, SDL_Surface *s)
         if (is_excused(a, "extra", got[k].x, got[k].y, got[k].w, got[k].h, &note)) { excused++; checks++; continue; }
         extra++;
         report(a, "port has a rect %c %d,%d %dx%d the original does not", got[k].c, got[k].x, got[k].y, got[k].w, got[k].h);
+    }
+    /* exact pixel probes (window corners, scroll-bar arrows and dither, face grey edges): every compared pixel must have the original's class */
+    for (int k = 0; k < a->npr; k++) {
+        const Zone *z = &a->pz[k];
+        const char *row = a->pr[k];
+        int bad = 0, first_x = 0, first_y = 0;
+        char want = 0, gotc = 0;
+        for (int y = 0; y < z->h; y++, row = strchr(row, '/') ? strchr(row, '/') + 1 : row)
+            for (int x = 0; x < z->w; x++) {
+                char e = row[x];
+                if (e == '.' || e == '/' || e == 0) continue;
+                int sx = z->x + x, sy = z->y + y;
+                char g = sx >= 0 && sx < s->w && sy >= 0 && sy < s->h ? classify(((uint32_t *)((uint8_t *)s->pixels + sy * s->pitch))[sx]) : '.';
+                if (g != e && !bad++) { first_x = sx; first_y = sy; want = e; gotc = g; }
+            }
+        g_cases++;
+        CHECK(bad == 0, "[%s] pixel probe %d,%d %dx%d: %d pixels differ from the original (first at %d,%d: original %c, port %c)", a->name, z->x, z->y, z->w, z->h, bad, first_x, first_y, want, gotc);
     }
     /* text bands per text zone: same band count, each within 1 px */
     int nb = a->ntb, tbad = 0;
