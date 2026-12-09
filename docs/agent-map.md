@@ -40,7 +40,7 @@ Build: `export PATH=/c/msys64/ucrt64/bin:$PATH; cmake -S . -B build3 -G Ninja &&
 | Tool | Checks | Time | Use when | Command |
 |---|---|---|---|---|
 | `tools/lint_repo.py` | hygiene, doc links / index, README sync, SPDX headers, documented flags | 1 s | before every commit | `python tools/lint_repo.py` |
-| `tools/check_all.sh` | build + lint + rules_test, ai_test, bar_test, ui_atom_test, draworder_test, glyph_audit, save_test, wave tests, se_probe, input sweep, depth_probe, regress smoke, draw_smoke (timings in `out/check_all/timings.txt`) | about 20-35 s | gate before finishing any code change | `bash tools/check_all.sh` |
+| `tools/check_all.sh` | build + lint + rules_test, ai_test, bar_test, ui_atom_test, draworder_test, glyph_audit, save_test, wave tests, se_probe, input sweep, depth_probe, regress smoke, draw_smoke (timings in `out/check_all/timings.txt`); steps run in parallel and a passed step is skipped while its exe, scripts, tools/, tests/ and src/ are unchanged (`CHECK_ALL_NOCACHE=1` forces all) | about 20 s cold, 3 s warm | gate before finishing any code change | `bash tools/check_all.sh` |
 | `tools/regress.py --smoke` | first battle of every start event (FS1 1-50, FS2 0-17): won/lost/stall/crash; data folder untouched | 5-8 s | any engine change | `python tools/regress.py --smoke --exe build3/farland.exe` |
 | `tools/regress.py --full` | long soak, same events, 30 / 60 virtual minutes | 20-40 s | rules, AI, script changes | `python tools/regress.py --full --exe build3/farland.exe` |
 | `regress.py --verify-nodraw` | `--nodraw` yields the same trace as drawing | minutes | after touching draw / update split | `python tools/regress.py --verify-nodraw --events fs1:1,fs2:0` |

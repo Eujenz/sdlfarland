@@ -57,13 +57,36 @@ record() {
         overall=1
     fi
 }
+# Result cache: a step that passed is skipped when nothing it depends on changed. The key hashes the command line,
+# every file named on it (test exes, farland.exe, scripts), the tracked and modified files under tools/, tests/ and src/,
+# and the step's environment. Steps without a cache key (build, lint) always run. CHECK_ALL_NOCACHE=1 disables it.
+CACHE="$LOG/cache"
+mkdir -p "$CACHE"
+TREE_KEY="$( { git ls-files -s tools tests src CMakeLists.txt; git diff HEAD -- tools tests src CMakeLists.txt; git ls-files -o --exclude-standard tools tests src | xargs -r sha1sum; } 2>/dev/null | sha1sum | cut -c1-40)"
+step_key() {
+    local a
+    {
+        echo "$TREE_KEY $SDL_VIDEODRIVER $SDL_AUDIODRIVER $FS_BASE $BASE"
+        for a in "$@"; do
+            echo "arg $a"
+            [ -f "$a" ] && sha1sum < "$a"
+        done
+    } | sha1sum | cut -c1-40
+}
 run_step() {
     local name=$1 secs=$2
     shift 2
-    local t0=$SECONDS
+    local t0=$SECONDS key=""
+    case $name in build|configure|lint|lint_selftest|tests_build) ;; *) [ -z "$CHECK_ALL_NOCACHE" ] && key="$(step_key "$@")" ;; esac
+    if [ -n "$key" ] && [ "$(cat "$CACHE/$name.key" 2>/dev/null)" = "$key" ]; then
+        echo "$name 0 cached" >> "$LOG/timings.txt"
+        return 0
+    fi
+    rm -f "$CACHE/$name.key"
     "$TIMEOUT" "$secs" "$@" > "$LOG/$name.log" 2>&1
     local rc=$?
     echo "$name $((SECONDS - t0))" >> "$LOG/timings.txt"
+    [ $rc -eq 0 ] && [ -n "$key" ] && echo "$key" > "$CACHE/$name.key"
     return $rc
 }
 step() {
