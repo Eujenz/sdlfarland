@@ -38,6 +38,7 @@ struct OptionsScreen {
     OptionsApply apply;
     void *ud;
     int cur, done, result, drag;
+    int press; /* push button held by the left mouse button: 1 = OK, 2 = Cancel (acts on the release over the same button) */
     int mx, my;
 };
 
@@ -363,6 +364,18 @@ int options_event(OptionsScreen *s, const SDL_Event *e)
         }
     } else if (e->type == SDL_MOUSEBUTTONUP) {
         s->drag = 0;
+        if (e->button.button == SDL_BUTTON_LEFT && s->press) {
+            int k = s->press;
+            SDL_Rect r = k == 1 ? ok_rect() : cancel_rect();
+            s->press = 0;
+            if (inr(&r, e->button.x, e->button.y)) {
+                s->cur = k == 1 ? B_OK : B_CANCEL;
+                if (k == 1)
+                    finish_ok(s);
+                else
+                    finish_cancel(s);
+            }
+        }
     } else if (e->type == SDL_MOUSEBUTTONDOWN) {
         int x = e->button.x, y = e->button.y;
         s->mx = x;
@@ -374,14 +387,15 @@ int options_event(OptionsScreen *s, const SDL_Event *e)
         if (e->button.button != SDL_BUTTON_LEFT)
             return 1;
         SDL_Rect ok = ok_rect(), ca = cancel_rect();
+        s->press = 0;
         if (inr(&ok, x, y)) {
             s->cur = B_OK;
-            finish_ok(s);
+            s->press = 1;
             return 1;
         }
         if (inr(&ca, x, y)) {
             s->cur = B_CANCEL;
-            finish_cancel(s);
+            s->press = 2;
             return 1;
         }
         for (int r = 0; r < R_COUNT; r++) {

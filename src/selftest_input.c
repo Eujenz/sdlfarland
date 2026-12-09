@@ -46,7 +46,6 @@ struct Case {
     const SDL_Keycode *keys; /* accelerator per button index (0 = none) */
     unsigned noop;        /* bit i: button i is legitimately inert (e.g. the tab that is already selected) */
     int popup;            /* buttons are popup items (no press / release-elsewhere test: the popup acts on the press) */
-    int press_acts;       /* known: the screen acts on the mouse press, not the release (reported once as a finding, not a failure) */
     unsigned noop_fs1;    /* bit i: button i is inert in FS1 only (a finding: see the report) */
 };
 
@@ -218,8 +217,114 @@ static int settle(int base)
     return stable >= 40;
 }
 
-static double g_reload_s;
+static double g_reload_s, g_restore_s;
+static int g_restores;
 static double now_s(void) { return (double)SDL_GetPerformanceCounter() / (double)SDL_GetPerformanceFrequency(); }
+
+/* ---- in-memory snapshot of a settled starting state ----------------------------------------------------------------
+ * The logical hash covers what the screens read and change: gold, vars, the inventory, every unit's record, the camera / cursor,
+ * the highlight grid and the battle's scalars.  A restore is a shallow copy of the Game struct (all inline state) plus the
+ * highlight grid contents, allowed only while the heap objects the Game points at are the very ones the snapshot saw.  It is
+ * verified once per starting state against a fresh save load (hash after restore == hash after load); a state that fails
+ * that, or that keeps state outside the Game struct (the FS2 town: static modal state in fs2.c), is reloaded instead. */
+typedef struct {
+    Game *g;
+    uint32_t *hl;
+    size_t hln;
+    unsigned hash, parts[6];
+    int ok;
+} Snap;
+static Snap g_snap[2];
+static int g_snap_state[2]; /* 0 untried, 1 verified, -1 reload only */
+
+static unsigned hmix(unsigned h, unsigned v) { return (h ^ v) * 16777619u; }
+
+static unsigned g_hpart[6];
+static unsigned state_hash(const Game *g)
+{
+    unsigned h = 2166136261u;
+    h = hmix(h, (unsigned)g->gold);
+    h = hmix(h, (unsigned)g->bgm);
+    h = hmix(h, (unsigned)g->event_no);
+    h = hmix(h, (unsigned)g->mode);
+    h = hmix(h, (unsigned)g->wait);
+    for (int i = 0; i < 26; i++)
+        h = hmix(h, (unsigned)g->vars[i]);
+    for (int i = 0; i < 80; i++)
+        h = hmix(hmix(h, (unsigned)g->inv[i].item), (unsigned)g->inv[i].count);
+    g_hpart[0] = h;
+    for (int i = 0; i < MAX_UNITS; i++) {
+        const Unit *u = &g->field.stage.units[i];
+        int v[] = {u->used, u->id, u->race, u->level, u->facing, u->x, u->y, u->state, u->mode, u->equip[0], u->equip[1], u->equip[2],
+                   u->equip[3], u->pack[0], u->pack[1], u->pack[2], u->pack[3], u->maxhp, u->hp, u->maxmp, u->mp, u->exp, u->moved, u->acted,
+                   u->hidden, u->buff[0], u->buff[1], u->buff[2], u->buff[3], u->buff[4]};
+        for (size_t k = 0; k < sizeof v / sizeof v[0]; k++)
+            h = hmix(h, (unsigned)v[k]);
+    }
+    g_hpart[1] = h;
+    h = hmix(h, (unsigned)g->field.scroll_x);
+    h = hmix(h, (unsigned)g->field.scroll_y);
+    h = hmix(h, (unsigned)g->field.cursor_x);
+    h = hmix(h, (unsigned)g->field.cursor_y);
+    g_hpart[2] = h;
+    if (g->field.hl && g->field.map)
+        for (int i = 0; i < g->field.map->n * g->field.map->n; i++)
+            if (g->field.hl[i]) /* a missing grid and an all-zero one are the same state */
+                h = hmix(hmix(h, (unsigned)i), g->field.hl[i]);
+    g_hpart[3] = h;
+    if (g->mode == 1) {
+        const Battle *b = &g->battle;
+        int v[] = {b->state, b->turn, b->dlg, b->dlg_focus, b->pending_action, b->cast_pop, b->fdir, b->vmoved, b->vx, b->vy,
+                   b->sel ? (int)(b->sel - g->field.stage.units) : -1, b->pop != NULL, b->msg[0] != 0, b->result};
+        for (size_t k = 0; k < sizeof v / sizeof v[0]; k++)
+            h = hmix(h, (unsigned)v[k]);
+    }
+    return h;
+}
+
+static void snap_take(int base)
+{
+    Snap *s = &g_snap[base];
+    if (!s->g)
+        s->g = malloc(sizeof(Game));
+    memcpy(s->g, &g_game, sizeof(Game));
+    free(s->hl);
+    s->hl = NULL;
+    s->hln = 0;
+    if (g_game.field.hl && g_game.field.map) {
+        s->hln = (size_t)g_game.field.map->n * (size_t)g_game.field.map->n;
+        s->hl = malloc(s->hln * sizeof(uint32_t));
+        memcpy(s->hl, g_game.field.hl, s->hln * sizeof(uint32_t));
+    }
+    s->hash = state_hash(&g_game);
+    memcpy(s->parts, g_hpart, sizeof s->parts);
+    s->ok = 1;
+}
+
+/* 1 = restored */
+static int snap_restore(int base)
+{
+    Snap *s = &g_snap[base];
+    Game *c = &g_game, *o = s->g;
+    if (!s->ok || c->scene || c->ui_screen || c->field.map != o->field.map || (o->field.hl && !c->field.hl) || c->field.system != o->field.system ||
+        c->script != o->script || c->ui != o->ui || c->picture != o->picture) {
+        if (g_dump)
+            fprintf(stderr, "restore refused: scene %d ui_screen %d map %d hl %d system %d script %d ui %d picture %d\n", c->scene != NULL,
+                    c->ui_screen != NULL, c->field.map != o->field.map, c->field.hl != o->field.hl, c->field.system != o->field.system,
+                    c->script != o->script, c->ui != o->ui, c->picture != o->picture);
+        return 0;
+    }
+    if (c->battle.pop && c->battle.pop != o->battle.pop)
+        w95_popup_free(c->battle.pop);
+    uint32_t *cur_hl = c->field.hl; /* the highlight grid is scratch memory the battle may have re-allocated: keep the live one, refill it */
+    memcpy(c, o, sizeof(Game));
+    c->field.hl = cur_hl;
+    if (s->hl)
+        memcpy(cur_hl, s->hl, s->hln * sizeof(uint32_t));
+    else if (cur_hl && c->field.map)
+        memset(cur_hl, 0, (size_t)c->field.map->n * (size_t)c->field.map->n * sizeof(uint32_t));
+    return 1;
+}
 
 static int load_base_(int base);
 static int load_base(int base)
@@ -244,6 +349,38 @@ static int load_base_(int base)
     if (!settle(base))
         return 0;
     g_base_sig[base] = sig(&g_game);
+    if (g_snap_state[base] == 1) {
+        snap_take(base); /* the reload made new heap objects: the snapshot follows them */
+    } else if (g_snap_state[base] == 0) {
+        g_snap_state[base] = 2; /* proving now */
+        if (base != BASE_BATTLE) {
+            g_snap_state[base] = -1; /* the FS2 town keeps modal state in static variables of fs2.c: reload only */
+            printf("note: restore of the %s start state is not exact (state outside the Game struct): reloaded per check\n", "FS2 town");
+        } else {
+            snap_take(base);
+            unsigned h0 = g_snap[base].hash;
+            st_key(SDLK_F10); /* dirty it: end the turn, the whole enemy phase runs */
+            frames(3);
+            st_key(SDLK_y);
+            frames(80);
+            int rs = snap_restore(base);
+            if (g_dump) { /* trivial restore: the hash must come back */
+                fprintf(stderr, "restore-after-dirty hash %08x snapshot %08x\n", state_hash(&g_game), h0);
+                fprintf(stderr, "  parts now %08x %08x %08x %08x, at take %08x %08x %08x %08x\n", g_hpart[0], g_hpart[1], g_hpart[2], g_hpart[3], g_snap[base].parts[0], g_snap[base].parts[1], g_snap[base].parts[2], g_snap[base].parts[3]);
+            }
+            unsigned hr = rs ? state_hash(&g_game) : 0;
+            g_snap_state[base] = 2;
+            int again = load_base_(base); /* a fresh load for the comparison */
+            unsigned hf = state_hash(&g_game);
+            g_snap_state[base] = rs && again && hr == hf && hr == h0 ? 1 : -1;
+            if (g_snap_state[base] == 1) {
+                snap_take(base);
+                printf("input-sweep: restore verified for the battle start state: hash %08x after restore == %08x after a fresh load\n", hr, hf);
+            } else
+                printf("note: restore of the battle start state is not exact (restored %08x, fresh load %08x, snapshot %08x, restorable %d): reloaded per check\n", hr, hf, h0, rs);
+            return again;
+        }
+    }
     return 1;
 }
 
@@ -264,6 +401,17 @@ static int ensure_base(int base)
     }
     if (g_base_sig[base] && base_ready(&g_game, base) && sig(&g_game) == g_base_sig[base])
         return 1;
+    if (g_snap_state[base] == 1) {
+        double t0 = now_s();
+        int r = snap_restore(base);
+        if (r) {
+            frames(2);
+            g_restores++;
+        }
+        g_restore_s += now_s() - t0;
+        if (r && base_ready(&g_game, base) && sig(&g_game) == g_base_sig[base])
+            return 1;
+    }
     return load_base(base);
 }
 
@@ -411,7 +559,7 @@ static const SDL_Keycode K_CANCEL[2] = {0, SDLK_ESCAPE};
 #define BOTH 3
 static const Case g_cases[] = {
     {"quit-box", BASE_BATTLE, BOTH, open_f_key, SDLK_F12, 2, K_YN, 0, 0},
-    {"options", BASE_BATTLE, BOTH, open_options, 0, 2, K_CANCEL, 0, 0, 1},
+    {"options", BASE_BATTLE, BOTH, open_options, 0, 2, K_CANCEL, 0, 0},
     {"endturn-box", BASE_BATTLE, BOTH, open_f_key, SDLK_F10, 2, K_YN, 0, 0},
     {"battle-popup", BASE_BATTLE, BOTH, open_battle_popup, 0, 0, NULL, 0, 1},
     {"save-list", BASE_BATTLE, BOTH, open_ui, UIK_SAVE, 0, NULL, 0, 0},
@@ -422,7 +570,7 @@ static const Case g_cases[] = {
     {"roster-stats", BASE_BATTLE, BOTH, open_roster_tab, 0, 0, NULL, 1, 0},
     {"roster-equip", BASE_BATTLE, BOTH, open_roster_tab, 1, 0, NULL, 2, 0},
     {"roster-skills", BASE_BATTLE, BOTH, open_roster_tab, 2, 0, NULL, 4, 0},
-    {"roster-items", BASE_BATTLE, BOTH, open_roster_tab, 3, 0, NULL, 8, 0, 0, 16},
+    {"roster-items", BASE_BATTLE, BOTH, open_roster_tab, 3, 0, NULL, 8, 0, 16},
     {"shop", BASE_BATTLE, BOTH, open_shop, 0, 0, NULL, 0, 0},
     {"shop-roster-child", BASE_BATTLE, B2, open_shop_roster, 0, 2, NULL, 0, 0},
     {"unit-small", BASE_BATTLE, BOTH, open_unit, 0, 0, NULL, 0, 0},
@@ -512,8 +660,6 @@ static void run_case(const Case *c)
         return;
     }
     g_screens++;
-    if (c->press_acts)
-        printf("note: %s acts on the mouse PRESS (a Win32 push button acts on the release): press-then-release-elsewhere not asserted\n", c->name);
     if (g_dump)
         for (int i = 0; i < n; i++)
             fprintf(stderr, "  %s #%d %s (%d,%d %dx%d) grey=%d\n", c->name, i, b[i].label, b[i].r.x, b[i].r.y, b[i].r.w, b[i].r.h, b[i].grey);
@@ -522,10 +668,57 @@ static void run_case(const Case *c)
         char nm[80];
         snprintf(nm, sizeof nm, "%s", bi.label);
         g_buttons++;
-        /* 1. the click */
-        unsigned before = 0, after;
-        int ok;
-        after = do_click(c, i, n, &before, &ok);
+        /* one freshly opened screen serves the press-then-release-elsewhere checks and the click: a check that passes
+         * leaves the logical state (the hash) unchanged, so the screen is provably the same one the click needs */
+        unsigned before = 0, after = 0, s0 = 0;
+        int ok = 0, fresh = 0, x, y;
+        if (!c->popup && !bi.grey && setup(c) && gather(&g_game, b, MAXB) == n) {
+            fresh = 1;
+            s0 = sig(&g_game);
+            int ox, oy;
+            centre(&b[i], &x, &y);
+            if (outside_point(b, n, &ox, &oy)) {
+                st_mouse("move", x, y);
+                frames(1);
+                st_mouse("down", x, y);
+                frames(1);
+                st_mouse("move", ox, oy);
+                frames(1);
+                st_mouse("up", ox, oy);
+                frames(2);
+                g_checks++;
+                if (sig(&g_game) != s0) {
+                    fail(c->name, nm, "press on the button, release outside: nothing", "state changed");
+                    fresh = 0;
+                }
+            }
+            if (fresh && n > 1) { /* ... and released on another button */
+                int x2, y2;
+                centre(&b[(i + 1) % n], &x2, &y2);
+                st_mouse("move", x, y);
+                frames(1);
+                st_mouse("down", x, y);
+                frames(1);
+                st_mouse("move", x2, y2);
+                frames(1);
+                st_mouse("up", x2, y2);
+                frames(2);
+                g_checks++;
+                if (sig(&g_game) != s0) {
+                    fail(c->name, nm, "press on one button, release on another: nothing", "state changed");
+                    fresh = 0;
+                }
+            }
+        }
+        /* the click: press and release at the centre */
+        if (fresh) {
+            before = s0;
+            click_at(x, y);
+            after = sig(&g_game);
+            ok = 1;
+        } else {
+            after = do_click(c, i, n, &before, &ok);
+        }
         g_checks++;
         if (!ok) {
             fail(c->name, nm, "the screen to reopen with the same buttons", "a different set of buttons");
@@ -537,47 +730,6 @@ static void run_case(const Case *c)
                 fail(c->name, nm, "no effect (greyed)", "state changed");
         } else if (!effect && !(c->noop >> i & 1) && !(g_game_no == 1 && (c->noop_fs1 >> i & 1))) {
             fail(c->name, nm, "a state change (closed / opened / value changed)", "nothing happened");
-        }
-        /* 2. press on it, release elsewhere */
-        if (!c->popup && !c->press_acts && !bi.grey) {
-            int ox, oy;
-            if (setup(c) && gather(&g_game, b, MAXB) == n && outside_point(b, n, &ox, &oy)) {
-                unsigned s0 = sig(&g_game);
-                int x, y;
-                centre(&b[i], &x, &y);
-                st_mouse("move", x, y);
-                frames(1);
-                st_mouse("down", x, y);
-                frames(1);
-                st_mouse("move", ox, oy);
-                frames(1);
-                st_mouse("up", ox, oy);
-                frames(2);
-                g_checks++;
-                if (sig(&g_game) != s0)
-                    fail(c->name, nm, "press on the button, release outside: nothing", "state changed");
-                /* ... and released on another button */
-                if (n > 1) {
-                    int j = (i + 1) % n;
-                    if (setup(c) && gather(&g_game, b, MAXB) == n) {
-                        s0 = sig(&g_game);
-                        int x2, y2;
-                        centre(&b[j], &x2, &y2);
-                        centre(&b[i], &x, &y);
-                        st_mouse("move", x, y);
-                        frames(1);
-                        st_mouse("down", x, y);
-                        frames(1);
-                        st_mouse("move", x2, y2);
-                        frames(1);
-                        st_mouse("up", x2, y2);
-                        frames(2);
-                        g_checks++;
-                        if (sig(&g_game) != s0)
-                            fail(c->name, nm, "press on one button, release on another: nothing", "state changed");
-                    }
-                }
-            }
         }
         /* 3. the keyboard accelerator gives the same result as the mouse */
         if (c->keys && c->keys[i] && !bi.grey) {
@@ -658,8 +810,9 @@ int selftest_input_run(int game_no)
     check_fkeys();
     printf("input-sweep: %d buttons, %d fail\n", g_buttons, g_fail);
     double total = now_s() - t_start;
-    printf("input-sweep: %d screens, %d checks, %d reloads (%s) %.2f s, %.1f ms per check, %.2f s of it in reloads\n", g_screens, g_checks,
-           g_reloads, g_game_no == 2 ? "FS2" : "FS1", total, total * 1000.0 / (g_checks ? g_checks : 1), g_reload_s);
+    printf("input-sweep: %d screens, %d checks (%s) %.2f s, %.1f ms per check; %.2f s in %d reloads, %.2f s in %d restores\n", g_screens,
+           g_checks, g_game_no == 2 ? "FS2" : "FS1", total, total * 1000.0 / (g_checks ? g_checks : 1), g_reload_s, g_reloads, g_restore_s,
+           g_restores);
     game_shutdown(&g_game);
     return g_fail ? 1 : 0;
 }
