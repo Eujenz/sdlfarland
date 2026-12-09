@@ -5,6 +5,7 @@
 
 ## 開發與路線
 
+- [agent-map.md](agent-map.md)：給代理人的地圖（子系統對應原始碼與文件、驗證工具與指令、原版證據取得方式、原版位址出處、擁有者規則）；探索前先讀。
 - [DEVELOPMENT.md](DEVELOPMENT.md)：給開發者與測試者的說明。
 - [ROADMAP.md](ROADMAP.md)：移植路線圖與待辦的驗證項目。
 - [ui-flows.md](ui-flows.md)：UI 流程測試套件（`tools/uiflow`）與逐幀不變量。
@@ -52,6 +53,7 @@
 
 逐項比對紀錄與證據說明見 [verify/README.md](verify/README.md)。
 
+- [verify/captures.md](verify/captures.md)：原版擷取畫面清單（依畫面分類、缺漏、重複與垃圾檔），擷取前先看並執行 `tools/capture_index.py`。
 - [verify/v1-fs1-01-25.md](verify/v1-fs1-01-25.md)：V1，FS1 事件 1–25，原版與移植版比對。
 - [verify/v1-fs1-26-50.md](verify/v1-fs1-26-50.md)：V1，FS1 事件 26–50，原版與移植版比對。
 - [verify/v1-fs2.md](verify/v1-fs2.md)：V1，FS2 事件 0–17，狀態追蹤比對。
