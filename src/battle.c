@@ -6764,6 +6764,24 @@ static void draw_satellite(Game *g, SDL_Surface *dst)
     }
 }
 
+/* Tile effects (B.EFFECT / F.EFFECT) are drawn inside the map's diagonal sweep (field_draw -> this hook), like the original's sprite list: the
+ * entry's sprite has key x + y and priority 3 / 5 (FS.EXE 0x41cf80 / 0x41cfee, 0x433dba), so it sorts with the units and the map's front parts
+ * of later diagonals (a tree crown) cover it.  Before 2026-12-10 the port drew them over the finished frame and redrew the unit over them,
+ * which put the effect and the unit in front of the crown (audit O11 / G2). */
+void battle_fx_hook(void *ud, int diagonal, int layer, SDL_Surface *dst, int sx, int sy, Uint32 now)
+{
+    Game *g = ud;
+    Battle *b = &g->battle;
+    Field *f = &g->field;
+    for (int k = 0; k < b->nfx; k++) {
+        if (b->fx[k].layer != layer || !b->fx[k].started || b->fx[k].screen || b->fx[k].x + b->fx[k].y != diagonal)
+            continue;
+        int wx, wy;
+        map_tile_world(f->map, b->fx[k].x, b->fx[k].y, &wx, &wy);
+        apd_player_draw(&b->fx[k].pl, FX_VT(b, k, now), dst, wx - sx, wy - sy);
+    }
+}
+
 void battle_draw(Game *g, SDL_Surface *dst, Uint32 now)
 {
     Battle *b = &g->battle;
@@ -6788,27 +6806,14 @@ void battle_draw(Game *g, SDL_Surface *dst, Uint32 now)
         }
     }
     dash_draw(g, dst, now); /* the dash afterimages (0x4268ad) */
-    /* spell effects: B.EFFECT layers sit behind the units (the unit on that tile is drawn
-     * again over them), F.EFFECT layers in front (FS.EXE sprite layers 3 / 5) */
+    /* spell effects: B.EFFECT layers sit behind the units, F.EFFECT layers in front (FS.EXE sprite priorities 3 / 5); the tile ones are drawn in the
+     * map sweep (battle_fx_hook), only the screen-space ones here */
     for (int layer = 0; layer < 2; layer++)
         for (int k = 0; k < b->nfx; k++) {
             if (b->fx[k].layer != layer || !b->fx[k].started)
                 continue;
-            int wx, wy;
-            if (b->fx[k].screen) {
+            if (b->fx[k].screen) /* scattered full-screen effects; the tile ones are drawn by battle_fx_hook inside the map sweep */
                 apd_player_draw(&b->fx[k].pl, FX_VT(b, k, now), dst, b->fx[k].x, b->fx[k].y);
-                continue;
-            }
-            map_tile_world(f->map, b->fx[k].x, b->fx[k].y, &wx, &wy);
-            apd_player_draw(&b->fx[k].pl, FX_VT(b, k, now), dst, wx - f->scroll_x, wy - f->scroll_y);
-            if (layer == 0) {
-                Unit *tu = unit_at(&f->stage, b->fx[k].x, b->fx[k].y);
-                if (tu && tu->is_char && tu->apd && !tu->hidden) {
-                    int sx, sy;
-                    field_unit_screen(f, tu, &sx, &sy);
-                    apd_player_draw(&tu->anim, now, dst, sx, sy);
-                }
-            }
         }
     for (int layer = 0; layer < 2; layer++)
         for (int k = 0; k < b->sq.ns; k++) {

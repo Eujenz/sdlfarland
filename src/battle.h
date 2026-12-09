@@ -238,6 +238,7 @@ void battle_start(struct Game *g, Uint32 now);
 void battle_purge_generic(Stage *st);
 void battle_update(struct Game *g, Uint32 now);
 void battle_draw(struct Game *g, SDL_Surface *dst, Uint32 now);
+void battle_fx_hook(void *ud, int diagonal, int layer, SDL_Surface *dst, int sx, int sy, Uint32 now); /* field_set_fx_hook: tile effects inside the map sweep */
 /* Input: key = SDL keycode; mouse button 1 left, 3 right. */
 void battle_key(struct Game *g, SDL_Keycode key, Uint32 now);
 void battle_mouse(struct Game *g, int x, int y, int button, Uint32 now);

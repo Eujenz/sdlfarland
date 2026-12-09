@@ -123,3 +123,36 @@ Scanned every string `glyph_audit` walks (event text, ITEMCOM / MAGICCOM, RACECO
 - 卜 / ト (identical at PMingLiU / MingLiU 12): `ト` occurs (item 23 of FS1, magic 79 of FS2, OPENING line 3) but `卜` occurs nowhere, so there is no pair to confuse.
 - 一 / — U+2014 (identical at PMingLiU / MingLiU 12): `—` occurs only in event SAY text drawn with the game font at 16 / 24 px, where the two are not identical.
 Decision: no action, no player-visible occurrence.
+
+### 5. G1: map draw order / occlusion (`draworder_test`)
+
+`tests/draworder_test.c` (CMake target `draworder_test`, a `check_all.sh` step) paints every map of both games (64 FS1 stages, 76 FS2 maps) twice: with `map_draw()` and with an independent painter
+that collects every part of every cell from the tile record (`m->cells`, not the per-diagonal lists `map_draw` walks) and every probe sprite as an item with
+`rank = 5 * key + {0 layer-0 part, 1 B.EFFECT, 2 unit body, 3 F.EFFECT, 4 layer-1 part}`, sorted by (rank, x, id).  The rule is the original's (redraw loop `0x4357ef`, `0x4157db`; key = tile record x + y;
+priorities shadow 2 < chest 3 < body 4 < overlay 5).  Pixel equality is required.
+
+| Case | What | Count (FS1 / FS2) |
+|---|---|---|
+| sweep | a 28 x 46 probe on **every** tile with a cell (two interleaved classes per camera position so probes do not touch) | 74638 / 57469 probe tiles |
+| pairs | two probes: next / previous diagonal, same diagonal (id order), same tile | 539 / 646 frames |
+| walk (O12) | a unit stepping from a tile to each neighbour in four sub-steps, key from the real `unit_depth()` | 1140 / 1364 frames |
+| effect (G2) | B.EFFECT / F.EFFECT probes through `field_draw()` and its effect hook | 159 / 190 frames |
+
+Total 5162 frames, 5790 checks, about 5 s.  Result: **no mismatch**: `map_draw` equals the rule on all 140 maps (the "increasing x within one diagonal" tie rule included).
+Data printed with it: how much of the probes stays visible (FS1: 15790 of 74638 tiles partly covered, 3189 mostly, 6837 nearly hidden; FS2: 7637 / 1956 / 2784), see the sweep table in `occlusion.md`.
+The ugly cases (a unit nearly hidden behind a crown on low ground) are the original's own look (the original's rule is the one tested) and are not changed.
+
+Proof the check bites: moving the sprite callback after the layer-1 parts in `map_draw` fails 487 frames; making `unit_depth` ignore the destination tile fails 350; a reference painted with every key one too high must differ (built-in self-check).
+
+Walking unit (O12): the real `unit_depth()` equals the larger of the two tile keys in all 1140 + 1364 frames (documented port rule).  Whether the original uses the same key during a step toward -x / -y is **not verified**
+(it needs the sprite's `+0x46` word traced during a walk; `dk` is not in the origtrace record).  The frames show it matters: sorting by the nearer tile instead changes pixels in 182 of 1140 (FS1) and 34 of 1364 (FS2) frames.
+Left open, no change.
+
+### 6. G2: effects layer, fixed (port divergence)
+
+Static evidence from both executables (no capture was needed): the effect entry code (FS1 `0x41cf80` / `0x41cfee`, FS2 `0x424c9e` / `0x424d0d`) creates the F.EFFECT sprite with priority **5** and the B.EFFECT sprite with priority **3**,
+then calls the position setter (FS1 `0x433dba`, FS2 `0x43b8b5`) which stores the tile's x + y at `+0x46`.  So the effect sprites sit in the same sorted list as the units: a front part (tree crown) of a later diagonal covers them.
+The port drew them over the finished frame and redrew the unit over the B layer, which put both in front of the crown.
+Fix: `field_draw` calls an effect hook per diagonal (B after the shadows, F after the bodies; `battle_fx_hook` in `battle.c`); `battle_draw` keeps only the screen-space effects and no longer redraws the unit.
+Check: the `effect` frames of `draworder_test` (equality with the reference painter); the old order differs in 59 of 159 (FS1) and 15 of 190 (FS2) frames, and disabling the hook fails 218 frames.
+Decided: static proof from FS.EXE instead of a DOSBox capture (the code path is explicit; a capture would only repeat it).  Script-sequence sprites (`sq`, tile mode) still draw over the frame; they were not part of O11 and are not changed.

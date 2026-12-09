@@ -58,6 +58,12 @@ void field_remove(Field *f, int id);
 
 /* Play anim `base` ("STAND", "WALK1", "talk", "open"...) with the unit's
  * facing prefix (F./B.) and flip; falls back to the bare name. */
+/* Battle effect sprites on tiles (F.EFFECT priority 5, B.EFFECT priority 3) sort with the units by the tile key x + y (FS.EXE 0x41cf80 / 0x41cfee:
+ * sprite create with priority 5 / 3, 0x433dba stores x + y at +0x46), so the map's front parts of later diagonals cover them like a unit.  field_draw calls
+ * the hook per diagonal: layer 0 after the shadows, before the bodies; layer 1 after the bodies.  NULL = none. */
+typedef void (*FieldFxHook)(void *ud, int diagonal, int layer, SDL_Surface *dst, int sx, int sy, Uint32 now);
+void field_set_fx_hook(FieldFxHook fn, void *ud);
+int unit_depth(const Unit *u); /* the sprite's draw-order key (diagonal): x + y, the destination tile while stepping toward +x / +y */
 int unit_play(Unit *u, const char *base, int flags, Uint32 now); /* 0 when the anim does not exist */
 /* the idle pose the sprite reload (FS1 0x435ee0, FS2 0x43da80) picks from the unit record: SET / COMPLETE / the status pose
  * (DOWN_DAMAGE, S/DAMAGE, ...) / STAND; prefix = the facing's anim prefix ("F.", "B.") the SET / COMPLETE rows are looked up with */

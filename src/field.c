@@ -635,7 +635,7 @@ void field_update(Field *f, Uint32 now)
 }
 
 /* depth key: while stepping toward +x/+y use the destination tile */
-static int unit_depth(const Unit *u)
+int unit_depth(const Unit *u)
 {
     int d = u->x + u->y;
     if (u->moving && u->path_pos < u->path_len) {
@@ -645,6 +645,14 @@ static int unit_depth(const Unit *u)
             d += dx + dy;
     }
     return d;
+}
+
+static FieldFxHook g_fx_hook;
+static void *g_fx_ud;
+void field_set_fx_hook(FieldFxHook fn, void *ud)
+{
+    g_fx_hook = fn;
+    g_fx_ud = ud;
 }
 
 typedef struct {
@@ -829,7 +837,11 @@ static void draw_sprites(void *ud, int diagonal, SDL_Surface *dst, int sx, int s
     }
     /* passes: 0 shadows, 1 bodies; SYS 33 priority 1 bodies are drawn first (pass 2 below), priority 5 last */
     static const int pass_order[4] = {2, 0, 1, 3};
-    for (int pi = 0; pi < 4; pi++)
+    for (int pi = 0; pi < 4; pi++) {
+        if (g_fx_hook && pi == 2) /* shadows (2) are down, the bodies (4) are next: B.EFFECT (3) */
+            g_fx_hook(g_fx_ud, diagonal, 0, dst, sx, sy, c->now);
+        if (g_fx_hook && pi == 3) /* bodies done: F.EFFECT (5), then the priority 5 units */
+            g_fx_hook(g_fx_ud, diagonal, 1, dst, sx, sy, c->now);
         for (int k = 0; k < f->stage.nunits; k++) {
             int pass = pass_order[pi];
             Unit *u = &f->stage.units[k];
@@ -884,6 +896,7 @@ static void draw_sprites(void *ud, int diagonal, SDL_Surface *dst, int sx, int s
                 }
             }
         }
+    }
 }
 
 static int g_see_fs2, g_see_opt;

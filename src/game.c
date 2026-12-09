@@ -2086,7 +2086,9 @@ void game_draw(Game *g, SDL_Surface *dst, Uint32 now)
             g->field.scroll_y += rand() % (2 * g->shake + 1) - g->shake;
             map_clamp_scroll(g->field.map, &g->field.scroll_x, &g->field.scroll_y);
         }
+        field_set_fx_hook(g->mode == 1 && !g->blank ? battle_fx_hook : NULL, g);
         field_draw(&g->field, dst, now);
+        field_set_fx_hook(NULL, NULL);
     }
     if (g->mode == 1 && !g->blank && g->have_field)
         battle_draw(g, dst, now);
