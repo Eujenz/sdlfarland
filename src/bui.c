@@ -208,6 +208,8 @@ void bui_unit_sprite(SDL_Surface *dst, const Unit *u, int x, int y)
     }
 }
 
+#define HUD_BAR_DY 42
+
 void bui_unit_panel(SDL_Surface *dst, const Unit *u, Uint32 now, int tile_screen_x)
 {
     int right = tile_screen_x <= 320;
@@ -233,15 +235,15 @@ void bui_unit_panel(SDL_Surface *dst, const Unit *u, Uint32 now, int tile_screen
      * capture state3_4_enemy_panel); drawn at 94 the port's wider face ran the P under the bar */
     game_text_bold(dst, px + 89, py + 40, "HP");
     game_text_bold(dst, px + 89, py + 60, "MP");
-    int maxhp = u->maxhp > 0 ? u->maxhp : 1, hp = u->hp < 0 ? 0 : u->hp > maxhp ? maxhp : u->hp;
-    int scale = maxhp > 130; /* the bar is 1 px per point in the original; keep long bars inside the panel */
-    int hw = scale ? hp * 130 / maxhp : hp, tw = scale ? 130 : maxhp;
-    bar(dst, px + 110, py + 44, hw, HP_GREEN);
-    bar(dst, px + 110 + hw, py + 44, tw - hw, HP_RED);
-    int mw = u->mp > 0 ? u->mp : 0;
-    if (mw > 130)
-        mw = 130;
-    bar(dst, px + 112, py + 64, mw, BAR_TRACK);
+    /* FS1 0x436f70..0x437146 (FS2 twin 0x43ea2e): the bars are WALL sheet strips, 1 px per point and at most 150 (0x96, no scaling), drawn 2 px
+     * right of the label: HP = red strip (0, 192) as long as max HP, the green strip (0, 176) over it as long as HP; MP = strip (160, 176) as
+     * long as max MP, strip (160, 160) over it as long as MP (the same strips as the roster, src/ui.c) */
+#define BAR_LEN(v) ((v) < 0 ? 0 : (v) > 150 ? 150 : (v))
+    w95_sheet_blit(dst, (SDL_Rect){0, 192, BAR_LEN(u->maxhp), 16}, px + 110, py + HUD_BAR_DY);
+    w95_sheet_blit(dst, (SDL_Rect){0, 176, BAR_LEN(u->hp), 16}, px + 110, py + HUD_BAR_DY);
+    w95_sheet_blit(dst, (SDL_Rect){160, 176, BAR_LEN(u->maxmp), 16}, px + 112, py + HUD_BAR_DY + 20);
+    w95_sheet_blit(dst, (SDL_Rect){160, 160, BAR_LEN(u->mp), 16}, px + 112, py + HUD_BAR_DY + 20);
+#undef BAR_LEN
 }
 
 void bui_exp_dialog(SDL_Surface *dst, int gain, int pct_from, int pct_to, float t, int lvl)
