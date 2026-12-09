@@ -772,9 +772,10 @@ static void sys_op(Game *g, const Inst *in, Uint32 now)
     case 48: /* I: 0x20..0xf0 to 60 % at speed I (0x411114) */
         fs1_grade_range(0x20, 0xd0, 60, a[0], now);
         break;
-    case 50: /* 0x411204: unit 7 race := 15 */
+    case 50: /* 0x411204: unit 7 race := 15, in the unit table whether a map is loaded or not: EVENT26 `start` runs it before
+              * LOAD_MAP 62, right after a load of the save made after the ending (the hidden chapters, V36) */
         {
-            Unit *u = unit_of(g, 7);
+            Unit *u = field_unit(&g->field, 7);
             if (u)
                 u->race = 15;
         }
