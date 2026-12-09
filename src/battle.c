@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Copyright (C) 2026 Eujenz <https://github.com/Eujenz/sdlfarland> */
 #include "battle.h"
+#include "dlog.h"
 #include "u8file.h"
 #include "exe.h"
 #include "fs2.h"
@@ -143,6 +144,21 @@ static void add_pop(Battle *b, Unit *u, const char *txt, uint32_t col, Uint32 no
     b->npops++;
 }
 
+/* 0x402d4e..0x402ed8: the digits are created from the units digit up; only the units digit gets its run bit (0x433cb2) at once, every higher digit is created stopped
+ * (flags 0x80) and joins when the one below has played its first three entries (3 x S30 = 90 ms; display list of the original: patterns 72 73 74 75 104 76 105 ...). */
+#define POP_DIGIT_DELAY_MS 90
+static void pop_start_digits(Battle *b, int k, Uint32 now)
+{
+    typeof(b->pops[0]) *p = &b->pops[k];
+    for (int i = 0; i < p->ndig; i++) {
+        int place = p->ndig - 1 - i;
+        if (!p->dig_on[i] && (Sint32)(now - p->t0) >= place * POP_DIGIT_DELAY_MS && p->dig_anim[i] >= 0) {
+            apd_play(&p->dig[i], apd_get("NUMBER"), p->dig_anim[i], APD_RUN, now);
+            p->dig_on[i] = 1;
+        }
+    }
+}
+
 /* Damage number with the original NUMBER.APD digits (POP_0..POP_9, 16 px advance). */
 static void add_num_pop(Battle *b, Unit *u, int value, int heal, Uint32 now)
 {
@@ -164,9 +180,10 @@ static void add_num_pop(Battle *b, Unit *u, int value, int heal, Uint32 now)
         char an[12];
         /* 0x402e04 "%sPOP_%d": damage uses prefix "B_", healing no prefix (0x402d0b) */
         snprintf(an, sizeof(an), "%sPOP_%c", heal ? "" : "B_", txt[i + (int)strlen(txt) - n]);
-        apd_play(&b->pops[k].dig[i], num, apd_find_anim(num, an), APD_RUN, now);
+        b->pops[k].dig_anim[i] = apd_find_anim(num, an);
     }
     b->pops[k].ndig = n;
+    pop_start_digits(b, k, now);
 }
 
 /* Extra sound when the CASTnB pose starts (switch 0x41d628 over spell - 22): spells 22-25 play
@@ -852,6 +869,7 @@ static void sq_react(Battle *b, Unit *att, Unit *only, Uint32 now)
  * not playing (FS1 3 11 30 34 50 52 53 55 78 79 81, FS2 3 11 30 34 35 50 52 53 55 79 81); every other generic spell plays its wave once. With the
  * wave gate (the effect ends after the wave) this is what stretches a ripple of tiles to "last activation + wave length" (V19: FS2 spell 4 7.3 s). */
 static void magic_snd(const Battle *b);
+static int g_snd_started; /* the spell wave of the running action has been started (turbo logging of the first start, see the effect clock) */
 /* V35: the spells whose wave restarts the port could not derive from entries / patterns (the original's frame cadence is CPU bound: it restarts at every second entry
  * activation, FS1 4, or at moments of its own sequence): the restart times measured in the original, ms after the effect clock (DOSBox sound capture, onsets at a 40 ms
  * prefix, 3 runs, guest clock; docs/verify/v35-per-phase-and-coverage.md).  A listed spell plays its wave ONLY at these moments (not at the clock, not per entry); FS1 19
@@ -1158,6 +1176,7 @@ static void magic_snd(const Battle *b)
         if (fxtrace_on())
             fprintf(stderr, "FXT %u 0 WAVE start %s abs %u\n", (unsigned)(SDL_GetTicks() - b->act.t), path, (unsigned)SDL_GetTicks());
         audio_play_spell(path);
+        g_snd_started = 1;
     }
 }
 
@@ -3259,6 +3278,7 @@ static void act_update(Game *g, Uint32 now)
             if (tables_game() == 2 && mid == 82)
                 summon_spell82(g, u, now);
             b->act.cast_snd = magic_w(mid, 0x2E);
+            g_snd_started = 0;
             char id[9];
             magic_anim_id(mid, id);
             Apd *e = id[0] ? apd_get(id) : NULL;
@@ -3479,6 +3499,12 @@ static void act_update(Game *g, Uint32 now)
                 b->act.fx_t0 = now ? now : 1;
                 b->act.ws_i = 0;
                 FXT(b, now, "CLOCK effect clock starts (spell %d) abs %u", mid, (unsigned)now);
+                if (farland_turbo && g_dl_on && b->act.cast_snd > 0) {
+                    /* turbo runs the shortened test logic (clock.c): the wave schedule below is not run, so the display list records the first start of the spell's wave here */
+                    char wp[32];
+                    snprintf(wp, sizeof wp, "WAVE/MAGIC%02d.WAV", b->act.cast_snd);
+                    dl_se_unless_recent("spell", wp, 240);
+                }
                 if (tables_game() == 2 && mid == 82)
                     summon_reveal(now);
                 if (tables_game() == 1 && mid == 9 && !farland_turbo)
@@ -6483,8 +6509,12 @@ void battle_update(Game *g, Uint32 now)
     b->npops = w;
 
     for (int k = 0; k < b->npops; k++)
+    {
+        pop_start_digits(b, k, now);
         for (int i = 0; i < b->pops[k].ndig; i++)
-            apd_update(&b->pops[k].dig[i], now);
+            if (b->pops[k].dig_on[i])
+                apd_update(&b->pops[k].dig[i], now);
+    }
     for (int k = 0; k < b->nfx; k++)
         apd_update(&b->fx[k].pl, FX_VT(b, k, now));
     for (int k = 0; k < b->sq.ns; k++)
@@ -6869,8 +6899,9 @@ void battle_draw(Game *g, SDL_Surface *dst, Uint32 now)
         if (b->pops[k].ndig > 0) {
             /* 0x402dc8: units digit at x+8, each higher digit 16 px further left */
             int nd = b->pops[k].ndig;
-            for (int i = 0; i < nd; i++)
-                apd_player_draw(&b->pops[k].dig[i], now, dst, sx + 8 - 16 * (nd - 1 - i), sy - 56);
+            for (int i = nd - 1; i >= 0; i--) /* drawn in creation order: units digit first */
+                if (b->pops[k].dig_on[i])
+                    apd_player_draw(&b->pops[k].dig[i], now, dst, sx + 8 - 16 * (nd - 1 - i), sy - 56);
             continue;
         }
         int rise = (int)(now - b->pops[k].t0) / 30;

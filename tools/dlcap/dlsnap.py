@@ -48,17 +48,35 @@ def inject_key(inject_dir):
     return h.hexdigest()[:10]
 
 
-def snap_name(game, inject_dir):
-    return 'dl%d-%s' % (game, inject_key(inject_dir))
+def snap_name(game, inject_dir, purpose='scenes'):
+    return 'dl%d-%s-%s' % (game, purpose, inject_key(inject_dir))
 
 
 def exists(name):
     return os.path.exists(os.path.join(farm.SNAPS, name, '1.sav'))
 
 
-def make(game, inject_dir, tag=950, boot_wait=62):
-    """cold boot once (the slow way), stop at the save list, freeze"""
-    name = snap_name(game, inject_dir)
+def prune(name):
+    """a snapshot is ~850 MB: delete the older ones of the same game and purpose (other inject hash) once the new one exists"""
+    prefix = name.rsplit('-', 1)[0] + '-'
+    freed = 0
+    for d in os.listdir(farm.SNAPS):
+        if d.startswith(prefix) and d != name:
+            full = os.path.join(farm.SNAPS, d)
+            freed += sum(os.path.getsize(os.path.join(r, f)) for r, _, fs in os.walk(full) for f in fs)
+            shutil.rmtree(full, ignore_errors=True)
+            print('removed superseded snapshot %s' % d, flush=True)
+    return freed
+
+
+def total_size():
+    """bytes under out/origfarm/snaps"""
+    return sum(os.path.getsize(os.path.join(r, f)) for r, _, fs in os.walk(farm.SNAPS) for f in fs)
+
+
+def make(game, inject_dir, tag=950, boot_wait=62, purpose='scenes'):
+    """cold boot once (the slow way), stop at the save list, freeze; older snapshots of the same game and purpose are deleted afterwards"""
+    name = snap_name(game, inject_dir, purpose)
     I = InjInst(tag, game, inject_dir, keep=True)
     I.prepare()
     t0 = time.time()
@@ -69,6 +87,7 @@ def make(game, inject_dir, tag=950, boot_wait=62):
     d = I.snapshot(name)
     I.stop()
     print('snapshot %s built in %.0f s' % (name, time.time() - t0), flush=True)
+    prune(name)
     return name
 
 

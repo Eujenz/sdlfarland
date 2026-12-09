@@ -39,7 +39,7 @@ def seq_data(sc, tmp):
             continue
         src = os.path.join(gd, sub)
         if os.path.isdir(src):
-            subprocess.run(['cmd', '/c', 'mklink', '/J', os.path.join(data, sub), src], check=True, stdout=subprocess.DEVNULL)
+            subprocess.run(['cmd', '/c', 'mklink', '/J', os.path.normpath(os.path.join(data, sub)).replace('/', chr(92)), os.path.normpath(src).replace('/', chr(92))], check=True, stdout=subprocess.DEVNULL)
         else:
             shutil.copyfile(src, os.path.join(data, sub))
     shutil.copyfile(os.path.join(GOLD, sc['seq'] + '.layout'), os.path.join(data, 'SAVE', 'SAVE30.DAT'))
@@ -50,9 +50,9 @@ def run_scene(sc, exe, tmp, env, timeout=180):
     out = os.path.join(tmp, sc['id'] + '.dl')
     if sc.get('seq'):    # one injected spell cast (tools/dlcap/dlbattle.py): real-time game logic on the virtual clock, drawn
         data = seq_data(sc, tmp)
-        e = dict(env, FARLAND_TEST_SEQ=os.path.join(GOLD, sc['seq'] + '.seq'), FARLAND_SAVE_DIR=os.path.join(data, 'SAVE'), FARLAND_VCLOCK_DRAW='1')
+        e = dict(env, FARLAND_TEST_SEQ=os.path.join(GOLD, sc['seq'] + '.seq'), FARLAND_SAVE_DIR=os.path.join(data, 'SAVE'), FARLAND_TURBO='1')
         t = time.time()
-        subprocess.run([exe, data, '--load', '30', '--vclock', '--dl', out, '--max-ms', str(sc['port_ms'])], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=e,
+        subprocess.run([exe, data, '--load', '30', '--turbo', '--dl', out, '--max-ms', str(sc['port_ms'])], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=e,
                        timeout=timeout, stdin=subprocess.DEVNULL)
         return out, time.time() - t
     game_dir = os.path.join(fsroot.gamedata(), 'FS2' if sc['game'] == 2 else 'FS')

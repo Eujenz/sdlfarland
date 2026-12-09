@@ -4,6 +4,7 @@
 #include "dlog.h"
 #include "u8file.h"
 
+#include <SDL.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -123,8 +124,15 @@ void dl_bgm(int n)
     put("B %d\n", n);
 }
 
+static char g_last_se[96];
+static unsigned g_last_se_frame;
+
 void dl_se(const char *kind, const char *rel)
 {
+    if (rel && g_last_se_frame == g_frame && SDL_strcasecmp(g_last_se, rel) == 0 && g_last_se[0])
+        return; /* the same wave twice in one frame is one event (turbo logs the first start of a spell wave besides the real call) */
+    snprintf(g_last_se, sizeof g_last_se, "%s", rel ? rel : "");
+    g_last_se_frame = g_frame;
     put("E %s %s\n", kind, rel ? rel : "-");
 }
 
@@ -151,4 +159,11 @@ int dl_msg_new(const char *text)
     snprintf(last, sizeof last, "%s", text);
     last_frame = g_frame;
     return fresh;
+}
+
+void dl_se_unless_recent(const char *kind, const char *rel, unsigned frames)
+{
+    if (SDL_strcasecmp(g_last_se, rel ? rel : "") == 0 && g_frame - g_last_se_frame <= frames)
+        return;
+    dl_se(kind, rel);
 }

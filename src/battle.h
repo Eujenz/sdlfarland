@@ -160,6 +160,8 @@ typedef struct {
         uint32_t col;
         int ndig;            /* > 0: damage number drawn with NUMBER.APD digits */
         ApdPlayer dig[5];
+        int dig_anim[5];     /* NUMBER.APD anim of each digit; a higher digit starts later (see add_num_pop) */
+        unsigned char dig_on[5];
     } pops[24];
     int npops;
     /* spell effect sprites (SPRITE/<MAGIC anim id>.APD), drawn on target tiles */

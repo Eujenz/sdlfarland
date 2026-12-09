@@ -29,6 +29,8 @@ void dl_pal(int start, int count, int speed);
 void dl_bgm(int n);
 /* sound effect / voice: kind and path */
 void dl_se(const char *kind, const char *rel);
+/* the same unless that wave was logged within the last `frames` frames already (turbo logs the first wave start where other paths may have started it) */
+void dl_se_unless_recent(const char *kind, const char *rel, unsigned frames);
 /* the map under the sprites: map number and scroll */
 void dl_map(int map_no, int sx, int sy);
 /* ornate frame (game_draw_frame): position and size in 16 px cells */

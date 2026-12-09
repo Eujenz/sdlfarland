@@ -111,7 +111,6 @@
   "game": 1,
   "event": 0,
   "seq": "fs1_bat_s4",
-  "port_ms": 25000,
-  "known": "spell 5 (FLASH) effect sprites: the original starts the second layer (patterns 104..) about 100 ms after the first (72..), the port at once (candidate port bug, see docs/display-list.md)"
+  "port_ms": 25000
  }
 ]

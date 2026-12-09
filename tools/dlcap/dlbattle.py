@@ -97,10 +97,11 @@ def record(step, out):
     inj = os.path.join(ROOT, 'out', 'dl', 'bat_inj')
     if not os.path.exists(PATCHED):
         inj = inject_dir()
-    name = dlsnap.snap_name(1, inj)
+    name = dlsnap.snap_name(1, inj, 'battle')
     if not dlsnap.exists(name):
         t0 = time.time()
         build_snapshot(name, inj)
+        dlsnap.prune(name)
         print('battle snapshot built in %.0f s' % (time.time() - t0), flush=True)
     t0 = time.time()
     I = farm.Inst.from_snapshot(952, name, keep=False)
@@ -149,7 +150,7 @@ def port_replay(step, out):
             shutil.copyfile(src, os.path.join(data, sub))
     lay = bytearray(open(os.path.join(LAY, 't1_SAVE30.DAT'), 'rb').read())
     hdr = struct.unpack_from('<I', lay, 0)[0]
-    park = json.load(open(os.path.join(farm.SNAPS, dlsnap.snap_name(1, os.path.join(ROOT, 'out', 'dl', 'bat_inj')), 'snap.json')))['park']
+    park = json.load(open(os.path.join(farm.SNAPS, dlsnap.snap_name(1, os.path.join(ROOT, 'out', 'dl', 'bat_inj'), 'battle'), 'snap.json')))['park']
     for sl, (x, y) in zip(pool, park):
         struct.pack_into('<ii', lay, hdr + 0x7c * sl + 8, x, y)
         struct.pack_into('<h', lay, hdr + 0x7c * sl + 0x34, st0['pool_mgr'])
@@ -168,10 +169,10 @@ def port_replay(step, out):
     seq = out + '_seq.txt'
     open(seq, 'w').write(line + '\n')
     env = dict(os.environ, SDL_VIDEODRIVER='offscreen', SDL_AUDIODRIVER='dummy', FARLAND_TEST_SEQ=seq,
-               FARLAND_SAVE_DIR=os.path.join(data, 'SAVE'), FARLAND_DL=out + '_port.dl', FARLAND_VCLOCK_DRAW='1')
+               FARLAND_SAVE_DIR=os.path.join(data, 'SAVE'), FARLAND_DL=out + '_port.dl')
     env['PATH'] = 'C:/msys64/ucrt64/bin;' + env['PATH']
     exe = os.path.join(ROOT, 'build3', 'farland.exe')
-    r = subprocess.run([exe, data, '--load', '30', '--vclock', '--max-ms', '25000'], env=env, capture_output=True, text=True, timeout=300)
+    r = subprocess.run([exe, data, '--load', '30', '--turbo', '--max-ms', '25000'], env=env, capture_output=True, text=True, timeout=300)
     print((r.stderr + r.stdout).count('SEQ'), 'SEQ lines; port log', out + '_port.dl')
 
 
