@@ -16,6 +16,7 @@ TIMEOUT="$(resolve timeout)"; PYTHON="$(resolve python)"
 export SDL_VIDEODRIVER=offscreen
 LOG=out/check_all
 mkdir -p "$LOG" out || exit 2
+: > "$LOG/timings.txt"
 
 # Data root (the folder holding extracted/ and gamedata/): env FS_BASE, else walk up from the
 # checkout, else (git worktree) walk up from the main checkout found via git's common dir.
@@ -38,13 +39,16 @@ summary=()
 overall=0
 
 # step NAME TIMEOUT_SECONDS COMMAND...
-step() {
-    local name=$1 secs=$2
-    shift 2
-    "$TIMEOUT" "$secs" "$@" > "$LOG/$name.log" 2>&1
-    local rc=$?
+# Steps after the test build run in parallel (BG=1): each writes its rc to $LOG/<name>.rc, collect waits and
+# adds them to the summary in launch order. Set CHECK_ALL_SERIAL=1 to run everything one after another.
+BG=0
+bg_names=()
+record() {
+    local name=$1 rc=$2
     if [ $rc -eq 0 ]; then
         summary+=("$name=PASS")
+    elif [ $rc -eq 3 ] && [[ $name == input_sweep_fs* ]]; then
+        summary+=("$name=SKIP(no kit saves)")
     elif [ $rc -eq 124 ]; then
         summary+=("$name=FAIL(timeout)")
         overall=1
@@ -52,6 +56,33 @@ step() {
         summary+=("$name=FAIL(rc=$rc)")
         overall=1
     fi
+}
+run_step() {
+    local name=$1 secs=$2
+    shift 2
+    local t0=$SECONDS
+    "$TIMEOUT" "$secs" "$@" > "$LOG/$name.log" 2>&1
+    local rc=$?
+    echo "$name $((SECONDS - t0))" >> "$LOG/timings.txt"
+    return $rc
+}
+step() {
+    local name=$1
+    if [ $BG -eq 1 ] && [ -z "$CHECK_ALL_SERIAL" ]; then
+        ( run_step "$@"; echo $? > "$LOG/$name.rc" ) &
+        bg_names+=("$name")
+    else
+        run_step "$@"
+        record "$name" $?
+    fi
+}
+collect() {
+    wait
+    local n
+    for n in "${bg_names[@]}"; do
+        record "$n" "$(cat "$LOG/$n.rc" 2>/dev/null || echo 1)"
+    done
+    bg_names=()
 }
 
 # 1. build3: configure once (Ninja), then build the farland target
@@ -70,6 +101,7 @@ step lint_selftest 60 "$PYTHON" tests/lint_repo_test.py
 
 # 2. headless tests: CMake targets, so the source lists live only in CMakeLists.txt
 step tests_build 600 cmake --build build3 --target rules_test ai_test config_detect_test video_map_test wave_loop_test desc_fit_test bar_test save_test glyph_audit ui_atom_test draworder_test
+BG=1
 if [[ "${summary[*]}" != *"tests_build=FAIL"* ]]; then
     step rules_test 120 ./build3/rules_test.exe "$BASE/extracted/TGL/FS"
     step ai_test 120 ./build3/ai_test.exe "$BASE/extracted/TGL/FS"
@@ -117,9 +149,7 @@ fi
 #     (tools/input_sweep.sh; needs the fresh build3/farland.exe and the kit saves, else SKIP)
 if [ $built -eq 1 ]; then
     for g in 1 2; do
-        "$TIMEOUT" 320 bash tools/input_sweep.sh $g build3/farland.exe > "$LOG/input_sweep_fs$g.log" 2>&1
-        rc=$?
-        if [ $rc -eq 0 ]; then summary+=("input_sweep_fs$g=PASS"); elif [ $rc -eq 3 ]; then summary+=("input_sweep_fs$g=SKIP(no kit saves)"); else summary+=("input_sweep_fs$g=FAIL(rc=$rc)"); overall=1; fi
+        step input_sweep_fs$g 320 bash tools/input_sweep.sh $g build3/farland.exe
     done
 else
     summary+=("input_sweep=SKIP")
@@ -146,6 +176,7 @@ else
     summary+=("draw_smoke=SKIP(build failed)")
 fi
 
+collect
 line="check_all: ${summary[*]}"
 if [ $overall -eq 0 ]; then
     echo "$line -> PASS"
