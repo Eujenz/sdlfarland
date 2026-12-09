@@ -391,7 +391,7 @@ void w95_sheet_blit(SDL_Surface *d, SDL_Rect src, int x, int y)
     SDL_BlitSurface(sh, &src, d, &dr);
 }
 
-static void wall_tiles(SDL_Surface *d, SDL_Rect r, int sheet_y)
+static void wall_tiles_at(SDL_Surface *d, SDL_Rect r, int sheet_y, int oy)
 {
     SDL_Surface *sh = wall_sheet();
     if (!sh) {
@@ -401,7 +401,8 @@ static void wall_tiles(SDL_Surface *d, SDL_Rect r, int sheet_y)
     SDL_Rect clip;
     SDL_GetClipRect(d, &clip);
     SDL_SetClipRect(d, &r);
-    for (int y = r.y; y < r.y + r.h; y += 80)
+    int y0 = r.y - (((r.y - oy) % 80) + 80) % 80; /* the tile grid starts at oy, the first tile row that reaches r */
+    for (int y = y0; y < r.y + r.h; y += 80)
         for (int x = r.x; x < r.x + r.w; x += 320) {
             SDL_Rect src = {0, sheet_y, 320, 80}, dr = {x, y, 0, 0};
             SDL_BlitSurface(sh, &src, d, &dr);
@@ -409,8 +410,12 @@ static void wall_tiles(SDL_Surface *d, SDL_Rect r, int sheet_y)
     SDL_SetClipRect(d, &clip);
 }
 
+static void wall_tiles(SDL_Surface *d, SDL_Rect r, int sheet_y) { wall_tiles_at(d, r, sheet_y, r.y); }
 void w95_wall(SDL_Surface *d, SDL_Rect r) { wall_tiles(d, r, 0); }
 void w95_wall_sel(SDL_Surface *d, SDL_Rect r) { wall_tiles(d, r, 80); }
+/* the texture of a scrolling list: the tile grid moves with the content (tile rows start at oy), as the original's owner-draw rows do */
+void w95_wall_at(SDL_Surface *d, SDL_Rect r, int oy) { wall_tiles_at(d, r, 0, oy); }
+void w95_wall_sel_at(SDL_Surface *d, SDL_Rect r, int oy) { wall_tiles_at(d, r, 80, oy); }
 
 void bui_bar(SDL_Surface *d, int x, int y, int w, int kind)
 {
@@ -855,6 +860,10 @@ void w95_dialog_draw_k(SDL_Surface *dst, const char *title, const char *text, in
             fillr(dst, x0 + 1, y1 - 1, x1 - x0 - 1, 1, C_SHADOW);
             fillr(dst, x1 - 1, y0 + 1, 1, y1 - y0 - 1, C_SHADOW);
         }
+        /* recaptured 2026-12-10 (original, FS1 end-turn box and the overwrite ask, focused or not): the left button's first column x 278 is face grey, its
+         * black focus frame has no left column and the unfocused bevel's white left edge is gone too (the message's static text control overlaps it) */
+        if (b == 0)
+            fillr(dst, r.x, r.y, 1, r.h, C_FACE);
         int tw = w95_text_w(lbl[b]);
         int tx = r.x + (r.w - tw) / 2 + pr, ty = r.y + 5 + pr;
         w95_text(dst, tx, ty, C_BLACK, lbl[b]);

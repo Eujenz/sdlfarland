@@ -85,7 +85,8 @@ if [[ "${summary[*]}" != *"tests_build=FAIL"* ]]; then
     # glyph audit (coverage audit G5): every code point of every displayed string drawn at its face and size, plus the confusable-pairs table (out/glyph_audit/)
     SDL_VIDEODRIVER=offscreen step glyph_audit 120 ./build3/glyph_audit.exe "$BASE/gamedata" src
     # UI atom profiles (coverage audit G3): popup, yes/no box, unit panel bar, roster pages, save list drawn in-process against geometry extracted from the original's captures (tests/data/)
-    SDL_VIDEODRIVER=offscreen step ui_atom_test 120 ./build3/ui_atom_test.exe "$BASE/gamedata"
+    SDL_VIDEODRIVER=offscreen step ui_atom_test_fs1 120 ./build3/ui_atom_test.exe "$BASE/gamedata"
+    SDL_VIDEODRIVER=offscreen step ui_atom_test_fs2 120 ./build3/ui_atom_test.exe "$BASE/gamedata" --fs2
     # map draw order / occlusion (coverage audit G1): map_draw against an independent sorted painter on every map of both games, probe sprites on every tile, sprite pairs, walking units
     SDL_VIDEODRIVER=offscreen step draworder_test 120 ./build3/draworder_test.exe "$BASE/gamedata"
     # save file round trip (FS1 format, 5 slots; writes only below out/savetest/) + the original SAVE dir reads

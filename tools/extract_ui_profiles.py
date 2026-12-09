@@ -167,8 +167,8 @@ def load(path, panel):
 ATOMS = [
     ("popup_f8", 1, "f8_popup_at_pointer_original.png", 0, 318, 238, 186, 170,
      [(318, 238, 18, 22)], [(344, 246, 130, 156)], [(344, 246, 130, 156), (480, 258, 18, 24)]),
-    ("yesno_endturn", 1, "state9_confirm.png", 1, 202, 172, 238, 112,
-     [(206, 175, 80, 20), (318, 238, 20, 28)], [(214, 200, 60, 70), (284, 200, 150, 36)], [(284, 200, 150, 36)]),
+    ("yesno_endturn", 1, "yesno_endturn_original.png", 0, 202, 172, 238, 112,
+     [(206, 175, 80, 20), (318, 238, 20, 28), (436, 172, 4, 112)], [(214, 200, 60, 70), (284, 200, 150, 36)], [(284, 200, 150, 36)]),
     # the right-hand unit panel of the F8 capture (the popup covers the panel's upper left: masked); only the HP bar and the text are
     # compared (the white-on-texture text and the ornate frame art are not made of chrome-class colours: not covered)
     ("hud_panel_right", 1, "f8_popup_at_pointer_original.png", 0, 352, 376, 288, 104,
@@ -186,6 +186,19 @@ ATOMS = [
     # the save list with 30 empty slots (v7v8 ingame_save panel 0 = original): list text is not compared, frames / bevels / buttons are
     ("slots_save", 1, "v7v8/ingame_save_orig_port_diff.png", 0, 106, 38, 430, 380,
      [(316, 236, 22, 26), (108, 44, 60, 16)], [(118, 68, 392, 296, "k")], []),
+    # recaptured 2026-12-10 with the reference driver (out/origtrace/uicap.py, the FS1 original SAVE files injected): the save list with used slots (row 3 selected) and the overwrite ask
+    # (the same dialog 126 frame as the end-turn box, two message lines; the save list shows behind it: its strips outside the window are masked)
+    ("slots_save_used", 1, "save_used_row3_original.png", 0, 106, 38, 430, 380,
+     [(316, 236, 22, 26), (108, 44, 60, 16), (106, 38, 6, 380)], [(118, 68, 392, 296, "k")], [(118, 68, 392, 296)]),
+    ("slots_load_used", 1, "load_used_row3_original.png", 0, 106, 38, 430, 380,
+     [(316, 236, 22, 26), (108, 44, 60, 16), (106, 38, 6, 380)], [(118, 68, 392, 296, "k")], [(118, 68, 392, 296)]),
+    ("yesno_overwrite", 1, "save_overwrite_original.png", 0, 202, 172, 238, 112,
+     [(206, 175, 80, 20), (318, 238, 20, 28), (436, 172, 4, 112), (202, 172, 2, 112)], [(214, 200, 60, 70), (284, 200, 150, 36)], [(284, 200, 150, 36)]),
+    # FS2 (the town F2 roster stat page and the save list; v7v8 panel 0 = original).  The unit rows and the stat text are not compared; the 移動 button (greyed in the town) is masked
+    ("roster_stats_fs2", 2, "v7v8/fs2_town_f2_orig_port_diff.png", 0, 46, 6, 552, 440,
+     [(316, 236, 22, 26), (56, 14, 56, 16), (356, 406, 90, 30)], [(56, 34, 272, 400), (338, 60, 240, 176), (336, 238, 240, 170, "k")], []),
+    ("slots_save_fs2", 2, "v7v8/fs2_town_save_orig_port_diff.png", 0, 64, 40, 512, 380,
+     [(316, 236, 22, 26), (70, 48, 60, 16)], [(88, 68, 448, 296)], []),
 ]
 BARS = {"hud_panel_right"}
 

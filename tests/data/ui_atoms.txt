@@ -25,9 +25,10 @@ text 344 381 473 381
 text 344 390 380 401
 tzone 480 258 18 24
 text 487 265 490 271
-atom yesno_endturn 1 state9_confirm.png 202 172 238 112
+atom yesno_endturn 1 yesno_endturn_original.png 202 172 238 112
 mask 206 175 80 20
 mask 318 238 20 28
+mask 436 172 4 112
 ignore 214 200 60 70
 ignore 284 200 150 36
 rect K 435 172 1 107
@@ -767,3 +768,591 @@ rect K 395 399 60 2
 rect K 329 400 60 1
 rect D 111 407 417 1
 rect K 110 408 419 1
+atom slots_save_used 1 save_used_row3_original.png 106 38 430 380
+mask 316 236 22 26
+mask 108 44 60 16
+mask 106 38 6 380
+kignore 118 68 392 296
+rect K 528 43 1 365
+rect W 168 44 359 1
+rect D 527 44 1 363
+rect N 168 46 358 14
+rect N 113 60 413 4
+rect D 113 65 413 1
+rect D 113 66 1 303
+rect K 114 66 411 1
+rect K 114 67 1 301
+rect K 524 67 1 17
+rect W 508 68 15 1
+rect D 523 68 1 15
+rect W 508 69 1 14
+rect D 508 83 16 1
+rect K 507 84 18 1
+rect K 524 85 1 132
+rect W 508 86 15 1
+rect D 523 86 1 130
+rect W 508 87 1 129
+rect W 428 114 1 8
+rect W 488 114 1 8
+rect W 168 194 1 8
+rect W 264 194 1 8
+rect W 428 194 1 8
+rect W 488 194 1 8
+rect D 508 216 16 1
+rect K 507 217 18 1
+rect W 168 274 1 8
+rect W 264 274 1 8
+rect W 428 274 1 8
+rect W 488 274 1 8
+rect K 524 350 1 17
+rect W 508 351 15 1
+rect D 523 351 1 15
+rect W 508 352 1 14
+rect W 168 354 1 8
+rect W 264 354 1 8
+rect W 428 354 1 8
+rect W 488 354 1 8
+rect K 188 357 1 8
+rect K 197 364 14 1
+rect D 508 366 16 1
+rect K 507 367 18 1
+rect W 113 369 413 1
+rect W 329 377 59 1
+rect K 388 377 1 23
+rect K 395 377 60 1
+rect W 329 378 1 22
+rect D 387 378 1 21
+rect K 395 378 1 21
+rect W 396 378 57 1
+rect K 453 378 1 21
+rect K 454 378 1 21
+rect W 396 379 1 20
+rect D 452 379 1 19
+rect K 132 382 1 8
+rect K 139 382 1 11
+rect K 198 382 1 9
+rect K 204 382 1 8
+rect K 406 382 1 9
+rect K 409 382 1 11
+rect K 149 383 11 1
+rect K 173 383 11 1
+rect K 201 383 1 10
+rect K 339 383 11 1
+rect K 351 383 11 1
+rect K 368 383 1 9
+rect K 162 384 1 9
+rect K 185 384 1 9
+rect K 189 384 1 9
+rect K 209 384 11 1
+rect K 340 384 1 9
+rect K 150 385 9 1
+rect K 168 385 1 8
+rect K 347 385 1 8
+rect K 352 385 9 1
+rect K 422 385 1 8
+rect K 426 385 1 8
+rect K 367 393 9 1
+rect K 433 393 9 1
+rect D 397 398 56 1
+rect D 330 399 58 1
+rect K 395 399 60 2
+rect K 329 400 60 1
+rect D 112 407 416 1
+rect K 112 408 417 1
+tzone 118 68 392 296
+text 129 70 509 84
+text 129 90 223 104
+text 129 110 498 124
+text 129 130 223 144
+text 129 150 223 164
+text 129 170 223 184
+text 129 190 223 204
+text 129 210 509 224
+text 129 230 223 244
+text 125 250 227 264
+text 125 270 227 284
+text 125 290 227 304
+text 125 310 227 324
+text 125 330 227 344
+text 125 350 227 363
+atom slots_load_used 1 load_used_row3_original.png 106 38 430 380
+mask 316 236 22 26
+mask 108 44 60 16
+mask 106 38 6 380
+kignore 118 68 392 296
+rect K 528 43 1 365
+rect W 168 44 359 1
+rect D 527 44 1 363
+rect N 168 46 358 14
+rect N 113 60 413 4
+rect D 113 65 413 1
+rect D 113 66 1 303
+rect K 114 66 411 1
+rect K 114 67 1 301
+rect K 524 67 1 17
+rect W 508 68 15 1
+rect D 523 68 1 15
+rect W 508 69 1 14
+rect D 508 83 16 1
+rect K 507 84 18 1
+rect W 168 94 1 8
+rect W 264 94 1 8
+rect W 428 94 1 8
+rect W 488 94 1 8
+rect W 168 174 1 8
+rect W 264 174 1 8
+rect W 428 174 1 8
+rect W 488 174 1 8
+rect K 524 226 1 123
+rect W 508 227 15 1
+rect D 523 227 1 121
+rect W 508 228 1 120
+rect W 168 254 1 8
+rect W 264 254 1 8
+rect W 428 254 1 8
+rect W 488 254 1 8
+rect W 168 334 1 8
+rect W 264 334 1 8
+rect W 428 334 1 8
+rect W 488 334 1 8
+rect D 508 348 16 1
+rect K 507 349 18 1
+rect K 524 350 1 17
+rect W 508 351 15 1
+rect D 523 351 1 15
+rect W 508 352 1 14
+rect K 174 355 1 10
+rect D 508 366 16 1
+rect W 115 367 392 1
+rect K 507 367 18 1
+rect W 113 369 413 1
+rect W 329 377 59 1
+rect K 388 377 1 23
+rect K 395 377 60 1
+rect W 461 377 59 1
+rect K 520 377 1 23
+rect W 329 378 1 22
+rect D 387 378 1 21
+rect K 395 378 1 21
+rect W 396 378 57 1
+rect K 453 378 1 21
+rect K 454 378 1 21
+rect W 461 378 1 22
+rect D 519 378 1 21
+rect W 396 379 1 20
+rect D 452 379 1 19
+rect K 132 382 1 8
+rect K 139 382 1 11
+rect K 174 382 1 9
+rect K 177 382 1 11
+rect K 406 382 1 9
+rect K 409 382 1 11
+rect K 463 382 8 1
+rect K 485 382 1 11
+rect K 495 382 1 11
+rect K 149 383 11 1
+rect K 201 383 1 9
+rect K 204 383 1 8
+rect K 210 383 10 1
+rect K 339 383 11 1
+rect K 351 383 11 1
+rect K 368 383 1 9
+rect K 514 383 1 9
+rect K 161 384 11 1
+rect K 185 384 1 9
+rect K 189 384 1 9
+rect K 340 384 1 9
+rect K 463 384 9 1
+rect K 150 385 9 1
+rect K 210 385 10 1
+rect K 347 385 1 8
+rect K 352 385 9 1
+rect K 422 385 1 8
+rect K 426 385 1 8
+rect K 473 386 11 1
+rect K 463 390 8 1
+rect K 463 392 9 1
+rect K 367 393 9 1
+rect K 433 393 9 1
+rect D 397 398 56 1
+rect D 330 399 58 1
+rect K 395 399 60 2
+rect D 462 399 58 1
+rect K 329 400 60 1
+rect K 461 400 60 1
+rect D 112 407 416 1
+rect K 112 408 417 1
+tzone 118 68 392 296
+text 125 70 509 84
+text 125 90 227 104
+text 125 110 227 124
+text 125 130 227 144
+text 125 150 227 164
+text 125 170 227 184
+text 125 190 227 204
+text 125 210 227 224
+text 125 230 227 244
+text 125 250 227 264
+text 125 270 227 284
+text 125 290 227 304
+text 125 310 227 324
+text 125 330 502 344
+text 125 348 509 363
+atom yesno_overwrite 1 save_overwrite_original.png 202 172 238 112
+mask 206 175 80 20
+mask 318 238 20 28
+mask 436 172 4 112
+mask 202 172 2 112
+ignore 214 200 60 70
+ignore 284 200 150 36
+rect K 435 172 1 107
+rect W 204 173 230 1
+rect D 434 173 1 105
+rect W 204 174 1 104
+rect N 286 175 147 18
+rect W 279 242 39 1
+rect K 343 242 1 24
+rect K 356 242 66 1
+rect D 342 243 1 22
+rect K 356 243 1 21
+rect W 357 243 63 1
+rect K 420 243 1 21
+rect K 421 243 1 21
+rect W 357 244 1 20
+rect D 419 244 1 19
+rect K 375 248 11 1
+rect K 392 248 1 9
+rect K 396 248 1 9
+rect K 297 253 11 1
+rect K 391 258 9 1
+rect D 358 263 62 1
+rect D 279 264 39 1
+rect K 356 264 66 2
+rect K 279 265 39 1
+rect D 204 278 231 1
+rect K 204 279 232 1
+tzone 284 200 150 36
+text 296 208 402 218
+text 302 220 393 230
+atom roster_stats_fs2 2 v7v8/fs2_town_f2_orig_port_diff.png 46 6 552 440
+mask 316 236 22 26
+mask 56 14 56 16
+mask 356 406 90 30
+ignore 56 34 272 400
+ignore 338 60 240 176
+kignore 336 238 240 170
+rect D 537 7 10 1
+rect D 305 8 10 1
+rect D 318 8 10 1
+rect D 307 9 8 1
+rect K 588 10 1 430
+rect W 52 11 535 1
+rect D 587 11 1 428
+rect W 52 12 1 427
+rect N 54 13 532 1
+rect N 54 14 1 16
+rect N 55 14 1 16
+rect N 112 14 474 16
+rect N 54 30 532 1
+rect D 54 32 271 1
+rect W 325 32 1 204
+rect D 54 33 1 402
+rect K 55 33 269 1
+rect K 55 34 1 400
+rect K 330 34 59 1
+rect W 389 34 1 23
+rect W 393 34 59 1
+rect K 452 34 1 23
+rect W 456 34 59 1
+rect K 515 34 1 23
+rect W 519 34 59 1
+rect K 578 34 1 23
+rect K 330 35 1 22
+rect D 331 35 57 1
+rect W 393 35 1 22
+rect D 451 35 1 21
+rect W 456 35 1 22
+rect D 514 35 1 21
+rect W 519 35 1 22
+rect D 577 35 1 21
+rect D 331 36 1 20
+rect K 466 38 1 15
+rect K 481 38 1 14
+rect K 545 39 10 1
+rect K 407 40 8 1
+rect K 421 40 9 1
+rect K 530 40 11 1
+rect D 589 40 8 1
+rect K 418 41 1 12
+rect K 485 41 9 1
+rect K 545 41 9 1
+rect K 354 42 15 1
+rect D 589 42 9 1
+rect K 420 43 11 1
+rect K 469 43 9 1
+rect K 532 43 8 1
+rect K 545 43 9 1
+rect K 485 44 8 1
+rect K 339 45 1 9
+rect K 343 45 1 8
+rect K 423 45 1 8
+rect K 429 45 1 8
+rect K 545 45 9 1
+rect D 589 45 9 1
+rect K 400 46 15 1
+rect K 469 46 9 1
+rect D 594 46 1 8
+rect K 542 48 15 1
+rect D 593 48 1 10
+rect D 394 56 58 1
+rect D 457 56 58 1
+rect D 520 56 58 1
+rect W 330 57 60 1
+rect K 393 57 60 1
+rect K 456 57 60 1
+rect K 519 57 60 1
+rect D 593 59 1 14
+rect D 336 60 241 1
+rect D 594 60 1 9
+rect D 336 61 1 175
+rect W 337 113 11 1
+rect W 337 193 11 1
+rect D 596 213 1 9
+rect W 577 218 1 19
+rect K 362 229 1 8
+rect W 375 236 8 1
+rect W 393 236 9 1
+rect W 411 236 50 1
+rect W 338 237 240 1
+rect D 338 240 241 1
+rect W 579 240 1 22
+rect W 338 241 240 1
+rect D 578 241 1 20
+rect D 338 261 241 1
+rect W 325 262 1 173
+rect W 334 262 246 1
+rect D 334 266 177 1
+rect W 511 266 1 135
+rect D 518 266 61 1
+rect W 579 266 1 46
+rect D 334 267 1 133
+rect W 335 267 175 1
+rect D 510 267 1 133
+rect D 518 267 1 44
+rect W 519 267 59 1
+rect D 578 267 1 44
+rect W 335 268 1 132
+rect W 519 268 1 43
+rect D 518 311 61 1
+rect W 518 312 62 1
+rect D 518 316 61 1
+rect W 579 316 1 84
+rect D 518 317 1 82
+rect W 519 317 59 1
+rect D 578 317 1 82
+rect W 519 318 1 81
+rect D 46 377 1 16
+rect D 48 377 1 9
+rect D 47 388 1 8
+rect D 47 397 1 13
+rect D 50 398 1 8
+rect D 518 399 61 1
+rect D 334 400 177 1
+rect W 518 400 62 1
+rect W 334 401 178 1
+rect D 50 407 1 9
+rect W 470 408 87 1
+rect K 557 408 1 27
+rect W 470 409 1 26
+rect D 556 409 1 25
+rect K 488 414 1 15
+rect K 500 414 1 15
+rect K 504 414 1 15
+rect K 516 414 1 14
+rect K 526 417 1 8
+rect K 49 418 1 22
+rect K 50 418 1 22
+rect K 46 421 1 19
+rect K 48 421 1 19
+rect K 47 422 1 18
+rect K 506 422 9 1
+rect K 526 427 8 1
+rect D 471 434 86 1
+rect W 54 435 272 1
+rect K 470 435 88 1
+rect D 52 439 536 1
+rect K 46 440 543 1
+rect K 46 441 42 1
+rect D 104 441 11 1
+rect D 136 441 15 1
+rect D 363 441 30 1
+rect K 46 442 43 1
+rect D 144 442 11 1
+rect D 354 442 9 1
+rect D 369 442 8 1
+rect D 387 442 8 1
+rect K 46 443 45 1
+rect D 149 443 10 1
+rect D 347 443 9 1
+rect D 374 443 10 1
+rect D 400 443 8 1
+rect K 46 444 53 2
+rect D 114 444 10 1
+rect D 370 444 14 1
+rect D 396 444 9 1
+rect D 361 445 8 1
+atom slots_save_fs2 2 v7v8/fs2_town_save_orig_port_diff.png 64 40 512 380
+mask 316 236 22 26
+mask 70 48 60 16
+ignore 88 68 448 296
+rect D 315 41 12 1
+rect D 138 42 8 1
+rect D 312 42 9 1
+rect K 572 43 1 365
+rect W 68 44 503 1
+rect D 571 44 1 363
+rect W 68 45 1 362
+rect N 70 46 500 2
+rect N 130 48 440 16
+rect D 81 65 478 1
+rect W 559 65 1 304
+rect D 81 66 1 303
+rect K 82 66 476 1
+rect K 82 67 1 301
+rect K 557 67 1 17
+rect W 541 68 15 1
+rect D 556 68 1 15
+rect W 541 69 1 14
+rect D 541 83 16 1
+rect K 540 84 18 1
+rect K 557 85 1 132
+rect W 541 86 15 1
+rect D 556 86 1 130
+rect W 541 87 1 129
+rect W 85 105 12 1
+rect W 528 105 9 1
+rect W 526 108 11 1
+rect W 83 119 11 1
+rect W 86 120 10 1
+rect W 87 124 10 1
+rect D 66 126 1 9
+rect W 85 129 15 1
+rect D 64 134 1 8
+rect D 66 137 1 8
+rect W 85 185 12 1
+rect W 528 185 9 1
+rect W 526 188 11 1
+rect W 83 199 11 1
+rect W 86 200 10 1
+rect W 87 204 10 1
+rect W 85 209 15 1
+rect D 541 216 16 1
+rect K 540 217 18 1
+rect W 85 265 12 1
+rect W 528 265 9 1
+rect W 526 268 11 1
+rect W 83 279 11 1
+rect W 86 280 9 1
+rect W 87 284 10 1
+rect W 85 289 15 1
+rect D 66 299 1 9
+rect W 85 345 12 1
+rect W 528 345 9 1
+rect W 526 348 11 1
+rect K 557 350 1 17
+rect W 541 351 15 1
+rect D 556 351 1 15
+rect W 541 352 1 14
+rect K 284 357 1 8
+rect W 83 359 11 1
+rect W 86 360 9 1
+rect W 87 364 10 1
+rect W 110 364 8 1
+rect W 183 364 10 1
+rect W 206 364 8 1
+rect W 285 364 8 1
+rect K 293 364 14 1
+rect W 347 364 10 1
+rect W 370 364 8 1
+rect W 407 364 10 1
+rect W 430 364 8 1
+rect W 503 364 10 1
+rect W 526 364 8 1
+rect W 150 366 9 1
+rect W 246 366 9 1
+rect W 310 366 9 1
+rect W 470 366 9 1
+rect D 541 366 16 1
+rect K 540 367 18 1
+rect W 81 369 479 1
+rect W 346 377 59 1
+rect K 405 377 1 23
+rect K 418 377 60 1
+rect W 346 378 1 22
+rect D 404 378 1 21
+rect K 418 378 1 21
+rect W 419 378 57 1
+rect K 476 378 1 21
+rect K 477 378 1 21
+rect W 419 379 1 20
+rect D 475 379 1 19
+rect D 64 382 1 9
+rect K 89 382 1 8
+rect K 96 382 1 11
+rect K 155 382 1 9
+rect K 161 382 1 8
+rect K 428 382 1 9
+rect K 431 382 1 11
+rect K 106 383 11 1
+rect K 130 383 11 1
+rect K 158 383 1 10
+rect K 367 383 11 1
+rect K 386 383 1 9
+rect K 119 384 1 9
+rect K 142 384 1 9
+rect K 146 384 1 9
+rect K 166 384 11 1
+rect K 107 385 9 1
+rect K 125 385 1 8
+rect K 368 385 9 1
+rect K 444 385 1 8
+rect K 448 385 1 8
+rect K 357 387 9 1
+rect D 64 398 1 11
+rect D 420 398 56 1
+rect D 347 399 58 1
+rect K 418 399 60 2
+rect K 346 400 60 1
+rect D 65 405 1 8
+rect D 68 407 504 1
+rect K 67 408 506 1
+rect D 68 409 14 1
+rect D 393 409 9 1
+rect D 441 409 10 1
+rect D 399 410 11 1
+rect D 444 410 8 1
+rect D 394 411 10 1
+rect D 415 411 12 1
+rect D 429 411 10 1
+rect D 67 412 17 1
+rect D 399 412 9 1
+rect D 77 413 20 1
+rect D 394 413 24 1
+rect D 426 413 19 1
+rect D 64 414 13 1
+rect D 86 414 12 1
+rect D 410 414 8 1
+rect D 420 414 9 1
+rect D 430 414 9 1
+rect D 446 414 14 1
+rect D 89 415 8 1
+rect D 415 415 14 1
+rect D 451 415 9 1
+rect D 71 416 9 1
+rect D 81 416 9 1
+rect D 416 416 8 3
+rect D 98 417 10 1
+rect D 452 417 8 1
+rect D 91 418 9 1
+rect D 396 418 8 1
+rect D 395 419 8 1

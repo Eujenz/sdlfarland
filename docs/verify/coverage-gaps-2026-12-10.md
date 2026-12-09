@@ -164,3 +164,37 @@ the town block byte for byte, the slot list line), a negative `stage` (town hub)
 Proof it bites: moving the FS2 reader's gold offset from `+0x6c` to `+0x6e` fails 5 checks.
 Found while doing it (not changed): `gamedata/FS2/SAVE/SAVE02.DAT` is a 6604-byte file dated 2026-12-02, i.e. an FS1-layout save sitting in the FS2 data folder (the other 31 slots are the original 0-byte files).
 It is not an original file; most likely an older port test run wrote it there.  The game data folder is read-only for us, so the owner may want to restore it from the pristine copy.
+
+### 2. Yes / no default-button left frame: recaptured, port fixed
+
+Recapture with the reference driver (`tools/origtrace/uicap.py`, FS1 original SAVE30 injected, F10 in battle, hidden-desktop DOSBox, one PNG): the focused 是 button has a black frame on top, right and bottom only; the pixel column x 278
+(the button's first column) is face grey, the white bevel edge is at x 279.  So the 2026-12-06 note ("278..343 captured") was wrong and the two earlier captures were right.  The overwrite ask (below) shows the same column grey on the
+**unfocused** 是 button too (its white left bevel edge is gone as well): a static text control of the original overlaps the button's first column.  `bui.c w95_dialog_draw` now paints the left button's first column face grey in every state.
+Check: `yesno_endturn` (now taken from the new capture, the named exception is gone) and `yesno_overwrite`; removing the fix fails 10 checks.  The same dialog code serves FS2 (no FS2 yes / no capture exists; unchanged assumption).
+The `(N)` underline is exact; the remaining run difference is the `(` glyph pixel (exception `YESNO-PAREN-GLYPH`, both atoms).
+
+### 3. Missing original captures
+
+Captured with the reference driver this session (the FS1 original SAVE02 / SAVE30 / SAVE31 injected; F5 / F1 / A+D keys), extracted by `tools/extract_ui_profiles.py` into `tests/data/ui_atoms.txt`, drawn by `ui_atom_test`:
+
+| Atom | Capture | Result |
+|---|---|---|
+| `slots_save_used` (save list, used slots, row 3 selected) | `save_used_row3_original.png` | 8 / 8 baseline; text bands exact except the date column (below) and two 1 px digit starts |
+| `yesno_overwrite` (the overwrite ask, 否 focused) | `save_overwrite_original.png` | exact except the `(N)` paren pixel; found and fixed the left button column (see 2) |
+| `slots_load_used` (load list, newest save selected) | `load_used_row3_original.png` | 21 / 20 baseline; two port bugs found and fixed (next two paragraphs) |
+| `roster_stats_fs2` (FS2 town F2 roster, stat page) | existing `v7v8/fs2_town_f2` | 73 / 17 baseline (measured, not fixed) |
+| `slots_save_fs2` (FS2 save list) | existing `v7v8/fs2_town_save` | 97 / 23 baseline (measured, not fixed) |
+
+`ui_atom_test` takes `--fs2` for the FS2 atoms (the gate runs both: `ui_atom_test_fs1`, `ui_atom_test_fs2`); the slot lists read only a scratch folder (`FARLAND_SAVE_DIR`), never the data folder's SAVE.
+
+Found and fixed in the load list: (a) two saves with the same time: the original opens on the **later** slot (row 32 of 31 / 32); the port opened on the first (`>=` instead of `>`).  (b) The list's wall texture scrolls with the rows in the original
+(tile grid anchored at the first row's offset); the port kept it fixed (`w95_wall_at`).  Both guarded by `slots_load_used` (reverting (a) fails the atom: 41 / 41 differences against the baseline).
+
+**Decision for the owner (player-visible, not a clear bug):** the FS1 save / load list date.  The original draws it at x 0x160 of the row (x 470) where the time is clipped by the scroll bar, so the list shows `12/ 2`; the port appends the whole
+`12/ 2  1:08` to the title (documented in `save.c`, a deliberate improvement).  Recorded as exceptions `SAVE-LIST-DATE-COLUMN`; nothing changed.
+
+Not captured, and why:
+- **message box (`bui_message`)**: it is shown by script / battle events (chest found, cannot carry); no keyboard-reachable state exists in the available saves, and the mouse does not reach the guest.
+- **shop frame, quantity box, shop description box (FS1 and FS2)**: they need a save inside a shop scene.  The shop events are only reachable by playing to a town (or by a patched EVENT via `mkinject.py`, not done); there is no shop save, and mouse clicks do not reach the guest for the quantity box.
+- **FS2 yes / no and popup menu**: no FS2 capture of them exists and the FS2 runs (new 2-minute boots) were not made; the FS2 roster and save list atoms above are what the existing captures support.
+- Findings from the FS2 atoms (not fixed, in the baselines): the FS2 save window is 1 px taller / the right edge 1 px wider than the capture's, its buttons 1 px taller, and the list bottom edge differs; the FS2 roster differs in frame details.

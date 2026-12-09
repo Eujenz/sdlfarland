@@ -2346,7 +2346,8 @@ UiScreen *ui_slots_open(Game *g, int mode)
                 best = i;
                 break;
             }
-            if (t && (best < 0 || (s->mode ? t < bt : t > bt))) {
+            /* two saves with the same time: the load list opens on the LATER slot (original capture, FS1 slots 31 / 32 of the same minute: row 32 selected) */
+            if (t && (best < 0 || (s->mode ? t < bt : t >= bt))) {
                 best = i;
                 bt = t;
             }
@@ -2533,12 +2534,17 @@ static void slots_draw(UiScreen *s, SDL_Surface *d)
     SDL_Rect l = sl_list(s);
     frame95(d, l, 0x808080u, 0x000000u, 0xFFFFFFu, D95_LIGHT);
     fillr_rgb(d, mkr(l.x + l.w - 1, l.y, 1, l.h), D95_LIGHT); /* the original's right outer edge is the face grey, not white (so the white bottom edge ends one pixel short) */
-    w95_wall(d, mkr(l.x + 2, l.y + 2, l.w - 4, l.h - 4));
+    int woy = l.y + 2 - s->top * SL_ROW; /* the texture scrolls with the rows (captured: the load list opened on slot 32) */
+    w95_wall_at(d, mkr(l.x + 2, l.y + 2, l.w - 4, l.h - 4), woy);
     for (int i = 0; i < SL_VIS && s->top + i < s->nslots; i++) {
         int k = s->top + i;
         SDL_Rect r = sl_row(s, i);
-        if (k == s->cur)
-            w95_wall_sel(d, r);
+        if (k == s->cur) {
+            SDL_Rect in = mkr(l.x + 2, l.y + 2, l.w - 4, l.h - 4), rc = r; /* the selected row is cut at the list's inner edge */
+            if (rc.y + rc.h > in.y + in.h)
+                rc.h = in.y + in.h - rc.y;
+            w95_wall_sel_at(d, rc, woy);
+        }
         uint32_t col = RC_TEXT;
         char *tab = strchr(s->desc[k], '\t'); /* FS2 lines: "text<TAB>date", the date column at x=0x160 */
         int tx = r.x + (s->fs2 ? 10 : 9), ty = r.y + 2;

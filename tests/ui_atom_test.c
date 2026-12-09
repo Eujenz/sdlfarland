@@ -343,6 +343,7 @@ static SDL_Surface *draw_yesno_endturn(void)
 /* ---- the F2 roster (ui.c) on a game state with the stage 1 party; page 0 stats, 1 equipment, 2 skills, 3 items; the third unit selected ---- */
 static Game g_game;
 static int g_game_ready;
+static int g_fs2; /* --fs2: the FS2 atoms (the other game's data and tables are loaded for the whole process) */
 static void click(UiScreen *u, int x, int y)
 {
     SDL_Event e;
@@ -358,13 +359,21 @@ static SDL_Surface *draw_roster_page(int page)
 {
     SDL_Surface *s = blank();
     if (!g_game_ready) {
-        game_init(&g_game, 1);
-        g_game.field.script_mode = 1;
-        if (field_load(&g_game.field, 1, 1) == 0) g_game.have_field = 1;
+        game_init(&g_game, g_fs2 ? 2 : 1);
+        if (g_fs2) { /* a two-unit party as the FS2 town capture (卡羚, 艾魯); the unit rows themselves are not compared */
+            for (int k = 0; k < 2; k++) {
+                Unit *pu = &g_game.field.stage.units[k];
+                memset(pu, 0, sizeof *pu);
+                pu->used = 1; pu->id = k + 1; pu->race = k + 1; pu->level = 2; pu->hp = pu->maxhp = 27; pu->mp = pu->maxmp = 27;
+            }
+        } else {
+            g_game.field.script_mode = 1;
+            if (field_load(&g_game.field, 1, 1) == 0) g_game.have_field = 1;
+        }
         g_game_ready = 1;
     }
     UiScreen *u = ui_roster_open(&g_game);
-    click(u, 100, 235);
+    if (!g_fs2) click(u, 100, 235);
     static const int tabx[4] = { 352, 410, 472, 538 };
     click(u, tabx[page], 45);
     SDL_Event e;
@@ -382,7 +391,8 @@ static SDL_Surface *draw_slots_save(void)
     static int init;
     if (!init) {
         init = 1;
-        game_init(&g_game, 1);
+        game_init(&g_game, g_fs2 ? 2 : 1);
+        if (g_fs2) save_set_fs2(1);
         save_set_root("out/ui_atom/no_saves"); /* a folder without SAVE: every slot empty (未登錄), as in the capture */
     }
     UiScreen *u = ui_slots_open(&g_game, 1);
@@ -395,7 +405,62 @@ static SDL_Surface *draw_slots_save(void)
     ui_close(u);
     return s;
 }
+/* the save list with used slots as the capture: the original's own SAVE02 / SAVE30 / SAVE31 files copied (read only source) into a scratch folder, row 3 selected */
+static const char *g_data_root;
+static void copy_file(const char *from, const char *to)
+{
+    FILE *f = fopen(from, "rb");
+    if (!f) return;
+    FILE *o = fopen(to, "wb");
+    char buf[4096];
+    size_t n;
+    while (o && (n = fread(buf, 1, sizeof buf, f)) > 0) fwrite(buf, 1, n, o);
+    if (o) fclose(o);
+    fclose(f);
+}
+static SDL_Surface *draw_slots_used(int save_mode)
+{
+    SDL_Surface *s = blank();
+    (void)MKDIR("out/ui_atom/used_saves");
+    (void)MKDIR("out/ui_atom/used_saves/SAVE");
+    static const char *names[3] = {"SAVE02.DAT", "SAVE30.DAT", "SAVE31.DAT"};
+    for (int k = 0; k < 3; k++) {
+        char a[600], b[600];
+        snprintf(a, sizeof a, "%s/FS/SAVE/%s", g_data_root, names[k]);
+        snprintf(b, sizeof b, "out/ui_atom/used_saves/SAVE/%s", names[k]);
+        copy_file(a, b);
+    }
+    game_init(&g_game, 1);
+    save_set_root("out/ui_atom/used_saves");
+    UiScreen *u = ui_slots_open(&g_game, save_mode);
+    SDL_Event e;
+    memset(&e, 0, sizeof e);
+    for (int k = 0; k < (save_mode ? 2 : 0); k++) { /* the save list: row 3 selected; the load list opens on the newest save */
+        e.type = SDL_KEYDOWN; e.key.keysym.sym = SDLK_DOWN; e.key.state = SDL_PRESSED;
+        ui_event(u, &g_game, &e);
+        e.type = SDL_KEYUP; e.key.state = SDL_RELEASED;
+        ui_event(u, &g_game, &e);
+    }
+    memset(&e, 0, sizeof e);
+    e.type = SDL_MOUSEMOTION; e.motion.x = 639; e.motion.y = 479;
+    ui_event(u, &g_game, &e);
+    ui_update(u, &g_game, 5000);
+    ui_draw(u, &g_game, s, 5000);
+    ui_close(u);
+    save_set_root("out/ui_atom/no_saves");
+    return s;
+}
+static SDL_Surface *draw_slots_save_used(void) { return draw_slots_used(1); }
+static SDL_Surface *draw_slots_load_used(void) { return draw_slots_used(0); }
+static SDL_Surface *draw_yesno_overwrite(void)
+{
+    SDL_Surface *s = blank();
+    w95_dialog_draw(s, UI_D_CONFIRM, UI_OVERWRITE, 1, -1); /* the ask opens with 否 focused (captured) */
+    return s;
+}
 static SDL_Surface *draw_roster_stats(void) { return draw_roster_page(0); }
+static SDL_Surface *draw_roster_stats_fs2(void) { return draw_roster_page(0); }
+static SDL_Surface *draw_slots_save_fs2(void) { return draw_slots_save(); }
 static SDL_Surface *draw_roster_equip(void) { return draw_roster_page(1); }
 static SDL_Surface *draw_roster_skill(void) { return draw_roster_page(2); }
 static SDL_Surface *draw_roster_items(void) { return draw_roster_page(3); }
@@ -406,10 +471,15 @@ static const AtomDraw draws[] = {
     { "yesno_endturn", draw_yesno_endturn },
     { "hud_panel_right", draw_hud_right },
     { "slots_save", draw_slots_save },
+    { "slots_save_used", draw_slots_save_used },
+    { "slots_load_used", draw_slots_load_used },
+    { "yesno_overwrite", draw_yesno_overwrite },
     { "roster_stats", draw_roster_stats },
     { "roster_equip", draw_roster_equip },
     { "roster_skill", draw_roster_skill },
     { "roster_items", draw_roster_items },
+    { "roster_stats_fs2", draw_roster_stats_fs2 },
+    { "slots_save_fs2", draw_slots_save_fs2 },
 };
 
 /* ---------- compare ---------- */
@@ -539,10 +609,20 @@ static void compare_atom(Atom *a, SDL_Surface *s)
 
 int main(int argc, char **argv)
 {
-    const char *root = argc > 1 ? argv[1] : "../gamedata";
-    const char *data = argc > 2 ? argv[2] : "tests/data/ui_atoms.txt";
+    const char *root, *data;
+    SDL_setenv("FARLAND_SAVE_DIR", "out/ui_atom/no_saves", 1); /* the slot list reads only the empty test folder, never the data folder's SAVE */
+    for (int i = 1; i < argc; i++)
+        if (!strcmp(argv[i], "--fs2")) {
+            g_fs2 = 1;
+            memmove(argv + i, argv + i + 1, (size_t)(argc - i) * sizeof *argv);
+            argc--;
+            i--;
+        }
+    root = argc > 1 ? argv[1] : "../gamedata";
+    data = argc > 2 ? argv[2] : "tests/data/ui_atoms.txt";
+    g_data_root = root;
     char p[1024];
-    snprintf(p, sizeof p, "%s/FS", root);
+    snprintf(p, sizeof p, "%s/%s", root, g_fs2 ? "FS2" : "FS");
     char exc[1024];
     (void)MKDIR("out");
     (void)MKDIR("out/ui_atom");
@@ -552,11 +632,13 @@ int main(int argc, char **argv)
     if (res_init(p) != 0) { printf("ui_atom_test: no game data at %s\n", p); return 1; }
     SDL_Init(SDL_INIT_VIDEO);
     if (video_init("ui_atom_test", 1) != 0) { printf("ui_atom_test: SKIP (no video: %s)\n", SDL_GetError()); return 0; }
-    exe_set_game(1);
-    tables_load(1);
+    exe_set_game(g_fs2 ? 2 : 1);
+    tables_load(g_fs2 ? 2 : 1);
     if (text_init(NULL) != 0 || !text_init_ui("auto")) { printf("ui_atom_test: SKIP (no CJK / MingLiU face)\n"); return 0; }
     if (SDL_getenv("UI_ATOM_WIDTHS")) printf("widths: paren %d Y %d N %d close %d\n", w95_text_w("("), w95_text_w("Y"), w95_text_w("N"), w95_text_w(")"));
     for (int i = 0; i < natoms; i++) {
+        if ((atoms[i].game == 2) != (g_fs2 != 0))
+            continue;
         const AtomDraw *d = NULL;
         for (size_t k = 0; k < sizeof draws / sizeof draws[0]; k++)
             if (!strcmp(draws[k].name, atoms[i].name)) d = &draws[k];

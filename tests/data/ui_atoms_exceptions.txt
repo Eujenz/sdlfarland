@@ -1,8 +1,6 @@
 # Named differences between the port and the original captures (tests/ui_atom_test.c).  except ATOM KIND NAME x y w h | note
 # KIND: rect = an original rectangle the port lacks, extra = a port rectangle the original lacks, text = a text band that sits elsewhere.
 # Every entry is either a difference the README documents or a finding left for the owner; none is a silent tolerance.
-except yesno_endturn rect YESNO-DEFAULT-FRAME-LEFT 278 242 42 24 | FINDING: both captures of the original (state9, v7v8) show the focused left button's black frame without its left column (x 278); the port draws the full frame. The 2026-12-06 note says 278..343 was captured, those captures are not on disk: needs a fresh capture, owner decides
-except yesno_endturn extra YESNO-DEFAULT-FRAME-LEFT 278 242 42 24 | same as above (the port's full frame)
 except yesno_endturn rect YESNO-PAREN-GLYPH 391 258 9 1 | the original's (N) underline run (9 px, x 391..399); the port has the same pixels plus the '(' bottom pixel at x 390, so the runs differ (see the extra entry)
 except yesno_endturn extra YESNO-PAREN-GLYPH 390 258 10 1 | the (N) underline is exact (x 391..399, 9 px, as captured); this run is the underline plus the '(' glyph's bottom pixel at x 390, which the original draws one pixel further left (gap at x 390): a glyph-level 1 px difference of the UI face
 except roster_equip rect DESC-PADDING 330 325 256 76 | README intentional difference: the description box is 2 rows taller (72 vs the original's 70) and its text keeps clear of the frame (src/desc_box.h)
@@ -16,3 +14,17 @@ baseline roster_equip 13 13
 baseline roster_skill 13 11
 baseline roster_items 25 21
 baseline slots_save 9 7
+
+baseline roster_stats_fs2 73 17
+baseline slots_save_fs2 97 23
+baseline slots_save_used 8 8
+except yesno_overwrite rect YESNO-PAREN-GLYPH 391 258 9 1 | same as the end-turn box: the original's (N) underline run; the port's run also holds the '(' bottom pixel at x 390
+except yesno_overwrite extra YESNO-PAREN-GLYPH 390 258 10 1 | same as the end-turn box (the '(' glyph's bottom pixel is one pixel right of the original's)
+except slots_save_used text SAVE-LIST-DATE-COLUMN 129 110 370 15 | DECISION FOR THE OWNER: the original draws the FS1 date at x 0x160 of the row (x 470), where the time is clipped by the scroll bar (the list shows `12/ 2`); the port keeps the whole `12/ 2  1:08` appended to the title (documented in save.c)
+except slots_save_used rect SAVE-LIST-DATE-COLUMN 428 114 1 8 | the white date glyph strokes of the selected row, see above
+except slots_save_used rect SAVE-LIST-DATE-COLUMN 488 114 1 8 | same
+except slots_save_used text SAVE-LIST-DIGIT 129 130 95 15 | rows 4 and 7: the bold sans digit glyph of the original starts one pixel right of the port's (font level, 1 px)
+except slots_save_used text SAVE-LIST-DIGIT 129 190 95 15 | same
+baseline slots_load_used 21 20
+except slots_load_used text SAVE-LIST-DATE-COLUMN 125 330 378 15 | the same DECISION FOR THE OWNER as in slots_save_used: the original's date column at x 470 (time clipped), the port appends the whole date to the title
+except slots_load_used text SAVE-LIST-DATE-COLUMN 125 348 385 16 | same, the selected row (the band starts one pixel right of the port's: font level)

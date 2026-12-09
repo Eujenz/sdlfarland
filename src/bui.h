@@ -87,6 +87,8 @@ int w95_text(SDL_Surface *dst, int x, int y, uint32_t rgb, const char *s);
 int w95_text_w(const char *s);
 /* WALL.BMP tiled into r (list backgrounds). */
 void w95_wall(SDL_Surface *dst, SDL_Rect r);
+void w95_wall_at(SDL_Surface *d, SDL_Rect r, int oy);
+void w95_wall_sel_at(SDL_Surface *d, SDL_Rect r, int oy);
 void w95_wall_sel(SDL_Surface *dst, SDL_Rect r);
 /* piece of the WALL.BMP sheet (colour key applied) */
 void w95_sheet_blit(SDL_Surface *dst, SDL_Rect src, int x, int y);
