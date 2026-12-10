@@ -83,8 +83,10 @@ at an `AUTOSAVE; END` battle entry (the script's own WAVE plus the phase init): 
 The port's turn banner is redrawn every frame, the original draws it once: `dl_msg_new` logs it once.
 EVENT25 pods (races 71 / 72, STAND = `M0,-4 | M0,4`): the unit reload 0x435ee0 gives a unit whose two turn-done flags are set (LoadStageUnits sets them) and whose mode
 is neither 0 nor 7 the anim STAND without the run / loop bits and with 0x80 (start stopped): it stands frozen. The port always played STAND looping, so the pods bobbed in
-script mode. Fixed in `field.c` `unit_idle` (the sprite exemption is gone). Left over, reported: in the battle phase the port clears the flags and the pods bob again,
-while the original's pods only drift slowly (timing of sigs 2.2.8 / 2.2.10 stays exempt in the EVENT25 specs).
+script mode. Fixed in `field.c` `unit_idle` (the sprite exemption is gone). In the battle phase the turn-done flags are cleared and the pods bob on BOTH sides
+(checked 2026-12-10 in world coordinates, screen y + scroll: the original 8 px, about 1.2 s a cycle; the port 8 px, about 1.05 s), so this is no port bug; an
+earlier note said the original only drifted, read from screen y grouped by screen x. The timing of sigs 2.2.8 / 2.2.10 stays exempt in the EVENT25 specs because
+the motion segmenter cannot pair an endless oscillation (the original's 30 fps steps and stalls split it differently: 6 bogus segments when not exempt).
 FS1 damage number digits (scene `fs1_bat_s4`, was marked `known`): the sprites with patterns 72.. / 104.. are not a spell effect layer but the two digits of the damage
 number (NUMBER.APD `B_POP_n`). The exe (0x402d4e..0x402ed8) creates the digits from the units digit up and gives only the units digit its run bit (0x433cb2); every higher digit
 is created stopped (flags 0x80) and joins when the one below has played its first three entries (3 x S30 = 90 ms; display list of the original: 72 73 74 75 104 76 105 ...).
