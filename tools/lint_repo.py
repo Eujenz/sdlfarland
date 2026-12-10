@@ -11,6 +11,7 @@ Checks (each was a written rule before):
   dev-flags    every --flag named in docs/DEVELOPMENT.md is parsed somewhere in src/
   u8-paths     src/ opens, stats, lists and creates files only through src/u8file.h (UTF-8 names on Windows)
   header       every src/ and tests/ C file starts with the SPDX licence line and the owner's copyright line
+  golden-text  display-list goldens (tests/golden/*.dl*) keep text records as hashes, never the original script's bytes
 """
 import os
 import re
@@ -64,6 +65,22 @@ def check_hygiene(files):
                 bad("hygiene", "personal absolute path %s:%d: %s" % (p, n, line.strip()[:100]))
             if SECRET.search(line):
                 bad("hygiene", "secret-looking value %s:%d" % (p, n))
+
+
+# ---- display-list goldens: no original script text -------------------------------------------------------------
+def check_golden_text(files):
+    import gzip
+    for p in files:
+        if not (p.startswith("tests/golden/") and re.search(r"\.dl(\.gz)?$", p)):
+            continue
+        data = read(p)
+        if p.endswith(".gz"):
+            data = gzip.decompress(data)
+        for n, line in enumerate(data.decode("utf-8", "replace").splitlines(), 1):
+            f = line.split(" ")
+            if f[0] == "T" and len(f) > 4 and not f[4].startswith("h"):
+                bad("golden-text", "%s:%d keeps text bytes; redact with tools/dlcap/dlcmp.py --redact" % (p, n))
+                break
 
 
 # ---- markdown links ------------------------------------------------------------------------------------------
@@ -212,6 +229,7 @@ def main():
     check_dev_flags(files)
     check_u8_paths(files)
     check_header(files)
+    check_golden_text(files)
     for f in findings:
         print(f)
     print("lint_repo: %s" % ("%d finding(s)" % len(findings) if findings else "OK"))

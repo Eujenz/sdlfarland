@@ -12,7 +12,7 @@ for f in sys.argv[1:3]:
     if spec['start_at_first']:
         e = e[next((i for i, x in enumerate(e) if x[0][0] in spec['start_at_first']), 0):]
     ev.append(e)
-s = lambda e: ('T %d %d %s' % (e[0][1], e[0][2], bytes.fromhex(e[0][3]).decode('big5', 'replace')[:10]) if e[0][0] == 'T' else ' '.join(map(str, e[0])))
+s = lambda e: ' '.join(map(str, e[0][:4]))
 for i in range(st, min(st + n, max(map(len, ev)))):
     a = s(ev[0][i]) if i < len(ev[0]) else ''
     b = s(ev[1][i]) if i < len(ev[1]) else ''

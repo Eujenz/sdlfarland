@@ -14,6 +14,8 @@ sys.path.insert(0, os.path.join(HERE, '..', 'origtrace'))
 sys.path.insert(0, os.path.join(HERE, '..'))
 import fsroot  # noqa: E402
 from apdnames import ApdIndex  # noqa: E402
+sys.path.insert(0, HERE)
+import dlcmp  # noqa: E402
 
 
 def wave_name(raw):
@@ -85,7 +87,8 @@ def convert(recs, game=1):
         elif tag == 7:
             out.append('E wave %s' % wave_name(s))
             last_e[:] = [out[-1]]
-    return '\n'.join(out) + '\n', screen
+    # text records leave the converter hashed: the original's script never reaches a golden (lint_repo golden-text)
+    return dlcmp.redact('\n'.join(out) + '\n'), screen
 
 
 if __name__ == '__main__':

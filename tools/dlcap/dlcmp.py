@@ -13,6 +13,7 @@ CPU (frame counts, animation phases and click timing differ run to run), so the 
 The spec (JSON, keys of DEFAULT_SPEC) holds every tolerance; nothing is tolerated that is not in it.
 """
 import gzip
+import hashlib
 import json
 import sys
 from collections import Counter
@@ -89,6 +90,29 @@ def canon_big5(hexs):
     return out.hex()
 
 
+def text_token(hexs):
+    """A text record's comparison token.  Goldens are recorded from the original game, whose script must not reach the repository: they keep
+    `h<sha1 of the canonical bytes, 16 hex>` (plus `%` for a printf format string), made by redact().  A port log still carries the bytes and
+    is hashed here, so both sides compare as tokens."""
+    if hexs.startswith('h'):
+        return hexs.rstrip('%'), hexs.endswith('%')
+    return 'h' + hashlib.sha1(bytes.fromhex(canon_big5(hexs))).hexdigest()[:16], b'%' in bytes.fromhex(hexs)
+
+
+def redact(txt):
+    """Replace the text bytes of every `T x y flags hex` record by its token (for goldens; idempotent)."""
+    out = []
+    for line in txt.splitlines():
+        p = line.split(' ')
+        if p and p[0] == 'T' and len(p) > 4 and not p[4].startswith('h'):
+            tok, pct = text_token(p[4])
+            p[4] = tok + ('%' if pct else '')
+            line = ' '.join(p)
+        out.append(line)
+    nl = chr(10)
+    return nl.join(out) + (nl if txt.endswith(nl) else '')
+
+
 def event_key(line, spec, cont=False):
     p = line.split()
     k = p[0]
@@ -100,9 +124,10 @@ def event_key(line, spec, cont=False):
         for r in spec['text_skip_rects']:
             if r[0] <= int(p[1]) < r[2] and r[1] <= int(p[2]) < r[3]:
                 return None
-        if len(p) > 4 and int(p[2]) >= 3 and b'%' in bytes.fromhex(p[4]):
-            return ('SHOP',) if False else None   # a format string drawn below the title card: the unit panel of the cursor tile (depends on the pointer)
-        return ('T', int(p[1]), int(p[2]), canon_big5(p[4]) if len(p) > 4 else '', cont)
+        tok, pct = text_token(p[4]) if len(p) > 4 else ('', False)
+        if pct and int(p[2]) >= 3:
+            return None   # a format string drawn below the title card: the unit panel of the cursor tile (depends on the pointer)
+        return ('T', int(p[1]), int(p[2]), tok, cont)
     if k == 'P':
         return ('P', int(p[1]), p[2], int(p[3]))
     if k == 'E':
@@ -374,16 +399,24 @@ def show(k):
         return '-'
     k = k[0]
     if k[0] == 'T':
-        try:
-            txt = bytes.fromhex(k[3]).decode('big5', 'replace')
-        except ValueError:
-            txt = k[3]
-        return 'T x=%d y=%d %r' % (k[1], k[2], txt)
+        return 'T x=%d y=%d %s' % (k[1], k[2], k[3])
     return ' '.join(str(x) for x in k)
 
 
 def main():
     sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+    if sys.argv[1:2] == ['--redact']:
+        # dlcmp.py --redact IN OUT: write a golden with text records hashed (IN / OUT may be .gz)
+        src, dst = sys.argv[2], sys.argv[3]
+        txt = (gzip.open if src.endswith('.gz') else open)(src, 'rt', encoding='utf-8').read()
+        data = redact(txt).encode('utf-8')
+        if dst.endswith('.gz'):
+            with gzip.GzipFile(dst, 'wb', mtime=0) as f:
+                f.write(data)
+        else:
+            with open(dst, 'wb') as f:
+                f.write(data)
+        return 0
     a = [x for x in sys.argv[1:] if x != '--timing']
     want_timing = '--timing' in sys.argv
     spec = dict(DEFAULT_SPEC)

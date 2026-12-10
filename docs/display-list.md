@@ -7,7 +7,7 @@ Compares WHAT was drawn and played, not pixels. Both sides emit one text record 
 ## Record format (`src/dlog.c`, `farland --dl FILE`)
 
 `S nf.np.na file pat x y flip level` sprite pattern blit (APD identified by its frame / pattern / anim counts, the only thing the original's loaded-APD row
-knows; `file` is a name hint), `T x y size hexbytes` text run, `P id letter top` portrait, `C start count level` palette fade, `B n` BGM (-1 stop),
+knows; `file` is a name hint), `T x y size hexbytes` text run (in a golden the bytes are a token `h<16 hex of sha1>`, `%` appended for a format string: the original's script never enters the repository; `dlconv` hashes on conversion, `dlcmp.py --redact IN OUT` hashes an older log, the comparer hashes the port side, and `lint_repo` golden-text rejects a golden with raw bytes), `P id letter top` portrait, `C start count level` palette fade, `B n` BGM (-1 stop),
 `E kind path` wave, `W x y wcells hcells` ornate frame box, `U x` unit info panel, `M map sx sy` map and scroll, `F n ms` end of frame.
 Hooks are `if (g_dl_on) dl_xxx()` in `apd.c` (pattern blit) and `field.c` (ground shadow), `text.c`, `game.c` (portrait, FADE_OUT, empty WAVE, title card),
 `bui.c` (frame box, unit panel), `palfx.c`, `audio.c` (`play_trace`, BGM), `field.c` (map), `main.c` (frame). Off = one predictable branch each; with `--dl` on a
