@@ -123,7 +123,7 @@ step lint 60 "$PYTHON" tools/lint_repo.py
 step lint_selftest 60 "$PYTHON" tests/lint_repo_test.py
 
 # 2. headless tests: CMake targets, so the source lists live only in CMakeLists.txt
-step tests_build 600 cmake --build build3 --target rules_test ai_test config_detect_test video_map_test wave_loop_test desc_fit_test bar_test save_test glyph_audit ui_atom_test draworder_test
+step tests_build 600 cmake --build build3 --target rules_test ai_test config_detect_test video_map_test wave_loop_test desc_fit_test bar_test save_test glyph_audit ui_atom_test draworder_test scenesdump
 BG=1
 if [[ "${summary[*]}" != *"tests_build=FAIL"* ]]; then
     step rules_test 120 ./build3/rules_test.exe "$BASE/extracted/TGL/FS"

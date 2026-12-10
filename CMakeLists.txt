@@ -168,7 +168,7 @@ add_dependencies(bar_test farland_version)
 
 # Story-scene frame dumper (docs/scenes.md): ninja -C build scenesdump
 add_executable(scenesdump EXCLUDE_FROM_ALL tests/scenes_demo.c src/scenes.c src/credits.c src/text.c src/res.c src/video.c
-    src/apd.c src/audio.c src/cue.c src/u8file.c src/clock.c tests/scenes_stub.c)
+    src/apd.c src/audio.c src/cue.c src/u8file.c src/clock.c src/dlog.c tests/scenes_stub.c)
 target_include_directories(scenesdump PRIVATE src)
 if(NOT MSVC)
     target_compile_options(scenesdump PRIVATE -include clock.h)
