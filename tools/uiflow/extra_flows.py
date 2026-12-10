@@ -224,15 +224,14 @@ def flow_save_load(s):
     texts = [(t[0], t[1], t[2], t[3], big5(t[5])) for t in P(s.cur)["texts"]]
     rows = [t for t in texts if t[4].strip().split(":")[0].strip().isdigit()]
     s.check("LOAD-open", P(s.cur)["uis"] == UIK["LOAD"], "F1 did not open the load screen", "F1 opens the load screen")
-    if rows:
-        r = rows[min(4, len(rows) - 1)]
-        s.click(r[0] + 20, r[1] + 6, settle=3)
-    btn = [t for t in texts if t[4].replace(" ", "") in ("讀取", "確定", "讀取(L)", "確定(O)", "確定(D)", "決定(D)", "決定")]
+    # no row click: the list opens with the newest save selected (two saves of one minute: the later slot, as in the original), and
+    # a fixed row can be an empty slot once the list is scrolled to it; 確定 loads that default selection
+    btn =[t for t in texts if t[4].replace(" ", "") in ("讀取", "確定", "讀取(L)", "確定(O)", "確定(D)", "決定(D)", "決定")]
     if btn:
         s.click(btn[0][0] + btn[0][2] // 2, btn[0][1] + btn[0][3] // 2, settle=60)
     s.textlog(False)
     s.run(120)
-    s.check("LOAD-returns", s.cur["mode"] == "battle", "after loading the slot the game is in mode %s" % s.cur["mode"], "loading a slot returns to the battle")
+    s.check("LOAD-returns", s.cur["mode"] == "battle", "after loading the default slot the game is in mode %s (button found: %s)" % (s.cur["mode"], bool(btn)), "loading a slot returns to the battle")
     if s.cur["mode"] == "battle":
         reset_idle(s)
         s.wait_idle(max_frames=900)

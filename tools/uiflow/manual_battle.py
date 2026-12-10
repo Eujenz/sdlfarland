@@ -32,14 +32,18 @@ def flow_popup_geometry(s):
         ex, ey = min(x, 640 - bw), min(y, 480 - bh)
         s.check("POPG-corner", (bx, by) == (ex, ey), "popup at %s,%s %s: box corner %s, expected %s (size %dx%d)" % (x, y, kind, (bx, by), (ex, ey), bw, bh),
                 "the popup's corner is at the pointer, pulled back inside the screen when it would not fit")
-        s.check("POPG-size", bw >= 150 and 100 <= bh <= 190, "popup box %dx%d" % (bw, bh), "popup size is a plausible Win95 menu")
+        # FS2 (menu resource 103): the map commands sit in the 表示 sub-menu (list 4), so the map popup is 3 rows high; ui_atom_test pins its exact size
+        s.check("POPG-size", bw >= 150 and (60 if s.game == 2 else 100) <= bh <= 190, "popup box %dx%d" % (bw, bh), "popup size is a plausible Win95 menu")
         titles = [big5(i["t"]) for i in lst["items"] if not (i["fl"] & 4)]
+        sub_titles = [big5(i["t"]) for k in range(1, len(pop["lists"])) for i in pop["lists"][k]["items"] if not (i["fl"] & 4)]
         has_unit = any("行動" in t for t in titles)
         s.check("POPG-unit-entries", has_unit == (kind == "unit"), "%s popup items: %s" % (kind, titles[:4]),
                 "the popup has the unit entries only when the pointer is on a party unit")
-        joined = " ".join(titles)
-        miss = [w for w in ("角色一覽", "整體地圖", "回合結束", "全畫面顯示", "過關條件", "系統") if w not in joined]
-        s.check("POPG-map-items", not miss, "map items missing %s in %s" % (miss, titles), "the popup holds the 地圖 menu: 角色一覽 整體地圖 回合結束 全畫面顯示 過關條件 系統")
+        joined = " ".join(titles + sub_titles)
+        want = ("人物一覽", "整體地圖", "結束回合", "全畫面顯示", "過關條件", "系統") if s.game == 2 else ("角色一覽", "整體地圖", "回合結束", "全畫面顯示", "過關條件", "系統")
+        miss = [w for w in want if w not in joined]
+        s.check("POPG-map-items", not miss, "map items missing %s in %s" % (miss, titles + sub_titles),
+                "the popup holds the map commands (FS1 flat; FS2 表示 > 人物一覽 整體地圖 全畫面顯示 過關條件, 結束回合, 系統)")
         if kind == "unit":
             hp = [i["a"] for i in lst["items"] if "行動" in big5(i["t"])]
             uu = s.unit(u["id"])

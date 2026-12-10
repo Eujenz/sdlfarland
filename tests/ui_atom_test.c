@@ -346,6 +346,41 @@ static SDL_Surface *draw_popup_fs2(void)
     return s;
 }
 
+/* Every enabled leaf item of the game's own battle popup is reachable by the mouse: hover its parent row (sub-menus), click the
+ * item, the popup reports that item's command.  (FS2's 表示 sub-menu is list 4; the hit test once looked at lists 0..3 only and
+ * every click there dismissed the popup.) */
+static int g_fs2; /* --fs2: the FS2 atoms (the other game's data and tables are loaded for the whole process) */
+static void check_popup_clicks(void)
+{
+    if (!g_game_ready) {
+        game_init(&g_game, g_fs2 ? 2 : 1);
+        g_game_ready = 1;
+    }
+    static Unit u;
+    memset(&u, 0, sizeof u);
+    u.used = 1; u.id = 2; u.race = 2; u.level = 2; u.hp = u.maxhp = 39;
+    W95Popup *p = battle_test_popup(&g_game, &u, 320, 240);
+    W95TestItem it[64];
+    int n = w95_popup_items(p, it, 64), leaves = 0;
+    for (int i = 0; i < n; i++) {
+        if (it[i].sub > 0 || it[i].grey || it[i].id == 0)
+            continue;
+        w95_popup_open(p, 320, 240);
+        n = w95_popup_items(p, it, 64); /* the rectangles after the re-layout */
+        int id = -1, rc;
+        if (it[i].list > 0) {
+            SDL_Rect pr;
+            CHECK(w95_popup_parent_rect(p, it[i].list, &pr), "popup item %d: no parent row for list %d", it[i].id, it[i].list);
+            w95_popup_mouse(p, pr.x + pr.w / 2, pr.y + pr.h / 2, 0, &id);
+        }
+        rc = w95_popup_mouse(p, it[i].rect.x + it[i].rect.w / 2, it[i].rect.y + it[i].rect.h / 2, 1, &id);
+        CHECK(rc == 2 && id == it[i].id, "popup item %d (list %d): a click returned %d / id %d", it[i].id, it[i].list, rc, id);
+        leaves++;
+    }
+    CHECK(leaves >= 6, "only %d clickable popup items", leaves);
+    printf("popup clicks: %d leaf items, list 0..4\n", leaves);
+}
+
 /* the unit panel on the right (tile x <= 320): a unit with 37 / 37 HP, as the F8 capture's 拉魯福 */
 static SDL_Surface *draw_hud_right(void)
 {
@@ -370,7 +405,6 @@ static SDL_Surface *draw_yesno_endturn(void)
 /* ---- the F2 roster (ui.c) on a game state with the stage 1 party; page 0 stats, 1 equipment, 2 skills, 3 items; the third unit selected ---- */
 static Game g_game;
 static int g_game_ready;
-static int g_fs2; /* --fs2: the FS2 atoms (the other game's data and tables are loaded for the whole process) */
 static void click(UiScreen *u, int x, int y)
 {
     SDL_Event e;
@@ -733,6 +767,7 @@ int main(int argc, char **argv)
         }
         SDL_FreeSurface(s);
     }
+    check_popup_clicks();
     printf("ui_atom_test: %d atoms, %d cases, %d checks, %d failed: %s\n", natoms, g_cases, checks, fails, fails ? "FAIL" : "PASS");
     return fails != 0;
 }

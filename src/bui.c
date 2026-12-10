@@ -598,7 +598,7 @@ static int in_box(const PList *l, int x, int y)
 int w95_popup_mouse(W95Popup *p, int x, int y, int button, int *id)
 {
     int over = -1, row = -1;
-    for (int s = 3; s >= 0; s--) {
+    for (int s = PL_MAX - 1; s >= 0; s--) { /* every list: the FS2 display sub-menu is list 4 */
         if (s && s != p->open)
             continue;
         if (in_box(&p->l[s], x, y)) {
@@ -977,8 +977,8 @@ static int pd_str(char *o, size_t cap, const char *t)
 int w95_popup_dump(const W95Popup *p, char *buf, size_t cap)
 {
     size_t n = 0;
-    n += (size_t)snprintf(buf + n, cap - n, "{\"x\":%d,\"y\":%d,\"open\":%d,\"focus\":%d,\"hot\":[%d,%d,%d,%d],\"lists\":[", p->x, p->y,
-                          p->open, p->focus, p->hot[0], p->hot[1], p->hot[2], p->hot[3]);
+    n += (size_t)snprintf(buf + n, cap - n, "{\"x\":%d,\"y\":%d,\"open\":%d,\"focus\":%d,\"hot\":[%d,%d,%d,%d,%d],\"lists\":[", p->x, p->y,
+                          p->open, p->focus, p->hot[0], p->hot[1], p->hot[2], p->hot[3], p->hot[4]);
     for (int s = 0; s < PL_MAX; s++) {
         const PList *l = &p->l[s];
         n += (size_t)snprintf(buf + n, cap - n, "%s{\"n\":%d,\"shown\":%d,\"box\":[%d,%d,%d,%d],\"items\":[", s ? "," : "", l->n,
