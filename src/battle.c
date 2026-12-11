@@ -3270,7 +3270,9 @@ static int fly_update(Game *g, Unit *u, Uint32 now)
         }
     } else {
         int k = b->act.fseg_i, x, y, gy;
-        fly_seg_pos(b, k, (int)(now - b->act.fseg[k].t0), &x, &y, &gy);
+        /* V37 wpn w4-d2: the original moves the flyer once per anim entry (688 685 681 677 ... 4 px a 50 ms entry), not every frame */
+        Uint32 at = u->anim.anim >= 0 && (Sint32)(u->anim.entry_start - b->act.fseg[k].t0) >= 0 ? u->anim.entry_start : now;
+        fly_seg_pos(b, k, (int)(at - b->act.fseg[k].t0), &x, &y, &gy);
         u->joff_x = u->jdx = x;
         u->joff_y = y;
         u->jdy = gy;
@@ -3323,7 +3325,9 @@ static void dash_draw(Game *g, SDL_Surface *dst, Uint32 now)
         if (b->act.no_anim) {
             ox = oy = 0;
         } else if (b->act.ghost_kind == 3) { /* the flyer's 1B segment, offsets from the end tile */
-            fly_seg_pos(b, b->act.fseg_1b, (int)(now - b->act.ghost[i].t0), &ox, &oy, &gy);
+            const ApdPlayer *gp = &b->act.ghost[i].pl;
+            Uint32 at = gp->anim >= 0 && (Sint32)(gp->entry_start - b->act.ghost[i].t0) >= 0 ? gp->entry_start : now; /* per entry, as the body */
+            fly_seg_pos(b, b->act.fseg_1b, (int)(at - b->act.ghost[i].t0), &ox, &oy, &gy);
         } else {
             dash_offset(b, (int)(now - b->act.ghost[i].t0), &ox, &oy, &gx, &gy);
             ox -= b->act.dash_dx;
