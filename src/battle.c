@@ -993,7 +993,7 @@ static int fx_wave_deferred(int mid)
 static int sq_has_seq(int mid)
 {
     if (tables_game() == 2) /* FS2 numbers its spells differently: only 12 (BLIZZARD, same shape) and 19 (own runner 1019) are scripted sequences here */
-        return mid == 12 || mid == 19 || mid == 26 || mid == 77 || mid == 78 || mid == 83;
+        return mid == 9 || mid == 12 || mid == 19 || mid == 26 || mid == 77 || mid == 78 || mid == 83;
     return mid == 9 || mid == 12 || mid == 19 || mid == 29 || mid == 35 || mid == 37 || mid == 38 || mid == 47 ||
            mid == 58 || mid == 60 || mid == 61 || mid == 62 || mid == 64 || mid == 77;
 }
@@ -1205,6 +1205,8 @@ static void sq_begin(Game *g, int mid, Uint32 now)
         b->sq.kind = 1019;
     if (tables_game() == 2 && mid == 26)
         b->sq.kind = 1026;
+    if (tables_game() == 2 && mid == 9)
+        b->sq.kind = 1009;
     if (tables_game() == 2 && mid == 78)
         b->sq.kind = 1078;
     if (tables_game() == 2 && mid == 83)
@@ -1212,6 +1214,30 @@ static void sq_begin(Game *g, int mid, Uint32 now)
     int sx, sy;
     tile_screen(f, b->act.tx, b->act.ty, &sx, &sy);
     switch (b->sq.kind) {
+    case 1009: { /* FS2 9 EFLITA (setup 0x422f18, runner 0x426227): F.SET at the screen centre (placed on the caster's tile, then moved to 320,240 by
+                  * 0x43b591), dither 8 (0x43bc13) dissolving in at 10 ms per level (0x42747d); 9 F.EFFECT on random open tiles within the range max of the
+                  * caster (as 26). The port drew the generic F.EFFECT on every tile of the range instead (audit 2026-12-11). */
+        SpSprite *s = sq_new(b, 1, 0, 320, 240);
+        if (s) {
+            sp_play(s, e, "F.SET", APD_RUN, now);
+            s->lvl = 8;
+        }
+        int r = magic_w(mid, 0x20);
+        for (int i = 1; i < 10; i++)
+            for (int tries = 0; tries < 400; tries++) {
+                int x = u->x + (int)fx_rand(2 * r + 1) - r, y = u->y + (int)fx_rand(2 * r + 1) - r;
+                const MapCell *c = map_cell(f->map, x, y);
+                int tx_, ty_;
+                tile_screen(f, x, y, &tx_, &ty_);
+                if (!c || c->attr0 || c->attr1 || abs(x - u->x) + abs(y - u->y) > r || ty_ >= 480)
+                    continue;
+                SpSprite *t = sq_new(b, 1, 1, x, y);
+                if (t)
+                    t->a = -1;
+                break;
+            }
+        break;
+    }
     case 1026: { /* FS2 26 T_DRAGON (0x4233f0 setup, 0x42569f start, 0x426787 runner): angry + the field dims to 60 %; F.COMEHERE (the dragon, 2.6 s) at the
                   * screen centre after 500 ms; when it has ended 19 THUNDER bolts on random open tiles within the range max of the caster start at
                   * rand(2000) + 30 ms each; a bolt's pattern 1 restarts the wave (MAGIC04, 3.24 s); the effect ends with the last wave (original 9.4 s) */
@@ -1265,8 +1291,8 @@ static void sq_begin(Game *g, int mid, Uint32 now)
         for (int i = 0; i < 80; i++) {
             SpSprite *t = sq_new(b, 1, 0, 320, 240);
             if (t) {
-                t->a = (int)fx_rand(1920) - 960; /* x */
-                t->b = (int)fx_rand(1440) - 720; /* y */
+                t->a = (int)fx_rand(1280) - 640; /* x: 0x4249fe rand(0x500) - 0x280; only the z < 100 respawn uses +-960 x +-720 */
+                t->b = (int)fx_rand(960) - 480;  /* y: 0x424a13 rand(0x3c0) - 0x1e0 */
                 t->dy = (int)fx_rand(300);       /* z */
             }
         }
@@ -1488,6 +1514,44 @@ static void sq_update(Game *g, Uint32 now)
         if (ms > 4000)
             b->sq.done = 1;
         break;
+    case 1009: { /* FS2 9: stage 0 = F.SET dissolving in (10 ms / level), then F.COMEHERE; 1 = COMEHERE over: it dissolves out (100 ms / level,
+                  * 0x42630c), the targets react and the 9 F.EFFECT start at rand(1000) + 30 ms each (0x4262de) */
+        if (b->sq.stage == 0) {
+            /* 0x42747d asks for 10 ms per level, but the CPU-bound draw loop steps a level at most once per frame: fitted to the DB median window
+             * (fs2-c9, 3 runs 7.37 - 8.18 s, median 7.90; with 10 ms the port ends 0.65 s early) = 90 ms per level */
+            s0->lvl = 8 - ms / 90 < 0 ? 0 : 8 - ms / 90;
+            if (!b->sq.cnt) {
+                if (!s0->lvl)
+                    b->sq.cnt = sp_play(s0, e, "F.COMEHERE", APD_RUN, now) ? 1 : 2;
+            } else if (b->sq.cnt == 2 || s0->pl.finished) {
+                b->sq.stage = 1;
+                b->sq.st0 = now;
+                for (int i = 1; i < b->sq.ns; i++)
+                    b->sq.s[i].a = (int)fx_rand(1000) + 30;
+                sq_react(b, u, NULL, now);
+                FXT(b, now, "1009 COMEHERE done after %d ms", ms);
+            }
+        } else {
+            int el = (int)(now - b->sq.st0), alive = 0;
+            s0->lvl = el / 100 >= 8 ? 8 : el / 100;
+            if (s0->lvl >= 8)
+                s0->on = 0;
+            for (int i = 1; i < b->sq.ns; i++) {
+                SpSprite *t = &b->sq.s[i];
+                if (!t->on && t->a >= 0 && el >= t->a) {
+                    sp_play(t, e, "F.EFFECT", APD_RUN, now);
+                    t->a = -2;
+                    if (!farland_turbo)
+                        magic_snd(b); /* entry activation 0x427487: 0x40dfc3 restarts the spell's wave */
+                }
+                if (t->a != -2 || !t->pl.finished)
+                    alive = 1;
+            }
+            if (!alive && !s0->on)
+                b->sq.done = 1;
+        }
+        break;
+    }
     case 1026: { /* FS2 26: stage 0 = the dragon, 1 = the bolts */
         if (b->sq.stage == 0) {
             if (!b->sq.cnt) {
@@ -3386,7 +3450,7 @@ static void act_update(Game *g, Uint32 now)
                             fx_add(b, e, an, 1, x, y, (int)fx_rand(3000) + 10);
                             break;
                         }
-                } else if (sq_has_seq(mid) && mid != 9) {
+                } else if (sq_has_seq(mid) && (mid != 9 || tables_game() == 2)) {
                     /* 19 37 38 47 60 62 77: scripted sequences (sq_begin) replace the per-tile sprites */
                     if (mid == 58 && tables_game() == 1 && fa >= 0) /* 58 BLOSSM (0x41c427..0x41c4e9): besides the petals, F.EFFECT (priority 5)
                                                                      * on every target's tile, entry delay 1 ms; the port drew none (audit 2026-12-11) */
@@ -6909,7 +6973,10 @@ void battle_draw(Game *g, SDL_Surface *dst, Uint32 now)
                 x = wx - f->scroll_x;
                 y = wy - f->scroll_y + sp->dy;
             }
-            apd_player_draw(&sp->pl, sp_vt(sp, now), dst, x, y);
+            if (sp->lvl)
+                apd_player_draw_lvl(&sp->pl, sp_vt(sp, now), dst, x, y, sp->lvl);
+            else
+                apd_player_draw(&sp->pl, sp_vt(sp, now), dst, x, y);
         }
     if (b->sq.kind == 61 && b->sq.snap && !b->sq.done)
         split_draw(b, dst, (int)(now - b->sq.t0), b->act.u ? b->act.u->facing : 0);

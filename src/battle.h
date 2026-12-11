@@ -40,6 +40,7 @@ typedef struct {
     ApdPlayer pl;
     Uint32 tplay; /* real time the anim started */
     int kmil;     /* playback speed in 1/1000 (0 = normal): V18, FS1 spell 29's angel descends slower than its APD delays */
+    int lvl;      /* FS2 dither level 0 (opaque) .. 8 (gone), 0x43bc13 / 0x43bc6b */
 } SpSprite;
 
 typedef struct {
