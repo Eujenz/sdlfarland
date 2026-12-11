@@ -833,7 +833,7 @@ static int sp_play_dir(SpSprite *s, const Apd *a, const char *base, int facing, 
         return 0;
     if (facing == 1 || facing == 2)
         flags |= APD_HFLIP;
-    apd_play(&s->pl, a, ai, flags, now);
+    apd_play(&s->pl, a, ai, flags | APD_STEPMOVE, now);
     s->on = 1;
     return 1;
 }
@@ -843,7 +843,7 @@ static int sp_play(SpSprite *s, const Apd *a, const char *name, int flags, Uint3
     int ai = a ? apd_find_anim(a, name) : -1;
     if (ai < 0)
         return 0;
-    apd_play(&s->pl, a, ai, flags, now);
+    apd_play(&s->pl, a, ai, flags | APD_STEPMOVE, now);
     s->tplay = now;
     s->on = 1;
     return 1;
@@ -1038,17 +1038,18 @@ static int sq_dim_spell(int mid)
     return 0;
 }
 
-#define CRACK77_MS 1540 /* V29 / V35: FS2 77: CRACK anim (1950 ms) cut short (the end of the crack is still a fit to the DB window 2.83 s: clock 871 measured, no wave in the original), see the stage -1 gate */
 static const int SQ_DX[4] = {0, 1, -1, 0}, SQ_DY[4] = {1, 0, 0, -1};
 
 static void sq_walk_start(Game *g, int mid, Uint32 now)
 {
-    int fs2crack = tables_game() == 2 && mid == 77; /* V24: FS2 77 CHICK cracks (F.CRACK) on the caster tile first, then the chick runs from that tile (0x428167 stage 0 -> 1) */
+    /* V24: FS2 77 CHICK cracks (F.CRACK) on the caster tile first, then the chick runs (0x428167 stage 0 -> 1).  V37: the walk starts on the
+     * tile next to the caster like FS1 (0x4240f4 steps [0x46f710] once with 0x43eec6; the CRACK anim itself rolls the egg onto that tile) */
+    int fs2crack = tables_game() == 2 && mid == 77;
     Battle *b = &g->battle;
     Field *f = &g->field;
     Unit *u = b->act.u;
     int d = dir_between(u->x, u->y, b->act.tx, b->act.ty);
-    int x = fs2crack ? u->x : u->x + SQ_DX[d], y = fs2crack ? u->y : u->y + SQ_DY[d]; /* FS1 0x41c92b: one step before the walk */
+    int x = u->x + SQ_DX[d], y = u->y + SQ_DY[d]; /* FS1 0x41c92b: one step before the walk */
     int steps = magic_w(mid, 0x20) - 1;
     if (steps > 11)
         steps = 11;
@@ -1852,14 +1853,19 @@ static void sq_update(Game *g, Uint32 now)
         s0->x = b->sq.wx;
         s0->y = b->sq.wy;
         if (b->sq.stage == -1) { /* FS2 77: the CRACK anim runs first (end gate 0x428167 stage 0), then the walk starts */
-            /* V29: the original's window of this spell is 2.81 s (7 runs, 2.81 - 2.83; the port ran 3.17 s with the whole CRACK anim and a 0.4 s
-             * step): the walk starts 0.34 s before the CRACK anim has run out (ring -> digits gap 0.25 s in the AVI against 0.4 s) */
-            if (b->sq.ns > 1 && !b->sq.s[1].pl.finished && now - b->sq.st0 < CRACK77_MS)
+            /* V37 display list (t2 step 38): the whole CRACK anim runs (patterns up to 8, 1.95 s), then the walk.  The V29 cut of 0.34 s made up
+             * for a 0.4 s step that the original does not take there (the walk started on the caster tile, one tile too early) */
+            if (b->sq.ns > 1 && !b->sq.s[1].pl.finished)
                 break;
             if (b->sq.ns > 1)
                 b->sq.s[1].on = 0;
             b->sq.stage = 0;
-            sp_play_dir(s0, e, "RUN1", b->sq.dir, APD_RUN, now);
+            if (b->sq.wn > 0)
+                sp_play_dir(s0, e, "RUN1", b->sq.dir, APD_RUN, now);
+            else {
+                b->sq.done = 1; /* no step: the results follow the CRACK at once */
+                s0->on = 0;
+            }
             break;
         }
         if (!s0->pl.finished)

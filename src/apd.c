@@ -701,6 +701,15 @@ void apd_player_offset(const ApdPlayer *pl, Uint32 now, int *ox, int *oy)
     int flip = (pl->flags & APD_HFLIP) != 0;
     *ox = pl->cdx;
     *oy = pl->cdy;
+    if ((pl->flags & APD_STEPMOVE) && st->count > 0 && (st->dx || st->dy)) {
+        /* V37 display list (FS2 77 F.CRACK, S50 9 entries M-32,16): the original moves the egg 32 * k / 9 px after k entries (1344 1341 1337
+         * 1334 1330 ..), one jump per 50 ms entry, truncated toward zero; a finished step holds the whole move */
+        int k = pl->finished ? st->count : pl->entry;
+        int dx = flip ? -st->dx : st->dx;
+        *ox += dx * k / st->count;
+        *oy += st->dy * k / st->count;
+        return;
+    }
     if (st->duration > 0) {
         Uint32 el = pl->finished ? (Uint32)st->duration : now - pl->step_start;
         if (el > (Uint32)st->duration)

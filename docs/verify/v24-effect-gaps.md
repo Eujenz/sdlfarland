@@ -41,6 +41,8 @@ Original 2.98 s = 0.8 pose + 1.95 CRACK + walk.
 
 Port: `sq_has_seq` knows FS2 77, and `sq_walk_start` has an FS2 variant (start on the caster, CRACK stage -1).
 
+V37 correction (display list, docs/verify/v37-batch-display-list.md): the walk starts one tile ahead of the caster (0x4240f4 steps [0x46f710] once), the whole CRACK runs, and a blocked path means no walk at all.
+
 FS2 60 was not changed (not measured).
 
 ### 2.2 FS2 c78 (MISSILE)

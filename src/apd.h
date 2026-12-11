@@ -105,6 +105,7 @@ void apd_draw_pattern_lvl(const Apd *a, int p, SDL_Surface *dst, int x, int y, i
 #define APD_STILL 0x80 /* ignore the anim's M (move) steps: FS2 SYS 26 effect anims stay on the unit's tile */
 #define APD_KEEP_OFFSET 0x40
 #define APD_MUTE 0x100 /* previews / read-outs: do not fire the "(n)" sound events */
+#define APD_STEPMOVE 0x200 /* effect sprites: the M move advances once per entry (dx * entries shown / count), not with the time (V37) */
 
 /* The "(n)" sound events of the scripts (FS.EXE 0x425613 / 0x423b2c): called with n when an entry that carries one becomes the
  * current entry (also entry 0 at apd_play and again at every loop of a looping anim).  Set by main.c to the audio module. */
