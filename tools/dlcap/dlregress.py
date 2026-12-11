@@ -41,6 +41,8 @@ BATCHES = collections.OrderedDict([
     ('w2', (2, None, 'w2_steps.json')),      # FS2 weapons (slots 0 / 1; slots 2 - 6 are unarmed in t2)
     ('w2c', (2, None, 'w2c_steps.json')),    # FS2 charged attacks
     ('w2w', (2, 't2w', 'w2w_steps.json')),   # FS2 slots 2 - 6 armed (layout t2w, mkw1.py --game 2)
+    ('l1', (1, 'l1', 'l1_steps.json')),      # FS1 battle items and self-centred spells (layout l1, v15scen.py)
+    ('l2', (2, 'l2', 'l2_steps.json')),      # FS2 battle items and self-centred spells (layout l2)
 ])
 
 

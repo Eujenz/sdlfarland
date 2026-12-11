@@ -9,5 +9,8 @@
   },
   "f2": {
     "35": "original quirk: BREATH_4.APD has no BMP, the original sometimes stalls without the result (158 s in this recording); V30 saw it show HP 300 -> 257 and the EXP bar, which the port does (v30 section 3)"
+  },
+  "l2": {
+    "21": "random for the port: FS2 31 (號令) resist rolls come after 249-271 RNG calls in the original (its effect draws use the RNG; tools/dlcap/rngsteps.py) against 6-8 in the port, so the seeded words cannot reproduce the original's two MISS (v37 section 12)"
   }
 }

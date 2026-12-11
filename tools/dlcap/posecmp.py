@@ -6,8 +6,10 @@ are left out, and so are groups only one side shows on the screen at all (the ha
 Sprite names: the original names a sprite by every APD of its signature (CHAR_02A|CHAR_06A|...); a port name counts for the
 original group that contains it.
 
-  python tools/dlcap/posecmp.py out/dl/<batch> [MIN]"""
+  python tools/dlcap/posecmp.py out/dl/<batch> [MIN]
+  python tools/dlcap/posecmp.py tests/golden/fs1_ev07_turn.dl.gz out/dl/keep/fs1_ev07_turn.dl [MIN]   # two whole scenes (dl_check.py --keep)"""
 import collections
+import gzip
 import json
 import os
 import re
@@ -24,14 +26,15 @@ def acting(name):
     return False
 
 
-def load(path):
+def load(path, whole=False):
     """group name -> Counter(pattern -> frames shown), from the first frame with an action sprite (the idle frames before it depend on
-    when the recording started) up to the EXP box"""
+    when the recording started) up to the EXP box; whole: every frame of a scene (golden .dl / .dl.gz, enemy phases)"""
     c = collections.defaultdict(collections.Counter)
     pend = []
-    started = False
-    for ln in open(path, encoding='utf-8', errors='replace'):
-        if ln.startswith('W 160 300 '):
+    started = whole
+    fh = gzip.open(path, 'rt', encoding='utf-8', errors='replace') if path.endswith('.gz') else open(path, encoding='utf-8', errors='replace')
+    for ln in fh:
+        if ln.startswith('W 160 300 ') and not whole:
             break
         if ln.startswith('S '):
             v = ln.split()
@@ -52,9 +55,12 @@ def step_diffs(d, k, mn=3):
     fo, fp = os.path.join(d, 'b%d.dl' % k), os.path.join(d, 'b%d_port.dl' % k)
     if not (os.path.exists(fo) and os.path.exists(fp)):
         return []
-    o = load(fo)
+    return diffs(load(fo), load(fp), mn)
+
+
+def diffs(o, pl, mn):
     p = collections.defaultdict(collections.Counter)
-    for n, cnt in load(fp).items():
+    for n, cnt in pl.items():
         p[next((g for g in o if n in g.split('|')), n)].update(cnt)
     out = []
     for g in sorted(set(o) | set(p)):
@@ -71,6 +77,13 @@ def step_diffs(d, k, mn=3):
 
 
 def main():
+    if len(sys.argv) > 2 and os.path.isfile(sys.argv[1]):   # two whole scenes: original (golden) and port
+        mn = int(sys.argv[3]) if len(sys.argv) > 3 else 20
+        df = diffs(load(sys.argv[1], True), load(sys.argv[2], True), mn)
+        for g, a, b in df:
+            print('%s orig-only %s port-only %s' % (g[:40], a[:8], b[:8]))
+        print('%d groups with pose differences' % len(df))
+        return
     d = sys.argv[1]
     mn = int(sys.argv[2]) if len(sys.argv) > 2 else 3
     steps = json.load(open(os.path.join(d, '_steps.json')))

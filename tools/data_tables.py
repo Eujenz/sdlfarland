@@ -255,6 +255,9 @@ def main():
     for g in (1, 2):
         out += sec_races(g, mn[g])
     text = '\n'.join(out)
+    if len(sys.argv) > 1 and sys.argv[1].startswith('-'):   # -h / --help must not become an output file named "-h"
+        print('usage: python tools/data_tables.py [OUT.md]   (no argument: print to stdout)')
+        return
     if len(sys.argv) > 1:
         open(sys.argv[1], 'w', encoding='utf-8', newline='\n').write(text)
     else:
