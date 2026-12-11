@@ -871,6 +871,7 @@ static void add_hitmark(Battle *b, int tx, int ty, int facing, int weapon, Uint3
     if (!s)
         return;
     s->dx = weapon ? -16 : 0;
+    s->kill_end = weapon; /* a weapon's mark is freed at its anim end; spell 77's walker marks hold their last pattern until the sequence ends (t1 step 36) */
     if (tables_game() == 2) {
         sp_play_dir(s, hm, "HITMARK", facing, APD_RUN, now);
         s->tplay = now;
@@ -6931,8 +6932,11 @@ void battle_update(Game *g, Uint32 now)
     }
     for (int k = 0; k < b->nfx; k++)
         apd_update(&b->fx[k].pl, FX_VT(b, k, now));
-    for (int k = 0; k < b->sq.ns; k++)
+    for (int k = 0; k < b->sq.ns; k++) {
         apd_update(&b->sq.s[k].pl, sp_vt(&b->sq.s[k], now));
+        if (b->sq.s[k].kill_end && b->sq.s[k].pl.finished)
+            b->sq.s[k].on = 0;
+    }
 
     if (SDL_getenv("FS2_TEST_ENDTURN") && !b->auto_party) {
         /* test-only (V1 verification): FS2_TEST_ENDTURN=N ends the player phase 4 s after it starts, N times; then, with
