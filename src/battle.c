@@ -3388,15 +3388,9 @@ static void act_update(Game *g, Uint32 now)
                     char an[16];
                     snprintf(an, sizeof(an), "CAST%dA", k);
                     if (!bat_play(u, an, APD_RUN, -1, now) && k != 1) {
-                        if (tables_game() == 1) {
-                            k = 1;
-                            snprintf(an, sizeof(an), "CAST1A");
-                            bat_play(u, an, APD_RUN, -1, now);
-                        } else {
-                            /* V19: FS2's CHAR_00E / 02E ... have only CAST1: the original shows no pose for a CAST2 / CAST3 spell (FS2 14 54 63 end at once, 31 is
-                             * just its wave: 1.67 s = MAGIC25 1.59 s), no fallback to CAST1 */
-                            k = 0;
-                        }
+                        /* V19 (FS2) / display list t1 (FS1 22 23 24 25 51 on CHAR_00E 02E 04E 06E 10E): the E rows hold only CAST1 / CAST2; the original
+                         * plays the missing name (0x41b89d, no fallback) and the caster keeps its A sprite (FS2 14 54 63 end at once, 31 is just its wave) */
+                        k = 0;
                     }
                     snprintf(b->act.cast_b, sizeof(b->act.cast_b), "CAST%dB", k);
                     b->act.cast_loop = !(mid >= 83 && mid <= 88) && !(tables_game() == 2 && mid == 78); /* FS2 78: the end gate waits for the B pose to end (V24) */

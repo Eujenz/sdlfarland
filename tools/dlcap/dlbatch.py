@@ -82,6 +82,7 @@ def worker(args):
                 if struct.unpack_from('<H', rec, 0)[0]:
                     plan['after'][sl] = dict(st=struct.unpack_from('<H', rec, 0x10)[0], hp=struct.unpack_from('<h', rec, 0x26)[0],
                                              mp=struct.unpack_from('<h', rec, 0x2a)[0], exp=struct.unpack_from('<h', rec, 0x2c)[0])
+            plan['rng_after'] = list(cr.o.rng_get())
             json.dump(plan, open(base + '_plan.json', 'w'))
             res.append(dict(step=n, ok=bool(r.get('ok')), window_ms=r.get('window_ms'), recs=len(recs) - mark, lost=p.lost,
                             l2_build_s=round(t_build, 1) if built else 0, run_s=round(t_run, 1), wall_s=round(time.time() - t1, 1)))
