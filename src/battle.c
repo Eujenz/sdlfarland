@@ -1407,23 +1407,38 @@ static void sq_begin(Game *g, int mid, Uint32 now)
         if (s)
             sp_play_dir(s, e, "EFFECT1", d, APD_RUN | APD_LOOP, now);
         int hi = magic_w(mid, 0x20);
+        const MapCell *c0 = map_cell(f->map, u->x, u->y);
+        int h0 = c0 ? c0->height : 0;
         for (int i = 1; i <= hi; i++) {
             int x = u->x + SQ_DX[d] * i, y = u->y + SQ_DY[d] * i;
             const MapCell *c = map_cell(f->map, x, y);
             if (!c || c->attr1)
                 break;
+            /* 0x41cac3 steps once before the loop and the loop steps again before it places a piece: the first tile ahead is covered by
+             * the caster's own EFFECT1, whose beam reaches one tile forward (patterns 1-6); the pieces start on the second tile */
+            if (i < 2)
+                continue;
+            /* every piece is lifted back to the caster's height, (h - h0) * 8 px below its tile's own position, + 0x18 for facings 2 / 3
+             * (0x41cb2b..0x41cb7c): the beam is one straight line across terraces (owner report v1.0.8: it broke into offset pieces) */
+            int dy = 8 * (c->height - h0) + ((d == 2 || d == 3) ? 0x18 : 0);
             Unit *v = unit_at(&f->stage, x, y);
             if (v && v != u) {
                 SpSprite *t = sq_new(b, 0, 1, x, y);
-                if (t)
+                if (t) {
+                    t->dy = dy;
                     sp_play_dir(t, e, "F.EFFECT3", d, APD_RUN | APD_LOOP, now);
+                }
                 t = sq_new(b, 1, 1, x, y);
-                if (t)
+                if (t) {
+                    t->dy = dy;
                     sp_play_dir(t, e, "B.EFFECT3", d, APD_RUN | APD_LOOP, now);
+                }
             } else {
                 SpSprite *t = sq_new(b, 1, 1, x, y);
-                if (t)
+                if (t) {
+                    t->dy = dy;
                     sp_play_dir(t, e, "EFFECT2", d, APD_RUN | APD_LOOP, now);
+                }
             }
         }
         break;
