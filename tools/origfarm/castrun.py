@@ -170,8 +170,14 @@ class CastRun:
                 td = st.get('tdist', 1)
                 adj = None
                 if td == 1:
+                    h0 = (self.grid.cell(ax, ay) or (0,))[0]
                     for dx, dy in ((0, 1), (1, 0), (-1, 0), (0, -1)):
                         c = (ax + dx, ay + dy)
+                        hc = (self.grid.cell(*c) or (0,))[0]
+                        # V37: a weapon cannot strike across a height step > 4 (rules.c: FS2 w2 slots 2 - 6 were refused on both sides)
+                        if st['kind'] == 'w' and abs(hc - h0) > 4:
+                            self.L('step %d: skip %s (height %d vs %d)' % (n, c, hc, h0))
+                            continue
                         if self.grid.free(*c) and c not in taken:
                             adj = c
                             break
@@ -356,7 +362,8 @@ class CastRun:
                 adj = [(tx + dx, ty + dy) for dx, dy in ((0, 1), (1, 0), (-1, 0), (0, -1))]
                 adj = sorted((c for c in adj if self.grid.free(*c)), key=lambda c: (abs(c[0] - pl['ax']) + abs(c[1] - pl['ay']), c[1], c[0]))   # the port's seq walk (start_attack): nearest, then row-major
                 info['clicks'] = 2
-                for c in adj[:1]:
+                # V37 (w2w step 10): the nearest free tile may be out of reach; the port's start_attack only takes reachable ones, so try them in order
+                for c in adj:
                     o.cursor(*c)
                     o.keys('ENTER')
                     time.sleep(0.8)
@@ -366,6 +373,9 @@ class CastRun:
                     t1 = time.time()
                     while time.time() - t1 < 4.0 and o.m.u16(MODEW) == 1 and o.ui() == 1:
                         time.sleep(0.05)
+                    if not (o.m.u16(MODEW) == 1 and o.ui() == 1):
+                        break
+                    info['clicks'] += 2
                 if o.m.u16(MODEW) == 1 and o.ui() == 1:
                     info['refused'] = 'attack'
                     o.keys('ESC')

@@ -335,8 +335,12 @@ def main():
                 adj = None
                 td = st.get('tdist', 1)        # V18: items with a range beyond 1 (equipment used as an item) get a target at that distance
                 if td == 1:
+                    h0 = (grid.cell(ax, ay) or (0,))[0]
                     for dx, dy in ((0, 1), (1, 0), (-1, 0), (0, -1)):
                         c = (ax + dx, ay + dy)
+                        # V37: a weapon cannot strike across a height step > 4 (rules.c / FS.EXE): the w2 steps of slots 2 - 6 were refused on both sides
+                        if st.get('kind') == 'w' and abs((grid.cell(*c) or (0,))[0] - h0) > 4:
+                            continue
                         if grid.free(*c) and c not in taken:
                             adj = c
                             break

@@ -42,6 +42,23 @@ def main():
                 bow.append(st)
         json.dump(bow, open(os.path.join(LAY, 'w2b_steps.json'), 'w'))
         print(len(bow), 'bow steps (layout t2b)')
+        # the t2 save leaves slots 2 - 6 unarmed (weapon 0): the original and the port refuse their attacks, so their ATTACKn were never seen.
+        # Layout t2w = t2 with one weapon each that the slot may equip (ITEM +0x36 bit id - 1), spread over ITEM +0x30 = the ATTACKn played
+        d = bytearray(open(os.path.join(LAY, 't2_SAVE30.DAT'), 'rb').read())
+        arm = {2: 50, 3: 25, 4: 41, 5: 76, 6: 60}   # ATTACK1 / 3 / 2 / 4 (class 2) / 1
+        for sl, it in arm.items():
+            struct.pack_into('<H', d, hdr + 0x7c * sl + 0x14, it)
+        open(os.path.join(LAY, 't2w_SAVE30.DAT'), 'wb').write(d)
+        shutil.copyfile(os.path.join(LAY, 't2_steps.json'), os.path.join(LAY, 't2w_steps.json'))
+        arms = []
+        for ai in sorted(arm):
+            for td in (1, 2):
+                st = {k: base[k] for k in ('pool', 'pool_mgr', 'base')}
+                st.update(name='w%d-arm%d-d%d' % (ai, arm[ai], td), actor=ai, actor_id=None, kind='w', id=0, tkind='dummy', tdist=td, sets=[],
+                          rng=[random.randint(1, 30000) for _ in range(3)])
+                arms.append(st)
+        json.dump(arms, open(os.path.join(LAY, 'w2w_steps.json'), 'w'))
+        print(len(arms), 'armed steps (layout t2w)')
     json.dump(out, open(os.path.join(LAY, 'w%d_steps.json' % g), 'w'))
     print(len(out), 'steps')
 
