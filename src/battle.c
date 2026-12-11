@@ -460,8 +460,14 @@ static void script_hits(const uint8_t *buf, size_t sz, const char *txt, int len,
         while (i < len && (unsigned char)txt[i] <= ' ')
             i++;
         int s = i;
-        while (i < len && (unsigned char)txt[i] > ' ')
+        /* V37: the compiler (0x42dd21) reads one character at a time, so "P54,54,,M0,-64" or "N12M0,-64" are a P list then an M (FS2 CHAR_01B
+         * ATTACK3): a token ends at whitespace or before the next S / N / M / P command letter (an @name runs to whitespace or ',') */
+        while (i < len && (unsigned char)txt[i] > ' ') {
+            char cu = (char)toupper((unsigned char)txt[i]);
+            if (i > s && txt[s] != '@' && (cu == 'S' || cu == 'N' || cu == 'M' || cu == 'P' || cu == '@'))
+                break;
             i++;
+        }
         if (i == s)
             break;
         char tok[256];
@@ -3562,12 +3568,19 @@ static void act_update(Game *g, Uint32 now)
             }
             char an[16];
             snprintf(an, sizeof(an), "ATTACK%d", n);
+            int keep_pat = apd_player_pattern(&u->anim), keep_flip = apd_player_flip(&u->anim);
             u->anim.anim = -1;
-            if (!bat_play(u, an, APD_RUN, -1, now)) {
-                snprintf(an, sizeof(an), "ATTACK1");
-                bat_play(u, an, APD_RUN, -1, now);
+            /* V37 display lists (w1c / w2c charged steps: CHAR_00B 04B 08B 10B 12B 16B have no ATTACK6): the original plays the missing name (no
+             * ATTACK1 fallback, like the CAST poses): the attacker keeps its B sprite, no hit event (no reaction, no HITMARK), the numbers follow */
+            int no_anim = !bat_play(u, an, APD_RUN, -1, now);
+            if (no_anim) {
+                /* the sprite object keeps the pattern number it showed (the A row's STAND) and now draws it from the B row, frozen
+                 * (w1c step 1: CHAR_00B pattern 19 from 413 ms on, never redrawn) */
+                apd_play(&u->anim, u->apd, -1, keep_flip ? APD_HFLIP : 0, now);
+                u->anim.fix_pat = keep_pat + 1;
             }
-            if (u->anim.anim >= 0 && ((b->act.nres > 0 && b->act.res[0].crit) || u->charged)) {
+            b->act.no_anim = no_anim;
+            if (!no_anim && u->anim.anim >= 0 && ((b->act.nres > 0 && b->act.res[0].crit) || u->charged)) {
                 /* 0x4275e4: a critical first result or a charged unit: the ATTACKn step gets the three afterimages (0x4268ad) */
                 b->act.dash_a1 = u->anim.anim;
                 b->act.dash_a2 = -1;
@@ -3581,12 +3594,12 @@ static void act_update(Game *g, Uint32 now)
                 b->act.hit_t[k] = hl.t[k];
                 b->act.hit_tag[k] = hl.tag[k];
             }
-            if (hl.n == 0) {
+            if (hl.n == 0 && !no_anim) {
                 b->act.hit_n = 1;
                 b->act.hit_t[0] = 300;
                 b->act.hit_tag[0] = 1;
             }
-            if (bow && u->anim.anim >= 0) {
+            if (bow && !no_anim && u->anim.anim >= 0) {
                 /* 0x4279a0: the arrow leaves at the first hit tag and flies one path entry per 10 ms step; the hit event (0x427310) is its landing */
                 int kind, count, pn;
                 int st = bow_path(f, u, u->x, u->y, b->act.tx, b->act.ty, b->act.bow_px, b->act.bow_py, &kind, &count, &pn);
@@ -3829,13 +3842,15 @@ static void act_update(Game *g, Uint32 now)
                 b->act.hit_i++;
             }
             /* a sprite without an ATTACK anim stays on its idle loop: just wait a moment */
-            int running = u->anim.anim >= 0 && !(u->anim.flags & APD_LOOP);
+            int running = !b->act.no_anim && u->anim.anim >= 0 && !(u->anim.flags & APD_LOOP);
             if (b->act.dash_ph)
                 done = (!dbusy && b->act.hit_i >= b->act.hit_n) || now - b->act.t > 5000;
             else {
                 int gbusy = ghosts_update(b, u, now); /* the sequencer waits for every actor, the afterimages included */
+                /* the cap is a safety net only: FS1 CHAR_02B ATTACK6 (ATTACK1 + 2 + 4 + 3 + its own steps) runs 4.1 s in the original (V37 w1c step 2:
+                 * the old 3.5 s cap cut its last pattern and brought the numbers 1.3 s early) */
                 done = ((running ? u->anim.finished : now - b->act.t >= 600) && !gbusy && b->act.hit_i >= b->act.hit_n) ||
-                       now - b->act.t > 3500;
+                       now - b->act.t > 8000;
             }
         } else {
             int mid = b->act.action < 1000 ? b->act.action : item_w(b->act.action - 1000, 0x30);
@@ -6724,6 +6739,7 @@ static int seq_update(Game *g, Uint32 now)
         else if (!strcmp(s->fld[i], "bmg")) u->buff[3] = (int16_t)v;
         else if (!strcmp(s->fld[i], "bag")) u->buff[4] = (int16_t)v;
         else if (!strcmp(s->fld[i], "per")) u->persist = v;
+        else if (!strcmp(s->fld[i], "chg")) u->charged = v; /* V37: charged attack steps (ATTACK6) */
         else if (!strcmp(s->fld[i], "wp")) u->equip[0] = (int16_t)v; /* V16: equipment words (reach dumps) */
         else if (!strcmp(s->fld[i], "ar")) u->equip[1] = (int16_t)v;
         else if (!strcmp(s->fld[i], "a1")) u->equip[2] = (int16_t)v;

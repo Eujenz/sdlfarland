@@ -684,6 +684,8 @@ int apd_player_flip(const ApdPlayer *pl)
 
 int apd_player_pattern(const ApdPlayer *pl)
 {
+    if (pl->apd && pl->anim < 0 && pl->fix_pat > 0)
+        return pl->fix_pat - 1 < pl->apd->npatterns ? pl->fix_pat - 1 : -1;
     if (!pl->apd || pl->anim < 0)
         return -1;
     const ApdAnim *an = &pl->apd->anims[pl->anim];

@@ -130,6 +130,7 @@ typedef struct {
         int hit_t[32], hit_tag[32];
         /* FS1 bow (weapon class 3, 0x4279a0): the arrow flies on from the first hit tag; the hits wait for its landing */
         int bow_on, bow_n, bow_kind, bow_miss, bow_si, bow_sx, bow_sy;
+        int no_anim; /* V37: the ATTACKn name is missing: no swing, no hit event */
         Uint32 bow_t0;
         int16_t bow_px[260], bow_py[260];
         /* cast presentation: CASTnA once, then CASTnB held while the effects play */

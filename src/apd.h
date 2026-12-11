@@ -121,6 +121,7 @@ typedef struct {
     int cdx, cdy;        /* committed offset (sum of finished steps) */
     int finished;
     int fixed_delay;     /* > 0: every entry lasts this long (composite steps built with a delay, FS.EXE 0x42fb59); set after apd_play */
+    int fix_pat;         /* > 0: no anim, pattern fix_pat - 1 of apd stays drawn (an object whose anim name was missing keeps its pattern number, V37) */
 } ApdPlayer;
 
 void apd_play(ApdPlayer *pl, const Apd *a, int anim, int flags, Uint32 now);

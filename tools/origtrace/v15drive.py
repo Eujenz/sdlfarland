@@ -30,7 +30,7 @@ DX = (0, 1, -1, 0)      # facing 0 +y, 1 +x, 2 -x, 3 -y
 DY = (1, 0, 0, -1)
 FLD = dict(hp=(0x26, '<h'), mp=(0x2a, '<h'), exp=(0x2c, '<h'), lv=(0x04, '<H'), st=(0x10, '<H'), x=(0x08, '<i'), y=(0x0c, '<i'),
            mhp=(0x24, '<h'), mmp=(0x28, '<h'), bst=(0x4c, '<h'), bdf=(0x4e, '<h'), bwi=(0x50, '<h'), bmg=(0x52, '<h'), bag=(0x54, '<h'),
-           per=(0x68, '<i'), fac=(0x06, '<H'), wp=(0x14, '<H'))   # wp: weapon item (V37 bow steps; the port's seq has the same field)
+           per=(0x68, '<i'), fac=(0x06, '<H'), wp=(0x14, '<H'), chg=(0x64, '<i'))   # wp: weapon item (V37 bow steps), chg: charged flag (V37 ATTACK6 steps); the port's seq has the same fields
 
 
 class Grid(V.Grid):
