@@ -25,6 +25,7 @@ for p in (HERE, os.path.join(ROOT, 'tools', 'origfarm'), os.path.join(ROOT, 'too
 
 def worker(args):
     wid, steps, out, tail_ms = args
+    smart = tail_ms < 0
     import dlbattle
     import dlread
     import dlconv
@@ -64,7 +65,18 @@ def worker(args):
             p.start()
             mark = len(p.recs)
             t2 = time.time()
-            r = cr.run(n, tail_ms=tail_ms, pl=farmrun.l2_plan(js))
+            r = cr.run(n, tail_ms=0 if smart else tail_ms, pl=farmrun.l2_plan(js))
+            if smart:
+                # smart tail: the number display is mode word 1 (0x45de6c, set by 0x418c7e); stop once it has been 1 and changed (the EXP box), 8 s at most
+                t_end, seen = time.time() + 8.0, False
+                while time.time() < t_end:
+                    v = I.mem.u16(0x45de6c)
+                    if v == 1:
+                        seen = True
+                    elif seen:
+                        time.sleep(0.15)
+                        break
+                    time.sleep(0.02)
             recs = p.stop()
             t_run = time.time() - t2
             base = os.path.join(out, 'b%d' % n)
@@ -105,7 +117,7 @@ def main():
     ap.add_argument('--out', required=True)
     ap.add_argument('--workers', type=int, default=4)
     ap.add_argument('--port', action='store_true')
-    ap.add_argument('--tail-ms', type=int, default=500)
+    ap.add_argument('--tail-ms', type=int, default=-1, help='original: fixed tail after the release; -1 = until the numbers end (EXP box)')
     ap.add_argument('--turbo', action='store_true', help='port: --turbo instead of --vclock (turbo shortens the effect logic and skips the per-entry reactions)')
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)

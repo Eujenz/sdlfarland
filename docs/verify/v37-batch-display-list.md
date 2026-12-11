@@ -6,12 +6,12 @@
 
 | 階段 | 做法 | 實測 |
 |---|---|---|
-| 原版錄製 | `dlbatch.py`：每個 worker 開一次 DOSBox（dlbattle 快照 + 修補的 exe），每步就地載入第二層狀態（`run.py --l2` 的狀態，第一次自動建立並快取） | 舊做法 `dlbattle.py` 每步約 14 s（重開 5 s、準備 2.8 s、施放、1.5 s 尾巴）；12 個 worker、尾巴 0.5 s：47 步 40.5 s = **0.86 s / 步（約 16 倍）**；尾巴 6 s（含數字與 EXP 框）61 s = 1.3 s / 步；第一次（含建立第二層狀態）63 s |
+| 原版錄製 | `dlbatch.py`：每個 worker 開一次 DOSBox（dlbattle 快照 + 修補的 exe），每步就地載入第二層狀態（`run.py --l2` 的狀態，第一次自動建立並快取） | 舊做法 `dlbattle.py` 每步約 14 s（重開 5 s、準備 2.8 s、施放、1.5 s 尾巴）；12 個 worker、尾巴 0.5 s：47 步 40.5 s = **0.86 s / 步（約 16 倍）**；尾巴 6 s（含數字與 EXP 框）61 s = 1.3 s / 步；第一次（含建立第二層狀態）63 s；**預設的智慧尾巴**（監看模式值 0x45de6c，數字階段結束就停）16 worker 40.5 s = 0.86 s / 步，數字與 EXP 完整；並行上限：16 worker 34 s、20 worker 36 s（尾巴 0.5 s），約 16 飽和 |
 | 移植版重播 | 每步一個 farland.exe，12 路並行，`--vclock` + `FARLAND_VCLOCK_DRAW=1` | 47 步 16 - 19 s = **0.34 - 0.40 s / 步**（舊做法 2.5 - 3.1 s） |
 | 比對 | `unitsweep.py`（單位精靈狀態集合，依形狀數字分群）、`numcmp.py`（NUMBER 圖檔的數字與文字）、`outcmp.py`（施放後每個單位的狀態 / HP / MP / EXP，原版從客體記憶體讀）、`rngsteps.py`（雙方亂數呼叫次數） | 47 步合計 < 1 s |
 
 ```
-python tools/dlcap/dlbatch.py --steps all --out out/dl/batch --workers 12 --tail-ms 6000   # 原版
+python tools/dlcap/dlbatch.py --steps all --out out/dl/batch --workers 16                   # 原版（智慧尾巴）
 python tools/dlcap/dlbatch.py --steps all --out out/dl/batch --port --workers 12           # 移植版（--turbo 可選，但見第 3 節）
 python tools/dlcap/numcmp.py out/dl/batch; python tools/dlcap/unitsweep.py out/dl/batch; python tools/dlcap/outcmp.py out/dl/batch
 ```
