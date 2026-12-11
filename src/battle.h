@@ -128,6 +128,10 @@ typedef struct {
         /* attack presentation: tagged impact frames of the ATTACKn anim (A/B/C/D modifiers) */
         int hit_n, hit_i;
         int hit_t[32], hit_tag[32];
+        /* FS1 bow (weapon class 3, 0x4279a0): the arrow flies on from the first hit tag; the hits wait for its landing */
+        int bow_on, bow_n, bow_kind, bow_miss, bow_si, bow_sx, bow_sy;
+        Uint32 bow_t0;
+        int16_t bow_px[260], bow_py[260];
         /* cast presentation: CASTnA once, then CASTnB held while the effects play */
         int cast_phase;     /* 0 no cast pose, 1 'A' pose playing, 2 effects running */
         int cast_loop;

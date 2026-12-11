@@ -2817,6 +2817,201 @@ static int fly_bonus(Field *f, const Unit *u, int x, int y)
     return fr < o->apd->nframes ? (int)(0.8f * (float)o->apd->frames[fr].h) : 0;
 }
 
+/* ---------------------------------------------------------------------- */
+/* FS1 bow (weapon class 3): shot kind 0x429731 (ATTACK1 / 2) and the arrow path 0x422c4b / 0x4279a0 */
+/* ---------------------------------------------------------------------- */
+
+static int bow_h(const Field *f, int x, int y)
+{
+    const MapCell *c = map_cell(f->map, x, y);
+    return c ? 8 * c->height : 0; /* 0x4141de record word << 3 */
+}
+
+/* 0x4237cb: the line of n + 1 tiles from (sx, sy) to (tx, ty), float32 steps, round half away from zero, the last entry is the target */
+static void bow_line(int sx, int sy, int tx, int ty, int n, int *xs, int *ys)
+{
+    float stx = (float)(tx - sx) / (float)n, sty = (float)(ty - sy) / (float)n, fx = (float)sx, fy = (float)sy;
+    for (int i = 0; i < n; i++) {
+        int ix = (int)fx, iy = (int)fy;
+        float ax = fx - (float)ix, ay = fy - (float)iy;
+        ax = ax < 0 ? -ax : ax;
+        ay = ay < 0 ? -ay : ay;
+        xs[i] = ax >= 0.5 ? ix + (fx > 0 ? 1 : -1) : ix;
+        ys[i] = ay >= 0.5 ? iy + (fy > 0 ? 1 : -1) : iy;
+        fx += stx;
+        fy += sty;
+    }
+    xs[n] = tx;
+    ys[n] = ty;
+}
+
+/* the blocked test of 0x429731 / 0x422c4b: 1 when terrain or a unit on the line is more than 16 above / below the start height */
+static int bow_blocked(Field *f, const Unit *u, float d, int n, const int *xs, const int *ys, const int *h, int hs, int ht)
+{
+    if (d < 2.0f && abs(ht - hs) <= 16)
+        return 0;
+    for (int i = 1; i < n; i++) {
+        if (xs[0] == xs[i] && ys[0] == ys[i])
+            continue;
+        if (abs(h[i] - h[0]) > 16)
+            return 1;
+        if (xs[n] == xs[i] && ys[n] == ys[i])
+            continue;
+        const Unit *o = unit_at(&f->stage, xs[i], ys[i]);
+        if (o && o != u && abs(h[i] + fly_bonus(f, u, xs[i], ys[i]) - h[0]) > 16)
+            return 1;
+    }
+    return 0;
+}
+
+/* the line of a shot: path = 0 is 0x429731 (shot kind, steps >= 11, height / 32), path = 1 the arrow's own copy in 0x422c4b (height / 24, >= 11 only once blocked) */
+static int bow_trace(Field *f, const Unit *u, int sx, int sy, int tx, int ty, int path, int *n_out, int *xs, int *ys, float *d_out, int *n0_out)
+{
+    int dx = tx - sx, dy = ty - sy;
+    float d = (float)sqrt((double)(dx * dx + dy * dy));
+    int hs = bow_h(f, sx, sy), ht = bow_h(f, tx, ty), dh = abs(ht - hs);
+    int q = path ? dh / 24 : dh >> 5;
+    float r = (float)sqrt((double)(d * d + (float)(q * q)));
+    int n = (int)((double)r * 2.3);
+    if (n > 255)
+        n = 255;
+    if (!path && n < 11)
+        n = 11;
+    int h[260];
+    bow_line(sx, sy, tx, ty, n, xs, ys);
+    for (int i = 0; i <= n; i++)
+        h[i] = bow_h(f, xs[i], ys[i]);
+    int fl = bow_blocked(f, u, d, n, xs, ys, h, hs, ht);
+    *n0_out = n;
+    if (path && fl && n < 11) {
+        n = 11;
+        bow_line(sx, sy, tx, ty, n, xs, ys);
+    }
+    *n_out = n;
+    *d_out = d;
+    return fl;
+}
+
+/* the arrow's path (0x422c4b): offsets from the shooter's tile in screen pixels (entries 0..n, the last one is the end tile), the landing index
+ * (< n when terrain or a unit on the way is higher than the arrow); returns 0 = reached the end tile, 1 = hit terrain, 2 = hit a unit on the way;
+ * *kind = the blocked flag (ARROW1 flat / ARROW2 lob) */
+static int bow_path(Field *f, const Unit *u, int sx, int sy, int tx, int ty, int16_t *px, int16_t *py, int *kind, int *count, int *n_out)
+{
+    int xs[260], ys[260], n;
+    float d;
+    int n0, fl = bow_trace(f, u, sx, sy, tx, ty, 1, &n, xs, ys, &d, &n0);
+    int h[260], lin[260];
+    for (int i = 0; i <= n; i++)
+        h[i] = bow_h(f, xs[i], ys[i]);
+    int hs = bow_h(f, sx, sy), ht = bow_h(f, tx, ty);
+    /* 0x423763 runs once, before the blocked line is stretched to 11 steps: the height ramp has n0 steps, its tail (up to the end tile's index) is the end height */
+    float acc = 0.f, step = (float)(ht - hs) / (float)n0;
+    for (int i = 0; i < n0; i++) {
+        lin[i] = (int)acc;
+        acc += step;
+    }
+    for (int i = n0; i <= n; i++)
+        lin[i] = ht;
+    int lift = fl ? (int)((double)(d * 37.0f) * 0.7) : 0;
+    lift -= lin[n / 2];
+    int ax, ay, bx, by;
+    map_tile_world(f->map, sx, sy, &ax, &ay);
+    map_tile_world(f->map, tx, ty, &bx, &by);
+    float dxf = (float)(bx - ax) / (float)n, dyf = (float)(by - ay) / (float)n, c = (float)(4 * lift) / (float)(n * n);
+    int z[260];
+    for (int i = 0; i < n; i++) {
+        float k = (float)n / 2.0f - (float)i;
+        z[i] = (int)(c * k * k - (float)lift);
+        px[i] = (int16_t)(int)((float)i * dxf);
+        py[i] = (int16_t)((int)((float)i * dyf) + z[i]);
+    }
+    z[n] = 0;
+    px[n] = (int16_t)(bx - ax);
+    py[n] = (int16_t)(by - ay);
+    /* flight: the first tile whose ground (or unit) is above the arrow stops it */
+    int st = 0, i = 1;
+    for (; i < n; i++) {
+        if (xs[0] == xs[i] && ys[0] == ys[i])
+            continue;
+        if (xs[n] == xs[i] && ys[n] == ys[i])
+            continue;
+        if (i >= 2 && xs[i - 2] == xs[i] && ys[i - 2] == ys[i] && xs[i - 1] == xs[i] && ys[i - 1] == ys[i])
+            continue;
+        if (i <= n - 1 && xs[i + 2] == xs[i] && ys[i + 2] == ys[i] && xs[i + 1] == xs[i] && ys[i + 1] == ys[i])
+            continue;
+        int thr = h[0] + 24 - z[i] + lin[i];
+        if (h[i] > thr) {
+            st = 1;
+            break;
+        }
+        const Unit *o = unit_at(&f->stage, xs[i], ys[i]);
+        if (o && o != u && h[i] + fly_bonus(f, u, xs[i], ys[i]) > thr) {
+            st = 2;
+            break;
+        }
+    }
+    *count = i;
+    *kind = fl;
+    *n_out = n;
+    return st;
+}
+
+/* the arrow in flight (0x4279a0 and the path animation 0x4308ac): ARROW<kind + 1> of MISSILE.APD, one path entry per 10 ms step from the launch; the
+ * last entry holds.  A miss (or an arrow stopped by the terrain) leaves a second object, ARROW2, that drops 48 px over its 11 patterns. */
+/* the original shows one path entry per frame of its ~13.6 ms loop (display list: 12 entries 2149 -> 2299 ms), x10 */
+#define BOW_STEP_X10 136
+
+static void bow_update(Game *g, Unit *u, Uint32 now)
+{
+    Battle *b = &g->battle;
+    Field *f = &g->field;
+    int t = (int)(now - b->act.t);
+    if (b->act.bow_si < 0) {
+        if (t < b->act.bow_sx)
+            return;
+        Apd *ap = apd_get("MISSILE");
+        SpSprite *s = ap ? sq_new(b, 1, 0, 0, 0) : NULL;
+        char nm[16];
+        snprintf(nm, sizeof(nm), "ARROW%d", b->act.bow_kind + 1);
+        if (!s || !sp_play_dir(s, ap, nm, u->facing, APD_RUN, now)) {
+            b->act.bow_on = 0;
+            return;
+        }
+        s->tplay = now;
+        s->kmil = 100000 / BOW_STEP_X10; /* the anim's 10 ms patterns run at one pattern per path entry */
+        b->act.bow_si = (int)(s - b->sq.s);
+        b->act.bow_t0 = now ? now : 1;
+        b->act.bow_sy = -1;
+    }
+    int sx, sy;
+    field_unit_screen(f, u, &sx, &sy);
+    int k = (int)(now - b->act.bow_t0) * 10 / BOW_STEP_X10, cnt = b->act.bow_n;
+    SpSprite *s = &b->sq.s[b->act.bow_si];
+    if (k > cnt)
+        k = cnt;
+    s->x = sx + b->act.bow_px[k];
+    s->y = sy - 24 + b->act.bow_py[k];
+    if (b->act.bow_miss && k >= cnt) {
+        if (b->act.bow_sy < 0) {
+            Apd *ap = apd_get("MISSILE");
+            SpSprite *s2 = ap ? sq_new(b, 1, 0, 0, 0) : NULL;
+            if (s2 && sp_play_dir(s2, ap, "ARROW2", u->facing, APD_RUN, now)) {
+                s2->tplay = now;
+                s2->kmil = 100000 / BOW_STEP_X10;
+                b->act.bow_sy = (int)(s2 - b->sq.s);
+            }
+        }
+        if (b->act.bow_sy >= 0) {
+            SpSprite *s2 = &b->sq.s[b->act.bow_sy];
+            int kk = (int)(now - b->act.bow_t0) * 10 / BOW_STEP_X10 - cnt;
+            kk = kk < 0 ? 0 : kk > 10 ? 10 : kk;
+            s->on = 0;
+            s2->x = sx + b->act.bow_px[cnt];
+            s2->y = sy - 24 + b->act.bow_py[cnt] + 48 * kk / 11;
+        }
+    }
+}
+
 /* Ordinary move of a flyer (FS1 0x428430, FS2 0x43036b): take-off at the start tile (48 px up), one RUN1 / RUN2 (FS2 FLY1 / FLY2) step per
  * tile at 48 px over a polyline that climbs early over high ground and units ahead (0x42867e / 0x42896f / 0x428bab), landing at the end
  * tile (48 px down).  An attack follows on the ground.  Returns 0 when the sprite lacks the anims (the port then walks). */
@@ -3333,6 +3528,14 @@ static void act_update(Game *g, Uint32 now)
             n = n < 1 ? 1 : n > 5 ? 5 : n;
             if (u->charged == 1)
                 n = 6;
+            /* weapon class 3 (bow, 0x4295e4): the anim is ATTACK1 (flat shot) or ATTACK2 (blocked, 0x429731) from the shooter's tile to the target tile */
+            int bow = tables_game() == 1 && item_w(u->equip[0], 0x32) == 3;
+            b->act.bow_on = 0;
+            if (bow) {
+                int bn, bn0, bxs[260], bys[260];
+                float bd;
+                n = bow_trace(f, u, u->x, u->y, b->act.tx, b->act.ty, 0, &bn, bxs, bys, &bd, &bn0) + 1;
+            }
             char an[16];
             snprintf(an, sizeof(an), "ATTACK%d", n);
             u->anim.anim = -1;
@@ -3358,6 +3561,24 @@ static void act_update(Game *g, Uint32 now)
                 b->act.hit_n = 1;
                 b->act.hit_t[0] = 300;
                 b->act.hit_tag[0] = 1;
+            }
+            if (bow && u->anim.anim >= 0) {
+                /* 0x4279a0: the arrow leaves at the first hit tag and flies one path entry per 10 ms step; the hit event (0x427310) is its landing */
+                int kind, count, pn;
+                int st = bow_path(f, u, u->x, u->y, b->act.tx, b->act.ty, b->act.bow_px, b->act.bow_py, &kind, &count, &pn);
+                b->act.bow_on = 1;
+                b->act.bow_n = count;
+                b->act.bow_kind = kind;
+                b->act.bow_si = -1;
+                b->act.bow_sy = -1;
+                b->act.bow_t0 = 0;
+                b->act.bow_miss = st == 1;
+                for (int k = 0; k < b->act.nres; k++)
+                    if (b->act.res[k].value == RES_MISS)
+                        b->act.bow_miss = 1;
+                b->act.bow_sx = b->act.hit_t[0]; /* launch time */
+                for (int k = 0; k < b->act.hit_n; k++)
+                    b->act.hit_t[k] += BOW_STEP_X10 * count / 10;
             }
             /* no wave here: the exe has none for a plain attack.  The swing / hit / step sounds are the "(n)" events of the ATTACKn and RUNn anims
              * (WAVE/BATTLEnn.WAV, played by apd.c), see docs/audio.md.  Cast pose of spell 65 plays swing.wav (cast_b_sound). */
@@ -3569,6 +3790,8 @@ static void act_update(Game *g, Uint32 now)
         int done;
         if (b->act.action == 0) {
             int dbusy = dash_update(g, now);
+            if (b->act.bow_on)
+                bow_update(g, u, now);
             /* impact frames: each one makes every target react (hit variant by tag, DEFENSE on a miss) */
             while (b->act.hit_i < b->act.hit_n && (Sint32)(now - b->act.t) >= b->act.hit_t[b->act.hit_i]) {
                 for (int k = 0; k < b->act.nres; k++) {
