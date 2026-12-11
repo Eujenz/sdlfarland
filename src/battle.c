@@ -856,15 +856,16 @@ static Uint32 sp_vt(const SpSprite *s, Uint32 now)
     return s->kmil ? s->tplay + (Uint32)(((Uint64)(now - s->tplay) * (Uint64)s->kmil) / 1000u) : now;
 }
 
-/* HITMARK (FS.EXE 0x41b933 / 0x427310 / 0x41e3ed): F./B.HITMARK on the target tile, 16 px up */
-static void add_hitmark(Battle *b, int tx, int ty, int facing, Uint32 now)
+/* HITMARK (FS.EXE 0x41b933 / 0x427310 / 0x41e3ed): F.HITMARK for facing 0 / 1, B.HITMARK for 2 / 3, never mirrored. V37 display lists
+ * (t1 spell steps 28 36, all 18 w1 weapon steps): a spell's mark sits on the target tile itself, a weapon's 16 px left of it */
+static void add_hitmark(Battle *b, int tx, int ty, int facing, int weapon, Uint32 now)
 {
     Apd *hm = apd_get("HITMARK");
     SpSprite *s = hm ? sq_new(b, 1, 1, tx, ty) : NULL;
     if (!s)
         return;
-    s->dy = -16;
-    sp_play_dir(s, hm, "HITMARK", facing, APD_RUN, now);
+    s->dx = weapon ? -16 : 0;
+    sp_play(s, hm, (facing == 2 || facing == 3) ? "B.HITMARK" : "F.HITMARK", APD_RUN, now);
 }
 
 /* affected targets react (0x4216c8) */
@@ -1878,7 +1879,7 @@ static void sq_update(Game *g, Uint32 now)
                 if (v->x == b->sq.wx && v->y == b->sq.wy && !b->sq.hit_done[k]) {
                     b->sq.hit_done[k] = 1;
                     sq_react(b, u, v, now);
-                    add_hitmark(b, v->x, v->y, b->sq.dir, now);
+                    add_hitmark(b, v->x, v->y, b->sq.dir, 0, now);
                 }
             }
             if (b->sq.wpos >= b->sq.wn) {
@@ -3800,7 +3801,7 @@ static void act_update(Game *g, Uint32 now)
                         continue;
                     bat_react(r->target, u, b->act.hit_tag[b->act.hit_i], result_is_hit(r), now);
                     if (result_is_hit(r)) /* 0x427310: every hit event spawns a HITMARK on the target */
-                        add_hitmark(b, r->target->x, r->target->y, u->facing, now);
+                        add_hitmark(b, r->target->x, r->target->y, u->facing, 1, now);
                 }
                 b->act.hit_i++;
             }
@@ -7248,7 +7249,7 @@ void battle_draw(Game *g, SDL_Surface *dst, Uint32 now)
             if (sp->tile) {
                 int wx, wy;
                 map_tile_world(f->map, sp->x, sp->y, &wx, &wy);
-                x = wx - f->scroll_x;
+                x = wx - f->scroll_x + sp->dx;
                 y = wy - f->scroll_y + sp->dy;
             }
             if (sp->lvl)

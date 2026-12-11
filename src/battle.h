@@ -34,7 +34,7 @@ typedef struct {
     int layer; /* 0 behind the units, 1 in front */
     int tile;  /* x,y are tile coordinates (else screen pixels) */
     int x, y;
-    int dy;    /* extra screen offset (tile mode) */
+    int dx, dy; /* extra screen offset (tile mode) */
     int a, b;  /* per-sprite data (star target offsets) */
     int c;     /* V24: more per-sprite data (FS2 83 anim index) */
     ApdPlayer pl;
