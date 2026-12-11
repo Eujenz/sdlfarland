@@ -1484,10 +1484,16 @@ static void sq_begin(Game *g, int mid, Uint32 now)
     case 62: { /* SHOUT (0x41c9b8): effect sprites along the line from the caster */
         int d = dir_between(u->x, u->y, b->act.tx, b->act.ty);
         b->sq.dir = d;
-        SpSprite *s = sq_new(b, 1, 1, u->x, u->y);
+        /* the caster's EFFECT4 sprite from the setup (entry 0) switches to EFFECT1 when the clock activates it (0x42016b) */
+        SpSprite *s = b->sq.ns > 0 && tables_game() == 1 ? &b->sq.s[0] : sq_new(b, 1, 1, u->x, u->y);
         if (s)
             sp_play_dir(s, e, "EFFECT1", d, APD_RUN | APD_LOOP, now);
-        int hi = magic_w(mid, 0x20);
+        /* 0x41cacb: one piece per entry of the hit list after the first, and the line of 62 ends at its first valid target (rules.c
+         * spell_hit_list): the pieces run up to the target's tile only, an EFFECT3 on the target and the plain EFFECT2 on the tiles before
+         * it (entry unit 0). V37 (t1 step 29, target next to the caster): the original draws no piece at all, the port used to run the
+         * beam on to the spell's range and put an EFFECT3 on every unit behind the target */
+        const Unit *tg = b->act.ntargets > 0 ? b->act.targets[0] : NULL;
+        int hi = tg ? abs(tg->x - u->x) + abs(tg->y - u->y) : 0;
         const MapCell *c0 = map_cell(f->map, u->x, u->y);
         int h0 = c0 ? c0->height : 0;
         for (int i = 1; i <= hi; i++) {
@@ -1503,7 +1509,7 @@ static void sq_begin(Game *g, int mid, Uint32 now)
              * (0x41cb2b..0x41cb7c): the beam is one straight line across terraces (owner report v1.0.8: it broke into offset pieces) */
             int dy = 8 * (c->height - h0) + ((d == 2 || d == 3) ? 0x18 : 0);
             Unit *v = unit_at(&f->stage, x, y);
-            if (v && v != u) {
+            if (v && v == tg) {
                 SpSprite *t = sq_new(b, 0, 1, x, y);
                 if (t) {
                     t->dy = dy;
@@ -3841,6 +3847,16 @@ static void act_update(Game *g, Uint32 now)
                                 FXT(b, now, "FXTILE %d,%d unit %d delay %d", x, y, v ? v->id : -1, dl);
                             }
                     }
+                }
+                if (tables_game() == 1 && mid == 62) {
+                    /* FS1 62 SHOUT: its setup (0x41c9b8) runs here, before the effect clock: the caster's sprite plays (F./B.)EFFECT4 at once
+                     * (43 down to 38 and back to 42, held); it is entry 0 (delay 1 ms, 0x45d4f8), so the clock activates it and switches it to
+                     * EFFECT1 (0x42016b; sq_begin case 62). V37: the original shows EFFECT4 for about 1.4 s through the cast pose, the port went
+                     * straight to EFFECT1 */
+                    b->sq.ns = 0;
+                    SpSprite *s4 = sq_new(b, 1, 1, u->x, u->y);
+                    if (s4)
+                        sp_play_dir(s4, e, "EFFECT4", dir_between(u->x, u->y, b->act.tx, b->act.ty), APD_RUN, now);
                 }
             }
         }
