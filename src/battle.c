@@ -2664,6 +2664,15 @@ static int ghosts_update(Battle *b, const Unit *u, Uint32 now)
         busy = 1;
         if ((Sint32)(now - gh->t0) < 0)
             continue;
+        if (b->act.no_anim) { /* the frozen pattern's afterimages hold until the numbers (not a busy sequence) */
+            if (!gh->on) {
+                gh->on = 1;
+                apd_play(&gh->pl, u->apd, -1, 0, now);
+                gh->pl.fix_pat = 19 + 1;
+            }
+            busy = 0;
+            continue;
+        }
         int ge = (int)(now - gh->t0);
         if (!gh->on) {
             gh->on = 1;
@@ -3310,7 +3319,9 @@ static void dash_draw(Game *g, SDL_Surface *dst, Uint32 now)
         if (!b->act.ghost[i].on)
             continue;
         int ox, oy, gx, gy;
-        if (b->act.ghost_kind == 3) { /* the flyer's 1B segment, offsets from the end tile */
+        if (b->act.no_anim) {
+            ox = oy = 0;
+        } else if (b->act.ghost_kind == 3) { /* the flyer's 1B segment, offsets from the end tile */
             fly_seg_pos(b, b->act.fseg_1b, (int)(now - b->act.ghost[i].t0), &ox, &oy, &gy);
         } else {
             dash_offset(b, (int)(now - b->act.ghost[i].t0), &ox, &oy, &gx, &gy);
@@ -3321,9 +3332,9 @@ static void dash_draw(Game *g, SDL_Surface *dst, Uint32 now)
         any = 1;
     }
     if (any) {
-        int sx, sy;
-        field_unit_screen(f, u, &sx, &sy);
-        apd_player_draw(&u->anim, now, dst, sx, sy - u->dy);
+        /* the body on top of its afterimages, at the field pass's own spot (field.c): field_unit_screen already holds the anim's M offset
+         * and the draw adds it again (V37 w1c step 2: a second body 7 - 10 px off during CHAR_02B's ATTACK3 leap; the original draws one) */
+        apd_player_draw(&u->anim, now, dst, ex - f->scroll_x + (u->jstage ? u->joff_x : 0), ey - f->scroll_y - u->dy + (u->jstage ? u->joff_y : 0));
     }
 }
 
@@ -3569,16 +3580,25 @@ static void act_update(Game *g, Uint32 now)
             }
             char an[16];
             snprintf(an, sizeof(an), "ATTACK%d", n);
-            int keep_pat = apd_player_pattern(&u->anim), keep_flip = apd_player_flip(&u->anim);
             u->anim.anim = -1;
             /* V37 display lists (w1c / w2c charged steps: CHAR_00B 04B 08B 10B 12B 16B have no ATTACK6): the original plays the missing name (no
              * ATTACK1 fallback, like the CAST poses): the attacker keeps its B sprite, no hit event (no reaction, no HITMARK), the numbers follow */
             int no_anim = !bat_play(u, an, APD_RUN, -1, now);
             if (no_anim) {
-                /* the sprite object keeps the pattern number it showed (the A row's STAND) and now draws it from the B row, frozen
-                 * (w1c step 1: CHAR_00B pattern 19 from 413 ms on, never redrawn) */
-                apd_play(&u->anim, u->apd, -1, keep_flip ? APD_HFLIP : 0, now);
-                u->anim.fix_pat = keep_pat + 1;
+                /* V37 w1c / w2c: every such attacker (FS1 CHAR_00B 04B 08B 10B 12B 16B, FS2 CHAR_00B, any facing) shows B-row pattern 19
+                 * unmirrored, frozen, with the three afterimages (dither 2 / 4 / 6) on the same spot until its numbers */
+                apd_play(&u->anim, u->apd, -1, 0, now);
+                u->anim.fix_pat = 19 + 1;
+                if (u->charged) {
+                    b->act.dash_a1 = -1;
+                    b->act.dash_a2 = -1;
+                    b->act.dash_flags = 0;
+                    b->act.ghost_kind = 2;
+                    for (int i = 0; i < 3; i++) {
+                        memset(&b->act.ghost[i], 0, sizeof b->act.ghost[i]);
+                        b->act.ghost[i].t0 = now;
+                    }
+                }
             }
             b->act.no_anim = no_anim;
             if (!no_anim && u->anim.anim >= 0 && ((b->act.nres > 0 && b->act.res[0].crit) || u->charged)) {
