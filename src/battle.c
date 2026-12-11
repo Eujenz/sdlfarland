@@ -879,7 +879,10 @@ static void sq_react(Battle *b, Unit *att, Unit *only, Uint32 now)
         Result *r = &b->act.res[k];
         if (only && r->target != only)
             continue;
-        if (r->value != RES_MISS && (r->value >= RES_STATUS || r->value <= 0))
+        if (SDL_getenv("FARLAND_DEBUG"))
+            fprintf(stderr, "sq_react: target %d value %d state %d\n", r->target->id, r->value, r->target->state);
+        /* V37 display lists (t1 step 2, t2 steps 19 22): a spell's MISS target keeps its stand anim; the reaction 0x4216c8 has no DEFENSE */
+        if (r->value >= RES_STATUS || r->value <= 0)
             continue;
         /* 0x4216c8: state 4 / 5 -> the state pose, else always F./B.MIDDLE_DAMAGE (traced in the original: the target holds it until the
          * sequence ends; the weapon tag table 0x44dffc is not used by spells) */
@@ -887,9 +890,9 @@ static void sq_react(Battle *b, Unit *att, Unit *only, Uint32 now)
             unit_refresh(r->target, now); /* 0x4216f9: reload = the state pose (A/DAMAGE shiver of a frozen target, display list t1 s11-e / s72-l) */
             continue;
         }
-        if (result_is_hit(r) && r->target->is_char && r->target->apd && bat_play(r->target, "MIDDLE_DAMAGE", APD_RUN, -1, now))
+        if (r->target->is_char && r->target->apd && bat_play(r->target, "MIDDLE_DAMAGE", APD_RUN, -1, now))
             continue;
-        bat_react(r->target, att, 1, result_is_hit(r), now);
+        bat_react(r->target, att, 1, 1, now);
     }
 }
 
