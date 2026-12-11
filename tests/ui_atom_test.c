@@ -469,31 +469,28 @@ static SDL_Surface *draw_slots_save(void)
     ui_close(u);
     return s;
 }
-/* the save list with used slots as the capture: the original's own SAVE02 / SAVE30 / SAVE31 files copied (read only source) into a scratch folder, row 3 selected */
-static const char *g_data_root;
-static void copy_file(const char *from, const char *to)
+/* the save list with used slots as the capture: three FS1 saves made here (header fields only, no game data), row 3 selected. The list shows
+ * only "NN: StageNN:TurnNNN <title from FS.EXE> mm/dd hh:mm", so a 0x194-byte header with event, turn and the SYSTEMTIME at +0x3a and zeroed
+ * unit records is enough; the gate no longer depends on gamedata/FS/SAVE (its autosave slots 30 / 31 change whenever a battle runs). */
+static void write_fake_save(const char *path, int event, int turn, int mon, int day, int hour, int min)
 {
-    FILE *f = fopen(from, "rb");
-    if (!f) return;
-    FILE *o = fopen(to, "wb");
-    char buf[4096];
-    size_t n;
-    while (o && (n = fread(buf, 1, sizeof buf, f)) > 0) fwrite(buf, 1, n, o);
-    if (o) fclose(o);
-    fclose(f);
+    static unsigned char buf[0x194 + 50 * 0x7c];
+    memset(buf, 0, sizeof buf);
+    buf[0] = 0x94; buf[1] = 0x01; /* header size 0x194 */
+    buf[4] = (unsigned char)event; buf[6] = (unsigned char)turn;
+    const int t[8] = {2026, mon, 0, day, hour, min, 0, 0};
+    for (int k = 0; k < 8; k++) { buf[0x3a + 2 * k] = (unsigned char)t[k]; buf[0x3b + 2 * k] = (unsigned char)(t[k] >> 8); }
+    FILE *o = fopen(path, "wb");
+    if (o) { fwrite(buf, 1, sizeof buf, o); fclose(o); }
 }
 static SDL_Surface *draw_slots_used(int save_mode)
 {
     SDL_Surface *s = blank();
     (void)MKDIR("out/ui_atom/used_saves");
     (void)MKDIR("out/ui_atom/used_saves/SAVE");
-    static const char *names[3] = {"SAVE02.DAT", "SAVE30.DAT", "SAVE31.DAT"};
-    for (int k = 0; k < 3; k++) {
-        char a[600], b[600];
-        snprintf(a, sizeof a, "%s/FS/SAVE/%s", g_data_root, names[k]);
-        snprintf(b, sizeof b, "out/ui_atom/used_saves/SAVE/%s", names[k]);
-        copy_file(a, b);
-    }
+    write_fake_save("out/ui_atom/used_saves/SAVE/SAVE02.DAT", 3, 0, 12, 2, 1, 8);
+    write_fake_save("out/ui_atom/used_saves/SAVE/SAVE30.DAT", 25, 0, 12, 10, 5, 36);
+    write_fake_save("out/ui_atom/used_saves/SAVE/SAVE31.DAT", 25, 0, 12, 10, 5, 36);
     game_init(&g_game, 1);
     save_set_root("out/ui_atom/used_saves");
     UiScreen *u = ui_slots_open(&g_game, save_mode);
@@ -737,7 +734,6 @@ int main(int argc, char **argv)
         }
     root = argc > 1 ? argv[1] : "../gamedata";
     data = argc > 2 ? argv[2] : "tests/data/ui_atoms.txt";
-    g_data_root = root;
     char p[1024];
     snprintf(p, sizeof p, "%s/%s", root, g_fs2 ? "FS2" : "FS");
     char exc[1024];
