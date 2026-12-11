@@ -21,6 +21,7 @@ typedef struct {
     int cursor_hidden; /* draw-only: the pointer is on a tile the current state does not accept (battle 0x417427) */
     int hl_phase;     /* colour rotation of the highlight palette entries (apd_hl_cycle) */
     Uint32 hl_last;   /* time of the last rotation step */
+    int anim_hold;    /* battle number display (FS1 0x418c7e, mode word 1): unit anims are not advanced; they jump to the current time afterwards */
 } Field;
 
 /* Highlight kinds = the SYSTEM.APD anim drawn on the tile (FS.EXE 0x4013f8): the stippled diamond "ENEMY" (pattern 20,

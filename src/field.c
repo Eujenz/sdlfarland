@@ -636,7 +636,8 @@ void field_update(Field *f, Uint32 now)
         Unit *u = &f->stage.units[k];
         if (!u->used || !u->apd)
             continue;
-        apd_update(&u->anim, now);
+        if (!f->anim_hold)
+            apd_update(&u->anim, now);
         path_update(u, now);
     }
 }

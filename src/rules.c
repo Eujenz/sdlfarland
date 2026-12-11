@@ -892,6 +892,9 @@ static void resolve_magic_one(Unit *att, Unit *t, Result *r, int id, int *draine
                     }
                 } else
                     set_status(t, r, scode);
+                if (id == 24 && tables_game() == 1)
+                    r->value = 0; /* FS1 0x404ffc: the hit sets the state but leaves the result value at 0 (FS2 0x40552e writes 0x15f90), so the
+                                   * original pops a heal "0" (POP_0) on the sleeper (display list, t1 step s24-e) */
                 if (pure)
                     return;
             } else if (pure) {

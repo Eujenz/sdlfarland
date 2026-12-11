@@ -186,6 +186,27 @@ static void add_num_pop(Battle *b, Unit *u, int value, int heal, Uint32 now)
     pop_start_digits(b, k, now);
 }
 
+/* Status result word (FS1 0x402adf..0x402cf1, FS2 0x402c9b): a result code 0x15f91.. selects a NUMBER.APD anim through the jump table
+ * (FS1 0x402f00, 9 entries; FS2 0x4030e4, 11 entries: + FLY_HIGH!, LANDING!), played at once as one sprite in the units-digit place. */
+static int add_word_pop(Battle *b, Unit *u, int value, Uint32 now)
+{
+    static const char *const words[] = {"STR_UP!", "DEF_UP!", "WIS_UP!", "MGR_UP!", "AGR_UP!", "MISS!", "WELL", "HP_UP!", "MP_UP!", "FLY_HIGH!", "LANDING!"};
+    int i = value - RES_STR_UP, n = tables_game() == 2 ? 11 : 9;
+    Apd *num = apd_get("NUMBER");
+    if (i < 0 || i >= n)
+        return 1; /* out of the table: the original shows nothing */
+    if (!num || b->npops >= 24 || apd_find_anim(num, words[i]) < 0)
+        return 0;
+    int k = b->npops++;
+    memset(&b->pops[k], 0, sizeof(b->pops[k]));
+    b->pops[k].u = u;
+    b->pops[k].t0 = now;
+    b->pops[k].dig_anim[0] = apd_find_anim(num, words[i]);
+    b->pops[k].ndig = 1;
+    pop_start_digits(b, k, now);
+    return 1;
+}
+
 /* Extra sound when the CASTnB pose starts (switch 0x41d628 over spell - 22): spells 22-25 play
  * magic07.wav (with cast3b), spell 65 plays swing.wav (with cast1b). */
 static void cast_b_sound(int mid)
@@ -857,6 +878,10 @@ static void sq_react(Battle *b, Unit *att, Unit *only, Uint32 now)
             continue;
         /* 0x4216c8: state 4 / 5 -> the state pose, else always F./B.MIDDLE_DAMAGE (traced in the original: the target holds it until the
          * sequence ends; the weapon tag table 0x44dffc is not used by spells) */
+        if (r->target->is_char && r->target->apd && (r->target->state == 4 || r->target->state == 5)) {
+            unit_refresh(r->target, now); /* 0x4216f9: reload = the state pose (A/DAMAGE shiver of a frozen target, display list t1 s11-e / s72-l) */
+            continue;
+        }
         if (result_is_hit(r) && r->target->is_char && r->target->apd && bat_play(r->target, "MIDDLE_DAMAGE", APD_RUN, -1, now))
             continue;
         bat_react(r->target, att, 1, result_is_hit(r), now);
@@ -3788,6 +3813,15 @@ static void act_update(Game *g, Uint32 now)
                 b->act.ghost[i].on = 0;
         }
         audio_stop_spell();
+        if (b->act.action != 0 && u->hp > 0 && u->is_char && !u->moving) {
+            /* FS1 0x41da7a..0x41daf7 (spell end, right before 0x418c7e creates the numbers): the caster is reloaded (0x4366a8), so it stands with
+             * the facing of its cast at once instead of holding the B pose (display list, t1 steps: F.STAND on the frame the numbers appear) */
+            int hit = 0;
+            for (int k = 0; k < b->act.nres; k++)
+                hit |= b->act.res[k].target == u && result_is_hit(&b->act.res[k]);
+            if (!hit)
+                unit_set_variant(f, u, 'A', now); /* the cast pose lives in the E row: back to the A row, as the reload does */
+        }
         b->nfx = 0;
         b->sq.kind = 0;
         b->sq.ns = 0;
@@ -3798,13 +3832,16 @@ static void act_update(Game *g, Uint32 now)
             char txt[24];
             uint32_t col = 0xFFFFFF;
             if (r->value >= RES_STATUS) {
+                if (add_word_pop(b, r->target, r->value, now))
+                    continue;
                 snprintf(txt, sizeof(txt), "%s", r->value == RES_MISS ? UI_MISS : "!");
                 col = 0x80C0FF;
             } else if (r->value <= 0) {
                 add_num_pop(b, r->target, -r->value, 1, now);
                 continue;
             } else {
-                if (r->target->is_char && b->act.action != 0)
+                /* a frozen / petrified target keeps its state pose (0x4216c8 reloads it instead of MIDDLE_DAMAGE; display list t1 s11-e / s72-l) */
+                if (r->target->is_char && b->act.action != 0 && r->target->state != 4 && r->target->state != 5)
                     unit_play(r->target, r->target->hp > 0 ? "MIDDLE_DAMAGE" : "DOWN_DAMAGE", APD_RUN, now);
                 add_num_pop(b, r->target, r->value, 0, now);
                 continue;
@@ -3830,8 +3867,12 @@ static void act_update(Game *g, Uint32 now)
             Uint32 wait = POST_ACTION_MS;
             if (!numeric && !farland_turbo && b->act.nres > 0 && b->act.action != 0) /* weapon attacks: not measured */
                 wait -= 740;
-            if (now - b->act.t < wait)
+            if (now - b->act.t < wait) {
+                /* display list (t1 steps): while the numbers show, no unit sprite changes pattern; at the EXP box every idle anim resumes at
+                 * the pattern of the current time (11 -> 13), the reloaded caster on F.STAND's first pattern until then */
+                f->anim_hold = 1;
                 break;
+            }
         }
         if (!b->act.hook_idx && b->act.action != 0) /* 0x41d32b: back to the caster once the numbers are shown */
             field_center_on(f, u->x, u->y);
@@ -3974,7 +4015,8 @@ static void act_update(Game *g, Uint32 now)
             }
         }
         if (!b->act.lvl_over) {
-            unit_set_variant(f, u, 'A', now);
+            if (u->variant != 'A' || b->act.action == 0) /* a caster was reloaded already at the spell end (stage 3) */
+                unit_set_variant(f, u, 'A', now);
             b->act.lvl_over = 1;
         }
         if ((Sint32)(now - b->act.t) < b->act.lvl_ms)
@@ -6594,6 +6636,7 @@ void battle_update(Game *g, Uint32 now)
 {
     Battle *b = &g->battle;
     Field *f = &g->field;
+    f->anim_hold = 0; /* set again by the action's number stage below while it waits */
     if (b->banner) { /* the modal wait: nothing else runs until a key / click (handled in battle_key / battle_mouse) or the timer ends it */
         if ((Sint32)(now - b->msg_until) < 0)
             return;
