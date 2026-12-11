@@ -64,3 +64,4 @@ python tools/dlcap/numcmp.py out/dl/batch; python tools/dlcap/unitsweep.py out/d
 - 其他 unitsweep 項目：停放單位的位置差異是工具重新載入造成的；s23 施法者多出的圖格 3 是原版錄影提早結束（4.2 s）、移植版繼續播站立動畫所致；CHICK 僅剩名稱比對的假差異（原版名稱為 `CHAR_60V|CHICK`）。
 - **已修：法術落空的目標不做反應**（t1 第 2 步，t2 第 19、22 步：友方目標的結果是 MISS 0x15f96）。原版目標維持 STAND；移植版播 DEFENSE（圖格 11 → 15/19）。原版法術的反應函式 0x4216c8 只會播狀態姿勢（狀態 4、5）或 MIDDLE_DAMAGE，沒有 DEFENSE。移植版的 DEFENSE 是早期從武器規則（0x427116）沿用過來的。`FARLAND_DEBUG` 會印出 `sq_react: target / value / state`。
 - 剩下的 unitsweep 項目都已歸類為工具假象：狀態寫入記憶體後原版不重畫姿勢（圖格 16、18），停放位置，原版錄影提早結束；CHAR_06E 的 B.CAST1A 零長度則已記錄、未修。
+- **未解：CHAR_06E B.CAST1A**（t1 第 39 步 s80-e、s71-l）。原版的施法者第一次出現就是 B.CAST1B 的圖格 73，停留約 495 ms，之後才以 50 ms 的節奏循環 82、83、84、73；圖格 79 從未畫出。移植版先畫 79（100 ms），再以 50 ms 循環。編譯器 0x42dd21 已排除：字元分派表 0x42e18a / 0x42e146 中，`,` 與空白都直接略過（0x42de70），P 與 M 只切換數字模式，M 的第二個數字以 0x42e350 結束一個步驟。所以 `P79,     M0,0` 與 `P26    M0,0` 編譯出來的結果相同，差異應出在施法流程如何選 A / B 段，而不在腳本解析。
