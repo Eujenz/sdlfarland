@@ -373,7 +373,7 @@ base = max(1, atk - def)
 Lc = 100
 if attacker.+0x64 != 0: Lc += 200
 if result.crit:         Lc += 80
-if attackerDir == target.facing:          Lc += 25      # behind (dir = facing of the attacker toward the target)
+if attackerDir == target.facing:          Lc += 25      # behind (attackerDir = 0x43738d(attacker x/y at attack time, this target's x/y), 0x4044ed; NOT the attacker's facing, which differs for the side tiles of an arc weapon)
 elif attackerDir != target.facing ^ 3:    Lc += 15      # side
 Lc += 2 * (h(attacker tile) - h(target tile))           # +2% per height level
 damage = max(1, base * Lc / 100)

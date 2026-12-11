@@ -286,8 +286,8 @@ int main(int argc, char **argv)
         int okk = attack_until_hit(m, &i2, &h2, 0, &r, &att, &tgt);
         CHECK(okk && !r.crit && r.value == 6, "imp->hero damage %d (expect 6)", r.value);
         printf("imp->hero damage %d (expect 6), atk %d def %d\n", r.value, unit_atk(&i2), unit_dfn(&h2));
-        /* behind: +25% and 2x on rolls */
-        i2.facing = 1; h2.facing = 1;
+        /* behind: +25% and 2x on rolls (the attacker faces the target, the target faces the same way) */
+        i2.facing = (int16_t)dir_between(i2.x, i2.y, h2.x, h2.y); h2.facing = i2.facing;
         for (int tries = 0; tries < 2000; tries++) {
             tgt = h2;
             att = i2;
@@ -298,6 +298,19 @@ int main(int argc, char **argv)
         }
         printf("imp->hero from behind: %d (6*125/100 = 7)\n", r.value);
         CHECK(r.value == 7, "behind damage %d", r.value);
+        /* V37: the behind / side multiplier takes the direction from the attacker to THIS target (0x4044ed), not the attacker's
+         * facing (they differ for the side tiles of an arc weapon): attacker facing elsewhere, target turned away -> still behind */
+        h2.facing = (int16_t)dir_between(i2.x, i2.y, h2.x, h2.y);
+        i2.facing = (int16_t)((h2.facing + 1) & 3);
+        for (int tries = 0; tries < 2000; tries++) {
+            tgt = h2;
+            att = i2;
+            Unit *tl2[1] = {&tgt};
+            resolve_action(m, &att, 0, tl2, 1, &r);
+            if (r.hit && !r.crit)
+                break;
+        }
+        CHECK(r.value == 7, "behind by position, attacker facing elsewhere: damage %d (expect 7)", r.value);
     }
 
     /* ---- movement on map 01 ---- */

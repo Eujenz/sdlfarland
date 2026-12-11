@@ -694,9 +694,12 @@ static void resolve_weapon(Unit *att, Unit *t, Result *r, int dash)
         Lc += 200;
     if (r->crit)
         Lc += 80;
-    if (att->facing == t->facing)
+    /* 0x4044ed: the direction from the attacker to THIS target (0x43738d), not the attacker's facing; they differ for the side
+     * tiles of an arc weapon (class 2), which hit a unit beside the attacker from the side */
+    int adir = dir_between(att->x, att->y, t->x, t->y);
+    if (adir == t->facing)
         Lc += 25;
-    else if (att->facing != (t->facing ^ 3))
+    else if (adir != (t->facing ^ 3))
         Lc += 15;
     /* height of attacker tile - height of target tile; the tile heights are filled in by resolve_action */
     Lc += 2 * r->hdiff;
