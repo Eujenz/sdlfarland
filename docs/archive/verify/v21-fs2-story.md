@@ -2,7 +2,7 @@
 
 Date 2026-12-03, base master 93cfa47 + this branch.
 
-Method and tools: `docs/state-trace.md`, `docs/verify/v1-fs1-01-25.md` (categories), `docs/verify/v1-fs2.md` (FS2 hub / battle segments, earlier partial pass: enemy-phase camera, ending, a11 open item).
+Method and tools: `docs/state-trace.md`, `docs/archive/verify/v1-fs1-01-25.md` (categories), `docs/archive/verify/v1-fs2.md` (FS2 hub / battle segments, earlier partial pass: enemy-phase camera, ending, a11 open item).
 
 "orig" = original FS.EXE under DOSBox on a hidden desktop, "port" = `farland`. Every episode of FS2 (EVENT00..EVENT17; EVENT98 / 99 are the title / sign-board helpers) was compared scene by scene: who appears, tiles, facing, animation, sprite file, BGM, dialogue order, event flow (town picks, enabled locations), branches and battle set-up (first player phase, one enemy phase).
 

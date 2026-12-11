@@ -47,7 +47,7 @@ scripted defeat branch is involved (V2 found only EVENT02 beat01/02).
    every 4th turn, 96-123 damage to up to 9 units, no revive items in the harness).
 
 > **過時（2026-12-05 補註）**：本頁寫於 V15（`19b3e0e`，2026-12-02 16:19）之前。V15 對原版確認 FS2 82（天使的召喚）不造成傷害，只顯示訊息並召喚關卡裡藏著的天使
-> （docs/verify/v15-self-spells-items.md 第 4 節 F3；召喚見 src/battle.c `summon_spell82`）。上面第 4、6 項與下方「Not verified」說的「每 4 回合對最多 9 人
+> （docs/archive/verify/v15-self-spells-items.md 第 4 節 F3；召喚見 src/battle.c `summon_spell82`）。上面第 4、6 項與下方「Not verified」說的「每 4 回合對最多 9 人
 > 96-123 點傷害」，是當時重製版的錯誤行為，不是原版；ev 16 首戰的輸贏與救援輔助是否仍需要，本補註沒有重測。
 
 ## Results (final build, data copies, `--autoplay --autobattle --turbo`)

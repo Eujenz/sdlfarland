@@ -4,7 +4,7 @@
   python v21seg.py NAME batt:VB_07   --inst 161     # battle-start save VB_07: first phase, end turn once, forced victory, post-battle story
   options: --work DIR (scratch dir holding saves/ and fs2c/ = copy of gamedata/FS2 with the test saves), --no-orig, --no-port
 
-Saves come from one port chain run (docs/verify/v21-fs2-story.md section 1):
+Saves come from one port chain run (docs/archive/verify/v21-fs2-story.md section 1):
   FS2_TEST_SAVE_EACH=1 FS2_TEST_SAVE_DIR=<work>/fs2c farland <work>/fs2c --fs2 --event 0 --play --autoplay --autobattle --turbo --nodraw
 then the V1_nn.DAT / VB_nn.DAT files are moved to <work>/saves.  The original loads a copy injected as SAVE05.DAT (slot 5)."""
 import argparse

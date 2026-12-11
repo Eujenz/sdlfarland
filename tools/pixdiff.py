@@ -1,4 +1,4 @@
-"""Pixel diff of original captures against port --shots frames (docs/verify/v6-v11.md).
+"""Pixel diff of original captures against port --shots frames (docs/archive/verify/v6-v11.md).
 
   python tools/pixdiff.py ORIG_DIR PORT_DIR OUT_DIR [--tol 24] [--limit 0.02]
 

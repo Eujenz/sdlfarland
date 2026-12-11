@@ -1,5 +1,5 @@
 """V20 (FS1 events 26-50): one segment = battle-start save of event E (slot k = E-25 of the scratch copy written by
-   FARLAND_SAVE_MIRROR=hi, see docs/verify/v20-fs1-26-50.md) -> force-win in the original and in the port.
+   FARLAND_SAVE_MIRROR=hi, see docs/archive/verify/v20-fs1-26-50.md) -> force-win in the original and in the port.
 
   python v20run.py K INST DATADIR OUTDIR     K = slot 1..25 (event 25+K); INST = DOSBox instance number (use a number nobody else uses)
 Writes OUTDIR/p<K>.jsonl (port), o<K>.jsonl (original), d<K>.txt (diff.py --all).  Original: complete(E), begin(E+1), battle E+1, one

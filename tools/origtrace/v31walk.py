@@ -2,7 +2,7 @@
 
 Walks one unit of a served instance (serve.py, FS1 battle save) in chosen directions (real ENTER on the unit, ENTER on the target tile)
 and polls the WHOLE sprite table (128 x 0x60 bytes at [0x45ee14]) as fast as the host reads guest RAM.  A battle move is not drawn by the
-unit's own sprite: a separate walker sprite plays the step anims (docs/verify/v18-fs1-anim-equip.md), so every sprite whose screen position
+unit's own sprite: a separate walker sprite plays the step anims (docs/archive/verify/v18-fs1-anim-equip.md), so every sprite whose screen position
 (+0x2e / +0x30), tile (+0x42 / +0x44) or sort key (+0x46) changes is logged: one JSON line per change
 {t, h (handle), pos, tile, key, pri (+0x58 byte candidates kept in raw), raw}.
 

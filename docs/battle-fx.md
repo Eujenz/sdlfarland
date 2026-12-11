@@ -298,7 +298,7 @@ Entry points: `Execute` `0x403f3a` (weapon: `0x4254ae(unit, path, targets, n, da
 - Spell: sprite `CHAR_xxE` for every spell with a learner mask (MAGIC `+0x34` != 0, i.e. all but 0 and 66-70, so items show no pose).
   - Pose `CAST<k>A` once, then `CAST<k>B` (loop, flags 3; spells 83-88 flags 1) while the effects run. k = 3 for spells 22-25 and 51, 2 for 31 37 38 60 63 64, else 1 (tables `0x41d403` / `0x421146`; CHAR_xxE of some races has no CAST3 or CAST2: no pose at all, the caster keeps its A sprite (0x41b89d plays the missing name; V19 for FS2, V37 display list for FS1 22-25 / 51)).
   - Spell 65 plays the SWING sound with CAST1B, 22-25 MAGIC07.
-- The effect clock starts when the `A` pose has finished (`0x41d7ab`); the sound `magic%02d` and the effect sprites start then. V34: and not before the original's own clock time has passed (guest clock word `0x45d4cc`, 397 - 559 ms after the wave buffer was set for FS1 4 / 19 / 31 / 35 / 38 / 89, `fx_clock_set_ms`), see `docs/verify/v34-window-start.md`.
+- The effect clock starts when the `A` pose has finished (`0x41d7ab`); the sound `magic%02d` and the effect sprites start then. V34: and not before the original's own clock time has passed (guest clock word `0x45d4cc`, 397 - 559 ms after the wave buffer was set for FS1 4 / 19 / 31 / 35 / 38 / 89, `fx_clock_set_ms`), see `docs/archive/verify/v34-window-start.md`.
 
 ### 7.2 Targets
 
@@ -336,7 +336,7 @@ Dispatch tables (byte index + dword table, `jmp [idx*4+tbl]`): setup `0x41d42e`/
 | 64 MEICIA/sacrifice (`0x41c661`, `0x41f9dc`) | 100 `STAR` sprites (front layer), radius `rand(500)+200`, angle `rand(360)`, delay 1 ms; one-shot anim. Every frame with `t = elapsed / 40 ms`: `angle = (angle + t) mod 360` (accumulates), elevation `min(t, 90)`; position = (320, 240) + r sin(elev) (cos angle, sin angle). Ends when every star anim has finished (and the wave has ended). No palette change. | done (angle step at a fixed 33 ms) |
 | 80 STONE (`0x41fb0c`, `0x42025a`) | Default F.EFFECT per target (ripple delay as usual). Each STONE sprite, when it reaches anim entry 2 (the landing), makes the target on its tile react (`0x4216c8`) and replays the spell sound. | done |
 
-### 7.5 Effect window rules (V19, `docs/verify/v19-effect-windows.md`)
+### 7.5 Effect window rules (V19, `docs/archive/verify/v19-effect-windows.md`)
 
 The effect function ends when no entry anim plays, no handler keeps it going and the spell's wave has stopped (FS1 `0x420f97`, FS2 `0x428b11`); what extends it is traced per spell:
 
@@ -356,7 +356,7 @@ The effect function ends when no entry anim plays, no handler keeps it going and
 - FS1 19 MERMAID: ACTION (500 ms delay, ~7 s, pattern 1 / 12 / 24 restart the wave, 35 resets the clock, plays magic07 and releases the stars) then 1.5 s of fades; FS1 29 / 35: +0.5 s fade tail; 47: the scatter stage lasts 1.9 s.
 - APD scripts: commands may be glued (`P1-6M0,0`) and pattern lists wrap over lines (V19 parser fix, `docs/formats/apd.md` open question 1).
 
-V24 additions (`docs/verify/v24-effect-gaps.md`): FS2 77 = CRACK on the caster's tile, then the walker; FS2 78 = pose A + B (not looping), 6 UP_MISSILE2, DOWN_MISSILE2 per target at 300 ms x k, wave restarts at each landing; FS2 53 = MARE alone, then the target F.EFFECT; FS2 83 = 5 s starfield (80 STAR, perspective z); FS2 40 entries start at 1000 ms; FS2 71 .. 76 restart the wave at every entry activation; FS1 89 restarts the wave at every entry on a target's tile.
+V24 additions (`docs/archive/verify/v24-effect-gaps.md`): FS2 77 = CRACK on the caster's tile, then the walker; FS2 78 = pose A + B (not looping), 6 UP_MISSILE2, DOWN_MISSILE2 per target at 300 ms x k, wave restarts at each landing; FS2 53 = MARE alone, then the target F.EFFECT; FS2 83 = 5 s starfield (80 STAR, perspective z); FS2 40 entries start at 1000 ms; FS2 71 .. 76 restart the wave at every entry activation; FS1 89 restarts the wave at every entry on a target's tile.
 
 LEVEL_UP / EXP display time: the exe has **no** `LEVEL_UP` string (FS.EXE and FS2.EXE searched).
 
@@ -366,4 +366,4 @@ LEVEL_UP / EXP display time: the exe has **no** `LEVEL_UP` string (FS.EXE and FS
 
 Test aids (battle.c, `auto_best_spell`): `FARLAND_ONLY_SPELL=<id>` casts only that spell, `FARLAND_PREFER_SPELL=<id>` ranks it first when usable; the spell is offered to every autobattle caster (known or not, MP ignored). Combine with `FARLAND_ATKSHOTS=<dir>` (a frame every 100 ms during the cast) and `FARLAND_DEBUG=1`.
 
-V27 additions (`docs/verify/v27-finish.md`, `docs/audio.md` sections 4 and 7): FS1 9 PHOENIX entry 0 plays `magic09` and lifts the palette to `(v + 192) / 2` (4 ms), entries 1..29 restart the wave, the last entry (exe index 50) flashes `(v' + 192) / 2` and fades back in 16 ms; FS1 64 plays `magic03` at the clock (no wave gate); FS1 77 loops `bowl` for ever; FS2 53 plays `loud` once at pattern 4 of the MARE sprite; FS1 19 sets the wave volume per pattern (1 / 12 / 24: -12 dB, 6 / 17 / 43: 0 dB, all restart it).
+V27 additions (`docs/archive/verify/v27-finish.md`, `docs/audio.md` sections 4 and 7): FS1 9 PHOENIX entry 0 plays `magic09` and lifts the palette to `(v + 192) / 2` (4 ms), entries 1..29 restart the wave, the last entry (exe index 50) flashes `(v' + 192) / 2` and fades back in 16 ms; FS1 64 plays `magic03` at the clock (no wave gate); FS1 77 loops `bowl` for ever; FS2 53 plays `loud` once at pattern 4 of the MARE sprite; FS1 19 sets the wave volume per pattern (1 / 12 / 24: -12 dB, 6 / 17 / 43: 0 dB, all restart it).

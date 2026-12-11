@@ -259,7 +259,7 @@ def flow_shadow(s):
 
 
 def flow_shadow_cam(s):
-    """V16 (docs/verify/v16-levitate-shadow.md): the ground-shadow checkerboard moves rigidly with its unit, whatever the camera.  In the original (the
+    """V16 (docs/archive/verify/v16-levitate-shadow.md): the ground-shadow checkerboard moves rigidly with its unit, whatever the camera.  In the original (the
     scroll words poked with the sprites' screen positions shifted along, shadow captured at camera offsets 0 / 1 / 2 / 3 px) every dark pixel of the
     shadow satisfies (screen x + screen y + camera x + camera y) even, i.e. a camera step of one pixel moves the pattern with the sprite; a
     pattern fixed to the screen would flip at an odd camera sum.  Pixel check: the dark mask around a unit's feet at camera + (1, 0) / (0, 1) /

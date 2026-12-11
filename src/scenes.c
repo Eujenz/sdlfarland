@@ -1718,7 +1718,7 @@ static void f2g_to_white(SDL_Surface *dst, int w) /* blend towards white, w 0..2
  *  S0 stars (type 0) only; S1 / S4 the V05 collage (V05A hero, V05B girls + thief, V05E fairy, V05D wings) drifting upwards for 15 s over a
  *  star layer (type 2, drawn between the black fill and the keyed collage layers); S2 / S5 V08A, a star layer (type 1) and the keyed V08B
  *  (eye with a tear); S3 white glow by palette cycling of V02B / V02A (4 s each: the ring rotates by count / 2 entries per cycle, and
- *  the ring includes the entries below the call's `first`, measured on original frames: docs/verify/v14-staffroll-seethrough.md), stars (type 0)
+ *  the ring includes the entries below the call's `first`, measured on original frames: docs/archive/verify/v14-staffroll-seethrough.md), stars (type 0)
  *  over it, then the boy V02C / V02D (frames from E = 40 s, 50 ms); the end: wave MAGIC20 and 16-speed fades to white and to black. */
 static int f2g_g13(Scene *s, SDL_Surface *dst, int el)
 {

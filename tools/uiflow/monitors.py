@@ -199,7 +199,7 @@ class Walk:
         zero = big = 0
         n = 0
         worst = 0
-        # V18: a step over a height difference > 2 is JUMP1 / JUMP2 (DOWN2) / DOWN1 on a 70 ms arc (FS1 0x42821a, docs/verify/v18-fs1-anim-equip.md):
+        # V18: a step over a height difference > 2 is JUMP1 / JUMP2 (DOWN2) / DOWN1 on a 70 ms arc (FS1 0x42821a, docs/archive/verify/v18-fs1-anim-equip.md):
         # neither smooth nor one APD step long, so its frames and its step are not judged with the plain-run rules
         def isj(t):
             return any(k in t[5] for k in ("JUMP", "DOWN1", "DOWN2"))
@@ -283,7 +283,7 @@ class Banner:
             return
         b = d["p"]["bs"]
         if b != self.prev:
-            # FS.EXE (docs/verify/v12-owner-slot2.md item 2): the "第 N 回合" modal wait 0x43e614 exists only at the start of a player
+            # FS.EXE (docs/archive/verify/v12-owner-slot2.md item 2): the "第 N 回合" modal wait 0x43e614 exists only at the start of a player
             # phase that follows an enemy phase (0x41b5c4); an enemy phase start and a loaded battle show nothing
             if b == BS_PLAYER and self.prev == BS_ENEMY:
                 self.pending.append((d["_i"] + 2, "player phase"))

@@ -223,12 +223,12 @@ python tools/origtrace/diff.py o.jsonl p.jsonl [--pal-detail] [--tol-ms 1500]
 
 ## 7. V1 verification drivers (2026-12-01)
 
-`docs/verify/v1-fs2.md` has the FS2 events 0-17 run: hub saves and battle-start saves written by the port (`FS2_TEST_SAVE_EACH`), the original
+`docs/archive/verify/v1-fs2.md` has the FS2 events 0-17 run: hub saves and battle-start saves written by the port (`FS2_TEST_SAVE_EACH`), the original
 loading them, `run_orig.py --until seg:M | chg | win:0` (end turn through F10 + Alt+Y, `RunEvent(ev, "complete")` injection for the
 post-battle story, blind answers for the Win32 boxes the reader cannot see: SYS 8 confirm, shop item list, the reward EXP split box), port hooks
 `FS2_TEST_ENDTURN`, `FS2_TEST_WIN`, `FS2_TEST_STOP_*`, `diff.py --turn-norm`, `v1sum_fs2.py` / `v1table.py` / `v1events.py` for the report tables.
 
-Branch runs (V36, `docs/verify/v36-branches-and-environment.md`), the same switch on both sides:
+Branch runs (V36, `docs/archive/verify/v36-branches-and-environment.md`), the same switch on both sides:
 - `FS2_TEST_ANSWER_NO` / `ORIG_ANSWER_NO` = `ev:pc,ev:pc` (`pc` = the `SYS 8` offset as `parse_event.py` prints it) or `all`: those
   confirm boxes get **No**, each the first time only (a "no" that loops back to the same box is then answered yes).
 - `FS2_TEST_PICKS` / `ORIG_HUB_PICKS` = `label,label,...`: the town locations clicked first, in this order (a label not enabled at that

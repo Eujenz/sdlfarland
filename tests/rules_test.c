@@ -484,7 +484,7 @@ int main(int argc, char **argv)
         CHECK(a.charged == 1 && q.value == RES_STATUS, "FS1 spell 63 charges (%d)", a.charged);
     }
 
-    /* ---- V13 (docs/verify/v13-fs2-targeted-spells.md): FS2 data - support EXP of every non-damage entry, spell 35 = levitate ---- */
+    /* ---- V13 (docs/archive/verify/v13-fs2-targeted-spells.md): FS2 data - support EXP of every non-damage entry, spell 35 = levitate ---- */
     {
         char d2[1100];
         size_t ld = strlen(dir);
@@ -620,7 +620,7 @@ int main(int argc, char **argv)
                 resolve_action(m2, &a, 1002, ul, 1, &q);
                 CHECK(q.value == RES_MISS, "item 2 on a healthy unit misses");
             }
-            /* ---- V16 (docs/verify/v16-levitate-shadow.md): levitation in the reach flood.  The original was compared cell by cell in 15 cases
+            /* ---- V16 (docs/archive/verify/v16-levitate-shadow.md): levitation in the reach flood.  The original was compared cell by cell in 15 cases
              * (tools/origtrace/v16reach.py / v16port.py); here the same rules on a synthetic 11 x 11 map ---- */
             {
                 enum { N = 11 };

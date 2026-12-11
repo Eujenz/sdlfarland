@@ -1,5 +1,5 @@
 {
-  "_doc": "dlregress.py: steps whose difference is already explained (docs/verify/v37-batch-display-list.md); printed as 'known', not counted as real. Each entry: batch -> step -> reason.",
+  "_doc": "dlregress.py: steps whose difference is already explained (docs/archive/verify/v37-batch-display-list.md); printed as 'known', not counted as real. Each entry: batch -> step -> reason.",
   "wpn": {
     "14": "random: the original gave 233 / 300 / 300 over three recordings (v37 section 1); the hit roll depends on the frames between the click and the roll"
   },

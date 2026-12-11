@@ -235,7 +235,7 @@ There is **no team field**.
   - `battleNN` - before an attack: for each target in the list that is hostile to the attacker, where neither unit has id 10 and at least one is `mode 0`, NN = id of the non-party one. If the label exists it runs (script mode 4, END resumes `Execute(-1)`), otherwise the attack proceeds (`0x403e21`).
   - `beatNN` - after an action, for each target with `mode != 0`, id != 10, whose state is 1 (killed). NN = target id. (FS1 `0x403b9a`.)
   - `afterNN` - same, target survived.
-  - **FS2 (`0x403d3c..0x403e3b`, V2: `docs/verify/v2-scripted-defeats.md`)**: the loop has no `mode` test.
+  - **FS2 (`0x403d3c..0x403e3b`, V2: `docs/archive/verify/v2-scripted-defeats.md`)**: the loop has no `mode` test.
     - Every result target except the generic id 8 (`0x403d8a`) gets a hook, party members included; an actor with `mode 0` acting on another `mode 0` unit runs `ASSIST<actor id>` (`0x403daa..0x403de7`) instead; otherwise `BEAT%02d` when the target's state is 1 else `AFTER%02d` (`0x403df7` / `0x403e03`), `RunEvent([0x46f184], label)` (`0x403e3b`).
     - Live proof: EVENT02 `beat01 -> beat02` (SYS 35 = no unit 1/2 left) ran `gameover` when the party units 1 and 2 fell.
   - Both are looked up in `0x402f51` state 3, one second after the effect animation ends.
@@ -402,7 +402,7 @@ Same as 7.1's `atk`/`def`, `base = max(1, atk + v - def)`, element step, no mult
 Everything not listed is plain damage (7.2/7.3).
 
 - **Every status spell (rows 5/51/74.. paralysis, 53, 11/12/72/78/84, 34/73/85, 50/75/87, 52/88) also deals the plain damage `max(1, wis + v - mgr)` (7.2, element step included)**: each status case computes its MagicHit and then - hit or miss - jumps to the common tail `0x4062a1` (jumps at `0x40494b`, `0x404ba4`, `0x405804`, `0x40586c`, `0x4059e1`, `0x405b9f`, `0x405d51`, `0x405f03`, `0x4060d1`), which is the damage code of 7.2.
-- Verified live: MARE (53) hit 7 targets for 1-70 HP plus sleep, poison breath 73 24 / 17 HP, FS1 events 32..47 (docs/verify/v1-fs1-26-50.md D2).
+- Verified live: MARE (53) hit 7 targets for 1-70 HP plus sleep, poison breath 73 24 / 17 HP, FS1 events 32..47 (docs/archive/verify/v1-fs1-26-50.md D2).
 
 | ids | effect |
 |---|---|
@@ -517,7 +517,7 @@ for each target entry with a numeric result v (v < 0x15f90):
 ```
 
    `pool == 0` skips to 8.
-**Real-time durations (V3, original traced at 30 Hz, FS1 weapon attacks of 4 party members, docs/verify/v3-v5-battle.md 5):**
+**Real-time durations (V3, original traced at 30 Hz, FS1 weapon attacks of 4 party members, docs/archive/verify/v3-v5-battle.md 5):**
 
 - mode word `0x45de6c` = 2 during the attack animation (0.8-1.27 s depending on the weapon anim), then 1 + UI state 5 (`0x418c7e`) while this sequencer runs.
 - From the end of the animation to the first EXP meter tick: **about 2.0 s** (states 2..6: digit sprites revealed 100 ms apart, wait for their anims (about 190 ms), state 3 waits 1000 ms after that (`0x403aa9`), the rest is the exe's own latency).

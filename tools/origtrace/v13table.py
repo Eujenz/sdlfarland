@@ -1,4 +1,4 @@
-"""V13: markdown result table from the original log and the port replay (docs/verify/v13-fs2-targeted-spells.md).
+"""V13: markdown result table from the original log and the port replay (docs/archive/verify/v13-fs2-targeted-spells.md).
 
   python v13table.py out/v13/o14.log out/v13/p14.log out/v13/p14_steps.json > table.md   (UTF-8)
 One row per step: step, spell id / name, shape, side, caster -> target, original result (HP / state / buff of every changed unit, actor EXP), port result

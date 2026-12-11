@@ -1,4 +1,4 @@
-"""Per-segment table for docs/verify/v1-fs2.md from out/v1/{o,p,d}_NAME.* (see v1sum_fs2.py).
+"""Per-segment table for docs/archive/verify/v1-fs2.md from out/v1/{o,p,d}_NAME.* (see v1sum_fs2.py).
 
   python v1table.py out/v1 NAME [NAME ...]     -> markdown rows: segment | events (page counts) | pages orig/port | aligned | differing |
                                                   only orig | only port | battle snapshots (orig/port/compared/differing)

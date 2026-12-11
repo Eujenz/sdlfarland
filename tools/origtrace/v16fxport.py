@@ -1,5 +1,5 @@
 """V16: the port side of the SYS 2 (LARGE.M shadow of a script-spawned sprite) scene: the port runs the same injected EVENT13 tail
-(mkscene2.py --tail, see docs/verify/v16-levitate-shadow.md) from the same injected save and takes frames.
+(mkscene2.py --tail, see docs/archive/verify/v16-levitate-shadow.md) from the same injected save and takes frames.
 
   python v16fxport.py --inj out/v16/injfx --data out/v16/fxdata --out out/v16/img [--exe build3/farland.exe] [--frames 600 1200]"""
 import argparse

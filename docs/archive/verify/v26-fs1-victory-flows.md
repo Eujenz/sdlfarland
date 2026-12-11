@@ -1,6 +1,6 @@
 # V26: FS1 real victories, event 50 boss hooks, GAMEOVER path (original under DOSBox vs port)
 
-Date 2026-12-03. This record closes items 1-3 of `docs/verify/v20-fs1-26-50.md` section 7. Item 4 (enemy-phase determinism) was not attempted.
+Date 2026-12-03. This record closes items 1-3 of `docs/archive/verify/v20-fs1-26-50.md` section 7. Item 4 (enemy-phase determinism) was not attempted.
 
 Tools (all in `tools/origtrace/`): `v26win.py` (real kills + victory flow), `v26hook.py` (boss hooks), `v26lose.py` (defeat). They use the served instance of `serve.py` (`v3lib.Orig`: guest pokes, cursor words, ENTER).
 

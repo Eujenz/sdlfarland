@@ -6,7 +6,7 @@
   python v25modal.py --inst 200 command ID [NOTIFY]     # WM_COMMAND to the active dialog: e.g. the shop's LBN_DBLCLK = command 1082 2
   python v25modal.py --inst 200 shot NAME OUTDIR        # Ctrl+F5 capture of the instance into OUTDIR/NAME.png
 
-Findings and measurements: docs/verify/v25-ui-audio-leftovers.md.  The shop opens only after `install` was done in the scene before it."""
+Findings and measurements: docs/archive/verify/v25-ui-audio-leftovers.md.  The shop opens only after `install` was done in the scene before it."""
 import argparse
 import os
 import sys

@@ -293,4 +293,4 @@ No crashes (rc 0 everywhere), no new losses or stalemates; the six losses are th
   paths that turn a state-9 record into `state 0` (hp 1 is SYS 46's value): the most likely cause is an original-side `SYS 46` on an id-8 hook target (the `beat` / `after` hook target is `[0x4810a4]`, id-8 targets are skipped by the loop 0x403d8a, but a SYS 40 / 48 in
   `complete` or a town visit reaches them). No gameplay effect found; left as is.
 
-- **Update 2026-12-03 (V21, `docs/verify/v21-fs2-story.md`)**: the a11 unit-8 state-9 records are explained: op 1D / `AUTOSAVE; END` (FS2 0x4120bb) turns every `hp == 0` or `state == 1` record into hp 1 / state 0, state-9 stubs with max hp 0 included; fixed in `game.c` `refill_units`.
+- **Update 2026-12-03 (V21, `docs/archive/verify/v21-fs2-story.md`)**: the a11 unit-8 state-9 records are explained: op 1D / `AUTOSAVE; END` (FS2 0x4120bb) turns every `hp == 0` or `state == 1` record into hp 1 / state 0, state-9 stubs with max hp 0 included; fixed in `game.c` `refill_units`.

@@ -45,7 +45,7 @@ python tools/origfarm/compare.py tools/origfarm/jobs_v28v29.json --exe build3/fa
 - `record`：`length` = 效果視窗（法術波形緩衝區設定到釋放）以**客體毫秒**計；`{"frames_ms": [...]}` = 效果開始後指定客體時間按 DOSBox 截圖鍵（盡力而為：按鍵到擷取約晚 40 ms，PNG 寫檔會卡住模擬器，要逐幀請用 `avi`）；`avi` = DOSBox 自己的影音擷取（`v28avi.py` / `v28wav.py` 可再分析）。
 - 其他選項：`--workers N`、`--only id,id`、`--repeat K`、`--conf nosound=true`、`--fast`（見第 4 節，不建議）、`--no-db`、`--dry`。
 - 資料庫 `out/origdb/<id>.json`：每次量測的視窗（ms）、原版當時真正用的計畫（施法者、目標格、假人位置、HP / 狀態設定）、快轉旗標、是否在「有別的 DOSBox 同時在跑」下量的；`media/` 放截圖與 AVI。
-- V31 增補（`docs/verify/v31-original-measurements.md`）：`record` 另有 `{"watch": {名稱: ["u32", 位址]}}`（和客體毫秒一起高頻輪詢任意客體字，每次變化記一筆，結果裡的 `wrows`）、`{"tail_ms": N}`（效果視窗關閉後繼續輪詢）、`"wav"`（DOSBox 純音效擷取 Ctrl+F6，結果記錄按鍵前後的客體毫秒）；步驟種類新增 `s`（2 代有目標法術，`v13scen.py` 的 `t2` 佈局，用快照 `fs2-t2`）。**`avi` 會擾動客體時間**：2 代 s73 的載入段多約 0.25 s、視窗多 0.1 - 0.2 s（`wav` 與純記憶體輪詢不會）；1 代法術 9 則看不出差別。要量時序先用 `watch`（必要時加 `wav`），`avi` 只用來看畫面。
+- V31 增補（`docs/archive/verify/v31-original-measurements.md`）：`record` 另有 `{"watch": {名稱: ["u32", 位址]}}`（和客體毫秒一起高頻輪詢任意客體字，每次變化記一筆，結果裡的 `wrows`）、`{"tail_ms": N}`（效果視窗關閉後繼續輪詢）、`"wav"`（DOSBox 純音效擷取 Ctrl+F6，結果記錄按鍵前後的客體毫秒）；步驟種類新增 `s`（2 代有目標法術，`v13scen.py` 的 `t2` 佈局，用快照 `fs2-t2`）。**`avi` 會擾動客體時間**：2 代 s73 的載入段多約 0.25 s、視窗多 0.1 - 0.2 s（`wav` 與純記憶體輪詢不會）；1 代法術 9 則看不出差別。要量時序先用 `watch`（必要時加 `wav`），`avi` 只用來看畫面。
 - `compare.py` 用資料庫的計畫重建 `v13port.py` 需要的 PLAN 行，在移植版重播（預設虛擬時鐘 `--turbo 0 --vclock`，整張表約 1 秒，見 `docs/verify/vclock.md`；`--real` = 即時模式），輸出 STAGE 2 -> 4 的視窗並與原版 min / 中位數 / max 比較（容許 `--tol` 0.05 s）。移植版的步驟分成 `--jobs`（預設 8）個行程同時跑。
 
 其他小工具：`serve.py`（從快照起一個實例並留著，給舊的 `origtrace` 驅動程式用，`--stop` 只殺自己的 pid）、`bench.py`（`restore` 可靠度、`scale` 並行擴展、`boot` 冷開機計時）、`guest.py`（客體時鐘搜尋與變化輪詢）、`castrun.py`（單步驟執行：`v15drive.py` 的每步邏輯拆成 prepare + fire）。
@@ -180,7 +180,7 @@ DOSBox-Daum 內建存檔狀態，用字串與反組譯確認：
 
 ## 7b. V32 更新（第二層快照、固定週期、nosound / 快轉重測）
 
-詳見 `docs/verify/v32-restart-and-farm-speed.md`。重點：
+詳見 `docs/archive/verify/v32-restart-and-farm-speed.md`。重點：
 
 - **新選項**：`run.py --l2`（第二層狀態就地重載）、`--l2fresh`（每次量測從第二層狀態起全新行程，可配 `--nosound` 但被映像複製拖慢）、`--cycles "fixed N"`、`--nosound`；`cmpruns.py`（結果檔逐步驟對照）、`cpuwrap.py`（機器忙碌核數）、`restartprobe.py` / `probecalls.py`（客體內函式呼叫計數，`record` 的 `{"probe": "restart"}`，目前針對 2 代 `0x40dfc3` 波形重播）、環境變數 `ORIGFARM_POLL_MS`。`mksnap.py` 現在檢查佈局的隊員槽都載入了（否則重試；曾發生遊戲啟動自己的 3 人戰鬥）。
 - **本機重量**：農場現狀整張表 4 並行 243 s（此文件第 6 節的 258 s 是當時的數字）。
@@ -190,7 +190,7 @@ DOSBox-Daum 內建存檔狀態，用字串與反組譯確認：
 
 ## 7c. V34 更新（視窗起點對齊、分段工具）
 
-詳見 `docs/verify/v34-window-start.md`。資料庫的視窗是「緩衝設定 -> 釋放」，`compare.py` 現在也從移植版的 `BUFSET`（STAGE 2 + 姿勢停頓 + 50 ms；FXT 追蹤輸出）起算。新增：`compare.py --phases`（移植版事件時間表）、`origphases.py`（原版事件：模式字、緩衝設定、波形起點，`wav` 擷取起點 = 按鍵前讀數 + 22 ms）、`portphases.py`、`aviphases.py`（AVI 以提問彈窗同步到客體毫秒）、`phasetable.sh`、`portfxt.sh`；工作檔 `jobs_v34_*.json`。
+詳見 `docs/archive/verify/v34-window-start.md`。資料庫的視窗是「緩衝設定 -> 釋放」，`compare.py` 現在也從移植版的 `BUFSET`（STAGE 2 + 姿勢停頓 + 50 ms；FXT 追蹤輸出）起算。新增：`compare.py --phases`（移植版事件時間表）、`origphases.py`（原版事件：模式字、緩衝設定、波形起點，`wav` 擷取起點 = 按鍵前讀數 + 22 ms）、`portphases.py`、`aviphases.py`（AVI 以提問彈窗同步到客體毫秒）、`phasetable.sh`、`portfxt.sh`；工作檔 `jobs_v34_*.json`。
 
 ## 8. 檔案
 

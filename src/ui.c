@@ -1229,7 +1229,7 @@ static SDL_Rect r_unit_row(const UiScreen *s, const Game *g, int i)
 static SDL_Rect r_tab(int i) { return mkr(330 + i * 63, 34, 60, 24); }
 static SDL_Rect r_close(const Game *g) { return g->game == 2 ? mkr(470, 408, 88, 28) : mkr(488, 404, 113, 30); }
 static SDL_Rect r_move(const Game *g) { return g->game == 2 ? mkr(358, 408, 88, 28) : mkr(344, 404, 113, 30); }
-/* Pages 119 / 121 / 118 of the original (measured from live captures, docs/verify/v6-v11.md): equipment boxes
+/* Pages 119 / 121 / 118 of the original (measured from live captures, docs/archive/verify/v6-v11.md): equipment boxes
  * (381, 73 + 39k, 196 x 23), the pack list box (381, 230, 196 x 84), the spell / item list box (333, 106, 247 x 184)
  * under a header strip (332, 74, 248 x 22), 販賣 button (346, 296, 70 x 23) and the text frame (332, 327, 248 x 69). */
 static SDL_Rect r_sell_btn(void) { return mkr(346, 296, 70, 24); }

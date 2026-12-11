@@ -1,6 +1,6 @@
 {
  "name": "v34-wav",
- "_doc": "V34: per-step guest timeline (mode / buffer / ui words, guest ms) + DOSBox sound-only capture (wave onsets) for the window-start question (docs/verify/v34-window-start.md)",
+ "_doc": "V34: per-step guest timeline (mode / buffer / ui words, guest ms) + DOSBox sound-only capture (wave onsets) for the window-start question (docs/archive/verify/v34-window-start.md)",
  "defaults": {
   "repeat": 3,
   "fast": false,

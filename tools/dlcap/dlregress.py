@@ -7,7 +7,7 @@ digits, the outcome of every unit, hit marks), re-record the original (up to --r
             port gives: not a port bug
 
 Status-only outcome differences are counted apart: the harness writes states into guest memory, so the original does not show them
-(docs/verify/v37-batch-display-list.md section 2).  Pixel-level appearance (unitsweep) is not part of this: its differences are mostly
+(docs/archive/verify/v37-batch-display-list.md section 2).  Pixel-level appearance (unitsweep) is not part of this: its differences are mostly
 harness artefacts and sub-frame timing (sections 7 / 8), not something a player notices.
 
   python tools/dlcap/dlregress.py                     # all batches, port replay + re-record of suspects
@@ -256,7 +256,7 @@ def main():
                 print('%-6s %-8s step %2d %-18s %s' % (name, 'random', k, steps[k - 1]['name'], '; '.join(diffs)))
         if a.poses:
             # V37: poses / effect frames one side shows for >= 20 frames that the other never draws (posecmp.py); informational, not counted:
-            # random outcomes, statuses the harness writes and blank effect frames show up here too (docs/verify/v37-batch-display-list.md 11)
+            # random outcomes, statuses the harness writes and blank effect frames show up here too (docs/archive/verify/v37-batch-display-list.md 11)
             import posecmp
             for k in range(1, len(steps) + 1):
                 if k in rand or k in kn or any('st=' in x for x in steps[k - 1].get('sets', [])):

@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Copyright (C) 2026 Eujenz <https://github.com/Eujenz/sdlfarland> */
 /* V23: script WAVE loop (`WAVE "*name"`) against the audio mixer, offline (no device).  Checks what the original's DirectSound buffer does
- * (docs/verify/v23-audio-shadow-odds.md): a looping buffer plays on after its sample has ended, wraps seamlessly and goes silent as soon as it is
+ * (docs/archive/verify/v23-audio-shadow-odds.md): a looping buffer plays on after its sample has ended, wraps seamlessly and goes silent as soon as it is
  * stopped; a one-shot ends with its sample.
  * Run: build/wave_loop_test.exe <FS2 data dir> (the folder that holds WAVE/).  Exit code 0 = all checks passed.
  * Build: ninja -C build wave_loop_test (sources: CMakeLists.txt). */

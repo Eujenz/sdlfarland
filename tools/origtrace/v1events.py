@@ -1,4 +1,4 @@
-"""Per-event totals over a set of V1 segments (docs/verify/v1-fs2.md).
+"""Per-event totals over a set of V1 segments (docs/archive/verify/v1-fs2.md).
 
   python v1events.py out/v1 NAME [NAME ...]
 

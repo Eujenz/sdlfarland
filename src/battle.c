@@ -920,7 +920,7 @@ static void magic_snd(const Battle *b);
 static int g_snd_started; /* the spell wave of the running action has been started (turbo logging of the first start, see the effect clock) */
 /* V35: the spells whose wave restarts the port could not derive from entries / patterns (the original's frame cadence is CPU bound: it restarts at every second entry
  * activation, FS1 4, or at moments of its own sequence): the restart times measured in the original, ms after the effect clock (DOSBox sound capture, onsets at a 40 ms
- * prefix, 3 runs, guest clock; docs/verify/v35-per-phase-and-coverage.md).  A listed spell plays its wave ONLY at these moments (not at the clock, not per entry); FS1 19
+ * prefix, 3 runs, guest clock; docs/archive/verify/v35-per-phase-and-coverage.md).  A listed spell plays its wave ONLY at these moments (not at the clock, not per entry); FS1 19
  * keeps its pattern-driven restarts and has an empty list (the wave does not start at the clock). */
 typedef struct { int game, mid, n; int t[24]; } WaveSched;
 static const WaveSched WAVE_SCHED[] = {
@@ -2322,7 +2322,7 @@ static int pickup_add_item(Game *g, Unit *u, int item)
  * status and releases the effect about 0.13 - 0.17 s AFTER the wave has stopped sounding (audio capture: MAGIC19 ends at 27.49 s, the gate at
  * ~27.63 s; MAGIC23 48.36 s / 48.53 s) - the emulated DirectSound status lags the mixer.  The port's mixer flag flips when its last sample is
  * handed to SDL, so the same lag is added; an effect whose wave never sounded has no gate. */
-/* V34 (the original's release measured against the END of its last full wave play, DOSBox sound capture on the guest clock, 3 runs per step; docs/verify/v34-window-start.md):
+/* V34 (the original's release measured against the END of its last full wave play, DOSBox sound capture on the guest clock, 3 runs per step; docs/archive/verify/v34-window-start.md):
  * the buffer is released this long after the last wave play has run out - FS1 c4 114 - 139, c9 118, c47 79, c89 68 - 80, items 96 - 136 (about 108); FS2 c19 28 - 47, c26 71 - 78,
  * c39 25 - 31, c78 32 / 116, s71 / s76 25 - 38, items 53 - 63 (about 60).  The earlier 130 / 160 ms (V28 / V33) were fitted to windows that started at the question and to
  * steps (FS1 31 / 38) whose release is not the wave's at all: see fx_end_hold_ms. */
@@ -2405,7 +2405,7 @@ static Uint32 fx_end_hold_ms(int mid)
         return 7500; /* DB median 10385 ms from the buffer set, clock at +2850; the wave plays late in the original (last full play at +8477) */
     return 0;
 }
-/* V34 (AVI of the original synced to the guest words by the cast question popup, FS1 c4 / c9 / c31 / c35 / c38, FS2 c19 / c53 / c78; docs/verify/v34-window-start.md): from the
+/* V34 (AVI of the original synced to the guest words by the cast question popup, FS1 c4 / c9 / c31 / c35 / c38, FS2 c19 / c53 / c78; docs/archive/verify/v34-window-start.md): from the
  * moment the cast question is gone to the first frame of the cast pose the screen stands still 143 ms (FS1: 141 - 157; FS2: 101 - 129, about 120) for EVERY spell with a pose.
  * The earlier per-spell pauses (40 / 35 / 110 ms, the exempt FS2 spells) were compensating fits to a window that started at the question instead of at the buffer set. */
 static Uint32 cast_pause_ms(int mid)
@@ -4199,7 +4199,7 @@ static void act_update(Game *g, Uint32 now)
         break;
     }
     case 4: /* beatNN / afterNN hooks, then deaths and loot */
-        /* V3 (traced in the original, docs/verify/v3-v5-battle.md 5): from the end of the attack animation (mode word 2 -> 1) to the
+        /* V3 (traced in the original, docs/archive/verify/v3-v5-battle.md 5): from the end of the attack animation (mode word 2 -> 1) to the
          * first EXP meter tick the original takes 2.0 s (0x402f51 states 0-3: digits revealed 100 ms apart, wait for their
          * anims, then the 1000 ms wait of state 3 at 0x403aa9). */
         {
@@ -6628,7 +6628,7 @@ void battle_mouse(Game *g, int x, int y, int button, Uint32 now)
         confirm_tile(g, tx, ty, now);
 }
 
-/* ---- test aid (V3-V5, docs/verify/v3-v5-battle.md): FARLAND_TEST_SEQ=<file> runs scripted party actions, one per line
+/* ---- test aid (V3-V5, docs/archive/verify/v3-v5-battle.md): FARLAND_TEST_SEQ=<file> runs scripted party actions, one per line
  *   "<rx> <ry> <rz> <actor slot> <action> <tx> <ty> [slot:hp=n slot:exp=n slot:mp=n slot:lv=n slot:st=n slot:x=n slot:y=n ...]"
  * action: 0 weapon, n spell id, 1000+n item.  Before each step every unit is restored (HP/MP full, state 0, buffs 0, flags 0),
  * the optional sets are applied and the RNG words are written; the tool driving the original does exactly the same with
@@ -6834,7 +6834,7 @@ static int seq_update(Game *g, Uint32 now)
         else if (!strcmp(s->fld[i], "a1")) u->equip[2] = (int16_t)v;
         else if (!strcmp(s->fld[i], "a2")) u->equip[3] = (int16_t)v;
     }
-    if (s->action == -1) { /* V16 (docs/verify/v16-levitate-shadow.md): move reach of the actor, 21 x 21 window of the remaining budget */
+    if (s->action == -1) { /* V16 (docs/archive/verify/v16-levitate-shadow.md): move reach of the actor, 21 x 21 window of the remaining budget */
         Unit *au = &st->units[s->actor % BATTLE_SLOTS];
         Reach rr;
         reach_build(&rr, f->map, st, au);

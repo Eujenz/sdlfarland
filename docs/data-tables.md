@@ -13,7 +13,7 @@
 ### 1.1 改存檔加技能要注意的原版行為
 
 - 單位記錄 `+0x38` 是 10 格技能清單（docs/battle.md 第 3 節）。**我方角色每次升級，清單會依技能表的「習得角色、習得等級」重建**（LevelUp 0x4376de，src/rules.c `unit_level_up`），改存檔加進去、本來學不到的技能會在下次升級時消失。
-- 怪物技能給我方使用時效果與原版相同（docs/verify/v13-fs2-targeted-spells.md、v15-self-spells-items.md 都是由我方角色施放比對）。
+- 怪物技能給我方使用時效果與原版相同（docs/archive/verify/v13-fs2-targeted-spells.md、v15-self-spells-items.md 都是由我方角色施放比對）。
 - 2 代 82（天使的召喚）在一般地圖上只扣 MP、顯示訊息；只有在藏有天使記錄的關卡才會召喚，召喚出來的是**敵方**單位（V15 F3、src/battle.c `summon_spell82`）。
 - 對象為「敵我」的技能（例如 2 代 77 小雞）會打到自己人。
 - 2 代的索恩（編號 9）在資料裡會照等級學會 12、29、78-83 等怪物技能（第 4.2 節「習得角色」欄）；未在遊戲中實測。

@@ -414,7 +414,7 @@ Implemented in the port (`game.c` sys_op, FS1): **every sub-command the FS1 scri
 
 Ops and sub-commands the data never uses, traced in the original on 2026-12-09 (a script written into guest memory from the FS2 town hub / an FS1 or FS2 battle save; the port runs the same bytes through a scratch data copy with the label re-pointed; `--ctl dump`): FS1 `2B` VAR_SUB, `16`/`17` item add / take (`17` = `0x436b89` / FS2 `0x43e7ea`: equipment untouched, the first stack loses the count, refused when stack + count passes the cap), FS1 SYS 7; FS2 `16`, `17`, `1A`, `1E`, `26`, `2B`, `2D`, `38`, `39`, SYS 3, 19, 21, 99 (SYS 99 reads no argument and the script goes on at the next `FF`). Port and original end in the same variables, stock, unit flags and screens.
 
-Done in the V6 pass (docs/verify/v6-v11.md): op `0x26` SPR_OFFSET (`0x433a96`) sets the sprite instance's screen position (`Unit.px_*`, valid while the unit stays on the tile it had; used by the EVENT99 sign-board title sprites `26 SPR_OFFSET 90 320 72` ... and the EVENT02 take-off bird), SYS 16/17 at unit 9's pixel position, the SYS 40 star field.
+Done in the V6 pass (docs/archive/verify/v6-v11.md): op `0x26` SPR_OFFSET (`0x433a96`) sets the sprite instance's screen position (`Unit.px_*`, valid while the unit stays on the tile it had; used by the EVENT99 sign-board title sprites `26 SPR_OFFSET 90 320 72` ... and the EVENT02 take-off bird), SYS 16/17 at unit 9's pixel position, the SYS 40 star field.
 
 - Not verified live: the star field's draw order (the port draws map 76's field behind the sprites, maps 25 / 61 over the finished frame).
 

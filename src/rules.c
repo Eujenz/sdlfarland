@@ -958,7 +958,7 @@ static int estimate_damage_impl(const Unit *att, const Unit *t, int action, int 
     return element_step(att, t, base);
 }
 
-/* A status spell lands its status roll AND then the common damage tail 0x4062a1 (docs/verify/v3-v5-battle.md D2), so it hurts like any other
+/* A status spell lands its status roll AND then the common damage tail 0x4062a1 (docs/archive/verify/v3-v5-battle.md D2), so it hurts like any other
  * spell; only the pure-status ids 23 / 24 (hit -> state, miss -> "miss", no damage) and the non-damage spells in the table above count 0.
  * (Until V23 estimate_damage left every status spell but the freeze group at 0; test harness only, no effect on the rules.) */
 int estimate_damage(const Unit *att, const Unit *t, int action)

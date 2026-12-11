@@ -1,6 +1,6 @@
 # V24 - closing the effect-window gaps of V19 (2026-12-03)
 
-Open items of `docs/verify/v19-effect-windows.md` section 4.
+Open items of `docs/archive/verify/v19-effect-windows.md` section 4.
 
 The original was re-recorded (hidden-desktop DOSBox instances 190 / 191, `tools/origtrace/v18poll.py` / `v19poll.py`, guest words polled at ~250 Hz with `V19WORDS`). The exe handlers were read in the FS2 / FS1 disassembly (`tools/re/dumpasm.py`, `FS_EXE` = FS2), and the port changed in `src/battle.c` (+ two fields in `src/battle.h`).
 
@@ -41,7 +41,7 @@ Original 2.98 s = 0.8 pose + 1.95 CRACK + walk.
 
 Port: `sq_has_seq` knows FS2 77, and `sq_walk_start` has an FS2 variant (start on the caster, CRACK stage -1).
 
-V37 correction (display list, docs/verify/v37-batch-display-list.md): the walk starts one tile ahead of the caster (0x4240f4 steps [0x46f710] once), the whole CRACK runs, and a blocked path means no walk at all.
+V37 correction (display list, docs/archive/verify/v37-batch-display-list.md): the walk starts one tile ahead of the caster (0x4240f4 steps [0x46f710] once), the whole CRACK runs, and a blocked path means no walk at all.
 
 FS2 60 was not changed (not measured).
 

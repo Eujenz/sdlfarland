@@ -40,7 +40,7 @@ The original's event scenes are state traces, not screenshots; see `docs/state-t
 
 | Data | Where | Notes |
 |---|---|---|
-| Per-event original traces (JSONL) | `out/origfarm/cmp/*.jsonl` (compare dumps, `g1_N` / `g2_N`), `out/demo/orig.jsonl`, `private/verify/v2-evidence/*.jsonl.gz` | the V1 `oN.jsonl` of `v1run.py` / `multi.py` go to `out/v1/`, `out/multi/` (absent now) |
+| Per-event original traces (JSONL) | `out/origfarm/cmp/*.jsonl` (compare dumps, `g1_N` / `g2_N`), `out/demo/orig.jsonl`, `private/archive/verify/v2-evidence/*.jsonl.gz` | the V1 `oN.jsonl` of `v1run.py` / `multi.py` go to `out/v1/`, `out/multi/` (absent now) |
 | Kit saves (original format, one per event) | `../manual_verify/saves/`, `private/verify/saves/SAVE01..25.DAT` | used by input sweep, uiflow, `make_manual_kit.py` |
 | Effect-window measurements of spells / items | `out/origdb/*.json`, `origdb_v34`, `origdb_v35`, `origdb2`, `origdb1w`, `origdb4w` (171 to 177 files each, mergedb merges) | `compare.py` |
 | Walk-key measurement | `out/v31/walk*.jsonl` | O12 |
@@ -52,7 +52,7 @@ The original's event scenes are state traces, not screenshots; see `docs/state-t
 |---|---|
 | `tests/data/ui_atoms.txt` | UI geometry (rectangles, text bands, pixel probes) extracted from the captures above by `tools/extract_ui_profiles.py`; read by `ui_atom_test` |
 | `tests/data/ui_atoms_exceptions.txt` | the named differences between port and original (each is documented or left for the owner) |
-| `docs/verify/v2-evidence/` | gzip traces cited by `v2-scripted-defeats.md` |
+| `docs/archive/verify/v2-evidence/` | gzip traces cited by `v2-scripted-defeats.md` |
 
 ## Missing (do capture these, once)
 

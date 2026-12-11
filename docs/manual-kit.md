@@ -1,6 +1,6 @@
 # Manual verification kit (mouse-only scenes, original vs port side by side)
 
-`tools/make_manual_kit.py` builds a folder outside the repo (default `Farland Saga\manual_verify`, it holds game data copies and must never be committed). The owner plays the same scenario saves in the original (DOSBox + Win95 image) and in the port and compares by eye, because the automation (`tools/origtrace`) cannot inject mouse input into the original (`docs/verify/v3-v5-battle.md` section 6).
+`tools/make_manual_kit.py` builds a folder outside the repo (default `Farland Saga\manual_verify`, it holds game data copies and must never be committed). The owner plays the same scenario saves in the original (DOSBox + Win95 image) and in the port and compares by eye, because the automation (`tools/origtrace`) cannot inject mouse input into the original (`docs/archive/verify/v3-v5-battle.md` section 6).
 
 ```bash
 python tools/make_manual_kit.py --kit "C:\...\manual_verify" --port-dist dist\farland [--work SCRATCH] [--stage saves]

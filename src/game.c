@@ -1533,7 +1533,7 @@ static void run(Game *g, Uint32 now)
         case OP_END24:
             field_rows_clear(0); /* 0x40e603 frees every cached race row before the reload-all */
             if (g->game_over) {
-                /* V2 (original traced, docs/verify/v2-scripted-defeats.md): after `gameover:` (SYS 20 episode := 0, then END)
+                /* V2 (original traced, docs/archive/verify/v2-scripted-defeats.md): after `gameover:` (SYS 20 episode := 0, then END)
                  * the original shows the title's load dialog, it does not go on to the town hub / the next event */
                 g->game_over = 0;
                 g->finished = 1;

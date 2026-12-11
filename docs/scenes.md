@@ -176,7 +176,7 @@ Use `video_present(256)` as usual (the scene does its own fades in the palette).
 FS2 has its own scene system (`0x44f83x` engine init, `0x44fc20` group dispatcher, pictures listed in `DATA/VSLLST.DAT`, 30-byte records like GRPLIST;
 group 0 = the opening `VOP*`, groups 1..13 = `V01A`..). `STAFF_ROLL n` -> word table `0x4612e8` (n 0..17 = group 0 sub n, 21..33 = group n - 20).
 Used by the scripts: 0 (opening), 23 EVENT13, 24 EVENT15, 26 EVENT10, 27 EVENT07, 29 EVENT02, 30 / 31 EVENT15, 32 EVENT17 (ending, section 6 of
-docs/verify/v6-v11.md), 33 EVENT16; 21 (EVENT98 only), 22, 25, 28 are never called and not implemented. Same layer engine as FS1 with other addresses:
+docs/archive/verify/v6-v11.md), 33 EVENT16; 21 (EVENT98 only), 22, 25, 28 are never called and not implemented. Same layer engine as FS1 with other addresses:
 `0x4482cb(layer, x, y, pic, sx, sy, w, h)` layer rect + picture window, `0x448b60` layer motion (pic -1 or flag `0x10`: the layer moves, its (x0, y0) is *added* to the
 rect; flag `0x20`: x is the layer's screen origin and the picture is not scrolled; plain: the picture scrolls), `0x44981c` / `0x4498d4` sprite from a picture list /
 a sheet (row-major tiles), `0x4485e7(layer, x, y)` layer origin, `0x447b13(v, 1|2|4)` fade in / out / to white (`128 * v` ms), `0x44e317(ms)` = "scene engine
@@ -197,13 +197,13 @@ Implemented in `scenes.c` (`f2g_run`, `f2g_g13`) as closed-form functions of the
 Verification (original on a hidden desktop: `tools/origtrace/mkscene2.py` writes an injection dir whose EVENT13 `restart` label runs `FADE_OUT 16; WAIT_FX; STAFF_ROLL n` for the
 requested scenes; `run_orig.py --game 2 --inject-dir D --after-keys "F10 WAIT700 A+Y"`, `ORIG_SHOT_EVERY` for Ctrl+F5 frames; **screenshots every <= 3 s slow the guest**
 and stall it at 1 s, so timing runs use none): per-scene lengths above are the mode-8 intervals of the sampler (+-0.1 s; the original runs at ~7 frames per second here, each
-state change of a handler costs one frame, hence +0.2..0.4 s on the longer chains; the +0.77 s of n 31 turned out to be the guest's picture-load pause (0.65 s, the scene timer `0x477134` starts after it), see `docs/verify/v14-staffroll-seethrough.md`). Frames: every captured frame of n 23 / 26 / 29 is
+state change of a handler costs one frame, hence +0.2..0.4 s on the longer chains; the +0.77 s of n 31 turned out to be the guest's picture-load pause (0.65 s, the scene timer `0x477134` starts after it), see `docs/archive/verify/v14-staffroll-seethrough.md`). Frames: every captured frame of n 23 / 26 / 29 is
 pixel identical to the port frame at the matching time (mean |diff| <= 0.01 of 255, `160x120` downscale); n 24 differs by the 100 ms grid only (V04B positions
 (374,24) (272,44) (174,64) (82,82) (-10,100) at the shots, the model's line); n 30 / 31 after the layer fixes 0.14 / 0.17 (layer origins measured by correlation: `0x4485e7(3, 0, 0x48)` and
 `(1, 0, 0x58)` put V10B / V11B at y 72 and V11C at y 88); n 33: V05 / V08 / V02D frames within 0.0-5 (collage), the glow (palette-cycled V02B then V02A, count / 2 entries per 4 s cycle over a ring that includes the entries below `first`)
 and the stars (the exe's effect table `0x4613b8`: three field types of 80 STAR.BMP sprites, exact update / projection / kill rules; only the random positions are the port's own)
-were measured and rewritten in v14 (glow 0.0002 pixel mismatch, star layers per sub-scene, `docs/verify/v14-staffroll-seethrough.md`).
-V17 (`docs/verify/v17-credits-voice.md`): every FS2 scene 23..33 and FS1 scene 1..10 re-measured with the scene-engine timers, all within 10 ms except FS1 n8 (+157 ms, flip-book frame drift); the n32 crawl clock starts at 33050 ms.
+were measured and rewritten in v14 (glow 0.0002 pixel mismatch, star layers per sub-scene, `docs/archive/verify/v14-staffroll-seethrough.md`).
+V17 (`docs/archive/verify/v17-credits-voice.md`): every FS2 scene 23..33 and FS1 scene 1..10 re-measured with the scene-engine timers, all within 10 ms except FS1 n8 (+157 ms, flip-book frame drift); the n32 crawl clock starts at 33050 ms.
 `tools/origtrace/mkscene2.py`, `tests/scenes_demo.c -s<ms>` (build target `scenesdump`: `ninja -C build scenesdump`) are the tools; run with `/c/msys64/ucrt64/bin` **first** in `PATH`
 (an earlier `SDL2.dll` on the Windows PATH truncates every file name SDL opens to half its length: no fonts, wrong shot names).
 

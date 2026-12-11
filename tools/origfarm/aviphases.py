@@ -5,7 +5,7 @@
 The AVI is emulated time (video frame k = k / fps s).  The sync to the guest clock is the cast question popup (a small gray Windows dialog): the first frame with its
 gray pixels = the guest mode word reading 0 (the poller's first row with mode 0), so  guest_rel_ms = (frame_time - t_popup_open) * 1000 + (g_open - g_fire).
 Events (relative to SET): POPUP_CLOSE (the dialog's gray pixels gone), POSE (the next big picture change after it: the cast pose sheet's first frame), M3, onset of the
-step's wave in the AVI audio, REL.  Caveat: `avi` disturbs the guest time of load-heavy steps (docs/verify/v31-original-measurements.md); FS1 is mild."""
+step's wave in the AVI audio, REL.  Caveat: `avi` disturbs the guest time of load-heavy steps (docs/archive/verify/v31-original-measurements.md); FS1 is mild."""
 import json
 import os
 import sys
