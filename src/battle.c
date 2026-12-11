@@ -376,7 +376,8 @@ static int bat_play(Unit *u, const char *base, int flags, int facing, Uint32 now
     if (prefixed && (facing == 1 || facing == 2) && !race_no_flip(u->race))
         flags |= APD_HFLIP;
     snprintf(u->anim_base, sizeof(u->anim_base), "%s", base);
-    apd_play(&u->anim, u->apd, ai, flags, now);
+    /* V37 wpn / w1c: a battle unit's M step moves per entry (CHAR_02B ATTACK3: 736 726 715 704 694 683 672), like the effect sprites */
+    apd_play(&u->anim, u->apd, ai, flags | APD_STEPMOVE, now);
     return 1;
 }
 
@@ -2677,14 +2678,14 @@ static int ghosts_update(Battle *b, const Unit *u, Uint32 now)
         if (!gh->on) {
             gh->on = 1;
             gh->ph = 1;
-            apd_play(&gh->pl, u->apd, b->act.dash_a1, APD_RUN | APD_MUTE | b->act.dash_flags | (b->act.ghost_kind == 3 ? APD_STILL : 0),
+            apd_play(&gh->pl, u->apd, b->act.dash_a1, APD_RUN | APD_MUTE | APD_STEPMOVE | b->act.dash_flags | (b->act.ghost_kind == 3 ? APD_STILL : 0),
                      gh->t0); /* type-3 actors are silent */
             gh->pl.fixed_delay = b->act.ghost_delay;
         }
         if (gh->ph == 1 && (b->act.ghost_kind == 1 ? ge >= b->act.dash_d1 : gh->pl.finished)) {
             gh->ph = 2;
             if (b->act.dash_a2 >= 0)
-                apd_play(&gh->pl, u->apd, b->act.dash_a2, APD_RUN | APD_MUTE | b->act.dash_flags, gh->t0 + (Uint32)b->act.dash_d1);
+                apd_play(&gh->pl, u->apd, b->act.dash_a2, APD_RUN | APD_MUTE | APD_STEPMOVE | b->act.dash_flags, gh->t0 + (Uint32)b->act.dash_d1);
             else {
                 gh->on = 0;
                 gh->done = 1;
