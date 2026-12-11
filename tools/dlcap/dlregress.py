@@ -14,6 +14,7 @@ harness artefacts and sub-frame timing (sections 7 / 8), not something a player 
   python tools/dlcap/dlregress.py --batches wpn,w2w   # some batches
   python tools/dlcap/dlregress.py --no-rerec          # compare only (no original runs)
   python tools/dlcap/dlregress.py --no-port           # reuse the port recordings already in out/dl/<batch>
+  python tools/dlcap/dlregress.py --no-port --no-rerec --poses   # plus the pose / effect-frame differences (posecmp.py)
 
 The originals must have been recorded once with dlbatch.py (out/dl/<batch>/b<N>.dl + b<N>_plan.json); re-records go to
 out/dl/<batch>_rerec<N>.  Output: one line per real / random difference and a summary line per batch; exit 1 when a real difference is found."""
@@ -167,6 +168,7 @@ def main():
     ap.add_argument('--no-port', action='store_true', help='reuse the port recordings already there')
     ap.add_argument('--no-rerec', action='store_true', help='do not re-record the original: differences stay "suspect"')
     ap.add_argument('--reps', type=int, default=2, help='original re-records per suspect step (default 2)')
+    ap.add_argument('--poses', action='store_true', help='also list pose / effect-frame differences (posecmp.py, informational)')
     ap.add_argument('-v', '--verbose', action='store_true', help='also list the random differences one per line')
     a = ap.parse_args()
     t0 = time.time()
@@ -250,6 +252,15 @@ def main():
                 print('%-6s %-8s step %2d %-18s %s' % (name, 'known', k, steps[k - 1]['name'], known[str(k)]))
             for k, diffs in sorted(rand.items()):
                 print('%-6s %-8s step %2d %-18s %s' % (name, 'random', k, steps[k - 1]['name'], '; '.join(diffs)))
+        if a.poses:
+            # V37: poses / effect frames one side shows for >= 20 frames that the other never draws (posecmp.py); informational, not counted:
+            # random outcomes, statuses the harness writes and blank effect frames show up here too (docs/verify/v37-batch-display-list.md 11)
+            import posecmp
+            for k in range(1, len(steps) + 1):
+                if k in rand or k in kn or any('st=' in x for x in steps[k - 1].get('sets', [])):
+                    continue
+                for g, oo, pp in posecmp.step_diffs(d, k, 20):
+                    print('%-6s %-8s step %2d %-18s %s orig-only %s port-only %s' % (name, 'pose', k, steps[k - 1]['name'], g[:28], oo[:6], pp[:6]))
         print('%-6s %3d steps: %d real, %d random, %d known, %d status-only (harness)' % (name, nstep, len(real), len(rand), len(kn), nsto))
         total['steps'] += nstep
         total['real'] += len(real)
