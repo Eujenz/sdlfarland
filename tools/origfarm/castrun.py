@@ -184,6 +184,11 @@ class CastRun:
                 who['T'] = [tgt]
                 tile = adj
         sets = D.resolve_sets(st, who, st['sets'])
+        if st['kind'] == 'w':       # V37 weapon steps: the target must stand before the unit is selected (the reach / attack marks are built then)
+            for sl, (x, y) in place.items():
+                o.uw(sl, 8, x, '<i')
+                o.uw(sl, 0xc, y, '<i')
+            time.sleep(0.2)
         for _try in range(3):
             o.cursor(ax, ay)
             o.keys('ENTER')
@@ -337,6 +342,32 @@ class CastRun:
                     continue
                 if nc and rd == 1 and o.ui() == 0 and time.time() - last_c > 8.0:
                     break
+        elif st['kind'] == 'w':
+            # V37: the unit is in its move / attack mode (UI 1); a click on a marked enemy = path + attack in one Execute(0)
+            o.cursor(*pl['tile'])
+            o.keys('ENTER')
+            t1 = time.time()
+            while time.time() - t1 < 4.0 and o.m.u16(MODEW) == 1 and o.ui() == 1:
+                time.sleep(0.05)
+            if o.m.u16(MODEW) == 1 and o.ui() == 1:
+                # one click refused: click a free tile next to the target first (virtual move, marks rebuilt from there), then the target
+                tx, ty = pl['tile']
+                adj = [(tx + dx, ty + dy) for dx, dy in ((0, 1), (1, 0), (-1, 0), (0, -1))]
+                adj = sorted((c for c in adj if self.grid.free(*c)), key=lambda c: (abs(c[0] - pl['ax']) + abs(c[1] - pl['ay']), c[1], c[0]))   # the port's seq walk (start_attack): nearest, then row-major
+                info['clicks'] = 2
+                for c in adj[:1]:
+                    o.cursor(*c)
+                    o.keys('ENTER')
+                    time.sleep(0.8)
+                    o.cursor(tx, ty)
+                    o.rng_set(*st['rng'])
+                    o.keys('ENTER')
+                    t1 = time.time()
+                    while time.time() - t1 < 4.0 and o.m.u16(MODEW) == 1 and o.ui() == 1:
+                        time.sleep(0.05)
+                if o.m.u16(MODEW) == 1 and o.ui() == 1:
+                    info['refused'] = 'attack'
+                    o.keys('ESC')
         else:
             o.post_cmd(6000 + st['id'] - 1000, 4)
             time.sleep(0.5)
@@ -405,7 +436,7 @@ class CastRun:
         b0, rel = self.window(p)
         res = dict(ok=True, step=n, name=self.steps[n - 1]['name'], plan=dict(actor=pl['actor'], tx=pl['tile'][0], ty=pl['tile'][1],
                                                                        place={str(k): v for k, v in pl['place'].items()}, sets=pl['sets']),
-                   refused=info['refused'], g_fire_ms=g_fire, polls=p.reads, poll_errors=p.errors)
+                   refused=info['refused'], clicks=info.get('clicks', 1), g_fire_ms=g_fire, polls=p.reads, poll_errors=p.errors)
         if b0 and rel:
             res['window_ms'] = (rel[1] - b0[1]) & 0xffffffff
             res['window_host_s'] = round(rel[0] - b0[0], 4)

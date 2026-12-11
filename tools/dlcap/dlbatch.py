@@ -24,7 +24,7 @@ for p in (HERE, os.path.join(ROOT, 'tools', 'origfarm'), os.path.join(ROOT, 'too
 
 
 def worker(args):
-    wid, steps, out, tail_ms = args
+    wid, steps, out, tail_ms, sfile = args
     smart = tail_ms < 0
     import dlbattle
     import dlread
@@ -43,7 +43,7 @@ def worker(args):
     I = farm.Inst.from_snapshot(960 + wid, name, keep=False)
     try:
         assert I.attach(cache=meta['pt'], writable=True, modew=D.G[1]['modew']), 'attach failed'
-        cr = castrun.CastRun(I, os.path.join(dlbattle.LAY, 't1_steps.json'), os.path.join(dlbattle.LAY, 't1_SAVE30.DAT'), park=meta['park'])
+        cr = castrun.CastRun(I, os.path.join(dlbattle.LAY, sfile), os.path.join(dlbattle.LAY, 't1_SAVE30.DAT'), park=meta['park'])
         cr.clk = meta.get('clock')
         restore = time.time() - t0
         for n in steps:
@@ -96,7 +96,7 @@ def worker(args):
                                              mp=struct.unpack_from('<h', rec, 0x2a)[0], exp=struct.unpack_from('<h', rec, 0x2c)[0])
             plan['rng_after'] = list(cr.o.rng_get())
             json.dump(plan, open(base + '_plan.json', 'w'))
-            res.append(dict(step=n, ok=bool(r.get('ok')), window_ms=r.get('window_ms'), recs=len(recs) - mark, lost=p.lost,
+            res.append(dict(step=n, ok=bool(r.get('ok')), refused=r.get('refused'), clicks=r.get('clicks'), window_ms=r.get('window_ms'), recs=len(recs) - mark, lost=p.lost,
                             l2_build_s=round(t_build, 1) if built else 0, run_s=round(t_run, 1), wall_s=round(time.time() - t1, 1)))
     finally:
         I.stop()
@@ -117,12 +117,13 @@ def main():
     ap.add_argument('--out', required=True)
     ap.add_argument('--workers', type=int, default=4)
     ap.add_argument('--port', action='store_true')
+    ap.add_argument('--steps-file', default='t1_steps.json', help='step list in out/origfarm/lay (same t1 layout): t1_steps.json spells, w1_steps.json weapons (V37)')
     ap.add_argument('--tail-ms', type=int, default=-1, help='original: fixed tail after the release; -1 = until the numbers end (EXP box)')
     ap.add_argument('--turbo', action='store_true', help='port: --turbo instead of --vclock (turbo shortens the effect logic and skips the per-entry reactions)')
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     if a.steps == 'all':
-        steps = list(range(1, len(json.load(open(os.path.join(ROOT, 'out', 'origfarm', 'lay', 't1_steps.json')))) + 1))
+        steps = list(range(1, len(json.load(open(os.path.join(ROOT, 'out', 'origfarm', 'lay', a.steps_file)))) + 1))
     else:
         steps = [int(s) for s in a.steps.split(',')]
     t0 = time.time()
@@ -134,7 +135,7 @@ def main():
         w = max(1, min(a.workers, len(steps)))
         chunks = [steps[i::w] for i in range(w)]
         with cf.ProcessPoolExecutor(w) as ex:
-            for r in ex.map(worker, [(i, c, a.out, a.tail_ms) for i, c in enumerate(chunks)]):
+            for r in ex.map(worker, [(i, c, a.out, a.tail_ms, a.steps_file) for i, c in enumerate(chunks)]):
                 print(json.dumps(r), flush=True)
     print('wall %.1f s for %d steps (%.2f s per step)' % (time.time() - t0, len(steps), (time.time() - t0) / len(steps)), flush=True)
 
