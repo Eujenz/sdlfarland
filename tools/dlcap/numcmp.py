@@ -10,7 +10,8 @@ def pats(path):
             s.add(int(l.split()[3]))
     return s
 d = sys.argv[1]
-steps = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'out', 'origfarm', 'lay', 't1_steps.json')))
+steps = json.load(open(os.path.join(sys.argv[1], '_steps.json') if os.path.exists(os.path.join(sys.argv[1], '_steps.json')) else
+                   os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'out', 'origfarm', 'lay', 't1_steps.json')))   # dlbatch writes _steps.json
 bad = 0
 for f in sorted(glob.glob(os.path.join(d, 'b*_port.dl')), key=lambda s: int(re.findall(r'b(\d+)_port', s)[0])):
     k = int(re.findall(r'b(\d+)_port', f)[0])

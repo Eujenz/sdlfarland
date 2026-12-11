@@ -3,7 +3,8 @@
 state, HP, MP, EXP of every slot the port reports."""
 import sys, os, glob, re, json
 d = sys.argv[1]
-steps = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'out', 'origfarm', 'lay', 't1_steps.json')))
+steps = json.load(open(os.path.join(sys.argv[1], '_steps.json') if os.path.exists(os.path.join(sys.argv[1], '_steps.json')) else
+                   os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'out', 'origfarm', 'lay', 't1_steps.json')))   # dlbatch writes _steps.json
 bad = n = 0
 for f in sorted(glob.glob(os.path.join(d, 'b*_plan.json')), key=lambda s: int(re.findall(r'b(\d+)_plan', s)[0])):
     k = int(re.findall(r'b(\d+)_plan', f)[0])

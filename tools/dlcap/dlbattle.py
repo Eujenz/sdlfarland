@@ -31,55 +31,103 @@ import farm      # noqa: E402
 import inst as instmod   # noqa: E402
 
 LAY = os.path.join(ROOT, 'out', 'origfarm', 'lay')
-PATCHED = os.path.join(ROOT, 'out', 'dl', 'bat_inj', 'FS.EXE')
+# per game: layout prefix (t1: tools/origfarm/mkt1.py, t2: the V13 FS2 layout), inject dir with the patched exe, game data dir
+GAME = {1: dict(lay='t1', inj=os.path.join(ROOT, 'out', 'dl', 'bat_inj'), gd='FS'),
+        2: dict(lay='t2', inj=os.path.join(ROOT, 'out', 'dl', 'bat_inj2'), gd='FS2')}
+PATCHED = os.path.join(GAME[1]['inj'], 'FS.EXE')
 
 
-def use_patched_exe():
+def purpose(game):
+    """snapshot purpose tag: 'battle' for the default layout, 'battle_<lay>' for another one (dlsnap.prune deletes per game + purpose)"""
+    return 'battle' if GAME[game]['lay'] == 't%d' % game else 'battle_' + GAME[game]['lay']
+
+
+def set_layout(game, lay):
+    """use another layout of the same game (out/origfarm/lay/<lay>_SAVE30.DAT + <lay>_steps.json), e.g. t2b (V37: t2 with bows from the start);
+    it gets its own inject dir, so its own snapshot"""
+    if lay and lay != GAME[game]['lay']:
+        GAME[game]['lay'] = lay
+        GAME[game]['inj'] = os.path.join(ROOT, 'out', 'dl', 'bat_inj_' + lay)
+
+
+def patched(game):
+    return os.path.join(GAME[game]['inj'], 'FS.EXE')
+
+
+def lay_save(game):
+    return os.path.join(LAY, GAME[game]['lay'] + '_SAVE30.DAT')
+
+
+def ring_head(game):
+    """the ring head VA of the patched exe (dlpatch.build's section; FS1 0x472000)"""
+    f = os.path.join(GAME[game]['inj'], 'head.txt')
+    return int(open(f).read(), 16) if os.path.exists(f) else 0x472000
+
+
+def use_patched_exe(game=1):
     """every locate() of the tools below compares guest pages with this file: the patched copy (hooked pages differ from the original)"""
-    instmod.EXE[1] = PATCHED
-    farm.GAME_EXE[1] = PATCHED
+    instmod.EXE[game] = patched(game)
+    farm.GAME_EXE[game] = patched(game)
 
 
-def inject_dir():
-    d = os.path.join(ROOT, 'out', 'dl', 'bat_inj')
+def inject_dir(game=1):
+    d = GAME[game]['inj']
     shutil.rmtree(d, ignore_errors=True)
     os.makedirs(d)
-    shutil.copyfile(os.path.join(LAY, 't1_SAVE30.DAT'), os.path.join(d, 'SAVE30.DAT'))
-    dlpatch.build(instmod.EXE[1] if instmod.EXE[1] != PATCHED else os.path.join(farm.BASE, 'gamedata', 'FS', 'FS.EXE'), PATCHED, 1)
+    shutil.copyfile(lay_save(game), os.path.join(d, 'SAVE30.DAT'))
+    head, _, _ = dlpatch.build(os.path.join(farm.BASE, 'gamedata', GAME[game]['gd'], 'FS.EXE'), patched(game), game)
+    open(os.path.join(d, 'head.txt'), 'w').write('%x' % head)
     return d
 
 
-def build_snapshot(name, inj, tag=950):
+def ensure_snapshot(game=1):
+    """patched exe + battle snapshot for the game (built once); returns the snapshot name"""
+    if not os.path.exists(patched(game)):
+        inject_dir(game)
+    use_patched_exe(game)
+    name = dlsnap.snap_name(game, GAME[game]['inj'], purpose(game))
+    if not dlsnap.exists(name):
+        t0 = time.time()
+        build_snapshot(name, GAME[game]['inj'], game=game)
+        dlsnap.prune(name)
+        print('battle snapshot built in %.0f s' % (time.time() - t0), flush=True)
+    return name
+
+
+def build_snapshot(name, inj, tag=950, game=1):
     import mksnap
     import guest
     import v15drive as D
     from v13drive import park_tiles
-    use_patched_exe()
-    sd = json.load(open(os.path.join(LAY, 't1_steps.json')))
+    use_patched_exe(game)
+    sd = json.load(open(os.path.join(LAY, GAME[game]['lay'] + '_steps.json')))
     for attempt in range(4):
-        I = dlsnap.InjInst(tag, 1, inj, keep=True)
+        conf = {'__nocd': 1} if game == 2 else {}   # FS2: no music CD (a playing CD track cannot be restored, docs/verify/origfarm.md)
+        I = dlsnap.InjInst(tag, game, inj, keep=True, conf_edits=dict(conf))
         I.prepare()
-        I.boot(62)
+        I.boot(150)   # V37: the Win95 image now runs ScanDisk at every boot (marked dirty 2026-12-10); keys sent earlier are lost
         I.launch_game()
         I.load_slot(30)
         I.write_info()
         time.sleep(3)
-        o = mksnap.drive_to_idle(I, 1, os.path.join(I.dir, 'idle.jsonl'))
+        o = mksnap.drive_to_idle(I, game, os.path.join(I.dir, 'idle.jsonl'))
         if not o:
+            print('snapshot attempt %d: never idle' % attempt, flush=True)
             I.stop()
             continue
         miss = [k for k in sd[0]['base'] if not struct.unpack_from('<H', o.unit(int(k)), 0)[0]]
         if miss:
+            print('snapshot attempt %d: base units missing %s' % (attempt, miss), flush=True)
             o.close()
             I.stop()
             continue
         o.hook_install()
-        grid = D.Grid(o, 1)
+        grid = D.Grid(o, game)
         base = {int(k): tuple(v) for k, v in sd[0]['base'].items()}
         park = park_tiles(o, grid, base, len(sd[0]['pool']))
         o.close()
-        I.attach(modew=D.G[1]['modew'])
-        meta = dict(park=park, pt=I.pt_cache(), clock=guest.find_clock(I.mem))
+        I.attach(modew=D.G[game]['modew'])
+        meta = dict(park=park, pt=I.pt_cache(), clock=guest.find_clock(I.mem), conf=conf)
         time.sleep(1.0)
         d = I.snapshot(name)
         m = json.load(open(os.path.join(d, 'snap.json')))
@@ -146,16 +194,16 @@ def record(step, out, nogate=False, fast=False):
         I.stop()
 
 
-def port_replay(step, out, data_dir=None, mode='--turbo'):
+def port_replay(step, out, data_dir=None, mode='--turbo', game=1):
     """the same plan in the port: layout as SAVE30 in a scratch data dir, FARLAND_TEST_SEQ with the RNG words / positions / sets of the original's plan"""
     plan = json.load(open(out + '_plan.json'))
-    steps = json.load(open(os.path.join(LAY, 't1_steps.json')))
+    steps = json.load(open(os.path.join(LAY, GAME[game]['lay'] + '_steps.json')))
     st0 = steps[0]
     pool, base = st0['pool'], {int(k): tuple(v) for k, v in st0['base'].items()}
     data = data_dir or os.path.join(ROOT, 'out', 'dl', 'bat_data')
     shutil.rmtree(data, ignore_errors=True)
     os.makedirs(os.path.join(data, 'SAVE'))
-    gd = os.path.join(farm.BASE, 'gamedata', 'FS')
+    gd = os.path.join(farm.BASE, 'gamedata', GAME[game]['gd'])
     for sub in os.listdir(gd):
         if sub.upper() == 'SAVE':
             continue
@@ -164,9 +212,9 @@ def port_replay(step, out, data_dir=None, mode='--turbo'):
             subprocess.run(['cmd', '/c', 'mklink', '/J', os.path.join(data, sub), src], check=True, stdout=subprocess.DEVNULL)
         else:
             shutil.copyfile(src, os.path.join(data, sub))
-    lay = bytearray(open(os.path.join(LAY, 't1_SAVE30.DAT'), 'rb').read())
+    lay = bytearray(open(lay_save(game), 'rb').read())
     hdr = struct.unpack_from('<I', lay, 0)[0]
-    park = json.load(open(os.path.join(farm.SNAPS, dlsnap.snap_name(1, os.path.join(ROOT, 'out', 'dl', 'bat_inj'), 'battle'), 'snap.json')))['park']
+    park = json.load(open(os.path.join(farm.SNAPS, dlsnap.snap_name(game, GAME[game]['inj'], purpose(game)), 'snap.json')))['park']
     for sl, (x, y) in zip(pool, park):
         struct.pack_into('<ii', lay, hdr + 0x7c * sl + 8, x, y)
         struct.pack_into('<h', lay, hdr + 0x7c * sl + 0x34, st0['pool_mgr'])
@@ -192,6 +240,8 @@ def port_replay(step, out, data_dir=None, mode='--turbo'):
     exe = os.path.join(ROOT, 'build3', 'farland.exe')
     r = subprocess.run([exe, data, '--load', '30', mode, '--max-ms', '25000'], env=env, capture_output=True, text=True, timeout=300)
     open(out + '_port_seq.log', 'w').write(chr(10).join(l for l in (r.stderr + r.stdout).splitlines() if l.startswith('SEQ')))
+    if os.environ.get('FARLAND_DEBUG'):
+        open(out + '_port_full.log', 'w').write(r.stderr + r.stdout)   # whole stderr when debugging
     print((r.stderr + r.stdout).count('SEQ'), 'SEQ lines; port log', out + '_port.dl')
 
 

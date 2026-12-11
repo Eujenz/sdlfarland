@@ -355,7 +355,6 @@ static void finish_action(Game *g, Uint32 now)
 static int g_act_seq; /* debug: number of the running attack / cast (FARLAND_ATKSHOTS file names) */
 static int g_spell_used[128]; /* test aid: casts per spell id (FARLAND_SUPPORT rotation) */
 
-static int no_flip_race(int race) { return race == 66 || race == 71 || race == 72; }
 
 /* Play `base` on the unit's current sprite the way the exe builds the name: "B."
  * when the facing code is 2 or 3, else "F."; hflip for facing 1 and 2 (not for
@@ -374,7 +373,7 @@ static int bat_play(Unit *u, const char *base, int flags, int facing, Uint32 now
         ai = apd_find_anim(u->apd, base);
     if (ai < 0)
         return 0;
-    if (prefixed && (facing == 1 || facing == 2) && !no_flip_race(u->race))
+    if (prefixed && (facing == 1 || facing == 2) && !race_no_flip(u->race))
         flags |= APD_HFLIP;
     snprintf(u->anim_base, sizeof(u->anim_base), "%s", base);
     apd_play(&u->anim, u->apd, ai, flags, now);
@@ -856,7 +855,8 @@ static Uint32 sp_vt(const SpSprite *s, Uint32 now)
     return s->kmil ? s->tplay + (Uint32)(((Uint64)(now - s->tplay) * (Uint64)s->kmil) / 1000u) : now;
 }
 
-/* HITMARK (FS.EXE 0x41b933 / 0x427310 / 0x41e3ed): F.HITMARK for facing 0 / 1, B.HITMARK for 2 / 3, never mirrored. V37 display lists
+/* HITMARK (FS.EXE 0x41b933 / 0x427310 / 0x41e3ed): F.HITMARK for facing 0 / 1, B.HITMARK for 2 / 3.  The name builder gets no unit for it:
+ * FS1 0x4244a4 then never mirrors, FS2 0x42c2a4 mirrors facing 1 / 2 like a unit (V37 w2 steps 3 4).  V37 display lists
  * (t1 spell steps 28 36, all 18 w1 weapon steps): a spell's mark sits on the target tile itself, a weapon's 16 px left of it */
 static void add_hitmark(Battle *b, int tx, int ty, int facing, int weapon, Uint32 now)
 {
@@ -865,7 +865,11 @@ static void add_hitmark(Battle *b, int tx, int ty, int facing, int weapon, Uint3
     if (!s)
         return;
     s->dx = weapon ? -16 : 0;
-    sp_play(s, hm, (facing == 2 || facing == 3) ? "B.HITMARK" : "F.HITMARK", APD_RUN, now);
+    if (tables_game() == 2) {
+        sp_play_dir(s, hm, "HITMARK", facing, APD_RUN, now);
+        s->tplay = now;
+    } else
+        sp_play(s, hm, (facing == 2 || facing == 3) ? "B.HITMARK" : "F.HITMARK", APD_RUN, now);
 }
 
 /* affected targets react (0x4216c8) */
@@ -2726,7 +2730,7 @@ static int fly_anim(const Unit *u, const char *base, int *flags)
     int ai = apd_find_anim(u->apd, name), prefixed = ai >= 0;
     if (ai < 0)
         ai = apd_find_anim(u->apd, base);
-    *flags = (prefixed && (fc == 1 || fc == 2) && !no_flip_race(u->race)) ? APD_HFLIP : 0;
+    *flags = (prefixed && (fc == 1 || fc == 2) && !race_no_flip(u->race)) ? APD_HFLIP : 0;
     return ai;
 }
 
@@ -2819,7 +2823,7 @@ static int fly_bonus(Field *f, const Unit *u, int x, int y)
 }
 
 /* ---------------------------------------------------------------------- */
-/* FS1 bow (weapon class 3): shot kind 0x429731 (ATTACK1 / 2) and the arrow path 0x422c4b / 0x4279a0 */
+/* bow (weapon class 3): shot kind FS1 0x429731 / FS2 0x4316cd (ATTACK1 / 2), the arrow path FS1 0x422c4b / FS2 0x42aa0b, arrow FS1 0x4279a0 / FS2 0x42f8db */
 /* ---------------------------------------------------------------------- */
 
 static int bow_h(const Field *f, int x, int y)
@@ -2846,6 +2850,13 @@ static void bow_line(int sx, int sy, int tx, int ty, int n, int *xs, int *ys)
     ys[n] = ty;
 }
 
+/* the unit on a tile of the shot line: FS1 0x4239ba; FS2 0x42b77a also skips a mode 7 unit (chest / gold bag), so loot never blocks an arrow */
+static const Unit *bow_unit_at(Field *f, int x, int y)
+{
+    const Unit *o = unit_at(&f->stage, x, y);
+    return o && tables_game() == 2 && o->mode == 7 ? NULL : o;
+}
+
 /* the blocked test of 0x429731 / 0x422c4b: 1 when terrain or a unit on the line is more than 16 above / below the start height */
 static int bow_blocked(Field *f, const Unit *u, float d, int n, const int *xs, const int *ys, const int *h, int hs, int ht)
 {
@@ -2858,7 +2869,7 @@ static int bow_blocked(Field *f, const Unit *u, float d, int n, const int *xs, c
             return 1;
         if (xs[n] == xs[i] && ys[n] == ys[i])
             continue;
-        const Unit *o = unit_at(&f->stage, xs[i], ys[i]);
+        const Unit *o = bow_unit_at(f, xs[i], ys[i]);
         if (o && o != u && abs(h[i] + fly_bonus(f, u, xs[i], ys[i]) - h[0]) > 16)
             return 1;
     }
@@ -2945,7 +2956,7 @@ static int bow_path(Field *f, const Unit *u, int sx, int sy, int tx, int ty, int
             st = 1;
             break;
         }
-        const Unit *o = unit_at(&f->stage, xs[i], ys[i]);
+        const Unit *o = bow_unit_at(f, xs[i], ys[i]);
         if (o && o != u && h[i] + fly_bonus(f, u, xs[i], ys[i]) > thr) {
             st = 2;
             break;
@@ -3530,6 +3541,9 @@ static void act_update(Game *g, Uint32 now)
             if (u->charged == 1)
                 n = 6;
             /* weapon class 3 (bow, 0x4295e4): the anim is ATTACK1 (flat shot) or ATTACK2 (blocked, 0x429731) from the shooter's tile to the target tile */
+            /* FS2 0x431580 / 0x4316cd / 0x42f8db / 0x42aa0b are the same code as FS1 (V37 compare), but FS2's MISSILE.APD has no ARROW anims (no FS2
+             * APD has one): the original guest dies at the shot (V37 w2b steps, items 170 on slots 0 / 1 from the battle start).  FS2 keeps the plain
+             * attack instead of copying the crash */
             int bow = tables_game() == 1 && item_w(u->equip[0], 0x32) == 3;
             b->act.bow_on = 0;
             if (bow) {
@@ -4127,6 +4141,9 @@ static void act_update(Game *g, Uint32 now)
             if (game_hook(g, label))
                 return;
         }
+        /* V37: the EXP pool is taken before a killed enemy turns into a pickup (race 8 / 69 = the loot race, kill bonus 0): the original's
+         * kill bonus uses the enemy's own race (FS2 s20-kill: +64 = 20 x 320%, the port gave 1) */
+        int exp_pool = u->mode == 0 ? exp_for_results(u, b->act.res, b->act.nres) : 0;
         for (int k = 0; k < b->act.nres; k++) {
             Unit *t = b->act.res[k].target;
             if (b->act.res[k].status && t->hp > 0)
@@ -4149,7 +4166,7 @@ static void act_update(Game *g, Uint32 now)
         }
         /* EXP for party attackers */
         if (u->mode == 0) {
-            int e = exp_for_results(u, b->act.res, b->act.nres);
+            int e = exp_pool;
             if (g_exp_double)
                 e *= 2;
             if (e > 0) {

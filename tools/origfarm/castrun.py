@@ -184,10 +184,11 @@ class CastRun:
                 who['T'] = [tgt]
                 tile = adj
         sets = D.resolve_sets(st, who, st['sets'])
-        if st['kind'] == 'w':       # V37 weapon steps: the target must stand before the unit is selected (the reach / attack marks are built then)
+        if st['kind'] == 'w':       # V37 weapon steps: the target and the sets (a weapon) must be in place before the unit is selected (the attack marks are built then)
             for sl, (x, y) in place.items():
                 o.uw(sl, 8, x, '<i')
                 o.uw(sl, 0xc, y, '<i')
+            D.apply_sets(o, sets)
             time.sleep(0.2)
         for _try in range(3):
             o.cursor(ax, ay)

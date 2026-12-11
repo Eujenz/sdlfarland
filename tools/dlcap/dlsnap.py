@@ -29,7 +29,12 @@ class InjInst(farm.Inst):
         shutil.copytree(self.inject_dir, hostdir)
         ae = ['mount e "%s"' % hostdir]
         for f in sorted(os.listdir(hostdir)):
+            if f.lower() == 'head.txt':
+                continue
             dst = g if f.upper() == 'FS.EXE' else g + (r'\save' if f.upper().startswith('SAVE') else r'\data')
+            # V37: overwriting a file in place through the image mount can leave its FAT size wrong (FS2: ScanDisk at the boot, the game exits at
+            # once); delete it first
+            ae.append(r'del %s\%s' % (dst, f))
             ae.append(r'copy e:\%s %s\ ' % (f, dst))
         ae.append('mount -u e')
         conf = open(self.conf, encoding='utf-8').read()

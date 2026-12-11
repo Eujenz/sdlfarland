@@ -18,6 +18,12 @@ static const char *facing_prefix(int facing)
     return (facing == 2 || facing == 3 || facing == 4) ? "B." : "F.";
 }
 
+/* name builders FS1 0x4244a4 / FS2 0x42c2a4 (V37): a unit of these races is never mirrored (FS1 66 71 72: the EVENT25 space objects; FS2 23 73) */
+int race_no_flip(int race)
+{
+    return tables_game() == 2 ? race == 23 || race == 73 : race == 66 || race == 71 || race == 72;
+}
+
 static int facing_flip(int facing)
 {
     return facing == 1 || facing == 2;
@@ -47,8 +53,7 @@ int unit_play(Unit *u, const char *base, int flags, Uint32 now)
         ai = apd_find_anim(u->apd, base);
     if (ai < 0)
         return 0; /* keep current anim */
-    /* FS1 name builder 0x437477 / 0x4244a4: no mirroring for races 66, 71, 72 (the EVENT25 space objects stand unflipped in the original) */
-    if (facing_flip(u->facing) && apd_find_anim(u->apd, base) != ai && !(tables_game() == 1 && (u->race == 66 || u->race == 71 || u->race == 72)))
+    if (facing_flip(u->facing) && apd_find_anim(u->apd, base) != ai && !race_no_flip(u->race))
         flags |= APD_HFLIP;
     snprintf(u->anim_base, sizeof(u->anim_base), "%s", base);
     apd_play(&u->anim, u->apd, ai, flags, now);

@@ -24,7 +24,7 @@ for p in (HERE, os.path.join(ROOT, 'tools', 'origfarm'), os.path.join(ROOT, 'too
 
 
 def worker(args):
-    wid, steps, out, tail_ms, sfile = args
+    wid, steps, out, tail_ms, sfile, game, lay = args
     smart = tail_ms < 0
     import dlbattle
     import dlread
@@ -34,16 +34,17 @@ def worker(args):
     import castrun
     import v15drive as D
     import run as farmrun
-    dlbattle.use_patched_exe()
-    name = dlsnap.snap_name(1, os.path.join(ROOT, 'out', 'dl', 'bat_inj'), 'battle')
+    dlbattle.set_layout(game, lay)
+    dlbattle.use_patched_exe(game)
+    name = dlsnap.snap_name(game, dlbattle.GAME[game]['inj'], dlbattle.purpose(game))
     snapdir = os.path.join(farm.SNAPS, name)
     meta = json.load(open(os.path.join(snapdir, 'snap.json')))
     res = []
     t0 = time.time()
     I = farm.Inst.from_snapshot(960 + wid, name, keep=False)
     try:
-        assert I.attach(cache=meta['pt'], writable=True, modew=D.G[1]['modew']), 'attach failed'
-        cr = castrun.CastRun(I, os.path.join(dlbattle.LAY, sfile), os.path.join(dlbattle.LAY, 't1_SAVE30.DAT'), park=meta['park'])
+        assert I.attach(cache=meta['pt'], writable=True, modew=D.G[game]['modew']), 'attach failed'
+        cr = castrun.CastRun(I, os.path.join(dlbattle.LAY, sfile), dlbattle.lay_save(game), park=meta['park'])
         cr.clk = meta.get('clock')
         restore = time.time() - t0
         for n in steps:
@@ -61,16 +62,16 @@ def worker(args):
                 res.append(dict(step=n, ok=False, error='l2 load failed'))
                 continue
             time.sleep(0.2)
-            p = dlread.DLPoller(I.mem, game=1, head=0x472000)
+            p = dlread.DLPoller(I.mem, game=game, head=dlbattle.ring_head(game))
             p.start()
             mark = len(p.recs)
             t2 = time.time()
             r = cr.run(n, tail_ms=0 if smart else tail_ms, pl=farmrun.l2_plan(js))
             if smart:
-                # smart tail: the number display is mode word 1 (0x45de6c, set by 0x418c7e); stop once it has been 1 and changed (the EXP box), 8 s at most
+                # smart tail: the number display is mode word 1 (FS1 0x45de6c set by 0x418c7e, FS2 0x47020c); stop once it has been 1 and changed (the EXP box), 8 s at most
                 t_end, seen = time.time() + 8.0, False
                 while time.time() < t_end:
-                    v = I.mem.u16(0x45de6c)
+                    v = I.mem.u16(D.G[game]['modew'])
                     if v == 1:
                         seen = True
                     elif seen:
@@ -81,7 +82,7 @@ def worker(args):
             t_run = time.time() - t2
             base = os.path.join(out, 'b%d' % n)
             pickle.dump(recs[mark:], open(base + '.pkl', 'wb'))
-            txt, _ = dlconv.convert(recs[mark:], 1)
+            txt, _ = dlconv.convert(recs[mark:], game)
             open(base + '.dl', 'w', encoding='utf-8').write(txt)
             plan = dict(r.get('plan') or {})
             plan['rng'] = cr.steps[n - 1]['rng']
@@ -104,10 +105,11 @@ def worker(args):
 
 
 def port_one(args):
-    n, out, mode = args
+    n, out, mode, game, lay = args
     import dlbattle
+    dlbattle.set_layout(game, lay)
     t = time.time()
-    dlbattle.port_replay(n, os.path.join(out, 'b%d' % n), data_dir=os.path.join(ROOT, 'out', 'dl', 'bat_data_%d' % n), mode=mode)
+    dlbattle.port_replay(n, os.path.join(out, 'b%d' % n), data_dir=os.path.join(ROOT, 'out', 'dl', 'bat_data%s_%d' % ('' if game == 1 else '2', n)), mode=mode, game=game)
     return n, round(time.time() - t, 1)
 
 
@@ -117,11 +119,15 @@ def main():
     ap.add_argument('--out', required=True)
     ap.add_argument('--workers', type=int, default=4)
     ap.add_argument('--port', action='store_true')
-    ap.add_argument('--steps-file', default='t1_steps.json', help='step list in out/origfarm/lay (same t1 layout): t1_steps.json spells, w1_steps.json weapons (V37)')
+    ap.add_argument('--layout', default=None, help='layout prefix in out/origfarm/lay (default t<game>; t2b = t2 with bows, tools/origfarm/mkw1.py --game 2)')
+    ap.add_argument('--game', type=int, default=1, help='1: t1 layout, 2: t2 layout (FS2, V13 targeted spells; w2_steps.json weapons)')
+    ap.add_argument('--steps-file', default=None, help='step list in out/origfarm/lay: t<game>_steps.json spells (default), w<game>_steps.json weapons (V37, tools/origfarm/mkw1.py)')
     ap.add_argument('--tail-ms', type=int, default=-1, help='original: fixed tail after the release; -1 = until the numbers end (EXP box)')
     ap.add_argument('--turbo', action='store_true', help='port: --turbo instead of --vclock (turbo shortens the effect logic and skips the per-entry reactions)')
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
+    a.steps_file = a.steps_file or 't%d_steps.json' % a.game
+    shutil.copyfile(os.path.join(ROOT, 'out', 'origfarm', 'lay', a.steps_file), os.path.join(a.out, '_steps.json'))   # step names for numcmp / outcmp / unitsweep
     if a.steps == 'all':
         steps = list(range(1, len(json.load(open(os.path.join(ROOT, 'out', 'origfarm', 'lay', a.steps_file)))) + 1))
     else:
@@ -129,13 +135,16 @@ def main():
     t0 = time.time()
     if a.port:
         with cf.ProcessPoolExecutor(a.workers) as ex:
-            for n, s in ex.map(port_one, [(n, a.out, '--turbo' if a.turbo else '--vclock') for n in steps]):
+            for n, s in ex.map(port_one, [(n, a.out, '--turbo' if a.turbo else '--vclock', a.game, a.layout) for n in steps]):
                 print('port step %d %.1f s' % (n, s), flush=True)
     else:
+        import dlbattle
+        dlbattle.set_layout(a.game, a.layout)
+        dlbattle.ensure_snapshot(a.game)
         w = max(1, min(a.workers, len(steps)))
         chunks = [steps[i::w] for i in range(w)]
         with cf.ProcessPoolExecutor(w) as ex:
-            for r in ex.map(worker, [(i, c, a.out, a.tail_ms, a.steps_file) for i, c in enumerate(chunks)]):
+            for r in ex.map(worker, [(i, c, a.out, a.tail_ms, a.steps_file, a.game, a.layout) for i, c in enumerate(chunks)]):
                 print(json.dumps(r), flush=True)
     print('wall %.1f s for %d steps (%.2f s per step)' % (time.time() - t0, len(steps), (time.time() - t0) / len(steps)), flush=True)
 

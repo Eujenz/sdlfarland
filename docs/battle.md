@@ -507,7 +507,7 @@ State numbers are visited in the order 2,3,4,5,6,7,8 (the jump table index is st
 for each target entry with a numeric result v (v < 0x15f90):
    if target.mode != 0 (enemy):
         e = RACE[target.race].+0x14 * v / target.maxHP
-        if target.HP == 0: e += RACE[target.race].+0x14          # kill bonus
+        if target.HP == 0: e += RACE[target.race].+0x14          # kill bonus (the enemy's own race: a loot drop is made later, V37)
         if target.id != 10: e *= 2                                # named enemy
         f = max(10, (target.level - attacker.level) * 20 + 100)   # percent
         e = max(1, e * f / 100)                                   # party target -> 0

@@ -34,6 +34,7 @@ void field_hl_clear(Field *f);
 void field_hl_set(Field *f, int x, int y, uint32_t kind);
 /* Tile under screen point (sx,sy); returns 0 if none. */
 int field_pick_tile(Field *f, int sx, int sy, int *x, int *y);
+int race_no_flip(int race);
 /* Screen position of a unit's feet (incl. walk offset). */
 void field_unit_screen(Field *f, const Unit *u, int *sx, int *sy);
 
