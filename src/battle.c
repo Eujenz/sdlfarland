@@ -3503,8 +3503,15 @@ static void act_update(Game *g, Uint32 now)
         Unit **t = b->act.targets;
         if (!b->act.hook_done) {
             int nt;
-            if (!(b->act.tx == u->x && b->act.ty == u->y))
-                u->facing = (int16_t)dir_between(u->x, u->y, b->act.tx, b->act.ty);
+            if (!(b->act.tx == u->x && b->act.ty == u->y)) {
+                int16_t nf = (int16_t)dir_between(u->x, u->y, b->act.tx, b->act.ty);
+                /* an item has no pose of its own: the user turns to the target at once and keeps its stand anim (V37 display lists l1 / l2
+                 * "-full" steps: about 0.2 s before the effect in the original; the port showed the turn only when the numbers appeared) */
+                int turn = b->act.action >= 1000 && nf != u->facing;
+                u->facing = nf;
+                if (turn)
+                    unit_refresh(u, now);
+            }
             if (b->act.action == 0)
                 nt = weapon_hit_list(f->map, &f->stage, u, b->act.tx, b->act.ty, t, MAX_TARGETS);
             else if (b->act.action >= 1000) {
@@ -3920,7 +3927,18 @@ static void act_update(Game *g, Uint32 now)
                         (apd_player_pattern(&u->anim) == 29 || apd_player_pattern(&u->anim) == 36);
             if (tables_game() == 1 && (mid == 22 || mid == 23 || mid == 25 || mid == 51) && b->act.cast_phase >= 1)
                 early = 1; /* V35: FS1 22 / 23 / 51 (clock word 43 / 61 / 66 after the buffer set): their effect does not wait for the A pose (the port's pose ends at +2734 / +1434 / +734) */
-            if (b->act.cast_phase == 1 && u->anim.finished) {
+            /* V37 display lists l1 c19 / c31 / c38 (FS1 MERMAID, 號令, OSTRICH) and l2 c28 / c53 / c82 (FS2 靜寂, MARE, 82): after the
+             * A pose the original redraws only the effect over a still picture (c31 / c28 / c82: no redraw at all) - the caster stays on the A pose's
+             * last pattern, the B pose never shows and no unit anim advances until the numbers; every other self-centred spell loops its B pose to
+             * the end of the effect */
+            int still = b->act.action < 1000 && (tables_game() == 1 ? (mid == 19 || mid == 31 || mid == 38) : (mid == 28 || mid == 53 || mid == 82));
+            if (still && b->act.cast_phase >= 1 && u->anim.finished)
+                f->anim_hold = 1;
+            if (b->act.cast_phase == 1 && u->anim.finished && still) {
+                b->act.cast_phase = 2;
+                b->act.pose_end_t = now ? now : 1;
+                cast_b_sound(mid);
+            } else if (b->act.cast_phase == 1 && u->anim.finished) {
                 bat_play(u, b->act.cast_b, b->act.cast_loop ? (APD_RUN | APD_LOOP) : APD_RUN, -1, now);
                 b->act.cast_phase = 2;
                 b->act.pose_end_t = now ? now : 1;
@@ -3985,6 +4003,8 @@ static void act_update(Game *g, Uint32 now)
                     sq_react(b, u, NULL, now);
                     pal_fade(b, now, 0, 0, 128, 0);
                 }
+                if (mid == 29 && tables_game() == 2) /* FS2 BANISH setup 0x4257b1: every target reacts at once (0x4258a0 -> 0x428f64; V37 l2 c29-a) */
+                    sq_react(b, u, NULL, now);
                 sq_begin(g, mid, now);
             }
             sq_update(g, now);
@@ -4150,6 +4170,8 @@ static void act_update(Game *g, Uint32 now)
             Result *r = &b->act.res[k];
             char txt[24];
             uint32_t col = 0xFFFFFF;
+            if (SDL_getenv("FARLAND_DEBUG"))
+                fprintf(stderr, "result: target %d slot %d value %d hp %d state %d\n", r->target->id, (int)(r->target - f->stage.units), r->value, r->target->hp, r->target->state);
             if (r->value >= RES_STATUS) {
                 if (add_word_pop(b, r->target, r->value, now))
                     continue;
@@ -4161,10 +4183,11 @@ static void act_update(Game *g, Uint32 now)
             } else {
                 /* a frozen / petrified target keeps its state pose (0x4216c8 reloads it instead of MIDDLE_DAMAGE; display list t1 s11-e / s72-l).
                  * Spells react at their entry activation (fx_activate) and never here: V37 t1 / t2, no target reacts when the numbers appear,
-                 * and the FS1 SHOUT target (s62-l) never reacts at all. A target the spell killed falls (DOWN_DAMAGE, the dead unit's reload
-                 * 0x435ee0; t2 s20-kill: about 0.9 s after the numbers appear in the original) */
+                 * and the FS1 SHOUT target (s62-l) never reacts at all. FS2: a target the spell killed falls (DOWN_DAMAGE, the dead unit's
+                 * reload; t2 s20-kill: about 0.9 s after the numbers appear in the original); FS1 keeps it standing through the numbers
+                 * (l1 c61-a: the killed ally stays on B.STAND until the EXP box) */
                 if (r->target->is_char && b->act.action != 0 && r->target->state != 4 && r->target->state != 5 &&
-                    (b->act.action >= 1000 || r->target->hp <= 0))
+                    (b->act.action >= 1000 || (r->target->hp <= 0 && tables_game() == 2)))
                     unit_play(r->target, r->target->hp > 0 ? "MIDDLE_DAMAGE" : "DOWN_DAMAGE", APD_RUN, now);
                 add_num_pop(b, r->target, r->value, 0, now);
                 continue;
