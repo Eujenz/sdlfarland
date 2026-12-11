@@ -3807,9 +3807,10 @@ static void act_update(Game *g, Uint32 now)
                 b->act.ghost[i].on = 0;
         }
         audio_stop_spell();
-        if (b->act.action != 0 && u->hp > 0 && u->is_char && !u->moving) {
+        if (u->hp > 0 && u->is_char && !u->moving) {
             /* FS1 0x41da7a..0x41daf7 (spell end, right before 0x418c7e creates the numbers): the caster is reloaded (0x4366a8), so it stands with
-             * the facing of its cast at once instead of holding the B pose (display list, t1 steps: F.STAND on the frame the numbers appear) */
+             * the facing of its cast at once instead of holding the B pose (display list, t1 steps: F.STAND on the frame the numbers appear).
+             * V37 weapon steps (w1): the attacker is reloaded the same way, 4 frames before its numbers, not after the EXP box */
             int hit = 0;
             for (int k = 0; k < b->act.nres; k++)
                 hit |= b->act.res[k].target == u && result_is_hit(&b->act.res[k]);
