@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(farland VERSION 1.0.8 LANGUAGES C)
+project(farland VERSION 1.0.9 LANGUAGES C)
 
 set(CMAKE_C_STANDARD 99)
 set(CMAKE_C_STANDARD_REQUIRED ON)
