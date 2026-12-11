@@ -1,0 +1,67 @@
+{
+ "name": "fxpos-avi",
+ "_doc": "2026-12-11 effect position audit: AVI of the spells whose position rule needs the original's picture (FS1 35 rocks, FS2 19 snow drift, FS1 60/77 and FS2 77 walker start tile / slopes)",
+ "defaults": {
+  "repeat": 1,
+  "fast": false,
+  "record": [
+   "length",
+   "avi"
+  ]
+ },
+ "snapshots": {
+  "fs1-battle": {
+   "game": 1,
+   "layout": "out/origfarm/lay/l1_SAVE30.DAT",
+   "steps": "out/origfarm/lay/l1_steps.json"
+  },
+  "fs2-battle": {
+   "game": 2,
+   "layout": "out/origfarm/lay/l2_SAVE30.DAT",
+   "steps": "out/origfarm/lay/l2_steps.json",
+   "conf": {
+    "__nocd": 1
+   }
+  },
+  "fs1-t1": {
+   "game": 1,
+   "layout": "out/origfarm/lay/t1_SAVE30.DAT",
+   "steps": "out/origfarm/lay/t1_steps.json"
+  },
+  "fs2-t2": {
+   "game": 2,
+   "layout": "out/origfarm/lay/t2_SAVE30.DAT",
+   "steps": "out/origfarm/lay/t2_steps.json",
+   "conf": {
+    "__nocd": 1
+   }
+  }
+ },
+ "steps": [
+  {
+   "id": "fs1-c35",
+   "snapshot": "fs1-battle",
+   "step": "c35-a"
+  },
+  {
+   "id": "fs2-c19",
+   "snapshot": "fs2-battle",
+   "step": "c19-a"
+  },
+  {
+   "id": "fs1-s60",
+   "snapshot": "fs1-t1",
+   "step": "s60-l"
+  },
+  {
+   "id": "fs1-s77",
+   "snapshot": "fs1-t1",
+   "step": "s77-l"
+  },
+  {
+   "id": "fs2-s77",
+   "snapshot": "fs2-t2",
+   "step": "s77-l"
+  }
+ ]
+}

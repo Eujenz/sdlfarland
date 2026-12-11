@@ -1389,6 +1389,16 @@ static void sq_begin(Game *g, int mid, Uint32 now)
     case 35: /* QUAKE: field fades out, (ripple), then the rocks fall while the screen shakes (0x42046b); V33 (farm, FS1 palette words with the guest clock, 3 runs): the ripple
               * counter starts 1024 ms after the effect clock (the fade-out is the speed 8 blocking fade, 128 steps of 8 ms), not after 300 ms */
         pal_fade(b, now, 1024, 0, 204, 0);
+        /* 30 rocks (setup 0x41be43): rock<rand(8)+1>, x rand(640), y0 rand(480), speed rand(2)+1; shown only in the shaking stage (see the runner) */
+        for (int i = 0; i < 30; i++) {
+            SpSprite *t = sq_new(b, 1, 0, (int)fx_rand(640), 0);
+            if (t) {
+                t->c = (int)fx_rand(8) + 1;
+                t->b = (int)fx_rand(480);
+                t->a = (int)fx_rand(2) + 1;
+                t->on = 0;
+            }
+        }
         break;
     case 58: { /* BLOSSM (0x41c427 setup): F.EFFECT on the targets (default path), 40 petals bouncing
                 * around the screen, MOON.BMP background */
@@ -1611,7 +1621,9 @@ static void sq_update(Game *g, Uint32 now)
                     sp_play(t, e, nm, APD_RUN | APD_LOOP, now);
                 }
                 t->y += dt * t->a / 3; /* 0x426672: y += dt * f / 3, x -= dt * f / 6 + rand(8) per frame */
-                t->x -= dt * (t->a + 7) / 6;
+                /* the per-frame rand(8) depends on the original's CPU-bound frame rate: measured in the DOSBox AVI (fs2-c19, 2026-12-11, ~1400 flake
+                 * moves): dx = dy / 2 + 0.88 px per ms (the port had 7/6 px per ms = one rand(8) every 3 ms: the snow slanted ~30 % too much) */
+                t->x -= dt * (100 * t->a + 528) / 600;
                 while (t->x < 0)
                     t->x += 640;
                 while (t->y > 480)
@@ -2076,11 +2088,27 @@ static void sq_update(Game *g, Uint32 now)
                 magic_snd(b);
                 b->shake.on = 1;
                 b->shake.end = now + 4000;
+                for (int i = 0; i < b->sq.ns; i++) {
+                    char an[12];
+                    snprintf(an, sizeof(an), "ROCK%d", b->sq.s[i].c);
+                    sp_play(&b->sq.s[i], e, an, APD_RUN | APD_LOOP, now);
+                }
             }
         } else if (b->sq.stage == 1 && now >= b->shake.end) {
             b->shake.on = 0;
             b->sq.done = 1;
+            for (int i = 0; i < b->sq.ns; i++)
+                b->sq.s[i].on = 0;
         }
+        if (b->sq.stage == 1 && !b->sq.done) /* 0x42052b: during the 4 s shake (clock = its end) y = ((clock - now) / speed + y0) % 600, so the rocks
+                                                 * rise; past the bottom (y > 480) x is drawn again. The port had them pop up at fixed spots (audit 2026-12-11) */
+            for (int i = 0; i < b->sq.ns; i++) {
+                SpSprite *t = &b->sq.s[i];
+                int y = (int)(((Uint32)(b->shake.end - now) / (Uint32)t->a + (Uint32)t->b) % 600u);
+                if (y > 480 && t->y <= 480)
+                    t->x = (int)fx_rand(640);
+                t->y = y;
+            }
         break;
     case 58: {
         static const int XT[4] = {1, 0, 3, 2}, YT[4] = {2, 3, 0, 1};
@@ -3392,18 +3420,7 @@ static void act_update(Game *g, Uint32 now)
                 if (fa < 0 && ba < 0 && e->nanims > 0 && !strstr(e->anims[0].name, "RUN"))
                     fa = 0; /* e.g. 37 / 38: CRASH at the target (the running sprite is not reproduced) */
                 if (mid == 35 && tables_game() == 1) {
-                    /* 35 QUAKE: 30 rocks (rock1..8) at random screen positions (0x41be43) */
-                    int n = 30;
-                    for (int i = 0; i < n; i++) {
-                        char an[16];
-                        snprintf(an, sizeof(an), "ROCK%d", (int)fx_rand(8) + 1);
-                        int ai = mid == 35 ? apd_find_anim(e, an) : apd_find_anim(e, "STAR");
-                        if (ai < 0)
-                            continue;
-                        int x = mid == 35 ? (int)fx_rand(640) : 200 + (int)fx_rand(500) - 100;
-                        int y = mid == 35 ? (int)fx_rand(480) : (int)fx_rand(360) + 60;
-                        fx_add_screen(b, e, ai, x, y, (mid == 35 ? 2100 : 0) + (int)fx_rand(mid == 35 ? 900 : 700));
-                    }
+                    /* 35 QUAKE: the rocks are sequence sprites (sq_begin / runner case 35) */
                 } else if (tables_game() == 2 && mid == 53) {
                     /* FS2 53 MARE (0x4246bc): the MARE sprite on the cast tile and F.EFFECT on every target's tile, all starting at 0 ms (4 entries traced) */
                     /* V24 (end gate 0x4278c9, stage word traced 0 -> -2 -> -3): stage 0 plays the MARE sprite alone ('loud' at its pattern 4); at its end (-2) the
