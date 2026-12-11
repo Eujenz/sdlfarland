@@ -1327,7 +1327,10 @@ static void sq_begin(Game *g, int mid, Uint32 now)
         b->sq.cnt = 6;
         b->sq.flip = (!vul && (u->facing == 1 || u->facing == 2)) ? APD_HFLIP : 0;
         int bx = sx, by = vul ? sy - 96 : sy;
-        int px = vul ? bx + 6 * 64 : bx + 6 * 128, py = vul ? by - 6 * 32 : by - 6 * 64;
+        /* OSTRICH: x step +128, or -128 when the caster faces 1 / 2 (0x41c11d `neg; sbb; and dl, 0; add 0x80` on the flip byte); the port mirrored
+         * only the sprite and ran it along the other diagonal (audit 2026-12-11) */
+        b->sq.step_dx = (!vul && b->sq.flip) ? -128 : 128;
+        int px = vul ? bx + 6 * 64 : bx + 6 * b->sq.step_dx, py = vul ? by - 6 * 32 : by - 6 * 64;
         SpSprite *s = sq_new(b, 1, 0, px, py);
         if (s)
             sp_play(s, e, "F.RUN", APD_RUN | b->sq.flip, now);
@@ -1597,7 +1600,13 @@ static void sq_update(Game *g, Uint32 now)
             int st = (int)(now - b->sq.pt);
             if (!t->on)
                 sp_play(t, e, "STAR", APD_RUN, now);
-            sq_star_pos(t, st / 20 > 90 ? 90 : st / 20);
+            /* runner 0x41e9e8 (0x41eb1e..0x41ec06), as 64: every frame angle += t / 40 (mod 360), elevation min(t / 40, 90); frames of 33 ms in t->c.
+             * The port used the elevation st / 20 and a fixed angle (stars flew out straight, twice as fast; audit 2026-12-11) */
+            while (st - t->c >= 33) {
+                t->c += 33;
+                t->b = (t->b + t->c / 40) % 360;
+            }
+            sq_star_pos(t, st / 40 > 90 ? 90 : st / 40);
             if (!t->pl.finished)
                 alive = 1;
         }
@@ -1725,7 +1734,7 @@ static void sq_update(Game *g, Uint32 now)
         }
         sp_play(s0, e, "F.RUN", APD_RUN | b->sq.flip, now);
         sp_play(t, e, "EFFECTA", APD_RUN, now);
-        s0->x = t->x = sx + b->sq.cnt * 128;
+        s0->x = t->x = sx + b->sq.cnt * b->sq.step_dx; /* 0x41f424: the same +-128 step */
         s0->y = t->y = sy - b->sq.cnt * 64;
         if (b->sq.cnt == 0)
             sq_react(b, u, NULL, now);
@@ -3379,6 +3388,11 @@ static void act_update(Game *g, Uint32 now)
                         }
                 } else if (sq_has_seq(mid) && mid != 9) {
                     /* 19 37 38 47 60 62 77: scripted sequences (sq_begin) replace the per-tile sprites */
+                    if (mid == 58 && tables_game() == 1 && fa >= 0) /* 58 BLOSSM (0x41c427..0x41c4e9): besides the petals, F.EFFECT (priority 5)
+                                                                     * on every target's tile, entry delay 1 ms; the port drew none (audit 2026-12-11) */
+                        for (int k = 0; k < b->act.ntargets; k++)
+                            if (b->act.targets[k])
+                                fx_add(b, e, fa, 1, b->act.targets[k]->x, b->act.targets[k]->y, 1);
                 } else if (mid == 9 && fa >= 0 && tables_game() == 1) {
                     /* 9 PHOENIX (0x41ba70): 10 columns x 5 rows of F.EFFECT in screen space, a V-shaped
                      * wave from the right edge: x = 640 - 80 i + 40 |j-2|, y = tile screen y + 60 (j-2),

@@ -184,6 +184,7 @@ typedef struct {
         int kind;       /* spell id (0 none) */
         int stage;
         int cnt;
+        int step_dx;    /* FS1 38 OSTRICH: x step per count, +-128 by the caster's facing */
         int flip;
         int dir;
         Uint32 t0, st0; /* sequence / stage start */
