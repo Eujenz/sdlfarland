@@ -117,14 +117,17 @@ def outcome_diff(o, p):
 def step_view(d, k, port):
     """what a player sees of step k: numbers, hit marks, outcome (port: from the port files of d, else the original's)"""
     dl = os.path.join(d, 'b%d%s.dl' % (k, '_port' if port else ''))
-    return dict(num=numbers(dl), hm=hitmarks(dl), after=port_after(d, k) if port else orig_after(d, k))
+    num, hm = numbers(dl), hitmarks(dl)
+    # sorted lists, so a view stored in _orig_runs.json compares the same after the JSON round trip
+    return dict(num=None if num is None else sorted(num), hm=None if hm is None else sorted([list(h) for h in hm]),
+                after=port_after(d, k) if port else orig_after(d, k))
 
 
 def compare(a, b):
     """visible differences between two views (a = the original's), and the status-only ones"""
     diffs = []
     if a['num'] is not None and b['num'] is not None and a['num'] != b['num']:
-        diffs.append('numbers %s/%s' % (sorted(a['num'])[:8], sorted(b['num'])[:8]))
+        diffs.append('numbers %s/%s' % (a['num'][:8], b['num'][:8]))
     if a['hm'] is not None and b['hm'] is not None and a['hm'] != b['hm']:
         diffs.append('hitmark %d/%d' % (len(a['hm']), len(b['hm'])))
     vis, sto = outcome_diff(a['after'], b['after'])
@@ -194,11 +197,21 @@ def main():
             if diffs:
                 sus[k] = diffs
         real, rand = {}, {}
+        # every original outcome seen so far for a step (the first recording and all re-records, kept across runs in _orig_runs.json):
+        # a coin-flip step stays random once the original has shown two outcomes or the port's outcome
+        seen_p = os.path.join(d, '_orig_runs.json')
+        seen = json.load(open(seen_p)) if os.path.exists(seen_p) else {}
+
+        def is_random(k):
+            runs = seen.get(str(k), [])
+            pv = step_view(d, k, True)
+            return any(compare(runs[0], r)[0] for r in runs[1:]) or any(not compare(r, pv)[0] for r in runs)
+
+        for k in sus:
+            seen.setdefault(str(k), [step_view(d, k, False)])
         if sus and not a.no_rerec:
-            # a hit / miss that depends on timing inside the guest is a coin flip: one re-record agrees with the first run half the time, so
-            # re-record up to --reps times, and call it random as soon as the original changes or gives what the port gives
-            left = dict(sus)
-            port_view = {k: step_view(d, k, True) for k in sus}
+            left = {k: v for k, v in sus.items() if not is_random(k)}
+            rand.update({k: v for k, v in sus.items() if k not in left})
             for r in range(1, a.reps + 1):
                 if not left:
                     break
@@ -207,15 +220,16 @@ def main():
                 run(dlbatch_args(name, ','.join(map(str, sorted(left))), rd, False, min(a.rerec_workers, len(left))),
                     os.path.join(rd, '_regress_orig.log'))
                 for k in list(left):
-                    if not os.path.exists(os.path.join(rd, 'b%d.dl' % k)):
-                        continue
-                    rv = step_view(rd, k, False)
-                    if compare(step_view(d, k, False), rv)[0] or not compare(rv, port_view[k])[0]:
+                    if os.path.exists(os.path.join(rd, 'b%d.dl' % k)):
+                        seen[str(k)].append(step_view(rd, k, False))
+                    if is_random(k):
                         rand[k] = left.pop(k)
             for k, diffs in left.items():
                 real[k] = diffs
+            json.dump(seen, open(seen_p, 'w'))
         elif sus:
-            real = sus
+            for k, v in sus.items():
+                (rand if is_random(k) else real)[k] = v
         for k, diffs in sorted(real.items()):
             print('%-6s %-8s step %2d %-18s %s' % (name, 'suspect' if a.no_rerec else 'REAL', k, steps[k - 1]['name'], '; '.join(diffs)))
         if a.verbose:
