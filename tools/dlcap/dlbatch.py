@@ -24,7 +24,7 @@ for p in (HERE, os.path.join(ROOT, 'tools', 'origfarm'), os.path.join(ROOT, 'too
 
 
 def worker(args):
-    wid, steps, out, tail_ms, sfile, game, lay = args
+    wid, steps, out, tail_ms, sfile, game, lay, close_exp = args
     smart = tail_ms < 0
     import dlbattle
     import dlread
@@ -80,6 +80,27 @@ def worker(args):
                     time.sleep(0.02)
             recs = p.stop()
             t_run = time.time() - t2
+            # V37: the original applies LevelUp (stats, HP / MP refill) only when the EXP box is closed by a key; the port closes it by itself.
+            # Wait for the EXP count to settle; if a unit's EXP has passed its level (a level-up is pending), press ENTER before reading the outcome.
+            import struct
+
+            def exps():
+                return [struct.unpack_from('<hH', cr.o.unit(sl), 0x2c)[0] for sl in range(50)]
+            t_s, last, stable = time.time(), exps(), 0
+            while time.time() - t_s < 3.0 and stable < 4:
+                time.sleep(0.1)
+                cur = exps()
+                stable = stable + 1 if cur == last else 0
+                last = cur
+            pending = False
+            for sl in range(50):
+                rec = cr.o.unit(sl)
+                lv, ex = struct.unpack_from('<H', rec, 4)[0], struct.unpack_from('<h', rec, 0x2c)[0]
+                if struct.unpack_from('<H', rec, 0)[0] and 0 < lv < 99 and ex >= lv * 100:
+                    pending = True
+            if pending or close_exp:
+                cr.o.keys('ENTER')
+                time.sleep(1.5)
             base = os.path.join(out, 'b%d' % n)
             pickle.dump(recs[mark:], open(base + '.pkl', 'wb'))
             txt, _ = dlconv.convert(recs[mark:], game)
@@ -123,6 +144,7 @@ def main():
     ap.add_argument('--game', type=int, default=1, help='1: t1 layout, 2: t2 layout (FS2, V13 targeted spells; w2_steps.json weapons)')
     ap.add_argument('--steps-file', default=None, help='step list in out/origfarm/lay: t<game>_steps.json spells (default), w<game>_steps.json weapons (V37, tools/origfarm/mkw1.py)')
     ap.add_argument('--tail-ms', type=int, default=-1, help='original: fixed tail after the release; -1 = until the numbers end (EXP box)')
+    ap.add_argument('--close-exp', action='store_true', help='original: always press ENTER on the EXP box before reading the outcome (default: only when a level-up is pending; LevelUp applies on close)')
     ap.add_argument('--turbo', action='store_true', help='port: --turbo instead of --vclock (turbo shortens the effect logic and skips the per-entry reactions)')
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
@@ -144,7 +166,7 @@ def main():
         w = max(1, min(a.workers, len(steps)))
         chunks = [steps[i::w] for i in range(w)]
         with cf.ProcessPoolExecutor(w) as ex:
-            for r in ex.map(worker, [(i, c, a.out, a.tail_ms, a.steps_file, a.game, a.layout) for i, c in enumerate(chunks)]):
+            for r in ex.map(worker, [(i, c, a.out, a.tail_ms, a.steps_file, a.game, a.layout, a.close_exp) for i, c in enumerate(chunks)]):
                 print(json.dumps(r), flush=True)
     print('wall %.1f s for %d steps (%.2f s per step)' % (time.time() - t0, len(steps), (time.time() - t0) / len(steps)), flush=True)
 

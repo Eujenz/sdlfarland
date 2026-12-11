@@ -1,0 +1,13 @@
+{
+  "_doc": "dlregress.py: steps whose difference is already explained (docs/verify/v37-batch-display-list.md); printed as 'known', not counted as real. Each entry: batch -> step -> reason.",
+  "wpn": {
+    "14": "random: the original gave 233 / 300 / 300 over three recordings (v37 section 1); the hit roll depends on the frames between the click and the roll"
+  },
+  "w1m": {
+    "1": "random: w1 step 13 + bag; the original gave 231 / 256 / 256 over three recordings (v37 sections 1 and 4)",
+    "2": "random: w1 step 14 + bag; the original gave 233 / 300 / 300 over three recordings (v37 sections 1 and 4)"
+  },
+  "f2": {
+    "35": "original quirk: BREATH_4.APD has no BMP, the original sometimes stalls without the result (158 s in this recording); V30 saw it show HP 300 -> 257 and the EXP bar, which the port does (v30 section 3)"
+  }
+}

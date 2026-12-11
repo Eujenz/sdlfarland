@@ -28,6 +28,7 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, '..', '..'))
 DL = os.path.join(ROOT, 'out', 'dl')
+KNOWN = {k: v for k, v in json.load(open(os.path.join(HERE, 'dlregress_known.json'), encoding='utf-8')).items() if not k.startswith('_')}
 
 # name: (game, layout or None, steps file in out/origfarm/lay)
 BATCHES = collections.OrderedDict([
@@ -202,13 +203,25 @@ def main():
         seen_p = os.path.join(d, '_orig_runs.json')
         seen = json.load(open(seen_p)) if os.path.exists(seen_p) else {}
 
+        # steps that differ only in a trailing -repN (the same inputs recorded several times) pool their original outcomes
+        def group(k):
+            import re
+            base = re.sub(r'-rep\d+$', '', steps[k - 1]['name'])
+            if base == steps[k - 1]['name']:
+                return [k]
+            return [j for j in range(1, len(steps) + 1) if re.sub(r'-rep\d+$', '', steps[j - 1]['name']) == base]
+
         def is_random(k):
-            runs = seen.get(str(k), [])
+            runs = []
+            for j in group(k):
+                runs += seen.get(str(j), [step_view(d, j, False)] if os.path.exists(os.path.join(d, 'b%d.dl' % j)) else [])
             pv = step_view(d, k, True)
             return any(compare(runs[0], r)[0] for r in runs[1:]) or any(not compare(r, pv)[0] for r in runs)
 
         for k in sus:
             seen.setdefault(str(k), [step_view(d, k, False)])
+        known = KNOWN.get(name, {})
+        kn = {k: sus.pop(k) for k in list(sus) if str(k) in known}
         if sus and not a.no_rerec:
             left = {k: v for k, v in sus.items() if not is_random(k)}
             rand.update({k: v for k, v in sus.items() if k not in left})
@@ -233,13 +246,16 @@ def main():
         for k, diffs in sorted(real.items()):
             print('%-6s %-8s step %2d %-18s %s' % (name, 'suspect' if a.no_rerec else 'REAL', k, steps[k - 1]['name'], '; '.join(diffs)))
         if a.verbose:
+            for k in sorted(kn):
+                print('%-6s %-8s step %2d %-18s %s' % (name, 'known', k, steps[k - 1]['name'], known[str(k)]))
             for k, diffs in sorted(rand.items()):
                 print('%-6s %-8s step %2d %-18s %s' % (name, 'random', k, steps[k - 1]['name'], '; '.join(diffs)))
-        print('%-6s %3d steps: %d real, %d random, %d status-only (harness)' % (name, nstep, len(real), len(rand), nsto))
+        print('%-6s %3d steps: %d real, %d random, %d known, %d status-only (harness)' % (name, nstep, len(real), len(rand), len(kn), nsto))
         total['steps'] += nstep
         total['real'] += len(real)
         total['random'] += len(rand)
-    print('dlregress: %d steps, %d real, %d random, %.0f s%s' % (total['steps'], total['real'], total['random'], time.time() - t0,
+        total['known'] += len(kn)
+    print('dlregress: %d steps, %d real, %d random, %d known, %.0f s%s' % (total['steps'], total['real'], total['random'], total['known'], time.time() - t0,
                                                                  ', %d batch(es) failed' % total['fail'] if total['fail'] else ''))
     return 1 if total['real'] or total['fail'] else 0
 
