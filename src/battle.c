@@ -880,6 +880,18 @@ static void add_hitmark(Battle *b, int tx, int ty, int facing, int weapon, Uint3
         sp_play(s, hm, (facing == 2 || facing == 3) ? "B.HITMARK" : "F.HITMARK", APD_RUN, now);
 }
 
+/* 0x4216c8 for one unit: state 4 / 5 -> the state pose, else F./B.MIDDLE_DAMAGE (held until the sequence ends) */
+static void unit_react_hit(Unit *t, Unit *att, Uint32 now)
+{
+    if (t->is_char && t->apd && (t->state == 4 || t->state == 5)) {
+        unit_refresh(t, now); /* 0x4216f9: reload = the state pose (A/DAMAGE shiver of a frozen target, display list t1 s11-e / s72-l) */
+        return;
+    }
+    if (t->is_char && t->apd && bat_play(t, "MIDDLE_DAMAGE", APD_RUN, -1, now))
+        return;
+    bat_react(t, att, 1, 1, now);
+}
+
 /* affected targets react (0x4216c8) */
 static void sq_react(Battle *b, Unit *att, Unit *only, Uint32 now)
 {
@@ -889,18 +901,13 @@ static void sq_react(Battle *b, Unit *att, Unit *only, Uint32 now)
             continue;
         if (SDL_getenv("FARLAND_DEBUG"))
             fprintf(stderr, "sq_react: target %d value %d state %d\n", r->target->id, r->value, r->target->state);
-        /* V37 display lists (t1 step 2, t2 steps 19 22): a spell's MISS target keeps its stand anim; the reaction 0x4216c8 has no DEFENSE */
-        if (r->value >= RES_STATUS || r->value <= 0)
+        /* V37 display lists (t1 step 2, t2 steps 19 22): a spell's MISS target keeps its stand anim; the reaction 0x4216c8 has no DEFENSE.
+         * A status that took hold (RES_STATUS, no damage) reacts like a hit (0x4216c8 does not look at the value; t1 s23 / s24 / s75 / s78:
+         * F.MIDDLE_DAMAGE, s72 / s84: the frozen shiver); heals and the stat / cure messages of friendly spells do not */
+        if (r->value > RES_STATUS || r->value <= 0)
             continue;
-        /* 0x4216c8: state 4 / 5 -> the state pose, else always F./B.MIDDLE_DAMAGE (traced in the original: the target holds it until the
-         * sequence ends; the weapon tag table 0x44dffc is not used by spells) */
-        if (r->target->is_char && r->target->apd && (r->target->state == 4 || r->target->state == 5)) {
-            unit_refresh(r->target, now); /* 0x4216f9: reload = the state pose (A/DAMAGE shiver of a frozen target, display list t1 s11-e / s72-l) */
-            continue;
-        }
-        if (r->target->is_char && r->target->apd && bat_play(r->target, "MIDDLE_DAMAGE", APD_RUN, -1, now))
-            continue;
-        bat_react(r->target, att, 1, 1, now);
+        /* the weapon tag table 0x44dffc is not used by spells */
+        unit_react_hit(r->target, att, now);
     }
 }
 
@@ -953,7 +960,20 @@ static int fx_act_kind(int mid)
 static void fx_activate(Field *f, Battle *b, Unit *u, int mid, int x, int y, int delay, Uint32 now)
 {
     int k = fx_act_kind(mid);
-    if (k < 0 || farland_turbo)
+    if (farland_turbo)
+        return;
+    if (magic_w(mid, 0x30) != 1) {
+        /* FS1 0x4202d7..0x420358 (FS2 0x427725..0x427799), after every entry activation: a spell that is not for allies (MAGIC +0x30 != 1) makes the unit of its
+         * hit list on the entry's tile react (0x4216c8), whatever its result: hit, status or miss (V37 display lists t1 s23 / s24 / s75 / s78:
+         * F.MIDDLE_DAMAGE, step 11 a miss as well; s72 / s84: the frozen shiver; t2 s23 / s24 / s72: CHAR_70A pattern 3 = F.MIDDLE_DAMAGE).
+         * The port only did this for the kind 1 / 3 spells. */
+        for (int i = 0; i < b->act.nres; i++)
+            if (b->act.res[i].target && b->act.res[i].target->x == x && b->act.res[i].target->y == y) {
+                unit_react_hit(b->act.res[i].target, u, now);
+                break;
+            }
+    }
+    if (k < 0)
         return;
     if (fx_wave_sched(mid)) {
         if (k == 1) {
@@ -4139,8 +4159,12 @@ static void act_update(Game *g, Uint32 now)
                 add_num_pop(b, r->target, -r->value, 1, now);
                 continue;
             } else {
-                /* a frozen / petrified target keeps its state pose (0x4216c8 reloads it instead of MIDDLE_DAMAGE; display list t1 s11-e / s72-l) */
-                if (r->target->is_char && b->act.action != 0 && r->target->state != 4 && r->target->state != 5)
+                /* a frozen / petrified target keeps its state pose (0x4216c8 reloads it instead of MIDDLE_DAMAGE; display list t1 s11-e / s72-l).
+                 * Spells react at their entry activation (fx_activate) and never here: V37 t1 / t2, no target reacts when the numbers appear,
+                 * and the FS1 SHOUT target (s62-l) never reacts at all. A target the spell killed falls (DOWN_DAMAGE, the dead unit's reload
+                 * 0x435ee0; t2 s20-kill: about 0.9 s after the numbers appear in the original) */
+                if (r->target->is_char && b->act.action != 0 && r->target->state != 4 && r->target->state != 5 &&
+                    (b->act.action >= 1000 || r->target->hp <= 0))
                     unit_play(r->target, r->target->hp > 0 ? "MIDDLE_DAMAGE" : "DOWN_DAMAGE", APD_RUN, now);
                 add_num_pop(b, r->target, r->value, 0, now);
                 continue;
