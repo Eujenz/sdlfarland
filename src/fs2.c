@@ -1790,7 +1790,7 @@ static int menu_event(Game *g, const SDL_Event *e)
 /* Test-only scripted input (env FS2_TEST_SEQ): comma separated tokens run one per 700 ms once the hub is up.   */
 /*   F1 F2 F4 F5 F11 ESC RET UP DOWN: key press (hotkey path)       rc: right click on the ground (popup)       */
 /*   mi:<load|save|roster|full|names|opt|quit|goto<N>>: click that popup item (opens the submenu first)        */
-/*   dump: print the hub state to stderr       w: wait 3 s                                                    */
+/*   dump: print the hub state to stderr       w: wait 3 s       lc:X:Y: left click at (X, Y)              */
 /* ------------------------------------------------------------------------ */
 
 static void push_mouse(int x, int y, int btn)
@@ -1841,6 +1841,24 @@ static int test_seq_run_token(Game *g, const char *t)
     if (!strcmp(t, "rc")) {
         push_mouse(420, 150, SDL_BUTTON_RIGHT);
         return 700;
+    }
+    if (!strncmp(t, "lc:", 3)) { /* lc:X:Y left click at (X, Y) */
+        int x = 0, y = 0;
+        if (sscanf(t + 3, "%d:%d", &x, &y) == 2) {
+            push_mouse(x, y, SDL_BUTTON_LEFT);
+            SDL_Event ev;
+            memset(&ev, 0, sizeof(ev));
+            ev.type = SDL_MOUSEBUTTONUP; /* Win95 push buttons act on the release */
+            ev.button.button = SDL_BUTTON_LEFT;
+            ev.button.x = x;
+            ev.button.y = y;
+            SDL_PushEvent(&ev);
+        }
+        return 700;
+    }
+    if (!strncmp(t, "shot:", 5)) { /* shot:PATH save the back buffer as BMP */
+        video_save(t + 5);
+        return 100;
     }
     if (!strcmp(t, "dump")) {
         test_dump(g);
@@ -1901,7 +1919,7 @@ void fs2_test_tick(Game *g, Uint32 now)
         init = 1;
         seq = SDL_getenv("FS2_TEST_SEQ");
     }
-    if (!seq || !seq[pos] || S.mode != M_TOWN)
+    if (!seq || !seq[pos] || (pos == 0 && S.mode != M_TOWN)) /* starts in the hub, then runs on (shops, scenes) */
         return;
     if (!next)
         next = now + 800;

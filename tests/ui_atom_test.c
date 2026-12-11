@@ -27,6 +27,7 @@
 #include "bui.h"
 #include "exe.h"
 #include "game.h"
+#include "palfx.h"
 #include "res.h"
 #include "save.h"
 #include "rules.h"
@@ -423,6 +424,7 @@ static SDL_Surface *draw_roster_page(int page)
     if (!g_game_ready) {
         game_init(&g_game, g_fs2 ? 2 : 1);
         if (g_fs2) { /* a two-unit party as the FS2 town capture (卡羚, 艾魯); the unit rows themselves are not compared */
+            palfx_reset(0); /* the roster is shown after the opening fade-in: the sprites graded at full colour, not black */
             for (int k = 0; k < 2; k++) {
                 Unit *pu = &g_game.field.stage.units[k];
                 memset(pu, 0, sizeof *pu);

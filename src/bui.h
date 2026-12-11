@@ -24,8 +24,8 @@ void bui_hint(SDL_Surface *dst, const char *text, int fixed_cells);
 void bui_message(SDL_Surface *dst, const char *text);
 const char *bui_unit_name(const Unit *u);
 const char *bui_state_name(int st); /* status name as the running game's exe spells it */
-/* The unit's front stand pose with its feet at (x, y). */
-void bui_unit_sprite(SDL_Surface *dst, const Unit *u, int x, int y);
+/* The unit's front stand pose with its feet at (x, y) (sprite from field_unit_sheet). */
+void bui_unit_sprite(SDL_Surface *dst, const Field *f, const Unit *u, int x, int y);
 /* Unit information panel (0x436d31): the side depends on the screen x of the cursor tile (arg 0): x <= 320 -> bottom
  * right (frame at 348,376), otherwise bottom left, whatever the unit's team (the original F8 capture: player unit on the
  * left half has its panel at the right). */

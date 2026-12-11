@@ -1791,8 +1791,8 @@ static void roster_draw(UiScreen *s, Game *g, SDL_Surface *d)
         int sel = i == s->uc && s->lsel; /* both originals open with no row selected (kit saves FS1 5, FS2 6), from the map or the FS2 shop */
         if (sel)
             w95_wall_sel(d, r);
-        if (pu->apd) /* front view whatever the unit's facing (bui_unit_sprite) */
-            bui_unit_sprite(d, pu, r.x + 32, r.y + 67); /* measured on the original capture (state8_roster.png right half) */
+        /* front view whatever the unit's facing (bui_unit_sprite) */
+        bui_unit_sprite(d, &g->field, pu, r.x + 32, r.y + 67); /* measured on the original capture (state8_roster.png right half) */
         T(d, r.x + 66, r.y + 10, RC_TEXT, bui_unit_name(pu));
         T(d, r.x + 213, r.y + 10, RC_TEXT, bui_state_name(pu->state));
         if (fs2) { /* FS2: the labels in the plain dialog font, both bar frames 4 / 6 px further left */
@@ -2088,7 +2088,7 @@ static void unit_draw(UiScreen *s, Game *g, SDL_Surface *d)
         SDL_Rect clip;
         SDL_GetClipRect(d, &clip);
         SDL_SetClipRect(d, &sp);
-        bui_unit_sprite(d, u, sp.x + sp.w / 2, sp.y + sp.h - 16);
+        bui_unit_sprite(d, &g->field, u, sp.x + sp.w / 2, sp.y + sp.h - 16);
         SDL_SetClipRect(d, &clip);
         /* RACECOM text */
         draw_text_block(d, DU_X(42), DU_Y(21) - 2, 85 * 2, 3, 17, RC_TEXT, com_text(2, u->race + 1));

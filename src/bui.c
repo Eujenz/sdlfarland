@@ -188,9 +188,10 @@ static void bar(SDL_Surface *d, int x, int y, int w, const uint32_t *col)
         fillr(d, x, y + r, w, 1, col[r]);
 }
 
-void bui_unit_sprite(SDL_Surface *dst, const Unit *u, int x, int y)
+void bui_unit_sprite(SDL_Surface *dst, const Field *f, const Unit *u, int x, int y)
 {
-    if (!u->apd)
+    Apd *a = field_unit_sheet(f, u);
+    if (!a)
         return;
     static ApdPlayer pl;
     /* the roster rebuilds the sprite with the map's reload (FS1 0x435ee0, FS2 0x43da80), so it shows the unit's idle pose:
@@ -200,17 +201,19 @@ void bui_unit_sprite(SDL_Surface *dst, const Unit *u, int x, int y)
     /* always facing 0 (F., not flipped): every caller copies the 0x7c unit record and zeroes the facing word +6 of the copy
      * before it builds the sprite (FS1 roster row 0x43b3ff, status 144 0x43cbe0; FS2 0x43eae0, 0x44336c). Captured on the
      * original with the kit save FS1 SAVE05: all five rows face front, the port showed the units' battle facings (backs). */
+    Unit su = *u; /* the pose test looks for the anim in the unit's own sprite */
+    su.apd = a;
     char nm[32];
-    snprintf(nm, sizeof nm, "F.%s", unit_idle_base(u, "F."));
-    int ai = apd_find_anim(u->apd, nm);
+    snprintf(nm, sizeof nm, "F.%s", unit_idle_base(&su, "F."));
+    int ai = apd_find_anim(a, nm);
     if (ai < 0)
-        ai = apd_find_anim(u->apd, nm + 2);
+        ai = apd_find_anim(a, nm + 2);
     if (ai < 0)
-        ai = apd_find_anim(u->apd, "F.STAND");
+        ai = apd_find_anim(a, "F.STAND");
     if (ai < 0)
-        ai = apd_find_anim(u->apd, "STAND");
+        ai = apd_find_anim(a, "STAND");
     if (ai >= 0) {
-        apd_play(&pl, u->apd, ai, APD_MUTE, 0);
+        apd_play(&pl, a, ai, APD_MUTE, 0);
         /* the first frame, still: the original builds the sprite, draws it once and frees it (0x4366a8 / 0x432c70 / 0x4335eb) and
          * no timer redraws the list (compare/state8_roster.png: its RIGHT half is the original, the left half an old port frame) */
         Uint32 tt = 0;

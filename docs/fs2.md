@@ -219,7 +219,8 @@ loads its own images.
   `0x45fb0c`, >= 30 = unit name).
 - Test aid `FS2_TEST_SEQ=tok,tok,...` (one token per 700 ms, starts when the hub is up, suppresses the autoplay
   location pick): `F1 F2 F4 F5 F11 ESC RET UP DOWN` key presses, `rc` right click, `mi:<load|save|roster|full|names|opt|quit|gotoN>`
-  click that popup item (opens the popup / submenu), `dump` print hub state, `w` wait 3 s.
+  click that popup item (opens the popup / submenu), `lc:X:Y` left click (press and release), `shot:PATH` save the frame as BMP,
+  `dump` print hub state, `w` wait 3 s. Once started the sequence runs on through scenes and shops (`RET` closes messages).
 - **Visual SYS effects** (`src/palfx.c`, `fs2.c`, `field.c`, `map.c`, `apd.c`, `game.c`). FS2 is range-exact now. The original
   draws into one 8-bit screen with one 256-entry hardware palette; every image relocates its palette into a range
   (`0x445ee2`: indices [`0xa`, `0xa`+n) move to base+) and every fade / grade is a per-entry palette operation:

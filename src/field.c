@@ -708,6 +708,29 @@ static void unit_regrade(Unit *u)
     apd_regrade(u->apd, unit_spec(u));
 }
 
+Apd *field_unit_sheet(const Field *f, const Unit *u)
+{
+    Apd *a = u->apd;
+    if (!a && u->used && u->race >= 0 && !UNIT_IS_PLACEHOLDER(u)) {
+        /* the original rebuilds the sprite from the race's row whenever the roster draws it (FS1 0x435ee0, FS2 0x43da80) */
+        char letter = unit_row_letter(f, u), name[32];
+        snprintf(name, sizeof(name), "CHAR_%02d%c", u->race, letter);
+        a = apd_get(name);
+        if (!a && letter != 'A') {
+            snprintf(name, sizeof(name), "CHAR_%02dA", u->race);
+            a = apd_get(name);
+        }
+    }
+    if (!a)
+        return NULL;
+    /* a sprite last graded while hidden behind a fade keeps those colours until it is graded again: the party members who
+     * left the FS2 map during a fade-out showed as black silhouettes in the shop roster (owner report, v1.0.8) */
+    if (!u->is_char && u->id >= 1000 && u->id < 4000)
+        apd_use_map_palette(a);
+    apd_regrade(a, unit_spec(u));
+    return a;
+}
+
 /* Colour of the ground shadows: index 10 of the palette group of the unit that is drawn (see shadow_draw). */
 static Uint32 shadow_colour(Unit *u)
 {

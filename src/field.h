@@ -80,6 +80,9 @@ void unit_set_facing(Unit *u, int facing, Uint32 now); /* 4 = keep; always refre
 /* Reload the idle pose (SET in script mode, else state anim). */
 void unit_refresh(Unit *u, Uint32 now);
 void unit_set_variant(Field *f, Unit *u, char letter, Uint32 now);
+/* The sprite a roster / status page draws for the unit: its own, else its race's cached row (a unit restored from a save
+ * has none until the map loads it), graded for its palette class at the current palette state. NULL when it has none. */
+Apd *field_unit_sheet(const Field *f, const Unit *u);
 void unit_start_path(Unit *u, const char *action, const char *path, Uint32 now);
 int unit_busy(const Unit *u);
 
