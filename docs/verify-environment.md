@@ -22,7 +22,7 @@
 | `Win95 on DOSBox/DOSBox/ISO/*.cue` | 音樂 CD 映像 | 唯讀 |
 | `private/verify/` | 原版截圖、比對用存檔、狀態軌跡 | 含原版美術與文字，不公開（已列入 `.gitignore`） |
 
-目前的 `c.img` 已被標記為「未正常關機」（2026-12-10）：每次全新開機會先跑 ScanDisk，所以開機等待要 150 秒左右（`tools/dlcap/dlbattle.py` 的 `boot(150)`）。乾淨的映像在擁有者的原始壓縮檔裡，那個檔有密碼，只能由擁有者自己解壓。
+`c.img` 若被標記為「未正常關機」（直接關掉 DOSBox 視窗就會這樣），每次全新開機都會停在「Press any key to run ScanDisk」，測試工具送出的按鍵會遺失。2026-12-10 發生過一次，2026-12-12 由擁有者同意後修好：把 FAT16 兩份 FAT 的第 2 個項目由 `7FFF` 改回 `FFFF`（檔案位移 `0x8002`、`0x21002`，其他位元組不變），之後開機約 20 秒進桌面，62 秒的等待即可。擁有者自己開原版玩完後，先在 Win95 裡關機再關視窗，就不會再發生。偶爾會停在 `While initializing device IOS: Windows protection error`：清除標記後仍會偶發，重開即可。`tools/dlcap/dlbattle.py` 的 `boot(150)` 是當時的權宜做法，多等不影響結果。
 
 ## 3. 確認環境
 
@@ -32,7 +32,7 @@ python tools/capture_index.py              # 列出已有的原版擷取；擷�
 python tools/origfarm/compare.py tools/origfarm/jobs_v28v29.json   # 不開模擬器：移植版對原版參考資料庫（out/origdb/）
 ```
 
-要重新量測原版時才需要開模擬器：做法與限制見 `state-trace.md` 第 1 節（實例規則）與 `verify/origfarm.md` 第 1 節（快照、並行實例）。最多同時 4 個實例；每次開機約 90–150 秒，快照還原則不需要開機。
+要重新量測原版時才需要開模擬器：做法與限制見 `state-trace.md` 第 1 節（實例規則）與 `verify/origfarm.md` 第 1 節（快照、並行實例）。最多同時 4 個實例；每次開機到進入遊戲約 90 秒，快照還原則不需要開機。
 
 ## 4. 不要做的事
 
