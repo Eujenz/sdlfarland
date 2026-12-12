@@ -176,8 +176,10 @@ ITEMCOM for the selected row, otherwise a prompt), 持有金 label + gold 1080 (
   - pack item: **裝備(&E)** (cmd 40016) enabled only if `ITEM.mask(+0x36) == 0 || (mask >> (unit_id-1)) & 1`
     (a bit per unit id 1..9; 0 = anyone, matches the descriptions 所有的人都可以裝備 / 只適於女性); disabled text
     此項無法裝備. Equipping swaps with the slot of the item's class (weapon -> `+0x14`, armour -> `+0x16`, accessory ->
-    first free of `+0x18`/`+0x1a` else swap). **用%d販賣(&S)** (40017) sells for **ITEM price / 2**, plays `register`.
-    **交給%s** passes the item to another party member (needs a free pack slot there; otherwise "%s的持有物已滿").
+    first free of `+0x18`/`+0x1a` else swap). **用%d販賣(&S)** (40017) opens the confirmation popup (menu 103 sub-menu 2: FS1 真的要賣呢？ /
+    還是不賣, FS2 確定要販賣嗎 / 還是放棄好了; FS1 `0x4398f6`, FS2 `0x441677`); only its first entry (40018) sells, for **ITEM price / 2**, and plays `register`.
+    **交給%s**: one entry per other party member in the same popup (command = unit id), greyed as "%s的持有物已滿" (FS2 %s持有太多物品) without
+    a free pack slot. Only units with |dx| + |dy| <= 4 are listed: FS1 always (`0x439c40`), FS2 only when the mode word `0x47020c` is 1 (battle map, `0x441970`).
   - equipped slot: **解開(&R)** (40015) unequips into the pack; if the pack is full the entry is disabled with
     因持有物已滿所以解不開.
 - Hover/selection descriptions come from ITEMCOM.DAT; the stat deltas appear in the bottom text 1026.

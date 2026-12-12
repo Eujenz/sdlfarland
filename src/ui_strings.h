@@ -85,11 +85,15 @@
 #define UI_UNEQUIP "\xb8" "\xd1" "\xb6" "}" /* 解開 */
 #define UI_SELL_FMT "\xa5" "\xce" "%" "d" "\xb3" "c" "\xbd" "\xe6" /* 用%d販賣 */
 #define UI_SELL "\xb3" "c" "\xbd" "\xe6" /* 販賣 */
-#define UI_GIVE "\xa5" "\xe6" "\xb5" "\xb9" /* 交給 */
-#define UI_GIVE_WHO "\xad" "n" "\xa5" "\xe6" "\xb5" "\xb9" "\xbd" "\xd6" "\xa9" "O" "\xa1" "H" /* 要交給誰呢？ */
+#define UI_GIVE_FMT "\xa5" "\xe6" "\xb5" "\xb9" "%" "s" /* 交給%s */
+#define UI_SELL_SURE "\xaf" "u" "\xaa" "\xba" "\xad" "n" "\xbd" "\xe6" "\xa9" "O" "\xa1" "H" /* 真的要賣呢？ */
+#define UI_SELL_NO "\xc1" "\xd9" "\xac" "O" "\xa4" "\xa3" "\xbd" "\xe6" /* 還是不賣 */
+#define UI_SELL_SURE_FS2 "\xbd" "T" "\xa9" "w" "\xad" "n" "\xb3" "c" "\xbd" "\xe6" "\xb6" "\xdc" /* 確定要販賣嗎 */
+#define UI_SELL_NO_FS2 "\xc1" "\xd9" "\xac" "O" "\xa9" "\xf1" "\xb1" "\xf3" "\xa6" "n" "\xa4" "F" /* 還是放棄好了 */
 #define UI_CANT_EQUIP "\xa6" "\xb9" "\xb6" "\xb5" "\xb5" "L" "\xaa" "k" "\xb8" "\xcb" "\xb3" "\xc6" /* 此項無法裝備 */
 #define UI_CANT_UNEQUIP "\xa6" "]" "\xab" "\xf9" "\xa6" "\xb3" "\xaa" "\xab" "\xa4" "w" "\xba" "\xa1" "\xa9" "\xd2" "\xa5" "H" "\xb8" "\xd1" "\xa4" "\xa3" "\xb6" "}" /* 因持有物已滿所以解不開 */
 #define UI_PACK_FULL_FMT "%" "s" "\xaa" "\xba" "\xab" "\xf9" "\xa6" "\xb3" "\xaa" "\xab" "\xa4" "w" "\xba" "\xa1" /* %s的持有物已滿 */
+#define UI_PACK_FULL_FMT_FS2 "%" "s" "\xab" "\xf9" "\xa6" "\xb3" "\xa4" "\xd3" "\xa6" "h" "\xaa" "\xab" "\xab" "~" /* %s持有太多物品 */
 #define UI_CLOSE "\xc3" "\xf6" "\xb3" "\xac" /* 關閉 */
 #define UI_OK "\xbd" "T" "\xa9" "w" /* 確定 */
 #define UI_NEW_GAME "\xad" "\xab" "\xb7" "s" "\xb6" "}" "\xa9" "l" /* 重新開始 */

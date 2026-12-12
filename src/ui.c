@@ -63,7 +63,8 @@ static void sbar95(SDL_Surface *d, int x, int y, int h, int total, int vis, int 
 #define MAX_SHOP_ITEMS 64
 
 enum { K_SHOP, K_ROSTER, K_SLOTS, K_LIST, K_UNIT };
-enum { MT_NONE, MT_WHO, MT_LEAVE, MT_EQ_PACK, MT_EQ_WORN, MT_GIVE };
+enum { MT_NONE, MT_WHO, MT_LEAVE, MT_EQ_PACK, MT_EQ_WORN, MT_EQ_SELL };
+#define EQ_GIVE 10 /* MT_EQ_PACK ids from here on: give to party[id - EQ_GIVE] */
 enum { TAB_STATS, TAB_EQUIP, TAB_SKILL, TAB_ITEM };
 
 typedef struct {
@@ -76,9 +77,8 @@ typedef struct {
 typedef struct {
     int tag, arg;
     char title[96];
-    MItem it[10];
+    MItem it[12]; /* the pack item popup: equip, sell, nine others, cancel */
     int n, cur;
-    int side; /* draw the holdings box for the unit of the current row */
 } Menu;
 
 typedef struct {
@@ -452,8 +452,7 @@ static void inv_remove(Game *g, int item, int n)
 static SDL_Rect menu_box(const Menu *m)
 {
     int w = MENU_W, h = 52 + m->n * MENU_ROW + 12;
-    int x = m->side ? 56 : (640 - w) / 2;
-    return mkr(x, 110, w, h);
+    return mkr((640 - w) / 2, 110, w, h);
 }
 
 static SDL_Rect menu_row(const Menu *m, int i)
@@ -473,7 +472,7 @@ static void menu_begin(UiScreen *s, int tag, const char *title, int arg)
 static void menu_add(UiScreen *s, const char *label, int enabled, int id, Unit *u)
 {
     Menu *m = &s->menu;
-    if (m->n >= 10)
+    if (m->n >= (int)(sizeof m->it / sizeof m->it[0]))
         return;
     snprintf(m->it[m->n].label, sizeof m->it[0].label, "%s", label);
     m->it[m->n].enabled = enabled;
@@ -490,28 +489,6 @@ static void menu_start_cursor(Menu *m)
             m->cur = i;
             return;
         }
-}
-
-static void holdings_box(UiScreen *s, SDL_Surface *d, const Unit *u, int x, int y)
-{
-    popup_panel(d, x, y, 250, 250);
-    T(d, x + 20, y + 18, COL_GOLD, UI_CURRENT_HOLD);
-    int ly = y + 44;
-    if (!u)
-        return;
-    T(d, x + 20, ly, COL_GOLD, uname(u));
-    ly += 22;
-    for (int k = 0; k < 4; k++)
-        if (u->equip[k]) {
-            T(d, x + 20, ly, COL_TEXT, item_name(u->equip[k]));
-            ly += 20;
-        }
-    for (int k = 0; k < 4; k++)
-        if (u->pack[k]) {
-            T(d, x + 20, ly, COL_TEXT, item_name(u->pack[k]));
-            ly += 20;
-        }
-    (void)s;
 }
 
 /* dialog 152 (請問是誰要買呢？): window (151,121,338,209), client origin (154,143); the list rows are 20 px, 買了！ / 不買 below */
@@ -589,8 +566,6 @@ static void menu_draw(UiScreen *s, SDL_Surface *d)
             row_cursor(d, r);
         T(d, r.x + 6, r.y + 2, m->it[i].enabled ? COL_TEXT : COL_DIM, m->it[i].label);
     }
-    if (m->side && m->n > 0)
-        holdings_box(s, d, m->it[m->cur].unit, b.x + b.w + 8, b.y);
 }
 
 /* dialog 152: a click selects a row, 買了！ buys for the selected row if it is enabled, 不買 / Esc cancel. The original's list handles only
@@ -970,7 +945,6 @@ static void shop_buy(UiScreen *s, Game *g)
         Unit *pl[PARTY_SLOTS];
         int np = party_list(g, pl);
         menu_begin(s, MT_WHO, g->game == 2 ? UI_WHO_BUYS_FS2 : UI_WHO_BUYS, item); /* FS2 dialog 152 title */
-        s->menu.side = 1;
         for (int i = 0; i < np; i++) /* FS2 also refuses a hidden (state 9) unit (0x416583) */
             menu_add(s, uname(pl[i]), free_pack(pl[i]) >= 0 && !(g->game == 2 && pl[i]->state == 9), i, pl[i]);
         s->menu.cur = 0; /* LB_SETCURSEL 0 (FS1 0x40f075, FS2 0x41661f): row 0 even when it cannot buy (買了 greyed) */
@@ -1325,11 +1299,19 @@ static int eq_item_at(const Unit *u, int row)
     return row < 4 ? u->equip[row] : u->pack[row - 4];
 }
 
+/* An item passes only to a unit within 4 tiles (|dx| + |dy|): FS1 always (0x439c40), FS2 only on the battle map (mode word 1,
+ * 0x441970), not in town or over the shop. */
+static int give_in_reach(const UiScreen *s, const Game *g, const Unit *u, const Unit *to)
+{
+    if (g->game == 2 && (s->mode || fs2_town_active(g)))
+        return 1;
+    return abs(u->x - to->x) + abs(u->y - to->y) <= 4;
+}
+
 static void eq_activate(UiScreen *s, Game *g)
 {
     Unit *u = cur_unit(s);
     int r = s->row[TAB_EQUIP];
-    (void)g;
     if (!u || eq_item_at(u, r) == 0)
         return;
     if (r < 4) {
@@ -1344,7 +1326,14 @@ static void eq_activate(UiScreen *s, Game *g)
         menu_begin(s, MT_EQ_PACK, item_name(item), r - 4);
         menu_add(s, ok ? UI_TAB_EQUIP : UI_CANT_EQUIP, ok, 0, NULL);
         menu_add(s, b, 1, 1, NULL);
-        menu_add(s, UI_GIVE, s->np > 1, 2, NULL);
+        for (int i = 0; i < s->np; i++) { /* one entry per unit in reach, greyed when its pack is full (FS1 0x439bd1, FS2 0x44192d) */
+            Unit *to = s->party[i];
+            if (to == u || !give_in_reach(s, g, u, to))
+                continue;
+            int room = free_pack(to) >= 0;
+            snprintf(b, sizeof b, room ? UI_GIVE_FMT : g->game == 2 ? UI_PACK_FULL_FMT_FS2 : UI_PACK_FULL_FMT, uname(to));
+            menu_add(s, b, room, EQ_GIVE + i, NULL);
+        }
         menu_add(s, UI_CANCEL, 1, 3, NULL);
     }
     menu_start_cursor(&s->menu);
@@ -1395,31 +1384,23 @@ static void menu_done_roster(UiScreen *s, Game *g, int tag, int arg, int id)
             int old = u->equip[slot];
             u->equip[slot] = (int16_t)item;
             u->pack[arg] = (int16_t)old;
-        } else if (id == 1) {
-            set_gold(g, (long)g->gold + item_w(item, 0x14) / 2);
-            u->pack[arg] = 0;
-            sfx_register();
-        } else if (id == 2) {
-            menu_begin(s, MT_GIVE, UI_GIVE_WHO, arg);
-            s->menu.side = 1;
-            for (int i = 0; i < s->np; i++)
-                if (s->party[i] != u)
-                    menu_add(s, uname(s->party[i]), 1, i, s->party[i]);
-            menu_start_cursor(&s->menu);
+        } else if (id == 1) { /* command 40017 only opens the confirmation popup (menu 103 sub-menu 2; FS1 0x4398f6, FS2 0x441677) */
+            menu_begin(s, MT_EQ_SELL, item_name(item), arg);
+            menu_add(s, g->game == 2 ? UI_SELL_SURE_FS2 : UI_SELL_SURE, 1, 1, NULL);
+            menu_add(s, g->game == 2 ? UI_SELL_NO_FS2 : UI_SELL_NO, 1, 0, NULL);
+            s->menu.cur = 1; /* a repeated Enter must not sell */
+        } else if (id >= EQ_GIVE && id - EQ_GIVE < s->np) {
+            Unit *to = s->party[id - EQ_GIVE];
+            int f = free_pack(to);
+            if (f >= 0) {
+                to->pack[f] = u->pack[arg];
+                u->pack[arg] = 0;
+            }
         }
-    } else if (tag == MT_GIVE) {
-        if (id < 0 || id >= s->np)
-            return;
-        Unit *to = s->party[id];
-        int f = free_pack(to);
-        if (f < 0) {
-            char b[160];
-            snprintf(b, sizeof b, UI_PACK_FULL_FMT, uname(to));
-            set_msg(s, b);
-            return;
-        }
-        to->pack[f] = u->pack[arg];
+    } else if (tag == MT_EQ_SELL && id == 1 && u->pack[arg]) { /* 40018 (FS1 0x43994b, FS2 0x4416cc) */
+        set_gold(g, (long)g->gold + item_w(u->pack[arg], 0x14) / 2);
         u->pack[arg] = 0;
+        sfx_register();
     }
 }
 

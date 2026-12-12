@@ -132,7 +132,7 @@ def flow_roster_equip(s):
     if sell and price is not None:
         n = int(sell[0][1:-2])
         s.check("REQ-sell-price", n == price // 2, "item %s: menu says %d, price %d (half = %d)" % (name, n, price, price // 2), "equipment sells for half its price (用N販賣)")
-    s.check("REQ-menu-give-cancel", any(l.startswith("交給") for l in labs) and "取消" in labs, "menu entries %s" % labs, "the menu has 交給 and 取消")
+    s.check("REQ-menu-give-cancel", "交給" not in labs and "取消" in labs, "menu entries %s" % labs, "the menu lists 交給<name> per unit in reach (no second menu) and 取消")
     equippable = (cat is not None and cat < 3 and (mask == 0 or True))
     if cat is not None and cat >= 3:
         s.check("REQ-consumable-no-equip", any("無法裝備" in l for l in labs), "consumable %s: entries %s" % (name, labs), "a consumable cannot be equipped (此項無法裝備)")
@@ -149,7 +149,18 @@ def flow_roster_equip(s):
     sellrow = [e for e in ent if e[1].startswith("用")]
     if sellrow and price is not None:
         g1 = s.cur["gold"]
+        sure, keep = ("確定要販賣嗎", "還是放棄好了") if s.game == 2 else ("真的要賣呢？", "還是不賣")
         s.click(250, sellrow[0][0] + 11, settle=4)
+        conf = {e[1]: e[0] for e in menu_entries(s, base)}
+        s.check("REQ-sell-confirm", sure in conf and keep in conf and s.cur["gold"] == g1, "after 用N販賣: entries %s, gold %d -> %d" % (list(conf), g1, s.cur["gold"]),
+                "用N販賣 asks again before it sells (menu 103, 販賣)")
+        if keep in conf:
+            s.click(250, conf[keep] + 11, settle=4)
+            s.check("REQ-sell-declined", s.cur["gold"] == g1 and len(pack_rows(s)) == len(rows), "declining changed the gold or the pack", "declining keeps the item")
+            s.click(450, y0 + 9, "R", settle=4)
+            s.click(250, sellrow[0][0] + 11, settle=4)
+        if sure in conf:
+            s.click(250, conf[sure] + 11, settle=4)
         s.check("REQ-sold-gold", s.cur["gold"] == g1 + price // 2, "gold %d -> %d after selling %s (price %d)" % (g1, s.cur["gold"], name, price), "selling adds half the price to the gold")
         rows2 = pack_rows(s)
         s.check("REQ-sold-removed", len(rows2) == len(rows) - 1, "pack rows %d -> %d after the sale" % (len(rows), len(rows2)), "the sold item leaves the pack list")
