@@ -4,3 +4,6 @@ One line per item: what differs, where it was seen, why it is not fixed (see the
 
 | Item | Seen in | Reason left |
 |---|---|---|
+| FS1 37 (vulture) reaches its target 0.7 s earlier than in the recording, picture and sound together | sound probe 2026-12-13, t1 s37-e | the DOSBox guest draws each flight step late (58 ms instead of 50) |
+| FS2 9 (EFLITA) effect entries start about 0.4 - 0.7 s later than in two recordings | sound probe 2026-12-13, l2 c9 | random start delays, the effect window is within the measured range |
+| FS2 78 (missile) shows all launch sprites at once; the original shows a pair at each of the pose patterns 4 / 7 / 11 | `0x4283b8` | enemy robot only; the three launch sounds are right |

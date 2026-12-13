@@ -144,6 +144,7 @@ typedef struct {
         int ws_i;           /* V35: next entry of the measured wave schedule (fx_wave_sched) */
         Uint32 wave_idle;   /* V28: game ms since which the spell wave is no longer playing (0 = playing / not yet) */
         int wave_seen;      /* V28: the spell wave has been audible during this action */
+        int wave_pat;       /* sounds started by the caster's pose: FS1 61 on a wave pattern (0x41e274), FS2 78 the last pattern seen */
         Uint32 load_t;      /* V28: game ms at which the cast-pose load pause started (0 = not yet) */
         int load_done;      /* V28: the load pause is over */
         Uint32 s2_t;        /* V34: game ms of the first frame of STAGE 2 (the cast question closed / the action starts; 0 = not yet) */

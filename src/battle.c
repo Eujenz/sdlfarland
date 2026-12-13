@@ -927,6 +927,7 @@ static const WaveSched WAVE_SCHED[] = {
     {1, 4, 12, {331, 631, 933, 1237, 1696, 1991, 2287, 2586, 2885, 3183, 3484, 3781}}, /* the restart-function probe: every second ripple entry (150 ms steps) restarts */
     {1, 19, 0, {0}},
     {1, 47, 1, {5605}}, /* one start, when the white flash begins (the capture's later "onsets" are the wave's own repeats: +371 / +891 after a start) */
+    {1, 64, 1, {130}},  /* the stars: one start at the first one's activation, +1814 from the buffer set (sound probe 2026-12-13) */
     {2, 19, 1, {2095}},
 };
 static const WaveSched *fx_wave_sched(int mid)
@@ -947,8 +948,11 @@ static int fx_act_kind(int mid)
         return 2;
     case 35:
         return tables_game() == 2 ? 2 : -1;
-    case 71: case 72: case 73: case 74: case 75: case 76: /* FS2 0x42722d table class 10 (0x4276fd): the breath's wave restarts at every entry activation (V24) */
-        return tables_game() == 2 ? 0 : -1;
+    case 71: case 72: case 73: case 74: case 75: case 76: /* FS2 0x42722d table class 10 (0x4276fd): the breath's wave restarts at every entry activation (V24); FS1 the same
+                                                           * (sound probe 2026-12-13) */
+        return 0;
+    case 83: case 84: case 85: case 86: case 87: case 88: /* FS1: "battle15" at the clock, the own wave at every entry activation (+200 ... 800) */
+        return tables_game() == 1 ? 0 : -1;
     case 78:
         return tables_game() == 1 ? 2 : -1;
     case 89: /* FS1 THUNDER1 (monster): outside every table, traced: the wave restarts when an entry on a target's tile activates (V24) */
@@ -999,6 +1003,8 @@ static void fx_activate(Field *f, Battle *b, Unit *u, int mid, int x, int y, int
         if (v)
             sq_react(b, u, v, now);
     }
+    if (tables_game() == 2 && mid == 53 && delay == 0)
+        return; /* the MARE sprite itself has only "loud"; the wave comes with the F.EFFECT entries (sound probe: +1990 - 2000) */
     if (k == 0 || !audio_spell_playing())
         magic_snd(b);
 }
@@ -1021,11 +1027,43 @@ static int fx_wave_idx1(int mid)
     return 0;
 }
 
-/* Spells whose own wave (MAGIC +0x2e) is never started: the post-effect switch (FS1 0x41d19e, FS2 0x424e1c) fires a plain "magic03" instead
- * (FS1 63 64 and FS2 14 54 63 64; FS1 62 SHOUT fires "gather" the same way, 0x41d262; FS1 64 0x41d2a4: MAGIC07 is loaded but never started), so the wave gate does not hold them (V19: FS2 14 / 54 / 63 end at once, 0.05 s). */
+/* Spells whose own wave (MAGIC +0x2e) is never started, so the wave gate does not hold them (V19: FS2 14 / 54 / 63 end at once, 0.05 s): only the setup sound
+ * below is heard. */
 static int fx_ff_spell(int mid)
 {
-    return mid == 63 || (tables_game() == 1 && (mid == 62 || mid == 64)) || (tables_game() == 2 && (mid == 14 || mid == 54 || mid == 64));
+    return mid == 63 || (tables_game() == 2 && (mid == 14 || mid == 54 || mid == 64));
+}
+
+/* The sounds of the switch at the end of the spell setup (FS1 0x41d19e, FS2 0x424e1c): they start with the cast pose, 30 - 130 ms after the wave buffer was set, not
+ * at the effect clock (sound probe 2026-12-13: every PlayWave and play-by-handle call of the original for all spells). FS1 62 SHOUT charges with "gather"; its
+ * own wave, the roar, follows at the clock (0x41df8f), and FS1 64 plays its own wave with the stars. */
+static void cast_setup_sound(int mid, const Unit *u)
+{
+    if (tables_game() == 1) {
+        if (mid == 62)
+            audio_play_sfx("WAVE/GATHER.WAV"); /* 0x41d262 */
+        else if (mid == 63 || mid == 64)
+            audio_play_sfx("WAVE/MAGIC03.WAV"); /* 0x41d283 / 0x41d2a4 */
+        return;
+    }
+    if (mid == 14 || mid == 54 || mid == 63 || mid == 64)
+        audio_play_sfx("WAVE/MAGIC03.WAV"); /* 0x424f84 / 0x424fa2 */
+    else if (mid == 51 && u->race == 16) /* the caster races 16 / 15 voice their own spells */
+        audio_play_sfx("WAVE/THREAT.WAV"); /* 0x424e6f */
+    else if (mid == 20)
+        audio_play_sfx("WAVE/ANGRY.WAV"); /* 0x424ebf */
+    else if ((mid == 24 || mid == 40) && u->race == 15)
+        audio_play_sfx("WAVE/CAT.WAV"); /* 0x424eee / 0x424f1d */
+}
+
+/* Spells whose own wave does not start at the effect clock, or never starts (the sound probe shows only "whistle" for FS1 37 and only "horse" for 38) */
+static int fx_no_clock_wave(int mid)
+{
+    if (mid == 80) /* at the landing only, 0x41fb0c */
+        return 1;
+    if (tables_game() == 1)
+        return mid == 9 || mid == 29 || mid == 35 || mid == 37 || mid == 38 || mid == 61 || mid == 77;
+    return mid == 9 || mid == 26 || mid == 39 || mid == 53 || mid == 77 || mid == 78 || mid == 83; /* 9 26 39: their entries play it; 53: after the MARE sprite; 78: at the landings (V34) */
 }
 
 /* FS1 spell 9 PHOENIX, entry activation (0x41fc94 case 4 = 0x41feb2; the exe's entry 0 is the flying PHOENIX sprite with a 1 ms delay, the 50 F.EFFECT
@@ -1654,8 +1692,10 @@ static void sq_update(Game *g, Uint32 now)
                 }
                 if (t->on && !t->b && apd_player_pattern(&t->pl) == 1) { /* pattern 1 -> flash + the wave restarts */
                     t->b = 1;
-                    if (!farland_turbo)
+                    if (!farland_turbo && now - b->sq.pt >= 260) { /* the bolts share one last-pattern word: the original restarts 6 - 7 times, 260 - 430 ms apart */
+                        b->sq.pt = now;
                         magic_snd(b);
+                    }
                 }
                 if (!t->on || !t->pl.finished)
                     alive = 1;
@@ -1927,6 +1967,8 @@ static void sq_update(Game *g, Uint32 now)
                     b->sq.hit_done[k] = 1;
                     sq_react(b, u, v, now);
                     add_hitmark(b, v->x, v->y, b->sq.dir, 0, now);
+                    if (tables_game() == 1 && !farland_turbo)
+                        magic_snd(b); /* 0x41e47e: the ball's own wave is the hit, not the start */
                 }
             }
             if (b->sq.wpos >= b->sq.wn) {
@@ -1942,11 +1984,17 @@ static void sq_update(Game *g, Uint32 now)
     case 1078: { /* FS2 78 MISSILE end gate (0x428311): stage 0 = the caster's A + B pose plays (traced 1.34 s); stage 1 = the UP anims (0.52 s; the exe also shows
                   * pairs at the pose's patterns 4 / 7 / 11, not reproduced); stage 2 = DOWN missiles at 300 ms * k, each lands on its anim's pattern 0 (target reacts, the wave restarts) */
         int nt = b->act.ntargets;
+        if (!farland_turbo && u->anim.anim >= 0) {
+            /* 0x428381 (byte table 0x428efb): one launch sound each time the caster's pose comes to pattern 4 / 7 / 11 (from behind 20 / 23 / 27): three for the
+             * robot (CHAR_24E, CAST1B P3-15); a caster without these patterns launches without a sound */
+            int pn = apd_player_pattern(&u->anim);
+            if (pn != b->act.wave_pat && (pn == 4 || pn == 7 || pn == 11 || pn == 20 || pn == 23 || pn == 27))
+                audio_play_sfx("WAVE/MISSILE.WAV");
+            b->act.wave_pat = pn;
+        }
         if (b->sq.stage == 0) { /* the 6 UP missiles fly (traced: stage 1 lasts 0.52 s, one UP anim); V33: they do not wait for the B pose (farm, below) */
             for (int i = 0; i < 6; i++)
                 sp_play(&b->sq.s[i], e, "UP_MISSILE2", APD_RUN, now);
-            if (!farland_turbo)
-                audio_play_sfx("WAVE/MISSILE.WAV");
             b->sq.stage = 1;
             b->sq.st0 = now;
             FXT(b, now, "78 UP start");
@@ -2077,18 +2125,12 @@ static void sq_update(Game *g, Uint32 now)
          * 9.95 ms, a loop faster than the frame), and run until 4000 ms after the landing with the angel held (the port stopped them when the anim
          * had finished, 0.7 s after the landing) */
         if (!b->sq.impact) {
-            if (!s0->on && ms >= 300) {
+            if (!s0->on && ms >= 660) { /* after the blocking fade */
                 sp_play(s0, e, "TOUCH_DOWN", APD_RUN, now);
-                /* V18: the original's descent reaches the landing frame 1.47 s after the start; the APD delays alone give 0.95 s (traced FXT) */
-                s0->kmil = 950 * 1000 / 1470;
                 b->sq.pt = now; /* TOUCH_DOWN start */
             }
             if (s0->on) {
-                int idx = 99;
-                if (s0->pl.anim >= 0)
-                    idx = e->anims[s0->pl.anim].steps[s0->pl.step].first + s0->pl.entry;
-                if (idx >= 10 && !b->sq.cnt) { FXT(b, now, "29 anim idx %d after %u ms", idx, (unsigned)(now - b->sq.pt)); b->sq.cnt = 1; }
-                if ((idx >= 10 || s0->pl.finished) && now - b->sq.pt >= 1470) { /* 0x41ed42: frame 10 = the landing */
+                if (apd_player_pattern(&s0->pl) >= 10 || s0->pl.finished) { /* 0x41ed42: pattern 10 = the landing, 1.46 s after the start at the anim's own speed */
                     b->sq.impact = 1;
                     b->sq.st0 = now;
                     b->sq.pt = now; /* palette cycle clock (0x45d4d8) */
@@ -2211,7 +2253,7 @@ static void sq_update(Game *g, Uint32 now)
                 sp_play_dir(t, e, "RUN1", nd, APD_RUN | APD_LOOP, now);
             }
         }
-        if (ms > 5000) { /* 0x420c4e */
+        if (ms > 4915) { /* 0x420c4e; the closing magic13 came at +4925 from the clock (the cap cut the port's off) */
             audio_play_sfx("WAVE/MAGIC13.WAV");
             b->sq.bg = 0;
             b->sq.done = 1;
@@ -2380,7 +2422,7 @@ static Uint32 fx_cap_ms(int mid)
         switch (mid) {
         case 47: return 16000u;
         case 19: return 9405u;
-        case 29: return 6681u;
+        case 29: return 6700u;
         case 58: return 5367u;
         case 61: return 2782u;
         }
@@ -2448,6 +2490,7 @@ static Uint32 fx_clock_set_ms(int mid)
         case 35: return 445;
         case 38: return 513;
         case 47: return 2850;
+        case 58: return 370;
         case 89: return 508;
         case 3: return 236;
         case 13: return 428;
@@ -3582,6 +3625,7 @@ static void act_update(Game *g, Uint32 now)
         b->act.wave_idle = 0;
         b->act.wave_seen = 0;
         b->act.cast_snd = 0;
+        b->act.wave_pat = 0;
         b->act.hit_n = b->act.hit_i = 0;
         if (b->act.action == 0 && b->act.dash_pres && u->jstage == 4 &&
             (b->act.dash_pres == 2 ? fly_begin(g, u, now) : dash_begin(g, u, now))) {
@@ -3730,6 +3774,8 @@ static void act_update(Game *g, Uint32 now)
             if (tables_game() == 2 && mid == 82)
                 summon_spell82(g, u, now);
             b->act.cast_snd = magic_w(mid, 0x2E);
+            if (!farland_turbo)
+                cast_setup_sound(mid, u);
             g_snd_started = 0;
             char id[9];
             magic_anim_id(mid, id);
@@ -3925,7 +3971,7 @@ static void act_update(Game *g, Uint32 now)
             int mid = b->act.action < 1000 ? b->act.action : item_w(b->act.action - 1000, 0x30);
             int early = mid == 60 && b->act.cast_phase == 1 && !b->act.fx_t0 && u->anim.anim >= 0 &&
                         (apd_player_pattern(&u->anim) == 29 || apd_player_pattern(&u->anim) == 36);
-            if (tables_game() == 1 && (mid == 22 || mid == 23 || mid == 25 || mid == 51) && b->act.cast_phase >= 1)
+            if (tables_game() == 1 && (mid == 22 || mid == 23 || mid == 25 || mid == 51 || mid == 80) && b->act.cast_phase >= 1)
                 early = 1; /* V35: FS1 22 / 23 / 51 (clock word 43 / 61 / 66 after the buffer set): their effect does not wait for the A pose (the port's pose ends at +2734 / +1434 / +734) */
             /* V37 display lists l1 c19 / c31 / c38 (FS1 MERMAID, 號令, OSTRICH) and l2 c28 / c53 / c82 (FS2 靜寂, MARE, 82): after the
              * A pose the original redraws only the effect over a still picture (c31 / c28 / c82: no redraw at all) - the caster stays on the A pose's
@@ -3945,6 +3991,7 @@ static void act_update(Game *g, Uint32 now)
                 cast_b_sound(mid); /* 0x41d655 / 0x41d699, as the B pose starts */
             } else if (b->act.cast_phase == 0) {
                 b->act.cast_phase = 2;
+                cast_b_sound(mid); /* a caster without the CASTn rows: the sound comes at once (FS1 22 - 25: magic07 at +30 - 110 ms) */
             }
             if (tables_game() == 2 && b->nfx == 0 && !b->act.fx_t0 && !sq_has_seq(mid)) {
                 /* FS2: a spell without effect entries whose id has no end-gate handler (post-frame table 0x428e73: 12 19 26 28 31 38 47 53 58 64 77 78 82 83)
@@ -3955,6 +4002,13 @@ static void act_update(Game *g, Uint32 now)
                     has |= EH[q] == mid;
                 if (!has)
                     b->act.cast_phase = 2;
+            }
+            if (tables_game() == 1 && mid == 61 && !farland_turbo && u->anim.anim >= 0) {
+                /* 0x41e274: while the A pose shows pattern 9 or 22 the wave is restarted in every loop, so it is heard from the end of that pattern on */
+                int pn = apd_player_pattern(&u->anim), on = b->act.cast_phase == 1 && (pn == 9 || pn == 22);
+                if (!on && b->act.wave_pat)
+                    magic_snd(b);
+                b->act.wave_pat = on;
             }
             int clock_due = (b->act.cast_phase == 2 || early) && !b->act.fx_t0;
             if (clock_due && !farland_turbo) { /* V34: the effect clock starts when the A pose is over AND the original's own clock time (after its buffer set) has passed */
@@ -3980,18 +4034,9 @@ static void act_update(Game *g, Uint32 now)
                     summon_reveal(now);
                 if (tables_game() == 1 && mid == 9 && !farland_turbo)
                     phoenix_entry(b, 0, now);
-                if (tables_game() == 2 && !farland_turbo) { /* the post-effect switch 0x424e1c: caster races 16 / 15 voice their own spells */
-                    if (mid == 51 && u->race == 16)
-                        audio_play_sfx("WAVE/THREAT.WAV"); /* 0x424e6f */
-                    else if (mid == 20)
-                        audio_play_sfx("WAVE/ANGRY.WAV"); /* 0x424ebf */
-                    else if ((mid == 24 || mid == 40) && u->race == 15)
-                        audio_play_sfx("WAVE/CAT.WAV"); /* 0x424eee / 0x424f1d */
-                }
-                if (fx_ff_spell(mid)) {
-                    if (!farland_turbo) /* FS1 62 SHOUT: "gather" (0x41d262, action 62) instead of its own MAGIC wave */
-                        audio_play_sfx(tables_game() == 1 && mid == 62 ? "WAVE/GATHER.WAV" : "WAVE/MAGIC03.WAV");
-                } else if (b->act.cast_snd > 0 && !(tables_game() == 1 && (mid == 9 || mid == 29 || mid == 35)) && !(tables_game() == 2 && (mid == 77 || mid == 83)) && !(tables_game() == 2 && mid == 78) && !(fx_wave_deferred(mid) && b->nfx > 0) && !fx_wave_sched(mid)) /* these play it at their impact stage (FS2 78: the first landing, V34: no onset of its wave before the first restart call at +2225 in the 5 capture runs); deferred ones at the first entry */
+                if (tables_game() == 2 && mid == 20 && !farland_turbo)
+                    audio_play_sfx("WAVE/ANGRY.WAV"); /* 0x4256fc: a second time, with the clock */
+                if (b->act.cast_snd > 0 && !fx_ff_spell(mid) && !fx_no_clock_wave(mid) && !(fx_wave_deferred(mid) && b->nfx > 0) && !fx_wave_sched(mid))
                     magic_snd(b);
                 if (mid >= 83 && mid <= 88) { /* 0x41d72f: battle15 + white flash fading back (0x4087e6) */
                     audio_play_sfx("WAVE/BATTLE15.WAV");
@@ -4086,13 +4131,12 @@ static void act_update(Game *g, Uint32 now)
                     }
                 }
             }
-            if (b->act.fx_t0 && mid == 80) /* 0x41fb0c: each STONE reacts / replays the sound when it lands (entry 2) */
+            if (b->act.fx_t0 && mid == 80) /* 0x41fb0c: each STONE reacts / replays the sound when it lands (pattern 2; not entry 2, which is 0.4 s earlier) */
                 for (int k = 0; k < b->nfx; k++) {
                     ApdPlayer *pl = &b->fx[k].pl;
                     if (!b->fx[k].started || b->fx[k].hit || pl->anim < 0)
                         continue;
-                    int idx = pl->apd->anims[pl->anim].steps[pl->step].first + pl->entry;
-                    if (idx >= 2 || pl->finished) {
+                    if (apd_player_pattern(pl) == 2 || pl->finished) {
                         b->fx[k].hit = 1;
                         Unit *v = unit_at(&f->stage, b->fx[k].x, b->fx[k].y);
                         if (v)

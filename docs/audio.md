@@ -72,9 +72,9 @@ create a buffer, no play; used for the spell wave `[0x45de54]` and the APD buffe
 | save a game | `0x417b13` | `find` | ok (`ui.c`) | unchanged |
 | cheat code "welcome to farlandsaga" and cheat-flag keys | `0x41612c`, `0x417d11`, `0x417d52`, `0x417e60` | `levelup` | not implemented | **not applicable**: the port has no cheat codes (no keyboard cheat, no cheat flag), so these call sites have nothing to hook; the owner's cheat list is not part of the remake |
 | spell wave (MAGIC.DAT `+0x2e`) | `0x41b8e7` (`0x41b6c0`, load) played at the effect clock start | `magicNN` (own buffer `[0x45de54]`) | ok (`audio_play_spell`, gate `audio_spell_playing`) | unchanged |
-| spell 62 SHOUT | `0x41d262` (action 62) | `gather` (instead of its own wave, no wave gate) | **missing** (played MAGIC20) | ok (`fx_ff_spell`) |
-| spell 63 | `0x41d283` | `magic03` (no wave gate) | ok | unchanged |
-| spell 64 | `0x41d2a4` | `magic03`, after the stars are set up | plays its own MAGIC07 | **fixed**: in `fx_ff_spell` with 63 (magic03 at the effect clock, no wave gate) |
+| spell 62 SHOUT | `0x41d262` (setup switch), `0x41df98` (clock switch, by handle) | `gather` with the cast pose (+90 ms), then **its own wave MAGIC20** at the effect clock (+1490 ms) | **missing** (played MAGIC20) | **fixed 2026-12-13**: both (the first audit read `gather` as a replacement) |
+| spell 63 | `0x41d283` | `magic03` with the cast pose (no wave gate) | ok | **fixed 2026-12-13**: at the setup, was 1.6 s late |
+| spell 64 | `0x41d2a4`, own wave by handle | `magic03` at the setup, its own MAGIC07 with the first star (+1810 ms) | plays its own MAGIC07 | **fixed 2026-12-13**: both |
 | spells 22-25 (cast pose B) | `0x41d660` (`0x41d5b3`) | `magic07` | ok (`cast_b_sound`) | unchanged |
 | spell 65 (cast pose B) | `0x41d6a4` | `swing` | ok | unchanged (the only SWING) |
 | spells 83-88 effect start | `0x41d770` | `battle15` | ok | unchanged |
@@ -116,9 +116,8 @@ create a buffer, no play; used for the spell wave `[0x45de54]` and the APD buffe
 
 ## 4. Former open items (closed)
 
-* **Spell 64 (FS1)**: the post-effect switch fires `magic03` through `PlayWave` (not the spell's own buffer: MAGIC07 is loaded at `0x41b8e7`
-  but never started), so the wave gate does not hold the effect. The port now treats it like 63 (`fx_ff_spell`): `magic03` at the effect clock,
-  no gate; the effect lasts as long as its 100 stars (`sq_busy`).
+* **Spell 64 (FS1)**: `magic03` through `PlayWave` at the setup, then the spell's own MAGIC07 by handle when the first star starts (section 8; the
+  first audit missed the second call). `fx_fit_window` ends the effect.
 * **Spell 77 BOWLING (FS1)**: `PlayWave("bowl", 0, loop = 1)` (`0x41dfc3`). `PlayWave` (`0x409df0`) stores the new buffer in the one "current" pointer
   `[0x451848]` and sets a 1 s timer (`0x409e86`) that releases the buffer only when it **has stopped**; a looping buffer never stops. The only "stop"
   (`0x420fd2`) is `PlayWave(NULL)`, which returns at once (`0x409e12`). The next `PlayWave` overwrites the pointer without stopping the old buffer.
@@ -185,3 +184,26 @@ Port: `exp_sound_update` (`battle.c`, `audio_play_buffer`: key 100 / 101, restar
 Other buffers the exe loads and plays by handle (all `LoadWave` call sites, `0x40a14b` FS1 / `0x40e43a` FS2): `meter`, `levelup` (above), `fall` and `magic04`
 (map weather, already in `weather.c`), the spell wave `[0x45de54]` (`audio_play_spell`) and the APD battle buffers (`audio_play_battle_se`). No other
 "loaded only" sound remains.
+
+## 8. Every spell against the original (2026-12-13, player report: 霸王吼 is silent)
+
+Section 3 was made from the `PlayWave` call sites, so it missed the calls that start the spell's own buffer **by handle** (FS1 `0x409da3`, FS2 `0x40dfc3`).
+This pass hooked both entry points in the original (the `dlbatch` recorder with one more hook on the by-handle function) and recorded every targeted and
+self-centred spell step of both games (372 steps, layouts t1 / l1 / t2 / l2), then compared the start times with the port's (`--vclock`).
+
+| spell | original | port before |
+|---|---|---|
+| FS1 62 | `gather` +90 ms, MAGIC20 +1490 | `gather` at +1480, no MAGIC20 |
+| FS1 61 | MAGIC18 from +1430 (restarted in every loop while the A pose shows pattern 9 / 22, `0x41e274`), `fault` +2750 | MAGIC18 at the very end, cut at once |
+| FS1 64 | `magic03` +200, MAGIC07 +1810 | `magic03` at +1680, no MAGIC07 |
+| FS1 63; FS2 20 | setup sound at +20 ... 130 (FS2 20: `angry` again at the clock) | at the clock only |
+| FS1 58 | closing `magic13` +5350 | cut off by the window cap |
+| FS1 22 - 25 | `magic07` also for a caster without CAST3 rows (+30 ... 110) | silent for those |
+| FS1 29 | landing (picture and MAGIC18) +2710 | sound +2320, picture +3080 |
+| FS1 71 - 76, 83 - 88 | own wave restarts at every entry activation (83 - 88: 0.2 s after `battle15`) | once, at the clock |
+| FS1 77 | MAGIC10 when the ball hits | at the start |
+| 80 (both games) | MAGIC14 at the landing, pattern 2 | at the clock and 0.4 s before the landing |
+| FS1 37, 38; FS2 9, 26, 39, 53 | no own wave at the clock | one extra |
+| FS2 78 | `missile` at the caster's pose patterns 4 / 7 / 11 (20 / 23 / 27): three for the robot | once |
+
+Left: differences that follow the picture (`docs/backlog.md`). The sounds for FS2 casters of race 15 / 16 (24, 40, 51) are from the code only, no recording.
