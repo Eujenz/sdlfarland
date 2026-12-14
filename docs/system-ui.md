@@ -454,7 +454,8 @@ cursor in use is `WAITARROW` for the script / title / loading state, as in the o
 default button; the button's command `0x428` calls EndDialog and puts the pointer back), Esc / Enter / the button close it. The stat fields are
 filled by `0x438a1b` exactly as the roster's status page (117): name 1008 (145 only), race name 1010, `%3d/%3d` HP 1014 and MP
 1015, five stats `%3d(%c%2d)` 1016..1020, level `L%d` 1033, state text 1034 (`0x44e638`), elements 1029..1031 with the
-swatches 1044 / 1046 / 1048, EXP `%5d` 1032 (not on 144). Layout (dialog units; the port scales 2.0 x 1.95 px per unit):
+swatches 1044 / 1046 / 1048, EXP `%5d` 1032 (not on 144). Layout (dialog units; 2 x 1.875 px per unit, frame 3, caption 19; a group box draws its
+frame 7 px below the top of the control; 1011 and 1068 of dialog 145 have a 1 px sunken edge inside the control):
 
 - **144**, 131 x 151: group box (2,0,127,60) holding the sprite box 1063 (5,7,35,50), race name 1010 (42,8), level 1033
   (102,8), RACECOM text 1068 (42,21,85,33; `RACECOM.DAT[race + 1]`, same offset table as ITEMCOM); group box (2,58,91,76)
@@ -468,9 +469,9 @@ swatches 1044 / 1046 / 1048, EXP `%5d` 1032 (not on 144). Layout (dialog units; 
   rows (128 / 138, 93 + 10k); 關閉 (161,114,44,14).
 
 Port: `ui_unit_open()` (`ui.c`, screen kind `K_UNIT`, opened with `game_open_unit_info()`), the battle stays visible around the
-window. Layout taken from the resource templates (`tools/re` + a dialog-template dump); **not compared with a live capture**:
-the original can only be driven by keyboard and the arrow keys / Enter need a tile cursor that a mouse move creates
-(10.2), so the reference could not be put on an enemy (see section 11).
+window. Compared with live captures of both dialogs in both games (2026-12-14): frames, texts, icons and the button lie on the same
+pixels; the port centres the window on the 480 px screen, the windowed original on the work area above the taskbar (14 px higher).
+FS2: font 細明體 (fixed pitch) and, in 145, no name field, race (159,82), level (161,98), state (180,97).
 
 Not ported / known differences: the debug menu, and the fullscreen item (the original's is greyed under a windowed Win95; the
 port toggles). The F8 popup of the original opens at the **pointer** (GetCursorPos, seen live), the port's at the unit (V7: now at the pointer too). The roster's

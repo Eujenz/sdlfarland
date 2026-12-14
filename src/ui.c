@@ -261,14 +261,13 @@ static void draw_text_block(SDL_Surface *d, int x, int y, int w, int maxlines, i
         text_draw(d, x, y + i * lh, (const uint8_t *)buf + lines[i].start, lines[i].len, &lines[i].style);
 }
 
-/* Like draw_text_block, but the text's own hard line breaks are joined (Big5 text needs no space: a break survives only as a space between two
+/* The description of dialog 145: the text's own hard line breaks are joined (Big5 text needs no space: a break survives only as a space between two
  * ASCII characters), so it wraps to the full width of the box.  Intentional difference from the original (dialog 145 wraps ~10 characters
  * and shows 2 lines): README, "Intentional differences". */
-static void draw_text_flow(SDL_Surface *d, int x, int y, int w, int maxlines, int lh, uint32_t col, const char *s)
+static void text_flow_join(char *buf, size_t cap, const char *s)
 {
-    char buf[512];
     int n = 0, lead = 0, last_ascii = 0; /* Big5 trail bytes can look like ASCII: follow the lead bytes */
-    for (; s && *s && n < (int)sizeof(buf) - 2; s++) {
+    for (; s && *s && n < (int)cap - 2; s++) {
         if (*s == '\r')
             continue;
         if (*s == '\n') {
@@ -288,7 +287,6 @@ static void draw_text_flow(SDL_Surface *d, int x, int y, int w, int maxlines, in
         buf[n++] = *s;
     }
     buf[n] = 0;
-    draw_text_block(d, x, y, w, maxlines, lh, col, buf);
 }
 
 /* ---------------------------------------------------------------------- */
@@ -1914,14 +1912,34 @@ static void roster_draw(UiScreen *s, Game *g, SDL_Surface *d)
 /* unit detail dialog (resources 144 / 145, procedure 0x43c7cf)             */
 /* ---------------------------------------------------------------------- */
 
-/* Dialog units -> pixels: the dialogs use the 11 pt 新細明體 font, one unit is 2 px wide and 1.95 px high (the same
- * scale as the roster's status page, which is dialog 117 laid out the same way). Client origin = (UD_X, UD_Y). */
+/* Dialog units -> pixels, measured on live captures of both dialogs in both games (2026-12-14): base units 8 x 15, so one unit is 2 px wide and
+ * 1.875 px high; frame 3, caption 19. Client origin = (ox, oy). */
+#define DU_H(v) (((v) * 15 + 4) / 8)
 #define DU_X(v) (s->ox + (v) * 2)
-#define DU_Y(v) (s->oy + ((v) * 39 + 10) / 20)
+#define DU_Y(v) (s->oy + DU_H(v))
 
 static SDL_Rect du_rect(const UiScreen *s, int x, int y, int w, int h)
 {
-    return mkr(DU_X(x), DU_Y(y), w * 2, (h * 39 + 10) / 20);
+    return mkr(DU_X(x), DU_Y(y), w * 2, DU_H(h));
+}
+
+/* a group box: its frame starts half a text line (7 px) below the top of the control */
+static void etched(SDL_Surface *d, SDL_Rect r);
+static void du_group(const UiScreen *s, SDL_Surface *d, int x, int y, int w, int h)
+{
+    SDL_Rect r = du_rect(s, x, y, w, h);
+    etched(d, mkr(r.x, r.y + 7, r.w, r.h - 7));
+}
+
+/* a static with a thin sunken edge (WS_EX_STATICEDGE / SS_SUNKEN): the edge is the outermost pixel of the control; returns the inside */
+static SDL_Rect du_sunken(const UiScreen *s, SDL_Surface *d, int x, int y, int w, int h)
+{
+    SDL_Rect r = du_rect(s, x, y, w, h);
+    fillr_rgb(d, mkr(r.x, r.y, r.w - 1, 1), 0x808080u);
+    fillr_rgb(d, mkr(r.x, r.y, 1, r.h - 1), 0x808080u);
+    fillr_rgb(d, mkr(r.x, r.y + r.h - 1, r.w, 1), 0xFFFFFFu);
+    fillr_rgb(d, mkr(r.x + r.w - 1, r.y, 1, r.h), 0xFFFFFFu);
+    return mkr(r.x + 1, r.y + 1, r.w - 2, r.h - 2);
 }
 
 UiScreen *ui_unit_open(Game *g, Unit *u)
@@ -1934,13 +1952,13 @@ UiScreen *ui_unit_open(Game *g, Unit *u)
     /* 0: dialog 144 (monster card), 1: dialog 145 (named unit); FS2 also takes 144 for id 24 (0x4448a9) */
     s->tab = !(u->id == generic_id() || u->id >= 30 || (g->game == 2 && u->id == 24));
     int cw = s->tab ? 210 : 131, ch = s->tab ? 130 : 151;
-    int w = cw * 2 + 6, h = (ch * 39 + 10) / 20 + 26; /* frame 3 + caption 20 + frame 3 */
+    int w = cw * 2 + 6, h = DU_H(ch) + 25; /* frame 3 + caption 19 + frame 3 */
     s->win = mkr((640 - w) / 2, (480 - h) / 2, w, h); /* DS_CENTER */
     /* WM_INITDIALOG (0x43c8f1): GetCursorPos is saved, then SetCursorPos puts the pointer on the centre of the close button
      * (control 0x428, the default button) */
     video_mouse_pos(&s->pmx, &s->pmy);
     s->ox = s->win.x + 3;
-    s->oy = s->win.y + 23;
+    s->oy = s->win.y + 22;
     SDL_Rect cb = s->tab ? du_rect(s, 161, 114, 44, 14) : du_rect(s, 41, 136, 44, 14);
     video_warp_mouse(cb.x + cb.w / 2, cb.y + cb.h / 2);
     return s;
@@ -1970,16 +1988,17 @@ static void du_text(UiScreen *s, SDL_Surface *d, int x, int y, int w, int align,
         tx = px + (pw - tw(t)) / 2;
     else if (align == 2)
         tx = px + pw - tw(t);
-    T(d, tx, DU_Y(y) - 3, RC_TEXT, t);
+    T(d, tx, DU_Y(y) - 1, RC_TEXT, t);
 }
 
 static void unit_draw(UiScreen *s, Game *g, SDL_Surface *d)
 {
-    (void)g;
     Unit *u = s->unit;
     int big = s->tab; /* dialog 145 */
     char buf[64];
     g_plain = 1;
+    g_fixed = g->game == 2; /* both FS2 templates use the fixed-pitch 細明體, 11 pt = 15 px */
+    g_text_size = g_fixed ? 15 : 0;
     snprintf(buf, sizeof buf, UI_D_IDENTITY, bui_unit_name(u));
     w95_window(d, s->win, buf);
     /* frame fixed items: (label y offsets from the resource tables) */
@@ -2009,20 +2028,20 @@ static void unit_draw(UiScreen *s, Game *g, SDL_Surface *d)
         if (!v)
             continue;
         SDL_Rect sw = du_rect(s, ex, ey0 + row * ey, 6, 6);
-        w95_sheet_blit(d, mkr((k * 2 + (v < 0)) * 16, 208, 16, 16), sw.x - 2, sw.y - 2);
+        w95_sheet_blit(d, mkr((k * 2 + (v < 0)) * 16, 208, 16, 16), sw.x, sw.y);
         snprintf(buf, sizeof buf, "%d", v < 0 ? -v : v);
-        du_text(s, d, tx, ey0 + row * ey, 12, 0, buf);
+        du_text(s, d, tx, ey0 + row * ey, 12, 2, buf);
         row++;
     }
     du_text(s, d, big ? 132 : 106, big ? 82 : 93, 16, 0, UI_LBL_ELEM);
     if (!big) {
-        etched(d, du_rect(s, 2, 0, 127, 60));
-        etched(d, du_rect(s, 2, 58, 91, 76));
-        etched(d, du_rect(s, 98, 58, 31, 29));
-        etched(d, du_rect(s, 98, 85, 31, 49));
+        du_group(s, d, 2, 0, 127, 60);
+        du_group(s, d, 2, 58, 91, 76);
+        du_group(s, d, 98, 58, 31, 29);
+        du_group(s, d, 98, 85, 31, 49);
         du_text(s, d, 42, 8, 66, 0, race_name(u->race));
         snprintf(buf, sizeof buf, "L%d", u->level);
-        du_text(s, d, 102, 8, 22, 0, buf);
+        du_text(s, d, 102, 8, 22, 2, buf);
         du_text(s, d, 106, 66, 16, 0, UI_LBL_STATE);
         du_text(s, d, 102, 76, 23, 1, bui_state_name(u->state));
         /* the unit's sprite on the button face, feet at (w/2, h - 16) of the 35 x 50 box */
@@ -2034,16 +2053,15 @@ static void unit_draw(UiScreen *s, Game *g, SDL_Surface *d)
         bui_unit_sprite(d, &g->field, u, sp.x + sp.w / 2, sp.y + sp.h - 16);
         SDL_SetClipRect(d, &clip);
         /* RACECOM text */
-        draw_text_block(d, DU_X(42), DU_Y(21) - 2, 85 * 2, 3, 17, RC_TEXT, com_text(2, u->race + 1));
+        draw_text_block(d, DU_X(42), DU_Y(21) - 1, 85 * 2, 3, 15, RC_TEXT, com_text(2, u->race + 1));
         du_text(s, d, 0, 0, 0, 0, "");
         snprintf(buf, sizeof buf, "%5d", u->exp);
     } else {
-        etched(d, du_rect(s, 124, 0, 84, 77));
-        etched(d, du_rect(s, 124, 74, 31, 54));
-        etched(d, du_rect(s, 157, 74, 51, 38));
+        du_group(s, d, 124, 0, 84, 77);
+        du_group(s, d, 124, 74, 31, 54);
+        du_group(s, d, 157, 74, 51, 38);
         /* the portrait */
-        SDL_Rect fr = du_rect(s, 2, 4, 121, 95);
-        sunken(d, mkr(fr.x - 1, fr.y - 1, fr.w + 2, fr.h + 2));
+        SDL_Rect fr = du_sunken(s, d, 2, 4, 121, 95);
         w95_wall(d, fr);
         face_ensure(s, u);
         if (s->face) {
@@ -2054,15 +2072,29 @@ static void unit_draw(UiScreen *s, Game *g, SDL_Surface *d)
             SDL_BlitSurface(s->face, NULL, d, &dr);
             SDL_SetClipRect(d, &clip);
         }
-        du_text(s, d, 159, 80, 47, 0, bui_unit_name(u));
-        du_text(s, d, 159, 90, 47, 0, race_name(u->race));
+        int fs2 = g->game == 2; /* the FS2 template has no name field (1008), only the race, and the level row sits 3 units higher */
+        if (!fs2)
+            du_text(s, d, 159, 80, 47, 0, bui_unit_name(u));
+        du_text(s, d, 159, fs2 ? 82 : 90, 47, 0, race_name(u->race));
         snprintf(buf, sizeof buf, "L%d", u->level);
-        du_text(s, d, 161, 101, 14, 0, buf);
-        du_text(s, d, 180, 100, 24, 2, bui_state_name(u->state));
-        draw_text_flow(d, DU_X(2) + 2, DU_Y(100) - 2, 120 * 2, 3, 17, RC_TEXT, com_text(2, u->race + 1)); /* du 2..123, up to the boxes at 124; 3 lines end above the frame */
+        du_text(s, d, 161, fs2 ? 98 : 101, 14, 0, buf);
+        du_text(s, d, 180, fs2 ? 97 : 100, 24, 2, bui_state_name(u->state));
+        /* the description, joined to three full lines (README): 15 characters a line with an even margin, the whole width when that is not enough */
+        SDL_Rect tb = du_sunken(s, d, 2, 100, 121, 27);
+        char com[512];
+        text_flow_join(com, sizeof com, com_text(2, u->race + 1));
+        TextStyle st = tstyle(RC_TEXT);
+        TextLine tl[4];
+        int cw = text_wrap((const uint8_t *)com, (int)strlen(com), 15 * 15, &st, tl, 4) > 3 ? tb.w : 15 * 15;
+        draw_text_block(d, tb.x + (tb.w - cw) / 2, tb.y + 1, cw, 3, 15, RC_TEXT, com);
     }
     SDL_Rect cb = big ? du_rect(s, 161, 114, 44, 14) : du_rect(s, 41, 136, 44, 14);
-    win_button(d, cb, UI_CLOSE "(C)", 1, 1, 0);
+    fillr_rgb(d, cb, 0x000000u); /* the default button: a black line around the raised button */
+    g_btn95 = 1;
+    win_button(d, mkr(cb.x + 1, cb.y + 1, cb.w - 2, cb.h - 2), UI_CLOSE "(C)", 1, 1, 0);
+    g_btn95 = 0;
+    g_text_size = 0;
+    g_fixed = 0;
     g_plain = 0;
 }
 
