@@ -449,7 +449,7 @@ static void who_draw(UiScreen *s, SDL_Surface *d)
     SDL_Rect win = mkr(151, 121, 338, 209);
     int cx = win.x + 3, cy = win.y + 22;
     g_plain = 1;
-    w95_window_cap(d, win, m->title, 12, 0);
+    w95_window_cap(d, win, m->title, 12);
     SDL_Rect lb = mkr(cx, cy, 144, 184);
     frame95(d, lb, 0x808080u, 0x000000u, 0xFFFFFFu, 0xC0C0C0u);
     w95_wall(d, mkr(lb.x + 2, lb.y + 2, lb.w - 4, lb.h - 4));
@@ -652,7 +652,7 @@ static void qty_draw(UiScreen *s, Game *g, SDL_Surface *d)
     Qty *q = &s->qty;
     SDL_Rect win = mkr(175, 157, 290, 138);
     g_plain = 1;
-    w95_window_cap(d, win, q->mode ? UI_SELL_HOW_MANY : g->game == 2 ? UI_HOW_MANY_FS2 : UI_HOW_MANY, 12, 0); /* FS2 dialog 151 title 請問要購買幾個？ */
+    w95_window_cap(d, win, q->mode ? UI_SELL_HOW_MANY : g->game == 2 ? UI_HOW_MANY_FS2 : UI_HOW_MANY, 12); /* FS2 dialog 151 title 請問要購買幾個？ */
     char b[96];
     snprintf(b, sizeof b, "%s" "\xab\xf9\xa6\xb3" "%d" "\xad\xd3", item_name(q->item), inv_owned(g, q->item));
     T(d, QTY_X + 8, QTY_Y + 5 + 2 * (g->game == 1), RC_TEXT, b); /* FS1 captured: 2 px lower than the FS2 template */ /* "<item>持有N個" */
@@ -978,7 +978,7 @@ static void shop_draw(UiScreen *s, Game *g, SDL_Surface *d)
     sh_geom(s, &win, &cx, &cy);
     int inactive = s->qty.active || s->menu.tag != MT_NONE; /* a sub dialog is up: the caption turns grey */
     g_plain = 1;
-    w95_window_cap(d, win, UI_SHOP_TITLE, 12, 0);
+    w95_window_cap(d, win, UI_SHOP_TITLE, 12);
     if (inactive)
         fillr_rgb(d, mkr(win.x + 3, win.y + 3, win.w - 6, 18), 0x808080u);
     if (inactive) { /* redraw the caption text over the grey bar */
@@ -2237,8 +2237,8 @@ static void lb_text(SDL_Surface *d, int x, int y, uint32_t col, const char *s)
             if (*p == ' ')
                 x += 4;
             else {
-                Tbold(d, x, y + 2, col, c); /* synthetic bold: drawn twice, 1 px apart */
-                Tbold(d, x + 1, y + 2, col, c);
+                Tbold(d, x, y, col, c); /* synthetic bold: drawn twice, 1 px apart */
+                Tbold(d, x + 1, y, col, c);
                 x += *p == ':' ? 4 : (*p >= '0' && *p <= '9') ? 8 : 7;
             }
             p++;
@@ -2479,7 +2479,7 @@ static void slots_draw(UiScreen *s, SDL_Surface *d)
     int cx, cy;
     sl_geom(s, &win, &cx, &cy);
     g_plain = 1;
-    w95_window_cap(d, win, UI_SLOT_TITLE, 12, 0);
+    w95_window_cap(d, win, UI_SLOT_TITLE, 12);
     SDL_Rect l = sl_list(s);
     frame95(d, l, 0x808080u, 0x000000u, 0xFFFFFFu, D95_LIGHT);
     if (!s->fs2) /* FS1: the original's right outer edge is the face grey, not white (so the white bottom edge ends one pixel short); the FS2 list keeps the white edge (captured, x 559) */
@@ -2699,7 +2699,7 @@ static void list_draw(UiScreen *s, SDL_Surface *d)
     SDL_Rect win = ls_win(s), bx = ls_box(s);
     g_plain = 1;
     /* caption: "select stage" (Big5) for the episode list, "select BGM" for the BGM list */
-    w95_window_cap(d, win, s->mode ? "\xbf\xef\xbe\xdc\xc3\xf6\xa5\x64" : "\xbf\xef\xbe\xdc\xa2\xd0\xa2\xd5\xa2\xdb", 12, 0);
+    w95_window_cap(d, win, s->mode ? "\xbf\xef\xbe\xdc\xc3\xf6\xa5\x64" : "\xbf\xef\xbe\xdc\xa2\xd0\xa2\xd5\xa2\xdb", 12);
     {   /* the close box (WS_SYSMENU): 16 x 14 at the right end of the caption bar */
         SDL_Rect cb = ls_close(s);
         fillr_rgb(d, cb, D95_LIGHT);

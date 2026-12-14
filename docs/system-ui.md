@@ -480,7 +480,7 @@ shows the turn banner (docs/archive/verify/v12-owner-slot2.md item 2): `0x43e614
 The Win95 chrome of the original (popups, the confirm dialog, the roster, the 身份 dialogs) is drawn by GDI with the Chinese
 system fonts at small pixel sizes, where MingLiU / PMingLiU use their **embedded bitmap strikes** (11 12 13 15 16 20 px;
 no strike at 14 and 17..19). Sizes measured on the captures (`out\dosref\compare`): menus (popups) **12 px**, dialog
-captions **11 px bold** (synthetic bold: the glyph drawn twice, 1 px apart), dialog text of the 11 pt 新細明體 templates
+captions **12 px**, not bold (roster and save list, both games), dialog text of the 11 pt 新細明體 templates
 **15 px**, small static labels (equipment slots, 持有物, 持有金) 12 px. The "HP" / "MP" labels of the roster rows and the item
 counts are a bold sans face (not MingLiU).
 
@@ -488,7 +488,7 @@ Port: `text.c` has a second face, `TextStyle.ui = 1`, opened from `C:/Windows/Fo
 normal hinting so FreeType takes the embedded strike when the size has one; glyphs the face lacks fall back to the game
 font. `farland.cfg` key `ui_font`: empty or `auto` = the Windows file above, `off` = the game font everywhere, or a TTF / TTC
 path. No Windows font is bundled; on other platforms (or when the file is missing) the UI falls back to the game font and
-the layout is only approximately right. Used by `w95_text` (12 px), the window caption (11 px bold), `ui.c`'s `tstyle()` for
+the layout is only approximately right. Used by `w95_text` (12 px), the window caption (12 px), `ui.c`'s `tstyle()` for
 the Windows-style dialogs (`g_plain`, 15 px), `T12` (12 px labels) and nothing of the game-styled panels (shop, save list).
 The 15 px size matters for the wrapping of the racial description (below): **the original does no wrapping of its own**.
 `RACECOM.DAT` / `ITEMCOM.DAT` / `MAGICCOM.DAT` strings already contain the line breaks (`

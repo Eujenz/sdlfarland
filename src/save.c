@@ -410,7 +410,7 @@ int save_slot_info(int slot, char *desc, int cap)
     if (hdr >= HDR2_SIZE) {
         /* FS2 list line (dialog proc 0x443b9f): left text, then a TAB and the date column (drawn at x=0x160):
          *   battle (turn field +0x26 >= 0): 0x460528 "%2d: day %2d   Turn%-3d %s"  (turn+1 capped at 999, title +6)
-         *   town hub (+0x26 < 0):           0x460544 "%2d: day %2d<town name>   %s" */
+         *   town hub (+0x26 < 0):           0x460544 "%2d: day %2d<town name>   %s", a Shift-JIS leftover (93 FA) before the name shows as a blank cell */
         char t[0x20];
         memcpy(t, b + 6, 0x1f);
         t[0x1f] = 0;
@@ -419,7 +419,7 @@ int save_slot_info(int slot, char *desc, int cap)
         if (turn >= 0)
             snprintf(left, sizeof left, "%2d: \xb2\xc4%2d\xa4\xd1   Turn%-3d %s", slot + 1, ep, turn + 1 > 999 ? 999 : turn + 1, t);
         else
-            snprintf(left, sizeof left, "%2d: \xb2\xc4%2d\xa4\xd1\x93\xfa\xb6\xf8\xbcw\xc4\xf5\xa7J\xb9" "F   %s", slot + 1, ep, t);
+            snprintf(left, sizeof left, "%2d: \xb2\xc4%2d\xa4\xd1  \xb6\xf8\xbcw\xc4\xf5\xa7J\xb9" "F   %s", slot + 1, ep, t);
         snprintf(desc, (size_t)cap, "%s\t%2d/%2d %2d:%02d", left, get16u(b + 0x5c), get16u(b + 0x60), get16u(b + 0x62),
                  get16u(b + 0x64));
         free(b);
@@ -430,7 +430,7 @@ int save_slot_info(int slot, char *desc, int cap)
         turn = 999;
     const char *title = exe_string_table(0x44e48c, ev);
     /* 0x44ef10 "%2d: Stage%2d:Turn%-3d  %s"; the original draws the date 0x44ef2c on its own at x = 0x160 (0x43c0d1), which in
-     * FS1's narrower list (276 du) would run under the scroll bar: the date stays appended to the line here */
+     * FS1's narrower list (276 du) would run under the scroll bar: the date stays appended to the line here (owner decision 2026-12-10) */
     snprintf(desc, (size_t)cap, "%2d: Stage%2d:Turn%-3d  %s  %2d/%2d %2d:%02d", slot + 1, ev, turn,
              title ? title : "", get16u(b + 0x3c), get16u(b + 0x40), get16u(b + 0x42), get16u(b + 0x44));
     free(b);

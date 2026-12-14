@@ -575,7 +575,7 @@ void options_draw(OptionsScreen *s, SDL_Surface *d, Uint32 now)
 {
     (void)now;
     char b[32];
-    w95_window_cap(d, window_rect(), UI_OPT_TITLE, 12, 0);
+    w95_window_cap(d, window_rect(), UI_OPT_TITLE, 12);
     group(d, G_BATTLE, UI_OPT_SKIP_BATTLE);
     group(d, G_MUSIC, UI_OPT_MUSIC);
     group(d, G_GAME, UI_OPT_G_GAME);

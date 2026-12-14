@@ -82,7 +82,7 @@ void w95_dialog_draw_k(SDL_Surface *dst, const char *title, const char *text, in
 /* Windows-95 dialog frame + title bar, client area grey; used by the roster. Returns the client origin. */
 void w95_window(SDL_Surface *dst, SDL_Rect outer, const char *title);
 /* Same with the caption font size and weight (dialog 143's caption is the 12 px regular face). */
-void w95_window_cap(SDL_Surface *dst, SDL_Rect outer, const char *title, int size, int bold);
+void w95_window_cap(SDL_Surface *dst, SDL_Rect outer, const char *title, int size);
 void w95_bevel(SDL_Surface *dst, SDL_Rect r, int sunken);
 /* 12 px black text used by every Win95 control. */
 int w95_text(SDL_Surface *dst, int x, int y, uint32_t rgb, const char *s);

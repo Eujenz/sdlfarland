@@ -335,10 +335,10 @@ void w95_bevel(SDL_Surface *d, SDL_Rect r, int sunken)
 
 void w95_window(SDL_Surface *d, SDL_Rect o, const char *title)
 {
-    w95_window_cap(d, o, title, 11, 1);
+    w95_window_cap(d, o, title, 12);
 }
 
-void w95_window_cap(SDL_Surface *d, SDL_Rect o, const char *title, int size, int bold)
+void w95_window_cap(SDL_Surface *d, SDL_Rect o, const char *title, int size)
 {
     uilog_rect(0, o.x, o.y, o.w, o.h);
     fillr(d, o.x, o.y, o.w, o.h, C_FACE);
@@ -351,15 +351,13 @@ void w95_window_cap(SDL_Surface *d, SDL_Rect o, const char *title, int size, int
     fillr(d, o.x + 1, o.y + o.h - 2, o.w - 2, 1, C_SHADOW);
     fillr(d, o.x + o.w - 2, o.y + 1, 1, o.h - 2, C_SHADOW);
     fillr(d, o.x + 3, o.y + 3, o.w - 6, 18, C_NAVY);
-    { /* the caption font is the 11 px bold bitmap face (synthetic bold = the glyph drawn twice, 1 px apart) */
+    { /* the caption font is the plain 12 px bitmap strike (captured live: roster and save list, both games) */
         TextStyle st = text_style_default();
         st.size = size;
         st.ui = 1;
         st.color = C_WHITE;
         st.effect = TEXT_PLAIN;
         text_draw(d, o.x + 5, o.y + 6, (const uint8_t *)title, (int)strlen(title), &st);
-        if (bold)
-            text_draw(d, o.x + 6, o.y + 6, (const uint8_t *)title, (int)strlen(title), &st);
     }
 }
 
@@ -847,7 +845,7 @@ void w95_dialog_draw_k(SDL_Surface *dst, const char *title, const char *text, in
             SDL_FreeSurface(raw);
         }
     }
-    w95_window_cap(dst, DLG, title, 11, 0); /* a message box: the caption is not bold */
+    w95_window_cap(dst, DLG, title, 11); /* a message box */
     fillr(dst, DLG.x, DLG.y, DLG.w - 1, 1, C_FACE); /* and its outer top / left edge is the face grey, not the light grey */
     fillr(dst, DLG.x, DLG.y, 1, DLG.h - 1, C_FACE);
     if (what && !small) {
