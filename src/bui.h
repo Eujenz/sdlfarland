@@ -47,6 +47,8 @@ void w95_popup_free(W95Popup *p);
 void w95_popup_add(W95Popup *p, int list, const char *text, const char *accel, int id, int flags, int sub);
 /* Show at (x, y) = the mouse position, shifted to stay on screen. */
 void w95_popup_open(W95Popup *p, int x, int y);
+/* The top left corner of the open popup. */
+void w95_popup_origin(const W95Popup *p, int *x, int *y);
 /* Minimum width of the main list in pixels (default 150, the action popup; 0 = by text). Call before w95_popup_open. */
 void w95_popup_set_minw(W95Popup *p, int w);
 /* Returns 0 = nothing happened, 1 = consumed, 2 = an item was chosen (*id), 3 = dismissed. */

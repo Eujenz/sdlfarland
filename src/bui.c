@@ -482,6 +482,12 @@ W95Popup *w95_popup_new(void)
 
 void w95_popup_free(W95Popup *p) { free(p); }
 
+void w95_popup_origin(const W95Popup *p, int *x, int *y)
+{
+    *x = p->x;
+    *y = p->y;
+}
+
 void w95_popup_set_minw(W95Popup *p, int w) { p->minw = w; }
 
 void w95_popup_add(W95Popup *p, int list, const char *text, const char *accel, int id, int flags, int sub)
@@ -685,14 +691,23 @@ int w95_popup_key(W95Popup *p, SDL_Keycode key, int *id)
         return 2;
     }
     if (key >= SDLK_a && key <= SDLK_z) { /* the underlined letter of an item chooses it */
-        for (int i = 0; i < l->n; i++) {
+        int hits = 0, next = -1;
+        for (int k = 1; k <= l->n; k++) { /* from the row after the highlighted one */
+            int i = (p->hot[p->focus] + k + l->n) % l->n;
             const PItem *it = &l->it[i];
             if (it->ul >= 0 && tolower((unsigned char)it->text[it->ul]) == (int)key && !(it->flags & (W95_GREY | W95_SEP)) &&
                 it->sub == 0) {
-                *id = it->id;
-                return 2;
+                if (next < 0)
+                    next = i;
+                hits++;
             }
         }
+        if (hits == 1) {
+            *id = l->it[next].id;
+            return 2;
+        }
+        if (hits > 1) /* a letter shared by several items only moves the highlight, as Windows does (FS1's sale question: both are S) */
+            p->hot[p->focus] = next;
         return 1;
     }
     if (key == SDLK_ESCAPE) {
@@ -723,6 +738,7 @@ static void draw_list(const W95Popup *p, int which, SDL_Surface *d)
             fillr(d, x0, ry + 4, w, 1, C_WHITE);
             continue;
         }
+        uilog_rect(1, x0, ry, w, rh); /* test hook: the row holds its text, not the control the popup covers */
         int hot = p->hot[which] == i && !(it->flags & W95_GREY && 0);
         uint32_t col = C_BLACK;
         if (hot) {

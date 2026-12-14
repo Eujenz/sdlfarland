@@ -444,11 +444,38 @@ static int glyph_adv(const TextStyle *st, uint32_t cp)
 
 /* ---------- draw / measure ---------- */
 
+static int g_hero_leon;
+void text_set_hero_leon(int on) { g_hero_leon = on != 0; }
+
+/* 雷龍 -> 里昂 in buf (both are two Big5 pairs, so nothing moves). Returns s itself when the name is not in it. */
+static const uint8_t *hero_leon(const uint8_t *s, int len, uint8_t *buf, int cap)
+{
+    static const uint8_t from[4] = {0xB9, 0x70, 0xC0, 0x73}, to[4] = {0xA8, 0xBD, 0xA9, 0xF9};
+    const uint8_t *r = s;
+    if (len > cap)
+        return s;
+    for (int i = 0; i + 4 <= len;) {
+        if (!memcmp(s + i, from, 4)) {
+            if (r == s)
+                r = memcpy(buf, s, (size_t)len);
+            memcpy(buf + i, to, 4);
+            i += 4;
+        } else {
+            uint32_t cp;
+            i += decode_one(s, i, len, &cp);
+        }
+    }
+    return r;
+}
+
 int text_draw(SDL_Surface *dst, int x, int y, const uint8_t *s, int len, const TextStyle *style)
 {
     TextStyle st = style ? *style : text_style_default();
     int pen = x, i = 0;
+    uint8_t renamed[1024];
     if (!cache || !dst) return 0;
+    if (g_hero_leon)
+        s = hero_leon(s, len, renamed, (int)sizeof renamed);
     if (g_dl_on)
         dl_text(x, y, s, len, st.size, st.ui);
     while (i < len) {

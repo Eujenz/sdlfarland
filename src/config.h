@@ -25,6 +25,7 @@ typedef struct Config {
     int  skip_battle_anim_friend, skip_battle_anim_enemy;
     int  disable_palette_fx, disable_effect_anim;
     int  quick_save;      /* port convenience option (not in the original): F6 quick save / F9 quick load, SAVE/QUICK.DAT */
+    int  hero_leon;       /* port option (not in the original), FS1: the hero's name 雷龍 is shown as 里昂 */
     int  exp_double;      /* port convenience option (not in the original): battle EXP x2 */
     int  see_through;     /* FS2 `EnablePermiation`: front map parts over units are drawn dithered (0x41b51a flag 4) */
     char font[512];       /* TTF path ("" = built-in search) */

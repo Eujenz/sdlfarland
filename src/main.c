@@ -424,6 +424,7 @@ static void apply_cfg(const Config *c, void *ud)
     weather_set_disabled(c->disable_effect_anim);
     battle_set_zoom_enabled(!c->disable_zoom);
     battle_set_exp_double(c->exp_double);
+    text_set_hero_leon(c->game != 2 && c->hero_leon);
     game_set_quick_save(c->quick_save);
     field_set_see(c->game == 2, c->see_through);
     video_set_fullscreen(c->fullscreen);

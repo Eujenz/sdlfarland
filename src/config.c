@@ -52,6 +52,7 @@ void config_sanitize(Config *c)
     c->see_through = !!c->see_through;
     c->quick_save = !!c->quick_save;
     c->exp_double = !!c->exp_double;
+    c->hero_leon = !!c->hero_leon;
 }
 
 const char *config_default_path(void)
@@ -132,6 +133,7 @@ int config_load(Config *c, const char *path)
         else if (!strcmp(k, "see_through")) c->see_through = parse_bool(v);
         else if (!strcmp(k, "quick_save")) c->quick_save = parse_bool(v);
         else if (!strcmp(k, "exp_double")) c->exp_double = parse_bool(v);
+        else if (!strcmp(k, "hero_leon")) c->hero_leon = parse_bool(v);
         else if (!strcmp(k, "font")) copy_str(c->font, sizeof c->font, v);
         else if (!strcmp(k, "ui_font")) copy_str(c->ui_font, sizeof c->ui_font, v);
     }
@@ -157,7 +159,7 @@ int config_save(const Config *c, const char *path)
     fprintf(f, "disable_palette_fx=%d\ndisable_effect_anim=%d\nsee_through=%d\nfont=%s\n", c->disable_palette_fx,
             c->disable_effect_anim, c->see_through, c->font);
     fprintf(f, "ui_font=%s\ncursor_scale=%d\n", c->ui_font, c->cursor_scale);
-    fprintf(f, "quick_save=%d\nexp_double=%d\n", c->quick_save, c->exp_double);
+    fprintf(f, "quick_save=%d\nexp_double=%d\nhero_leon=%d\n", c->quick_save, c->exp_double, c->hero_leon);
     static const char *flt[3] = {"sharp", "nearest", "linear"};
     fprintf(f, "keep_aspect=%d\nscale_filter=%s\nborder=%s\n", c->keep_aspect, flt[clampi(c->scale_filter, 0, 2)],
             c->border ? "black" : "blur");

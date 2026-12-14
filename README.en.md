@@ -79,6 +79,7 @@ Turn them on in the F11 options or in `farland.cfg`:
 
 - Quick save / load (`quick_save=1`): during your battle turn and in the FS2 towns, F6 saves and F9 loads `SAVE/QUICK.DAT`. That file is not shown in the save / load lists, and the original cannot read it.
 - Double battle experience (`exp_double=1`).
+- The part 1 hero is called 里昂 (Leon) (`hero_leon=1`): every 雷龍 on screen is shown as 里昂; the game data and the saves do not change.
 
 ## Settings
 
@@ -102,6 +103,8 @@ Automatic tests: all 50 chapters of part 1 and 18 of part 2 can be played throug
 - Tested only on Windows 10/11.
 - Some targeted spells of part 2 are not yet fully compared with the original; the values of the other spells and items match.
 - Enemies act as in the original for the first turns, then diverge because the random numbers differ.
+- In battle, 移動 (Move) in the unit list (or a double click on a unit at the left) scrolls the map to the unit and then selects it, showing its move range; the original only scrolls the map.
+- In the equipment popup of the unit list, 用○○販賣 (sell) is the last entry, to avoid a wrong click; in the original it is the second.
 - A new voice line interrupts the one playing (the original overlaps them; deliberately not copied).
 - In the identity window of named units and bosses (the large dialog) the race description joins its hard line breaks, uses the full width under the portrait and shows up to 3 lines; the original wraps about every 10 characters and shows only 2 lines, cutting the rest off. Deliberately not copied, so the whole text can be read.
 - In the item and equipment description boxes (the roster 裝備 / 道具 pages and the shop) the text keeps clear of the frame (at least 3 px above and 4 px to the left); the original's text touches it, 1 px below and 2 px right of the frame. The roster's description box is therefore 2 px taller than the original's. Deliberately not copied, so the text does not touch the frame.
@@ -111,7 +114,7 @@ Automatic tests: all 50 chapters of part 1 and 18 of part 2 can be played throug
 - The save and load lists show the whole date and time (for example "12/ 2  1:08") in the date column. The original draws the date at x 470 of the row, where the scroll bar clips the time, so only "12/ 2" is visible; deliberately not copied, so the full save time can be read.
 - Of the well-known part 1 cheats, item transfer, infinite items and infinite money rely on bugs of the original and do not work here: the load dialog's New Game (重新開始) does not clear the items; removing items uses the limit check of adding them, so nothing is removed at 99 (or whenever the count plus the amount exceeds 99) and selling still pays. Deliberately not copied. The secret treasure chests and the hidden chapters are ordinary game content and work as usual.
   - Trade-off: this project reproduces the original's game content and rules, but not its program bugs (as with the hidden chapter's credits above). These three cheats are not designed features; keeping them would mean writing item removal and New Game wrong on purpose, and the bugs also show up in normal play (for example, an item at 99 is not used up). Players who want an easier game can turn on double battle experience and quick save / load in the F11 options.
-- The options screen and some lists are this engine's own design; part 2's save and load windows are not compared pixel by pixel (part 2's shop has been compared pixel by pixel with the original).
+- The F11 options window follows the original's style, but it is larger because it also holds this engine's own settings; some lists are this engine's own design; part 2's save and load windows are not compared pixel by pixel (part 2's shop has been compared pixel by pixel with the original).
 
 Please report problems, ideally with a save and the steps.
 

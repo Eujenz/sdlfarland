@@ -92,6 +92,8 @@
 #define UI_SELL_NO_FS2 "\xc1" "\xd9" "\xac" "O" "\xa9" "\xf1" "\xb1" "\xf3" "\xa6" "n" "\xa4" "F" /* 還是放棄好了 */
 #define UI_CANT_EQUIP "\xa6" "\xb9" "\xb6" "\xb5" "\xb5" "L" "\xaa" "k" "\xb8" "\xcb" "\xb3" "\xc6" /* 此項無法裝備 */
 #define UI_CANT_UNEQUIP "\xa6" "]" "\xab" "\xf9" "\xa6" "\xb3" "\xaa" "\xab" "\xa4" "w" "\xba" "\xa1" "\xa9" "\xd2" "\xa5" "H" "\xb8" "\xd1" "\xa4" "\xa3" "\xb6" "}" /* 因持有物已滿所以解不開 */
+#define UI_CANT_EQUIP_FS2 "\xb3" "o" "\xad" "\xd3" "\xb5" "L" "\xaa" "k" "\xb8" "\xcb" "\xb3" "\xc6" /* 這個無法裝備 */
+#define UI_CANT_UNEQUIP_FS2 "\xa9" "\xd2" "\xab" "\xf9" "\xaa" "\xab" "\xab" "\x7e" "\xa4" "\xd3" "\xa6" "h" "\xb5" "L" "\xaa" "k" "\xb8" "\xd1" "\xb6" "\x7d" /* 所持物品太多無法解開 */
 #define UI_PACK_FULL_FMT "%" "s" "\xaa" "\xba" "\xab" "\xf9" "\xa6" "\xb3" "\xaa" "\xab" "\xa4" "w" "\xba" "\xa1" /* %s的持有物已滿 */
 #define UI_PACK_FULL_FMT_FS2 "%" "s" "\xab" "\xf9" "\xa6" "\xb3" "\xa4" "\xd3" "\xa6" "h" "\xaa" "\xab" "\xab" "~" /* %s持有太多物品 */
 #define UI_CLOSE "\xc3" "\xf6" "\xb3" "\xac" /* 關閉 */
@@ -121,7 +123,7 @@
 #define UI_L_HINT_MUSIC1 "\xbf" "\xef" "\xbe" "\xdc" "\xad" "\xb5" "\xb7" "\xbd" /* 選擇音源 */
 #define UI_L_HINT_MUSIC2 "C" "D" "-" "D" "A" " " "\xbb" "\xdd" "\xa6" "\xb3" "\xad" "\xb5" "\xbc" "\xd6" "\xa5" "\xfa" "\xba" "\xd0" "\xaa" "\xba" " " "C" "U" "E" "/" "B" "I" "N" " " "\xc0" "\xc9" "\xa1" "A" "\xbd" "\xd0" "\xa9" "\xf1" "\xa6" "b" " " "I" "S" "O" " " "\xb8" "\xea" "\xae" "\xc6" "\xa7" "\xa8" /* CD-DA 需有音樂光碟的 CUE/BIN 檔，請放在 ISO 資料夾 */
 #define UI_OPT_MUSIC "\xbf" "\xef" "\xbe" "\xdc" "\xad" "\xb5" "\xb7" "\xbd" /* 選擇音源 */
-#define UI_OPT_MUSIC_OFF "\xb5" "L" "\xad" "\xb5" "\xbc" "\xd6" /* 無音樂 */
+#define UI_OPT_MUSIC_OFF "\xb5" "L" /* 無 */
 #define UI_OPT_SFX "\xae" "\xc4" "\xaa" "G" "\xad" "\xb5" /* 效果音 */
 #define UI_OPT_VOL_MASTER "\xa5" "D" "\xad" "\xb5" "\xb6" "q" /* 主音量 */
 #define UI_OPT_VOL_BGM "\xad" "\xb5" "\xbc" "\xd6" "\xad" "\xb5" "\xb6" "q" /* 音樂音量 */
@@ -134,12 +136,16 @@
 #define UI_OPT_NOZOOM "\xa4" "\xa3" "\xb0" "\xf5" "\xa6" "\xe6" "\xc1" "Y" "\xa9" "\xf1" "\xb3" "B" "\xb2" "z" /* 不執行縮放處理 */
 #define UI_OPT_NOPAL "\xa4" "\xa3" "\xb0" "\xf5" "\xa6" "\xe6" "\xa6" "\xe2" "\xb1" "m" "\xae" "\xc4" "\xaa" "G" /* 不執行色彩效果 */
 #define UI_OPT_NOFX "\xa4" "\xa3" "\xb0" "\xf5" "\xa6" "\xe6" "\xaf" "S" "\xae" "\xed" "\xae" "\xc4" "\xaa" "G" /* 不執行特殊效果 */
-#define UI_OPT_SKIP_FRIEND "\xa4" "\xa3" "\xb0" "\xf5" "\xa6" "\xe6" "\xa7" "\xda" "\xa4" "\xe8" "\xbe" "\xd4" "\xb0" "\xab" "\xae" "\xc4" "\xaa" "G" /* 不執行我方戰鬥效果 */
-#define UI_OPT_SKIP_ENEMY "\xa4" "\xa3" "\xb0" "\xf5" "\xa6" "\xe6" "\xbc" "\xc4" "\xa4" "H" "\xbe" "\xd4" "\xb0" "\xab" "\xae" "\xc4" "\xaa" "G" /* 不執行敵人戰鬥效果 */
+#define UI_OPT_SKIP_BATTLE "\xa4" "\xa3" "\xb0" "\xf5" "\xa6" "\xe6" "\xbe" "\xd4" "\xb0" "\xab" "\xae" "\xc4" "\xaa" "G" /* 不執行戰鬥效果 */
+#define UI_OPT_FRIEND "\xa7" "\xda" "\xa4" "\xe8" /* 我方 */
+#define UI_OPT_ENEMY "\xbc" "\xc4" "\xa4" "H" /* 敵人 */
 #define UI_OPT_SEETHRU "\xa7" "Y" "\xa8" "\xcf" "\xb3" "Q" "\xbb" "\xd9" "\xc3" "\xaa" "\xaa" "\xab" "\xbe" "B" "\xa6" "\xed" "\xa4" "]" "\xac" "\xdd" "\xb1" "o" "\xa8" "\xa3" /* 即使被障礙物遮住也看得見 */
 #define UI_OPT_QUICKSAVE "\xa7" "\xd6" "\xb3" "t" "\xa6" "s" "\xc5" "\xaa" "\xc0" "\xc9" " " "F" "6" "/" "F" "9" /* 快速存讀檔 F6/F9 */
 #define UI_OPT_EXP2 "\xbe" "\xd4" "\xb0" "\xab" "\xb8" "g" "\xc5" "\xe7" "\xad" "\xc8" " " "2" " " "\xad" "\xbf" /* 戰鬥經驗值 2 倍 */
-#define UI_OPT_HINT "\xa4" "W" "\xa4" "U" "\xbf" "\xef" "\xbe" "\xdc" "\xa1" "@" "\xa5" "\xaa" "\xa5" "k" "\xbd" "\xd5" "\xbe" "\xe3" "\xa1" "@" "E" "s" "c" "\xa8" "\xfa" "\xae" "\xf8" /* 上下選擇　左右調整　Esc取消 */
+#define UI_OPT_HERO "\xa5" "D" "\xa8" "\xa4" "\xa6" "W" "\xa6" "r" "\xa7" "\xef" "\xac" "\xb0" "\xa8" "\xbd" "\xa9" "\xf9" /* 主角名字改為里昂 */
+#define UI_OPT_G_GAME "\xb9" "C" "\xc0" "\xb8" /* 遊戲 */
+#define UI_OPT_G_SOUND "\xc1" "n" "\xad" "\xb5" /* 聲音 */
+#define UI_OPT_G_SCREEN "\xb5" "e" "\xad" "\xb1" /* 畫面 */
 #define UI_H_MOVE "\xb2" "\xbe" "\xb0" "\xca" "\xa5" "\xd8" "\xaa" "\xba" "\xa6" "a" /* 移動目的地 */
 #define UI_H_OR "\xa9" "\xce" /* 或 */
 #define UI_H_ATTACK "\xb1" "\xfd" "\xa7" "\xf0" "\xc0" "\xbb" "\xaa" "\xba" "\xb9" "\xef" "\xb6" "H" /* 欲攻擊的對象 */

@@ -2,7 +2,7 @@
 /* Copyright (C) 2026 Eujenz <https://github.com/Eujenz/sdlfarland> */
 /* In-game F11 settings screen (docs/system-ui.md 2.3, dialog 109) with volume sliders, window
  * scale and fullscreen. Same shape as ui.h: modal; route every SDL event to options_event(),
- * call options_update() once per frame, options_draw() on top of the game (dims what is below),
+ * call options_update() once per frame, options_draw() on top of the game,
  * and options_close() once options_done() reports 1. Logical size 640x480, mouse coordinates
  * already in logical pixels. Needs text_init() and the SYSTEM apd (res_init()).
  *

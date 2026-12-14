@@ -53,6 +53,9 @@ void text_cp950_blank(char *s);
 uint32_t text_palette_color(int idx);
 void     text_set_palette_color(int idx, uint32_t rgb);
 
+/* Port option hero_leon (FS1): text_draw shows the name 雷龍 as 里昂. Only what is drawn changes, never the game data or a save. */
+void text_set_hero_leon(int on);
+
 /* Draw at (x,y) = top-left of the line box. Returns the advance in pixels (total width). */
 int  text_draw(SDL_Surface *dst_argb, int x, int y, const uint8_t *game_text, int len,
                const TextStyle *style);

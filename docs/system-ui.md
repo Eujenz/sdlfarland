@@ -86,8 +86,9 @@ No "options" or "quit" item exists on the title itself: options = F11 (dialog 10
 Checkboxes (registry names in `engine-exe.md` 1.2): 將左鍵改為右鍵 `ExchangeButton`, 不執行縮放處理 `DisableZoom`,
 不執行色彩效果 `DisablePaletteAnime`, 不執行特殊效果 `DisableEffectAnime`, group 不執行戰鬥效果: 我方
 `DisableBattleFriend` / 敵人 `DisableBattleEnemy`; group 選擇音源: MIDI (1090) / CD-DA (1091). OK stores, cancel keeps.
-Ported equivalent: a settings screen with the same six toggles (swap mouse buttons, no zoom, no palette fx, no
-special fx, skip friendly/enemy battle animation) + music device. The port offers only the sources it found (its own
+Port (`src/options.c`): the same grey dialog, the original's controls at the template's positions (compared with the live
+captures of both games); the port's own rows (quick save, EXP x2, FS1 hero name, sound, screen) are in group boxes of the same
+style below and in a second column, the music group has a third radio (off), and the buttons move below them. The port offers only the sources it found (its own
 rule: dialog 156's `0x4217e1` GetDriveTypeA check enables control 1071, which that dialog does not have, so the original
 never greys a choice): CD-DA
 needs a detected `.cue` that `cue_parse` (`src/cue.c`) can read and whose data file exists, MIDI a `midi` folder in the
@@ -123,7 +124,7 @@ The battle popup menus (right click a unit: `<name>的行動`, `<name>的魔法/
 ## 4. Unit information dialogs
 
 - **Roster 107** (模less, 266x203 du): owner-draw list 1002 (party units, one row each: portrait/name/level/HP),
-  tab control 1022 with tabs **能力, 裝備, 特技, 道具**, buttons 移動 (1004: scroll the map to the selected unit)
+  tab control 1022 with tabs **能力, 裝備, 特技, 道具**, buttons 移動 (1004: scroll the map to the selected unit, `0x43b993`; the port then also selects it, `battle_select_unit`)
   and 關閉 (1005). Each tab swaps in a child panel: 117 (stats), 119 (equipment), 121 (spell list), 118 (items). [M]
 - **Status panel 117** (and 144/145): portrait frame 1011 (face bitmap), name 1008, class/race line 1010, labels
   體力(HP) 魔力(MP) 攻擊力 防禦力 智力 抗魔力 敏捷度 with value cells 1014..1020 formatted `%3d/%3d` for HP/MP and
@@ -176,11 +177,12 @@ ITEMCOM for the selected row, otherwise a prompt), 持有金 label + gold 1080 (
   - pack item: **裝備(&E)** (cmd 40016) enabled only if `ITEM.mask(+0x36) == 0 || (mask >> (unit_id-1)) & 1`
     (a bit per unit id 1..9; 0 = anyone, matches the descriptions 所有的人都可以裝備 / 只適於女性); disabled text
     此項無法裝備. Equipping swaps with the slot of the item's class (weapon -> `+0x14`, armour -> `+0x16`, accessory ->
-    first free of `+0x18`/`+0x1a` else swap). **用%d販賣(&S)** (40017) opens the confirmation popup (menu 103 sub-menu 2: FS1 真的要賣呢？ /
+    first free of `+0x18`/`+0x1a` else swap). **用%d販賣(&S)** (40017; second entry in the original, last in the port) opens the confirmation popup (menu 103 sub-menu 2: FS1 真的要賣呢？ /
     還是不賣, FS2 確定要販賣嗎 / 還是放棄好了; FS1 `0x4398f6`, FS2 `0x441677`); only its first entry (40018) sells, for **ITEM price / 2**, and plays `register`.
     **交給%s**: one entry per other party member in the same popup (command = unit id), greyed as "%s的持有物已滿" (FS2 %s持有太多物品) without
     a free pack slot. Only units with |dx| + |dy| <= 4 are listed: FS1 always (`0x439c40`), FS2 only when the mode word `0x47020c` is 1 (battle map, `0x441970`).
-  - equipped slot: **解開(&R)** (40015) unequips into the pack; if the pack is full the entry is disabled with
+  - equipped slot: the same popup (sell and give work on the slot pointer `0x462c94`), only the first entry differs (FS1 `0x439a75`, FS2 `0x4417f6`):
+    **解開(&R)** (40015) unequips into the pack; if the pack is full the entry is disabled with
     因持有物已滿所以解不開.
 - Hover/selection descriptions come from ITEMCOM.DAT; the stat deltas appear in the bottom text 1026.
 

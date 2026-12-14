@@ -1855,6 +1855,8 @@ static void ui_finished(Game *g, int r)
         g->wait = WAIT_NONE;
         g->sys47_save = 2; /* run() shows the closing message */
     }
+    if (kind == UIK_ROSTER && r > 0 && g->mode == 1 && g->have_field && r <= MAX_UNITS)
+        battle_select_unit(g, &g->field.stage.units[r - 1]);
     if (kind == UIK_LOAD && r >= 0)
         game_load(g, r);
     if (kind == UIK_EPISODE) {

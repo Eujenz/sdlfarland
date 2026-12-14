@@ -1,7 +1,8 @@
 """Manual checklist 1-20 / 1-21 (FS1 SAVE08) and 2-4 / 2-5 / 2-6: the roster's equipment, skill and item pages, the right-click / double-click
 menus, selling.  Spec: docs/system-ui.md 5.3 -- pack item menu 裝備 (only when ITEM.mask allows the unit) / 用N販賣 (N = price / 2) / 交給 / 取消,
-equipped slot 解開, consumables sell at the full price through the dialog 153 (賣了！ / 不賣)."""
+equipped slot the same with 解開 as its first entry, consumables sell at the full price through the dialog 153 (賣了！ / 不賣)."""
 import os
+import re
 import struct
 
 from harness import Fail, big5, find_up, FRAME_MS, gamedata
@@ -60,12 +61,18 @@ def tab(s, name):
 
 def pack_rows(s):
     """[(y, name)] of the 持有物 list of the equipment page (text x 404)"""
-    return sorted([(t[1], t[5].strip()) for t in texts(s) if t[0] == 404 and 225 <= t[1] <= 320 and t[5].strip()])
+    return sorted([(t[1], t[5].strip()) for t in texts(s) if t[0] == (403 if s.game == 2 else 404) and 225 <= t[1] <= 320 and t[5].strip()])
 
 
 def menu_entries(s, base):
-    """the popup menu texts that appeared on top of the page (x 225..340, drawn at 22 px pitch)"""
-    return sorted([(t[1], t[5].strip()) for t in texts(s) if t not in base and 220 <= t[0] <= 320 and t[3] == 22 and t[5].strip()])
+    """[(y, label without its hot key, x)] of the Win95 popup that appeared on top of the page (its rows share one x, 18 px pitch)"""
+    new = [t for t in texts(s) if t not in base and t[5].strip()]
+    xs = [t[0] for t in new if re.search(r"販賣\(S\)$|賣呢？\(S\)$|販賣嗎\(S\)$", t[5].strip())]
+    return sorted([(t[1], re.sub(r"\([A-Z]\)$", "", t[5].strip()), t[0]) for t in new if xs and t[0] == xs[0]])
+
+
+def pick(s, e):
+    s.click(e[2] + 4, e[0] + 6, settle=4)
 
 
 def flow_roster_equip(s):
@@ -124,15 +131,15 @@ def flow_roster_equip(s):
     base = set(texts(s))
     s.click(450, y0 + 9, "R", settle=4)
     ent = menu_entries(s, base)
-    s.check("REQ-menu-open", len(ent) >= 3, "right click on the pack item %r opened %s" % (name, ent), "a right click on a pack item opens its menu")
+    s.check("REQ-menu-open", len(ent) >= 2, "right click on the pack item %r opened %s" % (name, ent), "a right click on a pack item opens its menu")
     labs = [e[1] for e in ent]
-    s.check("REQ-menu-title", labs and labs[0] == name, "menu title %r, item %r" % (labs[:1], name), "the menu is titled with the item")
+    s.check("REQ-menu-plain", name not in labs and "取消" not in labs, "menu entries %s" % labs, "the popup has no title and no 取消 entry, as the original's TrackPopupMenu")
     s.check("REQ-menu-sell", any(l.startswith("用") and l.endswith("販賣") for l in labs), "no 用N販賣 entry in %s" % labs, "the menu offers 用N販賣")
     sell = [l for l in labs if l.startswith("用") and l.endswith("販賣")]
     if sell and price is not None:
         n = int(sell[0][1:-2])
         s.check("REQ-sell-price", n == price // 2, "item %s: menu says %d, price %d (half = %d)" % (name, n, price, price // 2), "equipment sells for half its price (用N販賣)")
-    s.check("REQ-menu-give-cancel", "交給" not in labs and "取消" in labs, "menu entries %s" % labs, "the menu lists 交給<name> per unit in reach (no second menu) and 取消")
+    s.check("REQ-menu-give", "交給" not in labs, "menu entries %s" % labs, "the menu lists 交給<name> per unit in reach (no second menu)")
     equippable = (cat is not None and cat < 3 and (mask == 0 or True))
     if cat is not None and cat >= 3:
         s.check("REQ-consumable-no-equip", any("無法裝備" in l for l in labs), "consumable %s: entries %s" % (name, labs), "a consumable cannot be equipped (此項無法裝備)")
@@ -143,24 +150,24 @@ def flow_roster_equip(s):
     s._send("dclick L 450 %d" % (y0 + 9))
     s._ok()
     s.run(4)
-    s.check("REQ-menu-dblclick", len(menu_entries(s, base)) >= 3, "a double click on a pack item opened no menu", "a double click on a pack item opens its menu")
+    s.check("REQ-menu-dblclick", len(menu_entries(s, base)) >= 2, "a double click on a pack item opened no menu", "a double click on a pack item opens its menu")
     # sell it
     ent = menu_entries(s, base)
     sellrow = [e for e in ent if e[1].startswith("用")]
     if sellrow and price is not None:
         g1 = s.cur["gold"]
         sure, keep = ("確定要販賣嗎", "還是放棄好了") if s.game == 2 else ("真的要賣呢？", "還是不賣")
-        s.click(250, sellrow[0][0] + 11, settle=4)
-        conf = {e[1]: e[0] for e in menu_entries(s, base)}
+        pick(s, sellrow[0])
+        conf = {e[1]: e for e in menu_entries(s, base)}
         s.check("REQ-sell-confirm", sure in conf and keep in conf and s.cur["gold"] == g1, "after 用N販賣: entries %s, gold %d -> %d" % (list(conf), g1, s.cur["gold"]),
                 "用N販賣 asks again before it sells (menu 103, 販賣)")
         if keep in conf:
-            s.click(250, conf[keep] + 11, settle=4)
+            pick(s, conf[keep])
             s.check("REQ-sell-declined", s.cur["gold"] == g1 and len(pack_rows(s)) == len(rows), "declining changed the gold or the pack", "declining keeps the item")
             s.click(450, y0 + 9, "R", settle=4)
-            s.click(250, sellrow[0][0] + 11, settle=4)
+            pick(s, sellrow[0])
         if sure in conf:
-            s.click(250, conf[sure] + 11, settle=4)
+            pick(s, conf[sure])
         s.check("REQ-sold-gold", s.cur["gold"] == g1 + price // 2, "gold %d -> %d after selling %s (price %d)" % (g1, s.cur["gold"], name, price), "selling adds half the price to the gold")
         rows2 = pack_rows(s)
         s.check("REQ-sold-removed", len(rows2) == len(rows) - 1, "pack rows %d -> %d after the sale" % (len(rows), len(rows2)), "the sold item leaves the pack list")
@@ -280,7 +287,95 @@ def flow_roster_skills(s):
     s.textlog(False)
 
 
+def flow_roster_worn_goto(s):
+    """the popup of a worn slot (解開 / 用N販賣 / 交給X, FS1 0x439a75, FS2 0x4417f6) and 移動 / a double click on a unit row (port extra: selects the unit)"""
+    items = item_table(s.game)
+    begin(s)
+    if not open_roster(s) or not tab(s, "裝備"):
+        s.check("RWG-open", False, "F2 / 裝備 did not open")
+        return
+
+    def worn():  # the text of the 武器 slot
+        wl = [x for x in texts(s) if x[5].strip() == "武器"]
+        return [x[5].strip() for x in texts(s) if wl and x[0] > 380 and abs(x[1] - wl[0][1]) <= 6 and x[5].strip()][0]
+
+    def menu():
+        base = set(texts(s))
+        s.click(470, 84, "R", settle=4)
+        return menu_entries(s, base), base
+    name, pack = worn(), pack_rows(s)
+    price = items[name][0]
+    ent, base = menu()
+    labs = [e[1] for e in ent]
+    s.check("RWG-entries", "用%d販賣" % (price // 2) in labs and (len(pack) == 4 or "解開" in labs), "worn %s: entries %s" % (name, labs),
+            "a worn item offers 解開, 用N販賣 and 交給X")
+    s.check("RWG-sell-last", labs[-1].startswith("用"), "entries %s" % labs, "用N販賣 is the last entry (port order)")
+    give = [e for e in ent if e[1].startswith("交給")]
+    s.check("RWG-give-listed", bool(give) or s.slot != 0, "no 交給X in %s" % labs, "units in reach are listed in the worn item's menu")
+    if give:
+        pick(s, give[0])
+        s.check("RWG-given", worn() == "沒有" and pack_rows(s) == pack, "after %s: slot %s, pack %s" % (give[0][1], worn(), pack_rows(s)), "交給X takes the item off the unit")
+        to = give[0][1][2:]
+        row = [t for t in texts(s) if t[5].strip() == to and t[0] < 320]
+        s.click(150, row[0][1] + 20, settle=3)
+        s.check("RWG-received", name in [r[1] for r in pack_rows(s)], "%s's pack: %s" % (to, pack_rows(s)), "the item arrives in the other unit's pack")
+    # sell the worn weapon of the first unit that has one
+    for i in range(5):
+        s.click(150, 70 + 80 * i, settle=3)
+        if worn() != "沒有" and items.get(worn(), (0,))[0] > 1:
+            break
+    name, g0 = worn(), s.cur["gold"]
+    sure, keep = ("確定要販賣嗎", "還是放棄好了") if s.game == 2 else ("真的要賣呢？", "還是不賣")
+    for how in ("Return", "Escape", "right", "dclick") + (("s",) if s.game == 1 else ()):
+        # none of these may sell: Enter has no highlighted row, Esc / the right button close the question, a double click on 用N販賣 hits the new popup's
+        # corner, and FS1's two answers share the letter S (Windows then only moves the highlight)
+        ent, base = menu()
+        e = [e for e in ent if e[1].startswith("用")][0]
+        if how == "dclick":
+            s._send("dclick L %d %d" % (e[2] + 4, e[0] + 6))
+            s._ok()
+            s.run(4)
+        else:
+            pick(s, e)
+        asked = sure in [q[1] for q in menu_entries(s, base)]
+        if how == "right":
+            s.click(250, 400, "R", settle=4)
+        elif how != "dclick":
+            s.key(how, settle=4)
+        kept = s.cur["gold"] == g0 and worn() == name
+        s.key("Escape", settle=4) if menu_entries(s, base) else None
+        s.check("RWG-confirm-%s" % how, asked and kept and not menu_entries(s, base) and P(s.cur)["uis"] == UIK["ROSTER"],
+                "asked %s, gold %d -> %d, slot %s" % (asked, g0, s.cur["gold"], worn()), "Enter / Esc / a right click / a double click / S on the sale question keeps the item")
+    for answer, sold in ((keep, 0), (sure, 1)):
+        ent, base = menu()
+        sell = [e for e in ent if e[1].startswith("用")]
+        pick(s, sell[0])
+        conf = {e[1]: e for e in menu_entries(s, base)}
+        pick(s, conf[answer])
+        s.check("RWG-sell-%s" % ("yes" if sold else "no"), s.cur["gold"] == g0 + sold * (items[name][0] // 2) and (worn() == "沒有") == bool(sold),
+                "%s %s: gold %d -> %d, slot %s" % (name, answer, g0, s.cur["gold"], worn()), "a worn item is sold only after the confirmation")
+    if s.cur["mode"] == "ui" and s.game == 1:  # the battle map lies behind
+        s.key("Escape")
+        for how in ("button", "dclick"):
+            open_roster(s)
+            s.click(150, 150, settle=3)
+            if how == "button":
+                mv = [t for t in texts(s) if t[5].startswith("移動")]
+                s.click(mv[0][0] + 8, mv[0][1] + 6, settle=6)
+            else:
+                s._send("dclick L 150 150")
+                s._ok()
+                s.run(6)
+            s.check("RWG-goto-%s" % how, bs(s.cur) == BS["RANGE"] and P(s.cur)["uis"] < 0, "bs=%s uis=%s" % (bs(s.cur), P(s.cur)["uis"]),
+                    "移動 / a double click closes the roster, centres the unit and shows its range")
+            cancel_right(s)
+            s.run(4)
+            s.check("RWG-goto-cancel", bs(s.cur) == BS["PLAYER"], "bs=%s after a right click" % bs(s.cur), "a right click leaves the range again")
+    s.textlog(False)
+
+
 FLOWS = [
+    ("roster_worn_goto", [(1, 0), (1, 8), (2, 1)], flow_roster_worn_goto),
     ("roster_equip", [(1, 8), (2, 1)], flow_roster_equip),
     ("roster_items", [(1, 8), (2, 1)], flow_roster_items),
     ("roster_skills", [(1, 8), (1, 3), (2, 1)], flow_roster_skills),

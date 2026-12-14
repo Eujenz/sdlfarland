@@ -64,7 +64,8 @@ static void sbar95(SDL_Surface *d, int x, int y, int h, int total, int vis, int 
 
 enum { K_SHOP, K_ROSTER, K_SLOTS, K_LIST, K_UNIT };
 enum { MT_NONE, MT_WHO, MT_LEAVE, MT_EQ_PACK, MT_EQ_WORN, MT_EQ_SELL };
-#define EQ_GIVE 10 /* MT_EQ_PACK ids from here on: give to party[id - EQ_GIVE] */
+enum { EQ_FIRST = 1, EQ_SELL, EQ_SURE, EQ_KEEP }; /* popup commands: 裝備 / 解開, 用N販賣, the two answers of the sale question */
+#define EQ_GIVE 10 /* MT_EQ_PACK / MT_EQ_WORN ids from here on: give to party[id - EQ_GIVE] */
 enum { TAB_STATS, TAB_EQUIP, TAB_SKILL, TAB_ITEM };
 
 typedef struct {
@@ -77,7 +78,7 @@ typedef struct {
 typedef struct {
     int tag, arg;
     char title[96];
-    MItem it[12]; /* the pack item popup: equip, sell, nine others, cancel */
+    MItem it[10];
     int n, cur;
 } Menu;
 
@@ -93,6 +94,7 @@ struct UiScreen {
     int kind, done, result;
     Uint32 now, done_at;
     int mx, my;
+    W95Popup *pop; /* the equipment page's popup (menu.tag MT_EQ_*) */
     int ask, afocus, apressed; /* K_SLOTS: the 確認 box (dialog 126) over the list: 1 = overwrite?, 2 = save failed, retry? */
     SDL_Rect win; /* K_UNIT: window rect and client origin */
     int pmx, pmy; /* K_UNIT: pointer position when the dialog opened (restored by the close button, 0x43cd19) */
@@ -309,11 +311,6 @@ static void popup_panel(SDL_Surface *d, int x, int y, int w, int h)
     panel_a(d, x, y, w, h, 255);
 }
 
-static void row_cursor(SDL_Surface *d, SDL_Rect r)
-{
-    fill_alpha(d, r, COL_HI, 170);
-}
-
 /* ---------------------------------------------------------------------- */
 /* data helpers                                                            */
 /* ---------------------------------------------------------------------- */
@@ -446,20 +443,6 @@ static void inv_remove(Game *g, int item, int n)
 /* popup menu and quantity box                                             */
 /* ---------------------------------------------------------------------- */
 
-#define MENU_W 220
-#define MENU_ROW 24
-
-static SDL_Rect menu_box(const Menu *m)
-{
-    int w = MENU_W, h = 52 + m->n * MENU_ROW + 12;
-    return mkr((640 - w) / 2, 110, w, h);
-}
-
-static SDL_Rect menu_row(const Menu *m, int i)
-{
-    SDL_Rect b = menu_box(m);
-    return mkr(b.x + 18, b.y + 46 + i * MENU_ROW, b.w - 36, MENU_ROW - 2);
-}
 
 static void menu_begin(UiScreen *s, int tag, const char *title, int arg)
 {
@@ -479,16 +462,6 @@ static void menu_add(UiScreen *s, const char *label, int enabled, int id, Unit *
     m->it[m->n].id = id;
     m->it[m->n].unit = u;
     m->n++;
-}
-
-static void menu_start_cursor(Menu *m)
-{
-    m->cur = 0;
-    for (int i = 0; i < m->n; i++)
-        if (m->it[i].enabled) {
-            m->cur = i;
-            return;
-        }
 }
 
 /* dialog 152 (請問是誰要買呢？): window (151,121,338,209), client origin (154,143); the list rows are 20 px, 買了！ / 不買 below */
@@ -557,15 +530,8 @@ static void menu_draw(UiScreen *s, SDL_Surface *d)
         w95_dialog_draw(d, UI_D_CONFIRM, m->title, m->cur == 0 ? 0 : 1, p0 ? 0 : p1 ? 1 : -1);
         return;
     }
-    SDL_Rect b = menu_box(m);
-    popup_panel(d, b.x, b.y, b.w, b.h);
-    T(d, b.x + 20, b.y + 18, COL_GOLD, m->title);
-    for (int i = 0; i < m->n; i++) {
-        SDL_Rect r = menu_row(m, i);
-        if (i == m->cur)
-            row_cursor(d, r);
-        T(d, r.x + 6, r.y + 2, m->it[i].enabled ? COL_TEXT : COL_DIM, m->it[i].label);
-    }
+    if (s->pop)
+        w95_popup_draw(s->pop, d);
 }
 
 /* dialog 152: a click selects a row, 買了！ buys for the selected row if it is enabled, 不買 / Esc cancel. The original's list handles only
@@ -637,12 +603,27 @@ static int leave_event(UiScreen *s, const SDL_Event *e, int *id)
     return 0;
 }
 
+/* 0 = nothing, 1 = chosen (id in *id), 2 = dismissed */
+static int eq_popup_event(UiScreen *s, const SDL_Event *e, int *id)
+{
+    int r = 0;
+    if (e->type == SDL_KEYDOWN)
+        r = w95_popup_key(s->pop, e->key.keysym.sym == SDLK_KP_ENTER ? SDLK_RETURN : e->key.keysym.sym, id);
+    else if (e->type == SDL_MOUSEMOTION)
+        w95_popup_mouse(s->pop, e->motion.x, e->motion.y, 0, id);
+    else if (e->type == SDL_MOUSEBUTTONDOWN)
+        r = w95_popup_mouse(s->pop, e->button.x, e->button.y, e->button.button == SDL_BUTTON_RIGHT ? 3 : 1, id);
+    return r == 2 ? 1 : r == 3 ? 2 : 0;
+}
+
 /* 0 = nothing, 1 = chosen (id in *id), 2 = cancelled */
 static int menu_event(UiScreen *s, const SDL_Event *e, int *id)
 {
     Menu *m = &s->menu;
     if (m->tag == MT_LEAVE)
         return leave_event(s, e, id);
+    if (s->pop)
+        return eq_popup_event(s, e, id);
     if (m->tag == MT_WHO) {
         int r = who_event(s, e, id);
         if (r >= 0)
@@ -661,26 +642,6 @@ static int menu_event(UiScreen *s, const SDL_Event *e, int *id)
             }
         } else if (k == SDLK_ESCAPE || k == SDLK_x)
             return 2;
-    } else if (e->type == SDL_MOUSEMOTION) {
-        for (int i = 0; i < m->n; i++) {
-            SDL_Rect r = menu_row(m, i);
-            if (inr(&r, e->motion.x, e->motion.y))
-                m->cur = i;
-        }
-    } else if (e->type == SDL_MOUSEBUTTONDOWN) {
-        if (e->button.button == SDL_BUTTON_RIGHT)
-            return 2;
-        if (e->button.button == SDL_BUTTON_LEFT)
-            for (int i = 0; i < m->n; i++) {
-                SDL_Rect r = menu_row(m, i);
-                if (inr(&r, e->button.x, e->button.y)) {
-                    m->cur = i;
-                    if (m->it[i].enabled) {
-                        *id = m->it[i].id;
-                        return 1;
-                    }
-                }
-            }
     }
     return 0;
 }
@@ -1299,6 +1260,14 @@ static int eq_item_at(const Unit *u, int row)
     return row < 4 ? u->equip[row] : u->pack[row - 4];
 }
 
+static void eq_clear(Unit *u, int row)
+{
+    if (row < 4)
+        u->equip[row] = 0;
+    else
+        u->pack[row - 4] = 0;
+}
+
 /* An item passes only to a unit within 4 tiles (|dx| + |dy|): FS1 always (0x439c40), FS2 only on the battle map (mode word 1,
  * 0x441970), not in town or over the shop. */
 static int give_in_reach(const UiScreen *s, const Game *g, const Unit *u, const Unit *to)
@@ -1308,35 +1277,45 @@ static int give_in_reach(const UiScreen *s, const Game *g, const Unit *u, const 
     return abs(u->x - to->x) + abs(u->y - to->y) <= 4;
 }
 
-static void eq_activate(UiScreen *s, Game *g)
+/* TrackPopupMenu at (x, y): the Win95 popup of the original, no title and no cancel entry (Esc, a right click or a click beside it closes it) */
+static W95Popup *eq_popup_begin(UiScreen *s, int tag, int row)
+{
+    menu_begin(s, tag, "", row);
+    w95_popup_free(s->pop);
+    s->pop = w95_popup_new();
+    w95_popup_set_minw(s->pop, 0);
+    return s->pop;
+}
+
+static void eq_activate(UiScreen *s, Game *g, int x, int y)
 {
     Unit *u = cur_unit(s);
-    int r = s->row[TAB_EQUIP];
+    int r = s->row[TAB_EQUIP], fs2 = g->game == 2;
     if (!u || eq_item_at(u, r) == 0)
         return;
+    /* worn slots and pack slots share the sell and give entries, only the first entry differs (FS1 0x439a75, FS2 0x4417f6) */
+    int item = eq_item_at(u, r);
+    char b[96];
+    W95Popup *p = eq_popup_begin(s, r < 4 ? MT_EQ_WORN : MT_EQ_PACK, r);
     if (r < 4) {
-        menu_begin(s, MT_EQ_WORN, item_name(u->equip[r]), r);
-        menu_add(s, free_pack(u) >= 0 ? UI_UNEQUIP : UI_CANT_UNEQUIP, free_pack(u) >= 0, 0, NULL);
-        menu_add(s, UI_CANCEL, 1, 1, NULL);
+        int room = free_pack(u) >= 0;
+        w95_popup_add(p, 0, room ? UI_UNEQUIP "(&R)" : fs2 ? UI_CANT_UNEQUIP_FS2 : UI_CANT_UNEQUIP, NULL, EQ_FIRST, room ? 0 : W95_GREY, 0);
     } else {
-        int item = u->pack[r - 4];
-        char b[96];
-        snprintf(b, sizeof b, UI_SELL_FMT, item_w(item, 0x14) / 2);
         int ok = item_w(item, 0x2E) < 3 && can_equip(u, item);
-        menu_begin(s, MT_EQ_PACK, item_name(item), r - 4);
-        menu_add(s, ok ? UI_TAB_EQUIP : UI_CANT_EQUIP, ok, 0, NULL);
-        menu_add(s, b, 1, 1, NULL);
-        for (int i = 0; i < s->np; i++) { /* one entry per unit in reach, greyed when its pack is full (FS1 0x439bd1, FS2 0x44192d) */
-            Unit *to = s->party[i];
-            if (to == u || !give_in_reach(s, g, u, to))
-                continue;
-            int room = free_pack(to) >= 0;
-            snprintf(b, sizeof b, room ? UI_GIVE_FMT : g->game == 2 ? UI_PACK_FULL_FMT_FS2 : UI_PACK_FULL_FMT, uname(to));
-            menu_add(s, b, room, EQ_GIVE + i, NULL);
-        }
-        menu_add(s, UI_CANCEL, 1, 3, NULL);
+        w95_popup_add(p, 0, ok ? UI_TAB_EQUIP "(&E)" : fs2 ? UI_CANT_EQUIP_FS2 : UI_CANT_EQUIP, NULL, EQ_FIRST, ok ? 0 : W95_GREY, 0);
     }
-    menu_start_cursor(&s->menu);
+    for (int i = 0; i < s->np; i++) { /* one entry per unit in reach, greyed when its pack is full (FS1 0x439bd1, FS2 0x44192d) */
+        Unit *to = s->party[i];
+        if (to == u || !give_in_reach(s, g, u, to))
+            continue;
+        int room = free_pack(to) >= 0;
+        snprintf(b, sizeof b, room ? UI_GIVE_FMT : fs2 ? UI_PACK_FULL_FMT_FS2 : UI_PACK_FULL_FMT, uname(to));
+        w95_popup_add(p, 0, b, NULL, EQ_GIVE + i, room ? 0 : W95_GREY, 0);
+    }
+    /* the original lists the sale second; the port puts it last, away from the first entries (owner, 2026-12-14) */
+    snprintf(b, sizeof b, UI_SELL_FMT "(&S)", item_w(item, 0x14) / 2);
+    w95_popup_add(p, 0, b, NULL, EQ_SELL, 0, 0);
+    w95_popup_open(p, x, y);
 }
 
 static void item_activate(UiScreen *s, Game *g)
@@ -1363,17 +1342,17 @@ static void menu_done_roster(UiScreen *s, Game *g, int tag, int arg, int id)
     Unit *u = cur_unit(s);
     if (!u)
         return;
-    if (tag == MT_EQ_WORN) {
-        int f = free_pack(u);
-        if (id == 0 && f >= 0 && u->equip[arg]) {
-            u->pack[f] = u->equip[arg];
-            u->equip[arg] = 0;
-        }
-    } else if (tag == MT_EQ_PACK) {
-        int item = u->pack[arg];
-        if (!item)
-            return;
-        if (id == 0) {
+    int item = eq_item_at(u, arg); /* arg = the row: 0..3 worn, 4..7 pack */
+    if (!item)
+        return;
+    if (tag == MT_EQ_WORN || tag == MT_EQ_PACK) {
+        if (id == EQ_FIRST && tag == MT_EQ_WORN) {
+            int f = free_pack(u);
+            if (f >= 0) {
+                u->pack[f] = (int16_t)item;
+                u->equip[arg] = 0;
+            }
+        } else if (id == EQ_FIRST) {
             int cls = item_w(item, 0x2E), slot;
             if (cls < 0 || cls > 2 || !can_equip(u, item))
                 return;
@@ -1383,23 +1362,26 @@ static void menu_done_roster(UiScreen *s, Game *g, int tag, int arg, int id)
                 slot = cls;
             int old = u->equip[slot];
             u->equip[slot] = (int16_t)item;
-            u->pack[arg] = (int16_t)old;
-        } else if (id == 1) { /* command 40017 only opens the confirmation popup (menu 103 sub-menu 2; FS1 0x4398f6, FS2 0x441677) */
-            menu_begin(s, MT_EQ_SELL, item_name(item), arg);
-            menu_add(s, g->game == 2 ? UI_SELL_SURE_FS2 : UI_SELL_SURE, 1, 1, NULL);
-            menu_add(s, g->game == 2 ? UI_SELL_NO_FS2 : UI_SELL_NO, 1, 0, NULL);
-            s->menu.cur = 1; /* a repeated Enter must not sell */
+            u->pack[arg - 4] = (int16_t)old;
+        } else if (id == EQ_SELL) { /* command 40017 only opens the confirmation popup (menu 103 sub-menu 2; FS1 0x4398f6, FS2 0x441677) */
+            int x = s->mx, y = s->my;
+            if (x < 0)
+                w95_popup_origin(s->pop, &x, &y);
+            W95Popup *p = eq_popup_begin(s, MT_EQ_SELL, arg);
+            w95_popup_add(p, 0, g->game == 2 ? UI_SELL_SURE_FS2 "(&S)" : UI_SELL_SURE "(&S)", NULL, EQ_SURE, 0, 0);
+            w95_popup_add(p, 0, g->game == 2 ? UI_SELL_NO_FS2 "(&C)" : UI_SELL_NO "(&S)", NULL, EQ_KEEP, 0, 0);
+            w95_popup_open(p, x, y);
         } else if (id >= EQ_GIVE && id - EQ_GIVE < s->np) {
             Unit *to = s->party[id - EQ_GIVE];
             int f = free_pack(to);
             if (f >= 0) {
-                to->pack[f] = u->pack[arg];
-                u->pack[arg] = 0;
+                to->pack[f] = (int16_t)item;
+                eq_clear(u, arg);
             }
         }
-    } else if (tag == MT_EQ_SELL && id == 1 && u->pack[arg]) { /* 40018 (FS1 0x43994b, FS2 0x4416cc) */
-        set_gold(g, (long)g->gold + item_w(u->pack[arg], 0x14) / 2);
-        u->pack[arg] = 0;
+    } else if (tag == MT_EQ_SELL && id == EQ_SURE) { /* 40018 (FS1 0x43994b, FS2 0x4416cc) */
+        set_gold(g, (long)g->gold + item_w(item, 0x14) / 2);
+        eq_clear(u, arg);
         sfx_register();
     }
 }
@@ -1460,6 +1442,19 @@ static void roster_set_tab(UiScreen *s, int t)
     s->tab = t;
 }
 
+/* 移動(M) and the double click on a unit row: the map scrolls to the unit and the window closes (0x43b993). Port extra: on the battle map
+ * the unit is then selected as a click on it would do (battle_select_unit, from ui_finished; result = unit slot + 1). */
+static void roster_goto_unit(UiScreen *s, Game *g)
+{
+    Unit *cu = cur_unit(s);
+    s->done = 1;
+    s->result = 0;
+    if (cu && g->have_field) {
+        field_center_on(&g->field, cu->x, cu->y);
+        s->result = (int)(cu - g->field.stage.units) + 1;
+    }
+}
+
 static void roster_event(UiScreen *s, Game *g, const SDL_Event *e)
 {
     if (e->type == SDL_KEYDOWN) {
@@ -1487,9 +1482,10 @@ static void roster_event(UiScreen *s, Game *g, const SDL_Event *e)
             else
                 s->row[s->tab]++;
         } else if (k == SDLK_RETURN || k == SDLK_KP_ENTER || k == SDLK_z) {
-            if (s->tab == TAB_EQUIP && s->esel)
-                eq_activate(s, g);
-            else if (s->tab == TAB_ITEM)
+            if (s->tab == TAB_EQUIP && s->esel) {
+                SDL_Rect r = r_eq_row(s->row[TAB_EQUIP]);
+                eq_activate(s, g, r.x + r.w / 2, r.y + r.h / 2);
+            } else if (s->tab == TAB_ITEM)
                 item_activate(s, g);
         } else if (k == SDLK_ESCAPE || k == SDLK_x) {
             s->done = 1;
@@ -1536,7 +1532,7 @@ static void roster_event(UiScreen *s, Game *g, const SDL_Event *e)
                     SDL_Rect r = r_eq_row(i);
                     if (inr(&r, x, y)) {
                         eq_pick(s, i, i >= 4);
-                        eq_activate(s, g);
+                        eq_activate(s, g, x, y);
                         return;
                     }
                 }
@@ -1555,11 +1551,7 @@ static void roster_event(UiScreen *s, Game *g, const SDL_Event *e)
         }
         SDL_Rect mv = r_move(g);
         if (inr(&mv, x, y) && !(g->game == 2 && fs2_town_active(g))) { /* 移動(M): scroll the map to the selected unit and close */
-            Unit *cu = cur_unit(s);
-            if (cu && g->have_field)
-                field_center_on(&g->field, cu->x, cu->y);
-            s->done = 1;
-            s->result = 0;
+            roster_goto_unit(s, g);
             return;
         }
         if (roster_sbar_click(s, x, y))
@@ -1573,11 +1565,7 @@ static void roster_event(UiScreen *s, Game *g, const SDL_Event *e)
                 s->lsel = 1;
                 s->esel = 0;
                 if (e->button.clicks >= 2 && !(g->game == 2 && fs2_town_active(g))) {
-                    Unit *cu = cur_unit(s);
-                    if (cu && g->have_field)
-                        field_center_on(&g->field, cu->x, cu->y);
-                    s->done = 1;
-                    s->result = 0;
+                    roster_goto_unit(s, g);
                     return;
                 }
             }
@@ -1594,7 +1582,7 @@ static void roster_event(UiScreen *s, Game *g, const SDL_Event *e)
                 if (inr(&r, x, y)) {
                     eq_pick(s, i, i >= 4); /* a worn slot shows its text but keeps no highlight */
                     if (dbl)
-                        eq_activate(s, g);
+                        eq_activate(s, g, x, y);
                 }
             }
         } else if (s->tab == TAB_SKILL) {
@@ -2906,6 +2894,10 @@ int ui_event(UiScreen *s, Game *g, const SDL_Event *e)
                 else
                     menu_done_roster(s, g, tag, arg, id);
             }
+            if (s->menu.tag == MT_NONE) { /* no follow-up question */
+                w95_popup_free(s->pop);
+                s->pop = NULL;
+            }
         }
         return 1;
     }
@@ -3029,5 +3021,6 @@ void ui_close(UiScreen *s)
         ui_close(s->child);
     if (s->face)
         SDL_FreeSurface(s->face);
+    w95_popup_free(s->pop);
     free(s);
 }

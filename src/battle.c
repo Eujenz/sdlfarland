@@ -6135,6 +6135,19 @@ static void cast_confirm(Game *g, int x, int y, Uint32 now)
 }
 
 /* Left click / Enter on tile (x,y) (FS.EXE 0x41698a). */
+static int can_select(Game *g, const Unit *u)
+{
+    return !bad_state(u) && (!u->moved || (!u->acted && count_targets_from(g, u)));
+}
+
+/* Port extra (the original only scrolls the map, 0x43b993): the roster's 移動 selects the unit when a click on it would show its range. */
+void battle_select_unit(Game *g, Unit *u)
+{
+    Battle *b = &g->battle;
+    if (b->state == BS_PLAYER && !b->auto_party && u->used && u->mode == 0 && u->state != ST_HIDDEN && can_select(g, u))
+        enter_move(g, u);
+}
+
 static int confirm_tile(Game *g, int x, int y, Uint32 now)
 {
     Battle *b = &g->battle;
@@ -6148,9 +6161,7 @@ static int confirm_tile(Game *g, int x, int y, Uint32 now)
         }
         if (at && at->mode == 0 && at->used && at->state != ST_HIDDEN) {
             b->sel = at;
-            if (!at->moved && !bad_state(at))
-                enter_move(g, at);
-            else if (!bad_state(at) && !at->acted && count_targets_from(g, at))
+            if (can_select(g, at))
                 enter_move(g, at);
             else
                 popup_open(g, b->mx, b->my, at);
