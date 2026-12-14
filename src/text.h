@@ -79,6 +79,10 @@ int  text_wrap(const uint8_t *game_text, int len, int max_width, const TextStyle
  * In place, same length, '\r' already removed.  Returns the marks moved; *skipped (optional) counts those left because the line would overflow. */
 int  text_fix_leading_punct(char *buf, int len, const TextStyle *style, int max_width, int *skipped);
 
+/* Description texts: copy s to dst with its own hard line breaks joined, so that the text fills the width of its box (README, intentional
+ * differences); see text.c.  keep_info: the lines 「…可以裝備。」 and 「攻擊力＋5點」 of the items stay lines of their own. */
+void text_flow_desc(char *dst, int cap, const char *s, int keep_info);
+
 
 /* Audit hooks (tests/glyph_audit.c): one character as text_draw / text_wrap see it. */
 /* Decode the character at s[i] (game bytes); returns the bytes consumed (1 or 2), *cp = the Unicode code point (U+FFFD: no mapping). */

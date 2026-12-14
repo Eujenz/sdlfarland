@@ -665,6 +665,60 @@ int text_fix_leading_punct(char *buf, int len, const TextStyle *style, int max_w
     return moved;
 }
 
+/* Does the hard line at s (up to '\n' or the end) hold 裝備 or ＋ (Big5 B8 CB B3 C6 / A1 CF)? */
+static int info_line(const char *s)
+{
+    for (; *s && *s != '\n'; s++)
+        if ((unsigned char)*s >= 0x81 && s[1]) {
+            if (!memcmp(s, "\xA1\xCF", 2) || !strncmp(s, "\xB8\xCB\xB3\xC6", 4))
+                return 1;
+            s++;
+        }
+    return 0;
+}
+
+/* Intentional difference from the original (README): the description data breaks its lines by hand after 10 - 18 characters, whatever the width
+ * of the box.  The breaks are joined (a space survives only between two ASCII characters) and the caller wraps to the box.  With keep_info a break stays when
+ * the line before it ends a sentence (。) or is an info line itself, and the next one is an info line. */
+void text_flow_desc(char *dst, int cap, const char *s, int keep_info)
+{
+    int n = 0, last_ascii = 0, full_stop = 0;
+    const char *line = s;
+    for (; s && *s && n < cap - 2; s++) {
+        if (*s == '\r')
+            continue;
+        if (*s == '\n') {
+            const char *nx = s + 1;
+            while (*nx == '\r' || *nx == '\n')
+                nx++;
+            if (!*nx)
+                break; /* the texts end in blank lines */
+            while (n > 0 && last_ascii && dst[n - 1] == ' ')
+                n--;
+            if (keep_info && (full_stop || info_line(line)) && info_line(nx))
+                dst[n++] = '\n';
+            else if (last_ascii && n > 0 && (unsigned char)dst[n - 1] < 0x80 && (unsigned char)*nx < 0x80 && *nx != ' ')
+                dst[n++] = ' ';
+            line = nx;
+            s = nx - 1;
+            last_ascii = full_stop = 0;
+            continue;
+        }
+        if ((unsigned char)*s >= 0x81 && s[1]) { /* Big5: trail bytes can look like ASCII */
+            full_stop = !memcmp(s, "\xA1\x43", 2);
+            dst[n++] = *s++;
+            dst[n++] = *s;
+            last_ascii = 0;
+        } else {
+            dst[n++] = *s;
+            if (*s != ' ')
+                full_stop = 0;
+            last_ascii = 1;
+        }
+    }
+    dst[n] = 0;
+}
+
 /* ---------- audit hooks ---------- */
 
 int text_decode_char(const uint8_t *s, int i, int len, uint32_t *cp)

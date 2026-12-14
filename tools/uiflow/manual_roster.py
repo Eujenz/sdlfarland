@@ -23,8 +23,13 @@ def item_table(game):
     return out
 
 
-def item_desc_lines(game, name):
-    """number of lines of the ITEMCOM.DAT text of the item called name (u32 offset table padded to 0x400, index = ITEM.DAT record), None if unknown"""
+def flat(lines):
+    """text without blanks and line breaks (the port joins the line breaks of the data, README)"""
+    return re.sub(r"\s", "", "".join(lines))
+
+
+def item_desc_text(game, name):
+    """the ITEMCOM.DAT text of the item called name without blanks and line breaks (u32 offset table padded to 0x400, index = ITEM.DAT record), None if unknown"""
     raw = (gamedata(game) / "DATA" / "ITEM.DAT").read_bytes()
     com = (gamedata(game) / "DATA" / "ITEMCOM.DAT").read_bytes()
     for i in range(min(len(raw) // 56, 255)):
@@ -33,7 +38,7 @@ def item_desc_lines(game, name):
             if not 0x400 <= off < len(com):
                 return None
             t = com[off:com.index(b"\0", off)].replace(b"\r", b"")
-            return len([l for l in t.split(b"\n") if l.strip()])
+            return flat([t.decode("big5", errors="replace")])
     return None
 
 
@@ -106,9 +111,9 @@ def flow_roster_equip(s):
     s.check("REQ-hover-nothing", desc_now() == d_open, "hovering the 防具 slot changed the text box to %s" % desc_now(), "hovering a slot changes nothing")
     s.click(470, 84, settle=3)  # click the 武器 slot
     desc = desc_now()
-    nl = item_desc_lines(s.game, wn[0]) if wn else None
-    s.check("REQ-desc-lines", bool(wn) and desc != d_open and (nl is None or len(desc) == nl), "weapon %s: %d description lines shown %s, the text has %s" % (wn[:1], len(desc), desc[:1], nl),
-            "a click on a slot shows every line of the item text, the bonus line included (12 px on a 13 px pitch, as the original)")
+    want = item_desc_text(s.game, wn[0]) if wn else None
+    s.check("REQ-desc-lines", bool(wn) and desc != d_open and (want is None or flat(desc) == want), "weapon %s: shown %s, the text is %s" % (wn[:1], desc, want),
+            "a click on a slot shows the whole item text, the bonus line included (12 px on a 13 px pitch, as the original)")
     s.check("REQ-slot-no-sel", blue_in((381, 73, 196, 23)) == 0, "the clicked 武器 slot stays highlighted", "a clicked worn slot keeps no highlight (the original clears its selection at once)")
     s.move(470, 84 + 39, settle=3)
     s.check("REQ-text-stays", desc_now() == desc, "moving off the slot changed the text box", "the text box keeps the clicked item's text")
@@ -202,9 +207,9 @@ def flow_roster_items(s):
     price = items.get(name, (None,))[0]
     s.click(400, y0 + 9, settle=3)
     desc0 = [t[5] for t in texts(s) if t[0] == 337 and t[1] >= 325]
-    nl = item_desc_lines(s.game, name)
-    s.check("RIT-desc-lines", nl is None or len([d for d in desc0 if d.strip()]) == nl, "%s: %d description lines shown, the text has %s" % (name, len(desc0), nl),
-            "the description box shows every line of the item text (12 px on a 13 px pitch, as the original; the last line is often the bonus)")
+    want = item_desc_text(s.game, name)
+    s.check("RIT-desc-lines", want is None or flat(desc0) == want, "%s: shown %s, the text is %s" % (name, desc0, want),
+            "the description box shows the whole item text (12 px on a 13 px pitch, as the original; the last line is often the bonus)")
     if len(rows) >= 2:
         # a list box: hovering another row keeps the selection, a drag with the button held moves it
         y1 = rows[1][0]

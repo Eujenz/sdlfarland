@@ -499,6 +499,8 @@ The 15 px size matters for the wrapping of the racial description (below): **the
 15 px (11 full-width chars = 165 px in the 170 px wide control 1068); the port's old 16 px glyphs made the 11th character
 overflow, which wrapped "…獨自 / 的 / 力量…". With 15 px the stored lines are reproduced verbatim (`text_wrap` still wraps
 longer lines at the control width).
+Intentional difference (README): the ITEMCOM / MAGICCOM boxes of the roster and the shops and the RACECOM box of dialog 145 join the stored line
+breaks (`text_flow_desc`, checked by `desc_fit_test`); only the small dialog 144 keeps them.
 
 Measured offsets (original, 640 x 480): popup text at box x + 24, first row at box y + 5, width = 24 + text + 8 + accelerator +
 23 (the F8 popup is 180 x 168); roster stat rows y = 270 + 18.83 k, labels x 342, values right at 475, name row text at

@@ -261,32 +261,12 @@ static void draw_text_block(SDL_Surface *d, int x, int y, int w, int maxlines, i
         text_draw(d, x, y + i * lh, (const uint8_t *)buf + lines[i].start, lines[i].len, &lines[i].style);
 }
 
-/* The description of dialog 145: the text's own hard line breaks are joined (Big5 text needs no space: a break survives only as a space between two
- * ASCII characters), so it wraps to the full width of the box.  Intentional difference from the original (dialog 145 wraps ~10 characters
- * and shows 2 lines): README, "Intentional differences". */
-static void text_flow_join(char *buf, size_t cap, const char *s)
+/* A text of the description boxes (roster pages, shops), joined to the full width of the box (text_flow_desc). */
+static void draw_desc(SDL_Surface *d, int x, int y, int w, int lh, const char *s)
 {
-    int n = 0, lead = 0, last_ascii = 0; /* Big5 trail bytes can look like ASCII: follow the lead bytes */
-    for (; s && *s && n < (int)cap - 2; s++) {
-        if (*s == '\r')
-            continue;
-        if (*s == '\n') {
-            const char *nx = s + 1;
-            while (*nx == '\r' || *nx == '\n')
-                nx++;
-            if (last_ascii && buf[n - 1] != ' ' && *nx > 0 && *nx != ' ')
-                buf[n++] = ' ';
-            continue;
-        }
-        if (lead)
-            lead = last_ascii = 0;
-        else if ((unsigned char)*s >= 0x80)
-            lead = 1, last_ascii = 0;
-        else
-            last_ascii = 1;
-        buf[n++] = *s;
-    }
-    buf[n] = 0;
+    char buf[512];
+    text_flow_desc(buf, sizeof buf, s, 1);
+    draw_text_block(d, x, y, w, DESC_LINES, lh, RC_TEXT, buf);
 }
 
 /* ---------------------------------------------------------------------- */
@@ -1056,8 +1036,8 @@ static void shop_draw(UiScreen *s, Game *g, SDL_Surface *d)
     if (s->nitems) {
         g_text_size = s->fs2 ? DESC_SHOP_FS2_SIZE : DESC_SHOP_FS1_SIZE; /* V22: FS1 description = 16 px lines on a 16 px pitch (measured) */
         /* padded off the frame (intentional difference, src/desc_box.h): the original's ink starts 1 px below and 3 px right of it */
-        draw_text_block(d, db.x + DESC_SHOP_TX, db.y + DESC_SHOP_TY, db.w - 2 * DESC_SHOP_TX, DESC_LINES,
-                        s->fs2 ? DESC_SHOP_FS2_PITCH : DESC_SHOP_FS1_PITCH, RC_TEXT, com_text(0, s->items[s->cur]));
+        draw_desc(d, db.x + DESC_SHOP_TX, db.y + DESC_SHOP_TY, db.w - 2 * DESC_SHOP_TX,
+                  s->fs2 ? DESC_SHOP_FS2_PITCH : DESC_SHOP_FS1_PITCH, com_text(0, s->items[s->cur]));
         g_text_size = 0;
     }
     /* 持有金 and the gold amount */
@@ -1894,7 +1874,7 @@ static void roster_draw(UiScreen *s, Game *g, SDL_Surface *d)
             if (desc[0]) {
                 int ts = g_text_size;
                 g_text_size = DESC_ROSTER_SIZE;
-                draw_text_block(d, DESC_ROSTER_X + DESC_ROSTER_TX, DESC_ROSTER_Y + DESC_ROSTER_TY, DESC_ROSTER_TW, DESC_LINES, DESC_ROSTER_PITCH, RC_TEXT, desc);
+                draw_desc(d, DESC_ROSTER_X + DESC_ROSTER_TX, DESC_ROSTER_Y + DESC_ROSTER_TY, DESC_ROSTER_TW, DESC_ROSTER_PITCH, desc);
                 g_text_size = ts;
             }
         }
@@ -2082,7 +2062,7 @@ static void unit_draw(UiScreen *s, Game *g, SDL_Surface *d)
         /* the description, joined to three full lines (README): 15 characters a line with an even margin, the whole width when that is not enough */
         SDL_Rect tb = du_sunken(s, d, 2, 100, 121, 27);
         char com[512];
-        text_flow_join(com, sizeof com, com_text(2, u->race + 1));
+        text_flow_desc(com, sizeof com, com_text(2, u->race + 1), 0);
         TextStyle st = tstyle(RC_TEXT);
         TextLine tl[4];
         int cw = text_wrap((const uint8_t *)com, (int)strlen(com), 15 * 15, &st, tl, 4) > 3 ? tb.w : 15 * 15;

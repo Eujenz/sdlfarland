@@ -67,9 +67,10 @@ static void check_box(const Box *b, const char *root, const char *file, int *ent
         uint32_t off = (uint32_t)(p[idx * 4] | (p[idx * 4 + 1] << 8) | (p[idx * 4 + 2] << 16) | ((uint32_t)p[idx * 4 + 3] << 24));
         if (off < 0x400 || off >= n || !memchr(p + off, 0, n - off)) continue;
         char buf[512];
-        int len = 0, raw = 0;
-        for (const char *c = (const char *)p + off; *c; c++, raw++)
-            if (*c != '\r' && len < (int)sizeof buf - 1) buf[len++] = *c;
+        int raw = (int)strlen((const char *)p + off);
+        text_flow_desc(buf, sizeof buf, (const char *)p + off, 1);
+        int len = (int)strlen(buf);
+        if (getenv("DESC_DUMP")) printf("@%s FS%d %s %d %s\n", b->name, b->game, file, idx, buf);
         if (!len) continue;
         (*entries)++;
         int bad = raw - (int)(sizeof buf - 1) > 0 && len >= (int)sizeof buf - 1; /* cut by ui.c's buffer */
