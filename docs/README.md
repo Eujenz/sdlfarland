@@ -92,6 +92,7 @@
 - [archive/verify/v36-branches-and-environment.md](archive/verify/v36-branches-and-environment.md)：V36：二代所有「否」答案、城鎮再訪、第 10 話給物品失敗都和原版從同一存檔比對（結局後回標題、給物品失敗訊息改填角色名）；一代隱藏篇（結局後存檔再讀檔進第 26 話）對原版（SYS 50 在讀檔後沒作用，已修）；EVENT99 特別關卡在發行版無法進入；環境差異：沒有音效裝置、MIDI、中文字型、小螢幕、30 / 144 Hz、其他版本 exe、中文路徑。
 - [archive/verify/v37-batch-display-list.md](archive/verify/v37-batch-display-list.md)：V37：一代 47 個戰鬥步驟的繪圖紀錄批次比對（原版每步 0.86 s、移植版 0.4 s）；修正狀態文字跳字、施法者在法術結束時站回、數字期間單位暫停、凍結姿勢、一代第 3 類施法動作不退回；狀態命中只能統計比對的原因。
 - [verify/coverage-audit-2026-12-10.md](verify/coverage-audit-2026-12-10.md)：驗證覆蓋稽核：三層驗證（狀態、畫面、輸入）實際檢查什麼、哪些繪圖路徑沒有檢查（G1-G8），以及原版本身可疑之處。
+- [verify/skills-2026-12-14.md](verify/skills-2026-12-14.md)：兩代技能逐招查核（範圍、目標、傷害與效果、動作、畫面、音效）。
 - [verify/coverage-gaps-2026-12-10.md](verify/coverage-gaps-2026-12-10.md)：G8 / G5 / G3 補洞：繪圖煙霧檢查、字形稽核（含易混字對照表）、UI 原子幾何（對原版截圖）、修掉的子選單箭頭、留給擁有者決定的差異與缺少的截圖。
 - [verify/origfarm.md](verify/origfarm.md)：原版量測農場（`tools/origfarm`）：存檔快照取代開機、並行實例、客體時間量測、宣告式工作檔、原版參考資料庫與免模擬器比對；各槓桿實測加速倍率與限制。
 - [verify/fs2-losses.md](verify/fs2-losses.md)：FS2 自動戰鬥在第 3 輪後的敗北紀錄與逐項判定。
