@@ -396,7 +396,10 @@ static void update_cursor(Game *g, Uint32 now);
  * (0x7f81, as captured from the original); the FS2 town map sets its own. */
 static void update_cursor(Game *g, Uint32 now)
 {
-    if (g_opt || g->ui_screen)
+    Uint32 saved = ui_saved_since(g->ui_screen);
+    if (saved) /* the "saved" message is a modal wait, not a window */
+        cursor_set(((now - saved) / 600) & 1 ? CUR_WAIT_B : CUR_WAIT_A);
+    else if (g_opt || g->ui_screen)
         cursor_set(CUR_SYSTEM);
     else if (g->mode == 1)
         cursor_set(battle_cursor(g));

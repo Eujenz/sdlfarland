@@ -76,7 +76,9 @@ wraps at the box width; a music source the port did not find is greyed out (`con
      (The inventory array is not cleared here; `0x438177` resets state; EVENT01 `16 1 6` then grants items.)
    A load failure raises the yes/no retry box 126.
 4. Menu 系統 > 讀取 (F1, command 40028) calls LoadGame(-1) at any time the UI is idle, and 儲存 (F5, 40029) calls
-   SaveGame(-1); on success it plays `find` and shows the message string `0x44d7c4` ("已經儲存了").
+   SaveGame(-1); on success it plays `find` and shows the message string `0x44d7c4` ("已經儲存了") with `0x43e614(4, ..)`:
+   after the list has closed, 4 s or until a key / mouse press. FS2 battle `0x41ed0e` the same, FS2 town `0x43d79e` "已儲存" (`0x46014c`).
+   The save after FS1's ending (`0x4110b5`) has neither sound nor message.
 5. After a battle defeat `complete`/`GAMEOVER` goes to EVENT99 `gameover` (picture `gameover`, then the title flow
    again). Script `PICTURE "title" n` re-shows the logo (op `0x20` `title 1` = 128 ms fade).
 No "options" or "quit" item exists on the title itself: options = F11 (dialog 109), quit = 取消 / Alt+F4.

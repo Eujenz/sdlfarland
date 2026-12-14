@@ -102,6 +102,7 @@
 #define UI_LOAD "\xc5" "\xaa" "\xa8" "\xfa" /* 讀取 */
 #define UI_SAVE "\xc0" "x" "\xa6" "s" /* 儲存 */
 #define UI_SAVED "\xa4" "w" "\xb8" "g" "\xc0" "x" "\xa6" "s" "\xa4" "F" /* 已經儲存了 */
+#define UI_SAVED_TOWN "\xa4" "w" "\xc0" "x" "\xa6" "s" /* 已儲存 */
 #define UI_OVERWRITE "\xb3" "o" "\xb8" "\xcc" "\xa4" "w" "\xb8" "g" "\xa6" "\xb3" "\xb6" "i" "\xab" "\xd7" "\xa6" "s" "\xa6" "b" "\n" "\xad" "n" "\xa8" "\xfa" "\xa5" "N" "\xb2" "\x7b" "\xa6" "\xb3" "\xaa" "\xba" "\xb6" "\xdc" "\xa1" "H" /* 這裡已經有進度存在 / 要取代現有的嗎？ (FS1 0x44ef3c) */
 #define UI_OVERWRITE_FS2 "\xb3" "o" "\xb8" "\xcc" "\xa4" "w" "\xa6" "\xb3" "\xb6" "i" "\xab" "\xd7" "\xa6" "s" "\xa6" "b" "\n" "\xad" "n" "\xa8" "\xfa" "\xa5" "N" "\xb2" "\x7b" "\xa6" "\xb3" "\xaa" "\xba" "\xb6" "\xdc" "\xa1" "H" /* 這裡已有進度存在 / 要取代現有的嗎？ (FS2 0x460578) */
 #define UI_SAVE_RETRY "\xb6" "i" "\xab" "\xd7" "\xaa" "\xba" "\xab" "O" "\xa6" "s" "\xa5" "\xa2" "\xb1" "\xd1" "\n" "\xad" "n" "\xad" "\xab" "\xb8" "\xd5" "\xb6" "\xdc" "\xa1" "H" /* 進度的保存失敗 / 要重試嗎？ (FS1 0x44ef60, FS2 0x46059c) */

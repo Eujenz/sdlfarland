@@ -27,7 +27,6 @@
 #define COL_GOLD 0xFFDD66u
 #define COL_SHADOW 0x201010u
 #define COL_HI 0x3050B0u
-#define COL_WARN 0xFF8878u
 #define RC_TEXT 0x000000u /* Win95 dialog text */
 #define RC_DIM 0x808080u
 static int g_push_size = 12; /* button font: 12 px in the 9 pt dialog 143, 13 px in the 10 pt shop dialog */
@@ -92,7 +91,8 @@ typedef struct {
 
 struct UiScreen {
     int kind, done, result;
-    Uint32 now, done_at;
+    Uint32 now;
+    Uint32 saved_at; /* the save list is gone and the "saved" message is up since then, 0 = not yet */
     int mx, my;
     W95Popup *pop; /* the equipment page's popup (menu.tag MT_EQ_*) */
     int ask, afocus, apressed; /* K_SLOTS: the 確認 box (dialog 126) over the list: 1 = overwrite?, 2 = save failed, retry? */
@@ -100,8 +100,6 @@ struct UiScreen {
     int pmx, pmy; /* K_UNIT: pointer position when the dialog opened (restored by the close button, 0x43cd19) */
     int ox, oy;
     int fs2; /* K_SLOTS: FS2 template (wider list, other button positions) */
-    char msg[128];
-    Uint32 msg_until;
     Menu menu;
     Qty qty;
     Unit *party[PARTY_SLOTS];
@@ -293,24 +291,6 @@ static void draw_text_flow(SDL_Surface *d, int x, int y, int w, int maxlines, in
     draw_text_block(d, x, y, w, maxlines, lh, col, buf);
 }
 
-/* Frame whose outer box is about (x,y,w,h); content should start 20 px inside. The frame's fill
- * is a colour-key checkerboard, so a dark underlay (alpha `a`, 255 for popups) keeps text legible. */
-static void panel_a(SDL_Surface *d, int x, int y, int w, int h, int a)
-{
-    int wc = (w + 15) / 16 - 2, hc = (h - 8 + 15) / 16 - 2;
-    if (wc < 1)
-        wc = 1;
-    if (hc < 1)
-        hc = 1;
-    fill_alpha(d, mkr(x + 6, y + 6, (wc + 2) * 16 - 12, (hc + 2) * 16 + 8 - 12), 0x000058u, a);
-    game_draw_frame(d, x - 2, y - 2, wc, hc);
-}
-
-static void popup_panel(SDL_Surface *d, int x, int y, int w, int h)
-{
-    panel_a(d, x, y, w, h, 255);
-}
-
 /* ---------------------------------------------------------------------- */
 /* data helpers                                                            */
 /* ---------------------------------------------------------------------- */
@@ -399,12 +379,6 @@ static void set_gold(Game *g, long v)
 static void sfx_register(void)
 {
     audio_play_sfx("WAVE/REGISTER.WAV");
-}
-
-static void set_msg(UiScreen *s, const char *m)
-{
-    snprintf(s->msg, sizeof s->msg, "%s", m);
-    s->msg_until = s->now + 1800;
 }
 
 static int inv_owned(Game *g, int item)
@@ -2345,16 +2319,19 @@ static void slots_fix(UiScreen *s)
         s->top = s->cur - SL_VIS + 1;
 }
 
+#define SAVED_MS 4000 /* 0x43e614(4, text) */
+
 static void slots_write(UiScreen *s, Game *g)
 {
     int i = s->cur;
     if (game_save(g, i) == 0) {
-        audio_play_sfx("WAVE/FIND.WAV");
-        slots_refresh_one(s, i);
-        set_msg(s, UI_SAVED);
-        s->msg_until = s->now + 5000;
-        s->done_at = s->now + 700;
         s->result = i;
+        if (g->sys47_save) { /* the save after FS1's ending has neither sound nor message (0x4110b5) */
+            s->done = 1;
+            return;
+        }
+        audio_play_sfx("WAVE/FIND.WAV");
+        s->saved_at = s->now ? s->now : 1;
     } else { /* the file could not be created: 「進度的保存失敗 要重試嗎？」, 否 focused (FS1 0x43c526, FS2 same) */
         s->ask = 2;
         s->afocus = 1;
@@ -2420,8 +2397,6 @@ static void slots_ask_event(UiScreen *s, Game *g, const SDL_Event *e)
 
 static void slots_event(UiScreen *s, Game *g, const SDL_Event *e)
 {
-    if (s->done_at) /* saved: waiting to close */
-        return;
     if (s->ask) {
         slots_ask_event(s, g, e);
         return;
@@ -2543,11 +2518,11 @@ static void slots_draw(UiScreen *s, SDL_Surface *d)
     {
         char okl[24];
         snprintf(okl, sizeof okl, "%s(D)", s->fs2 ? UI_OK_FS2 : UI_OK); /* FS2 dialog 143: 決定(&D) */
-        push95(d, sl_btn(s, 0), okl, ok_en && !s->done_at, 0);
+        push95(d, sl_btn(s, 0), okl, ok_en, 0);
     }
     /* the default button is 取消 (template); loading with an empty slot selected moves it to 重新開始 (BM_SETSTYLE, FS1 0x43be80, FS2 0x443e52) */
     int def_new = s->mode == 0 && !s->filled[s->cur];
-    push95(d, sl_btn(s, 1), UI_CANCEL "(C)", !s->done_at, !def_new);
+    push95(d, sl_btn(s, 1), UI_CANCEL "(C)", 1, !def_new);
     if (s->mode == 0)
         push95(d, sl_btn(s, 2), UI_NEW_GAME "(I)", 1, def_new);
     g_plain = 0;
@@ -2827,6 +2802,11 @@ int ui_event(UiScreen *s, Game *g, const SDL_Event *e)
         g_pmx = e->button.x;
         g_pmy = e->button.y;
     }
+    if (s->saved_at) { /* the modal wait ends at a key or the press of a mouse button (0x43e4cd) */
+        if (e->type == SDL_KEYDOWN || (e->type == SDL_MOUSEBUTTONDOWN && (e->button.button == SDL_BUTTON_LEFT || e->button.button == SDL_BUTTON_RIGHT)))
+            s->done = 1;
+        return 1;
+    }
     if (s->kind == K_SLOTS && s->ask && !s->done && (e->type == SDL_MOUSEBUTTONDOWN || e->type == SDL_MOUSEBUTTONUP)) {
         /* the 確認 box answers on the release: hand it both halves of the click, past the generic press capture */
         g_press_on = 0;
@@ -2925,7 +2905,7 @@ void ui_update(UiScreen *s, Game *g, Uint32 now)
         }
     }
     qty_repeat(s);
-    if (s->done_at && (Sint32)(now - s->done_at) >= 0)
+    if (s->saved_at && now - s->saved_at >= SAVED_MS)
         s->done = 1;
 }
 
@@ -2935,6 +2915,11 @@ void ui_draw(UiScreen *s, Game *g, SDL_Surface *dst, Uint32 now)
         return;
     if (g_draw_depth == 0)
         g_nbtn = 0;
+    if (s->saved_at) { /* the list has closed: the game's own message frame over the map or the town (FS1 0x417b2b, FS2 0x41ed0e, town 0x43d79e) */
+        g_nbtn = 0;
+        bui_message(dst, g->game == 2 && g->mode != 1 ? UI_SAVED_TOWN : UI_SAVED);
+        return;
+    }
     g_draw_depth++;
     s->now = now;
     refresh(s, g);
@@ -2954,17 +2939,14 @@ void ui_draw(UiScreen *s, Game *g, SDL_Surface *dst, Uint32 now)
         qty_draw(s, g, dst);
     else if (s->menu.tag != MT_NONE)
         menu_draw(s, dst);
-    if (s->msg[0] && (Sint32)(now - s->msg_until) < 0) {
-        int w = tw(s->msg) + 40;
-        popup_panel(dst, (640 - w) / 2, 214, w, 52);
-        T(dst, (640 - w) / 2 + 20, 232, COL_WARN, s->msg);
-    }
     if (s->child) {
         g_child_from = g_nbtn;
         ui_draw(s->child, g, dst, now);
     }
     g_draw_depth--;
 }
+
+Uint32 ui_saved_since(const UiScreen *s) { return s ? s->saved_at : 0; }
 
 int ui_done(const UiScreen *s, int *result)
 {
@@ -2996,7 +2978,7 @@ unsigned ui_test_sig(const UiScreen *s)
     for (; s; s = s->child) {
         int v[] = {s->kind, s->done, s->result, s->ask, s->afocus, s->apressed, s->tab, s->uc, s->row[0], s->row[1], s->row[2],
                    s->row[3], s->rtop, s->lsel, s->isel, s->ssel, s->esel, s->edesc, s->cur, s->top, s->qty.active, s->qty.n,
-                   s->menu.tag, s->menu.cur, s->done_at != 0, s->msg[0] != 0, s->child != NULL, s->nitems, s->mode};
+                   s->menu.tag, s->menu.cur, s->saved_at != 0, s->child != NULL, s->nitems, s->mode};
         for (size_t i = 0; i < sizeof v / sizeof v[0]; i++)
             h = (h ^ (unsigned)v[i]) * 16777619u;
     }

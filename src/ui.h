@@ -48,6 +48,8 @@ void ui_update(UiScreen *s, struct Game *g, Uint32 now);
 /* Draw onto a 32-bit ARGB surface (the 640x480 screen), dimming what is already there. */
 void ui_draw(UiScreen *s, struct Game *g, SDL_Surface *dst_argb, Uint32 now);
 /* 1 when finished. result: shop/roster 0; slots: slot number >= 0, -1 cancel/quit, -2 new game. */
+/* the "saved" message after a save: the time it came up, 0 = none is up */
+Uint32 ui_saved_since(const UiScreen *s);
 int  ui_done(const UiScreen *s, int *result);
 void ui_close(UiScreen *s);
 
