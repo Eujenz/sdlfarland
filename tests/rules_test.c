@@ -484,6 +484,55 @@ int main(int argc, char **argv)
         CHECK(a.charged == 1 && q.value == RES_STATUS, "FS1 spell 63 charges (%d)", a.charged);
     }
 
+    /* ---- spell shapes and targets against the original's own code (docs/battle.md 7.6 / 7.7), FS1, flat ground ---- */
+    {
+        Map *fm = map_load(1);
+        CHECK(fm != NULL, "flat map");
+        if (fm) {
+            for (int i = 0; i < fm->n * fm->n; i++)
+                if (map_cell(fm, i % fm->n, i / fm->n)) {
+                    MapCell *c = map_cell(fm, i % fm->n, i / fm->n);
+                    c->height = 0;
+                    c->attr0 = c->attr1 = 0;
+                }
+            Stage s2;
+            memset(&s2, 0, sizeof s2);
+            s2.nunits = BATTLE_SLOTS;
+            Unit *c = &s2.units[0], *e1 = &s2.units[10], *e2 = &s2.units[11];
+            int cx = fm->n / 2, cy = fm->n / 2;
+            *c = *hero;
+            c->x = cx; c->y = cy; c->facing = 0; c->state = 0; c->level = 30;
+            *e1 = *c; e1->id = 10; e1->mode = 2; e1->x = cx - 2;
+            *e2 = *e1; e2->x = cx - 4;
+            int mx = magic_w(62, 0x20);
+            CHECK(spell_castable(fm, c, 62, cx - 1, cy) && spell_castable(fm, c, 62, cx + 1, cy) && spell_castable(fm, c, 62, cx, cy - 1) &&
+                      spell_castable(fm, c, 62, cx, cy + 1), "a line spell can be aimed in all four directions");
+            CHECK(spell_castable(fm, c, 62, cx - (mx - 1), cy) && !spell_castable(fm, c, 62, cx - mx, cy), "the last tile of a line is not marked");
+            Unit *t[MAX_TARGETS];
+            int n = spell_hit_list(fm, &s2, c, 62, cx - 4, cy, t, MAX_TARGETS);
+            CHECK(n == 1 && t[0] == e1, "62 ends at its first target (%d)", n);
+            CHECK(spell_area(fm, &s2, c, 62, cx - 4, cy, cx - 2, cy) && !spell_area(fm, &s2, c, 62, cx - 4, cy, cx - 3, cy), "62: marks up to the target");
+            n = spell_hit_list(fm, &s2, c, 60, cx - 1, cy, t, MAX_TARGETS);
+            CHECK(n == 2 && t[0] == e1 && t[1] == e2, "60 hits the whole line, nearest first (%d)", n);
+            CHECK(spell_hit_list(fm, &s2, c, 60, cx + 1, cy, t, MAX_TARGETS) == 0 && spell_has_entry(fm, &s2, c, 60, cx + 1, cy),
+                  "60 can be cast on an empty line");
+            CHECK(!spell_has_entry(fm, &s2, c, 62, cx + 1, cy), "62 cannot");
+            map_cell(fm, cx - 1, cy)->height = 1;
+            CHECK(spell_hit_list(fm, &s2, c, 60, cx - 1, cy, t, MAX_TARGETS) == 0, "60 stops at a height change");
+            CHECK(spell_hit_list(fm, &s2, c, 62, cx - 1, cy, t, MAX_TARGETS) == 0, "62 stops at a higher tile");
+            CHECK(spell_castable(fm, c, 4, cx, cy) && !spell_castable(fm, c, 4, cx + 1, cy), "a spell around the caster has no tile to choose");
+            CHECK(spell_area(fm, &s2, c, 4, cx, cy, cx, cy) && spell_hit_list(fm, &s2, c, 4, cx, cy, t, MAX_TARGETS) == 1, "4: the diamond, one enemy within 3");
+            /* 71 thaws a frozen target, then damages it */
+            Result q;
+            memset(&q, 0, sizeof q);
+            e1->state = 5;
+            t[0] = e1;
+            resolve_action(fm, c, 71, t, 1, &q);
+            CHECK(e1->state != 5, "71 thaws (state %d)", e1->state);
+            map_free(fm);
+        }
+    }
+
     /* ---- V13 (docs/archive/verify/v13-fs2-targeted-spells.md): FS2 data - support EXP of every non-damage entry, spell 35 = levitate ---- */
     {
         char d2[1100];

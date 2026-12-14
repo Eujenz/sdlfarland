@@ -99,8 +99,12 @@ typedef struct {
 int weapon_targets_from(const Map *m, Stage *st, const Unit *u, int x, int y, Unit **out, int cap);
 /* Units hit when attacking tile (tx,ty) from the unit's tile/facing (class shapes). */
 int weapon_hit_list(const Map *m, Stage *st, const Unit *u, int tx, int ty, Unit **out, int cap);
+const MapCell *spell_line_cell(const Map *m, int x, int y); /* the cell if a spell line may step onto it (0x4371ff), else NULL */
 /* Tiles a spell can be cast at, and the units it would affect when cast at (tx,ty). */
 int spell_castable(const Map *m, const Unit *u, int magic, int tx, int ty);
+/* Tile (x,y) is marked while a cast at (tx,ty) is confirmed; whether that cast can be confirmed at all. */
+int spell_area(const Map *m, const Stage *st, const Unit *u, int magic, int tx, int ty, int x, int y);
+int spell_has_entry(const Map *m, Stage *st, const Unit *u, int magic, int tx, int ty);
 int spell_hit_list(const Map *m, Stage *st, const Unit *u, int magic, int tx, int ty, Unit **out, int cap);
 
 /* Resolve an action (0x40448a): action 0 = weapon, 1..89 = magic/skill,

@@ -470,49 +470,100 @@ static int spell_tier(const Unit *u, int magic)
     return d < 10 ? 0 : d < 20 ? 1 : 2;
 }
 
-/* Is tile (x,y) inside the spell's shape for caster u aimed at (tx,ty)? */
-static int in_shape(const Map *m, const Unit *u, int magic, int tx, int ty, int x, int y)
+/* 0x4371ff: may a spell line step onto this tile? The cell exists, attr0 == 0, and its centre is at least 16 / 8 px inside the world rect. */
+const MapCell *spell_line_cell(const Map *m, int x, int y)
+{
+    const MapCell *c = map_cell(m, x, y);
+    int wx, wy;
+    if (!c || c->attr0)
+        return NULL;
+    map_tile_world(m, x, y, &wx, &wy);
+    return wx >= 16 && wy >= 8 && wx < m->world_w - 16 && wy < m->world_h - 8 ? c : NULL;
+}
+
+/* Direction of a spell aimed at (tx,ty): 0x401440 turns the caster there first (0x43738d); aimed at its own tile it keeps its facing. */
+static int aim_dir(const Unit *u, int tx, int ty)
+{
+    int f = tx == u->x && ty == u->y ? u->facing : dir_between(u->x, u->y, tx, ty);
+    return f & 3; /* M: facing 4 "none" treated as +y */
+}
+
+/* Units an entry of the target list may hold, apart from the shape (FS1 0x401ad6..0x401b2d and 0x401e27..0x401f9e). */
+static int spell_takes(const Unit *u, const Unit *t, int magic)
+{
+    if (!slot_live(t) || t->mode == 7)
+        return 0;
+    int shape = magic_w(magic, 0x32), side = magic_w(magic, 0x30);
+    int wantdead = shape != 2 && (magic == 41 || magic == 64);
+    if (wantdead ? t->state != 1 : t->state == 1)
+        return 0;
+    /* FS1 0x401f7b: spell 35 (QUAKE) takes ground units only; FS2 0x401f55.. has no such test (its 35 is the levitation spell, which
+     * misses the others in the resolution) */
+    if (magic == 35 && shape != 2 && tables_game() != 2 && race_w(t->race, 0x3e) != 99)
+        return 0;
+    /* FS2 0x401f1e..0x401f51 (V15): side 2 takes everyone; side 0 needs hostile(caster, unit), any other side needs NOT hostile (the
+     * caster itself and mode-1 units count as not hostile, 0x43f113) */
+    return side == 2 || units_hostile(u, t) == (side == 0);
+}
+
+/* The tiles of a forward line (shape 2) in direction f, nearest first; hit[k] = the unit taken on tile k or NULL.
+ * FS1 0x401902..0x401bd2 (FS2 0x401a58..): r = 1.., each step 0x4371ff ends the line at a missing or outermost cell or one with
+ * attr0 != 0 (that tile is not part of it); 60 also stops on attr1 != 0 or any height change to the previous tile, 62 on a tile higher than the caster's, 77 on
+ * attr1 != 0 or a rise to the previous tile. A tile counts once r >= min. 62 ends at its first target; a target more than 4 lower than the
+ * caster is skipped and the line goes on (0x401b54: the height difference was overwritten with the one to the caster at 0x401a21). */
+#define LINE_CAP 32
+static int spell_line(const Map *m, const Stage *st, const Unit *u, int magic, int f, int *xs, int *ys, const Unit **hit, int *entries)
+{
+    int mn = magic_w(magic, 0x1e), mx = magic_w(magic, 0x20), n = 0, any = 0;
+    int ph = cell_h(m, u->x, u->y), ch0 = ph;
+    int cnt = imin(st->nunits, BATTLE_SLOTS);
+    for (int r = 1; r <= mx && n < LINE_CAP; r++) {
+        int x = u->x + DX[f] * r, y = u->y + DY[f] * r;
+        const MapCell *c = spell_line_cell(m, x, y);
+        if (!c)
+            break;
+        int dh = c->height - ph;
+        if ((magic == 60 && (c->attr1 || dh != 0)) || (magic == 62 && c->height > ch0) || (magic == 77 && (c->attr1 || dh > 0)))
+            break;
+        ph = c->height;
+        if (r < mn)
+            continue;
+        const Unit *t = NULL;
+        for (int k = 0; k < cnt && !t; k++)
+            /* the tile search of FS2 (0x43f208) passes over units of state 9, except generic enemies */
+            if (slot_live(&st->units[k]) && st->units[k].x == x && st->units[k].y == y &&
+                !(tables_game() == 2 && st->units[k].state == ST_9 && st->units[k].id != generic_id()))
+                t = &st->units[k];
+        if (t && !spell_takes(u, t, magic))
+            t = NULL;
+        int low = t && magic == 62 && c->height - ch0 < -4;
+        xs[n] = x;
+        ys[n] = y;
+        hit[n++] = low ? NULL : t;
+        any |= t && !low;
+        if (magic == 62 && any)
+            break;
+    }
+    *entries = magic == 62 && !any ? 0 : n; /* 0x401b84: without a target the list of 62 is emptied, the marks stay */
+    return n;
+}
+
+/* Is tile (x,y) inside the spell's shape for caster u aimed at (tx,ty)? All shapes but the forward line (2). */
+static int in_shape(const Unit *u, int magic, int tx, int ty, int x, int y)
 {
     int mn = magic_w(magic, 0x1e), mx = magic_w(magic, 0x20);
-    int shape = magic_w(magic, 0x32);
     int dx = x - u->x, dy = y - u->y, d = iabs(dx) + iabs(dy);
-    switch (shape) {
+    switch (magic_w(magic, 0x32)) {
     case 0:
         return x == tx && y == ty;
     case 1:
         return iabs(x - tx) + iabs(y - ty) <= spell_tier(u, magic);
-    case 2: {
-        int f = u->facing & 3;
-        if (u->facing == 4)
-            f = 0; /* M: facing "none" treated as +y */
-        /* exe 0x401902..0x401b7f (FS1; FS2 0x401a58..): r = 1.. , each step 0x4371ff ends the line at a missing cell or one with attr0 != 0
-         * (the stopping tile is not hit); id 60 also stops on attr1 != 0 or any height change to the previous tile, id 62 on a tile higher
-         * than the caster's, id 77 on attr1 != 0 or a rise to the previous tile. The tile counts once r >= min. */
-        int ph = cell_h(m, u->x, u->y), ch0 = ph;
-        for (int r = 1; r <= mx; r++) {
-            int px = u->x + DX[f] * r, py = u->y + DY[f] * r;
-            const MapCell *c = map_cell(m, px, py);
-            if (!c || c->attr0)
-                return 0;
-            int dh = c->height - ph;
-            if (magic == 60 && (c->attr1 || dh != 0))
-                return 0;
-            if (magic == 62 && c->height - ch0 > 0)
-                return 0;
-            if (magic == 77 && (c->attr1 || dh > 0))
-                return 0;
-            ph = c->height;
-            if (r >= mn && px == x && py == y)
-                return 1;
-        }
-        return 0;
-    }
     case 3:
         return d >= mn && d <= mx;
     case 4:
         return 1;
     case 5: {
-        int f = u->facing == 4 ? 0 : (u->facing & 3);
+        int f = aim_dir(u, tx, ty);
         int along = (f == 0 || f == 3) ? (dx == 0) : (dy == 0);
         return along && d >= mn && d <= mx;
     }
@@ -520,66 +571,92 @@ static int in_shape(const Map *m, const Unit *u, int magic, int tx, int ty, int 
     return 0;
 }
 
+/* The tiles marked for the choice of the target (FS1 0x402350..0x40266d, FS2 0x402416..; a click needs 0x40131d: attr0 and attr1 clear).
+ * Shapes 0 / 1: min..max around the caster, at most 10 tiles per axis. Shapes 2 / 5: lines in all FOUR directions, r = min .. max - 1 (the
+ * loop ends at `r >= max`: the last tile of the effect is not marked). Shapes 3 / 4 have no choice: they are aimed at the caster's own
+ * tile at once (0x4183a0). */
 int spell_castable(const Map *m, const Unit *u, int magic, int tx, int ty)
 {
-    if (magic <= 0 || magic >= magic_count() || !map_cell(m, tx, ty))
+    const MapCell *c = map_cell(m, tx, ty);
+    if (magic <= 0 || magic >= magic_count() || !c)
         return 0;
     int mn = magic_w(magic, 0x1e), mx = magic_w(magic, 0x20);
     int shape = magic_w(magic, 0x32);
-    int d = iabs(tx - u->x) + iabs(ty - u->y);
+    int dx = tx - u->x, dy = ty - u->y, d = iabs(dx) + iabs(dy);
+    if (shape == 3 || shape == 4)
+        return d == 0;
+    if (c->attr0 || c->attr1 || iabs(dx) > 10 || iabs(dy) > 10)
+        return 0;
     if (shape == 0 || shape == 1)
         return d >= mn && d <= mx;
-    /* shapes 2-5 are fixed on the caster: castable tiles are exactly the affected tiles (M) */
-    return in_shape(m, u, magic, tx, ty, tx, ty);
+    if ((shape != 2 && shape != 5) || (dx != 0 && dy != 0) || d < 1 || d < mn || d >= mx)
+        return 0;
+    int f = dir_between(u->x, u->y, tx, ty), ph = cell_h(m, u->x, u->y);
+    for (int r = 1; r <= d; r++) {
+        const MapCell *p = spell_line_cell(m, u->x + DX[f] * r, u->y + DY[f] * r);
+        if (!p)
+            return 0;
+        if (r >= mn && ((magic == 60 && (p->attr1 || p->height != ph)) || (magic == 62 && (p->attr1 || p->height > ph))))
+            return 0;
+        ph = p->height;
+    }
+    return 1;
+}
+
+/* The tiles marked while the cast is confirmed: 0x401440 clears the marks and sets those of the effect, always the red ENEMY mark. */
+int spell_area(const Map *m, const Stage *st, const Unit *u, int magic, int tx, int ty, int x, int y)
+{
+    const MapCell *c = map_cell(m, x, y);
+    int shape = magic_w(magic, 0x32);
+    if (magic <= 0 || magic >= magic_count() || !c || c->attr0 || c->attr1 || shape == 4)
+        return 0;
+    if (shape == 2) {
+        int xs[LINE_CAP], ys[LINE_CAP], cnt;
+        const Unit *hit[LINE_CAP];
+        int n = spell_line(m, st, u, magic, aim_dir(u, tx, ty), xs, ys, hit, &cnt);
+        for (int k = 0; k < n; k++)
+            if (xs[k] == x && ys[k] == y)
+                return 1;
+        return 0;
+    }
+    if (iabs(x - (shape != 1 && shape != 0 ? u->x : tx)) > 10 || iabs(y - (shape != 1 && shape != 0 ? u->y : ty)) > 10)
+        return 0; /* the mark grid is 21 x 21 */
+    if (shape == 3) /* 0x401d81: the whole diamond, the minimum distance is not cut out */
+        return iabs(x - u->x) + iabs(y - u->y) <= magic_w(magic, 0x20);
+    return in_shape(u, magic, tx, ty, x, y);
+}
+
+/* Can the cast be confirmed (count 0x450990 != 0)? A line keeps an entry for every tile, with or without a unit on it. */
+int spell_has_entry(const Map *m, Stage *st, const Unit *u, int magic, int tx, int ty)
+{
+    if (magic > 0 && magic < magic_count() && magic_w(magic, 0x32) == 2) {
+        int xs[LINE_CAP], ys[LINE_CAP], cnt;
+        const Unit *hit[LINE_CAP];
+        return spell_line(m, st, u, magic, aim_dir(u, tx, ty), xs, ys, hit, &cnt) > 0 && cnt > 0;
+    }
+    Unit *t[MAX_TARGETS];
+    return spell_hit_list(m, st, u, magic, tx, ty, t, MAX_TARGETS) > 0;
 }
 
 int spell_hit_list(const Map *m, Stage *st, const Unit *u, int magic, int tx, int ty, Unit **out, int cap)
 {
     if (magic <= 0 || magic >= magic_count())
         return 0;
-    int side = magic_w(magic, 0x30);
-    int wantdead = magic == 41 || magic == 64;
     int n = 0;
+    if (magic_w(magic, 0x32) == 2) { /* entries in line order, nearest first */
+        int xs[LINE_CAP], ys[LINE_CAP], cnt;
+        const Unit *hit[LINE_CAP];
+        int nl = spell_line(m, st, u, magic, aim_dir(u, tx, ty), xs, ys, hit, &cnt);
+        for (int k = 0; k < nl && n < cap; k++)
+            if (hit[k])
+                out[n++] = (Unit *)hit[k];
+        return n;
+    }
     int cnt = imin(st->nunits, BATTLE_SLOTS);
     for (int k = 0; k < cnt && n < cap; k++) {
         Unit *t = &st->units[k];
-        if (!slot_live(t) || t->mode == 7)
-            continue;
-        if (wantdead ? t->state != 1 : t->state == 1)
-            continue;
-        if (magic == 35 && race_w(t->race, 0x3e) != 99)
-            continue;
-        if (!in_shape(m, u, magic, tx, ty, t->x, t->y))
-            continue;
-        /* FS2 0x401f1e..0x401f51 (V15): side 2 takes everyone; side 0 needs hostile(caster, unit), side 1 needs NOT hostile (the caster
-         * itself and mode-1 units count as not hostile, 0x43f113) */
-        int hostile = units_hostile(u, t);
-        if (side == 0 && !hostile)
-            continue;
-        if (side == 1 && hostile)
-            continue;
-        out[n++] = t;
-    }
-    if (magic == 62 && n > 1) {
-        /* exe 0x401b54..0x401b7f: the line of 62 ends at the first valid target; a target on a tile more than 4 lower than the
-         * previous one (height drop < -4) is skipped and the line goes on */
-        int f = u->facing == 4 ? 0 : (u->facing & 3), best = -1, bd = 1 << 30;
-        for (int k = 0; k < n; k++) {
-            int r = iabs(out[k]->x - u->x) + iabs(out[k]->y - u->y);
-            int drop = cell_h(m, out[k]->x, out[k]->y) - cell_h(m, out[k]->x - DX[f], out[k]->y - DY[f]);
-            if (drop < -4)
-                continue;
-            if (r < bd) {
-                bd = r;
-                best = k;
-            }
-        }
-        if (best < 0)
-            n = 0;
-        else {
-            out[0] = out[best];
-            n = 1;
-        }
+        if (spell_takes(u, t, magic) && in_shape(u, magic, tx, ty, t->x, t->y))
+            out[n++] = t;
     }
     if ((magic == 55 || magic == 81) && n < cap) {
         int have = 0;
@@ -627,17 +704,23 @@ static int elem_total(const Unit *u, int k)
 
 int unit_elem(const Unit *u, int k) { return elem_total(u, k); }
 
-static int element_step(const Unit *att, const Unit *def, int base)
+/* magic: the sign test uses the attacker's race element and the weapon's (action 0, 0x4065bb) or the SPELL's own one (0x406d58) */
+static int element_step(const Unit *att, const Unit *def, int base, int magic)
 {
-    int k_last = -1;
+    int k_last = -1, best = -1;
     for (int k = 0; k < 3; k++) {
         int A = elem_total(att, k), D = elem_total(def, k);
         if (A == 0 || D == 0)
             continue;
         int sr = isgn(race_w(att->race, 0x32 + 2 * k));
-        int sw = isgn(item_f(att->equip[0], 0x24 + 2 * k));
-        if (isgn(A) == sr || isgn(A) == sw)
-            k_last = k; /* the LAST active element wins */
+        int sw = isgn(magic > 0 ? magic_w(magic, 0x18 + 2 * k) : item_f(att->equip[0], 0x24 + 2 * k));
+        /* FS1 never updates its running maximum ([ebp-0x30], 0x406677 / 0x406e07): the LAST active element wins. FS2 does (0x406d7b /
+         * 0x407576): the one with the largest |A - D|, the first of equals. */
+        if ((isgn(A) == sr || isgn(A) == sw) && iabs(A - D) > best) {
+            k_last = k;
+            if (tables_game() == 2)
+                best = iabs(A - D);
+        }
     }
     if (k_last < 0)
         return base;
@@ -688,7 +771,7 @@ static void resolve_weapon(Unit *att, Unit *t, Result *r, int dash)
         if (code != 0 && hit_roll(att, t, 20, 0))
             r->status = code;
     }
-    base = element_step(att, t, base);
+    base = element_step(att, t, base, 0);
     int Lc = 100;
     if (att->charged != 0)
         Lc += 200;
@@ -716,12 +799,29 @@ static int status_of_spell(int id, int *basep, int *elem)
     case 23: *basep = 40; *elem = 1; return 6;
     case 24: *basep = 30; *elem = 1; return 3;
     case 53: *basep = 30; *elem = 2; return 3;
-    case 11: case 12: case 72: case 78: case 84: *basep = 30; *elem = 0; return 5;
+    case 78: if (tables_game() == 2) break; *basep = 30; *elem = 0; return 5; /* FS2 0x406962: the missile only does damage */
+    case 11: case 12: case 72: case 84: *basep = 30; *elem = 0; return 5;
     case 34: case 73: case 85: *basep = 40; *elem = 1; return 2;
     case 50: case 75: case 87: *basep = 20; *elem = 2; return 4;
     case 52: case 88: *basep = 50; *elem = 2; return 7;
     }
     return 0;
+}
+
+/* May the success roll of a status spell be made on this target? A party unit or a generic enemy that is not disabled; some groups also
+ * take a unit that is already asleep (3) or paralysed (8): FS1 0x404a58 / 0x405a4a / 0x405f85 / 0x40614c, FS2 0x404f4f / 0x406038 /
+ * 0x406627 / 0x4067f3. Petrification never works on one enemy race (FS1 45 at 0x4060ec, FS2 50 at 0x406785). */
+static int status_allowed(const Unit *t, int code)
+{
+    if (t->mode != 0 && t->id != generic_id())
+        return 0;
+    if (code == 4 && t->mode != 0 && t->race == (tables_game() == 2 ? 50 : 45))
+        return 0;
+    if (!unit_disabled(t))
+        return 1;
+    if (t->state == 3)
+        return code == 8 || code == 5 || code == 4;
+    return t->state == 8 && (code == 5 || code == 4);
 }
 
 static void set_status(Unit *t, Result *r, int code)
@@ -818,7 +918,8 @@ static void resolve_magic_one(Unit *att, Unit *t, Result *r, int id, int *draine
         r->value = RES_STATUS;
         return;
     case 31: /* 號令 */
-        if ((t->mode == 0 || t->id == generic_id()) && !unit_disabled(t)) {
+        /* 0x405166 / 0x405569..: no test of the id, a named enemy turns as well */
+        if (!unit_disabled(t)) {
             int p = 60 - (elem_total(att, 1) - elem_total(t, 1));
             if (hit_roll(att, t, p, 1)) {
                 t->facing = att->facing;
@@ -874,7 +975,7 @@ static void resolve_magic_one(Unit *att, Unit *t, Result *r, int id, int *draine
          * freeze, poison, sleep 53, petrify and charm (0x405b80, 0x405d32, 0x405ee4, 0x406282, 0x4057e5). */
         int pure = id == 23 || id == 24; /* FS1 0x404e2c / 0x404ff0, FS2 0x405188 / 0x405367: hit -> status, miss -> "miss", NO damage */
         int ladder = id == 53 && tables_game() == 2; /* FS2 0x406367: hit (30 - d), then one d100 picks the state (0x40652e..0x40658e) */
-        if ((t->mode == 0 || t->id == generic_id()) && !unit_disabled(t)) {
+        if (status_allowed(t, scode)) {
             int d = elem_total(att, selem) - elem_total(t, selem);
             int neg = scode == 5 || scode == 2 || scode == 4 || scode == 7 || id == 53;
             int p = neg ? sbase - d : sbase + d;
@@ -909,7 +1010,7 @@ static void resolve_magic_one(Unit *att, Unit *t, Result *r, int id, int *draine
             return;
         }
     }
-    if (id == 1 || id == 9) {
+    if (id == 1 || id == 9 || id == 71) { /* 71: FS1 0x4059ca, FS2 0x405faa */
         if (t->state == 5)
             t->state = 0;
     }
@@ -918,7 +1019,7 @@ static void resolve_magic_one(Unit *att, Unit *t, Result *r, int id, int *draine
         base = imax(1, unit_atk(att) + v - unit_dfn(t));
     else
         base = imax(1, wis + v - unit_mgr(t));
-    base = element_step(att, t, base);
+    base = element_step(att, t, base, id);
     apply_damage(t, r, base); /* with a freeze, the damage number replaces the status message */
     if (id == 55 || id == 81)
         *drained += r->value;
@@ -930,7 +1031,7 @@ static void resolve_magic_one(Unit *att, Unit *t, Result *r, int id, int *draine
 static int estimate_damage_impl(const Unit *att, const Unit *t, int action, int with_status)
 {
     if (action <= 0 || action >= 1000) {
-        int base = element_step(att, t, physical_base(att, t));
+        int base = element_step(att, t, physical_base(att, t), 0);
         return imax(1, base * 115 / 100);
     }
     switch (action) {
@@ -955,7 +1056,7 @@ static int estimate_damage_impl(const Unit *att, const Unit *t, int action, int 
         base = imax(1, unit_atk(att) + v - unit_dfn(t));
     else
         base = imax(1, unit_wis(att) + v - unit_mgr(t));
-    return element_step(att, t, base);
+    return element_step(att, t, base, action);
 }
 
 /* A status spell lands its status roll AND then the common damage tail 0x4062a1 (docs/archive/verify/v3-v5-battle.md D2), so it hurts like any other

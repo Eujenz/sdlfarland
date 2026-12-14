@@ -58,6 +58,8 @@ def flow_cast_confirm(s):
     found = None
     tries = 0
     for cu in [x for x in s.party() if x["mp"] > 0 and x["hp"] > 0]:
+        s.setcam(*cam0)  # the confirmation of an earlier try scrolled the view
+        cu = s.unit(cu["id"])
         pop = open_popup(s, cu["sx"], cu["sy"])
         spells = [i["id"] for i in pop["lists"][1]["items"] if not (i["fl"] & 1)] if pop else []
         reset_idle(s)
@@ -65,13 +67,17 @@ def flow_cast_confirm(s):
             if tries >= 14:
                 break
             tries += 1
+            s.setcam(*cam0)
             pick_spell(s, s.unit(cu["id"]), sp)
-            tiles = hl_tiles(s.cur)
-            if not tiles:
-                reset_idle(s)
-                continue
-            far = max(tiles, key=lambda t: min([abs(t[0] - ox) + abs(t[1] - oy) for ox, oy in others] or [0]))
-            s.click(far[3], far[4], settle=3)
+            if P(s.cur)["castpop"]:  # a spell around the caster / on the whole map asks at once, at the pointer (0x4183a0)
+                far = (cu["x"], cu["y"], 2, P(s.cur)["mx"], P(s.cur)["my"])
+            else:
+                tiles = hl_tiles(s.cur)
+                if not tiles:
+                    reset_idle(s)
+                    continue
+                far = max(tiles, key=lambda t: min([abs(t[0] - ox) + abs(t[1] - oy) for ox, oy in others] or [0]))
+                s.click(far[3], far[4], settle=3)
             pp = P(s.cur)
             if pp.get("pop") and any(i["id"] == CMD["NOTARGET"] for i in pp["pop"]["lists"][0]["items"]):
                 found = (cu, sp, far)
@@ -133,10 +139,11 @@ def flow_cast_confirm(s):
     reset_idle(s)
     uu = s.unit(uid)
     pick_spell(s, uu, spell)
-    tiles = hl_tiles(s.cur)
-    en = {(e["x"], e["y"]) for e in s.enemies()}
-    pick = [t for t in tiles if (t[0], t[1]) in en] or tiles
-    s.click(pick[0][3], pick[0][4], settle=3)
+    if not P(s.cur)["castpop"]:
+        tiles = hl_tiles(s.cur)
+        en = {(e["x"], e["y"]) for e in s.enemies()}
+        pick = [t for t in tiles if (t[0], t[1]) in en] or tiles
+        s.click(pick[0][3], pick[0][4], settle=3)
     p = P(s.cur)
     if not p["castpop"]:
         s.check("CASTC-cast", False, "no confirm popup for the cast")

@@ -381,11 +381,13 @@ the menu accelerators.
 
 ### 10.1 Spell cast confirmation (state 3, left click handler `0x416de8`) [H]
 
-After a spell is chosen the overlay marks the castable tiles (state 3, hint `請指定施魔法的地點`). A left click on a
+A spell around the caster or on the whole map (shapes 3 / 4) has no tile to choose: the confirmation opens at once on the caster's own tile (`0x4183a0`, FS2
+`0x41f5f8`). For the others the overlay marks the castable tiles, lines in all four directions (state 3, hint `請指定施魔法的地點`). A left click on a
 marked tile (`0x40131d >= 0`; an unmarked tile or Shift pans the map instead, 10.2):
 
 1. the caster turns to the tile and the spell's target list is built (`0x401440`, dir by `0x43738d`; the old facing word
-   is saved in `0x45be10`), the view is centred on the tile (`0x4154c8` + `0x415395`), the overlay is redrawn;
+   is saved in `0x45be10`), the view is centred on the tile (`0x4154c8` + `0x415395`), the overlay is replaced by the tiles of the effect, always in the
+   red `ENEMY` pattern (nothing for shape 4);
 2. hint box `DrawFrame(0, 0, 14, 1)` (fixed 14 cells) with `您確定要在這裡施魔法嗎？` (`0x44d72c`) at (16, 20);
 3. `0x418c08(index)` loads menu 103 and runs `TrackPopupMenu(sub-menu index, TPM_RIGHTBUTTON | TPM_RETURNCMD, mouse)`
    **in a loop until it returns a command** (Esc or a click outside only reopens it: the popup cannot be dismissed).

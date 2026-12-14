@@ -1126,10 +1126,10 @@ static void sq_walk_start(Game *g, int mid, Uint32 now)
     b->sq.wx = x;
     b->sq.wy = y;
     b->sq.wn = 0;
-    for (int i = 0; i < steps; i++) { /* 0x41e0ed: stop at attr1 tiles and where the ground rises */
+    for (int i = 0; i < steps; i++) { /* stop where the line ends (0x4371ff), at attr1 tiles, where the ground rises, and 60 at any height change (0x41e1f7; 77 0x41e083) */
         int nx = x + SQ_DX[d], ny = y + SQ_DY[d];
-        const MapCell *c = map_cell(f->map, nx, ny), *c0 = map_cell(f->map, x, y);
-        if (!c || c->attr1 || !c0 || c->height > c0->height)
+        const MapCell *c = spell_line_cell(f->map, nx, ny), *c0 = map_cell(f->map, x, y);
+        if (!c || c->attr1 || !c0 || c->height > c0->height || (mid == 60 && c->height != c0->height))
             break;
         b->sq.wpath[b->sq.wn++] = (char)d;
         x = nx;
@@ -4737,10 +4737,12 @@ static int auto_best_spell(Game *g, Unit *u, int x, int y, int *out_m, int *out_
                 continue;
             if (offense ? !hostile_alive(u, e) : (units_hostile(u, e) || (e->hp <= 0 && m != 41 && m != 64)))
                 continue;
-            if (!spell_castable(f->map, u, m, e->x, e->y))
+            int fixed = magic_w(m, 0x32) == 3 || magic_w(m, 0x32) == 4; /* aimed at the caster's own tile */
+            int ax = fixed ? u->x : e->x, ay = fixed ? u->y : e->y;
+            if (!spell_castable(f->map, u, m, ax, ay))
                 continue;
             Unit *t[MAX_TARGETS];
-            int nt = spell_hit_list(f->map, &f->stage, u, m, e->x, e->y, t, MAX_TARGETS);
+            int nt = spell_hit_list(f->map, &f->stage, u, m, ax, ay, t, MAX_TARGETS);
             int score = 0;
             for (int q = 0; q < nt; q++) {
                 if (offense) {
@@ -4761,8 +4763,8 @@ static int auto_best_spell(Game *g, Unit *u, int x, int y, int *out_m, int *out_
             if (score > best) {
                 best = score;
                 *out_m = m;
-                *out_tx = e->x;
-                *out_ty = e->y;
+                *out_tx = ax;
+                *out_ty = ay;
             }
         }
     }
@@ -5843,6 +5845,8 @@ static int item_target_ok(const Unit *u, const Unit *t, int item)
     return !units_hostile(u, t);
 }
 
+static void cast_confirm(Game *g, int x, int y, Uint32 now);
+
 static void begin_targeting(Game *g, int action)
 {
     Battle *b = &g->battle;
@@ -5877,6 +5881,9 @@ static void begin_targeting(Game *g, int action)
     f->cursor_y = u->y;
     snprintf(b->hint, sizeof b->hint, "%s", action >= 1000 ? UI_H_USE : UI_H_SPELL);
     b->state = BS_TARGET;
+    /* 0x4183a0 (FS2 0x41f5fd): a spell around the caster (shape 3) or on the whole map (4) has no tile to choose, the question comes at once */
+    if (action > 0 && action < 1000 && (magic_w(action, 0x32) == 3 || magic_w(action, 0x32) == 4))
+        cast_confirm(g, u->x, u->y, SDL_GetTicks());
 }
 
 /* ---------------------------------------------------------------------- */
@@ -6108,8 +6115,14 @@ static void cast_confirm(Game *g, int x, int y, Uint32 now)
     Battle *b = &g->battle;
     Field *f = &g->field;
     Unit *u = b->sel;
-    Unit *t[MAX_TARGETS];
-    b->cast_n = spell_hit_list(f->map, &f->stage, u, b->pending_action, x, y, t, MAX_TARGETS);
+    int n = f->map->n;
+    b->cast_n = spell_has_entry(f->map, &f->stage, u, b->pending_action, x, y);
+    /* 0x401440 replaces the marks of the choice by the tiles of the effect */
+    clear_range(g);
+    for (int yy = 0; yy < n; yy++)
+        for (int xx = 0; xx < n; xx++)
+            if (spell_area(f->map, &f->stage, u, b->pending_action, x, y, xx, yy))
+                field_hl_set(f, xx, yy, HL_ENEMY);
     b->cast_x = x;
     b->cast_y = y;
     b->cast_face = u->facing;

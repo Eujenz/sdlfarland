@@ -478,13 +478,15 @@ def flow_cast_spell(s):
     s.check("CAST-target-mode", bs(d) == BS["TARGET"] and P(d)["pend"] == spells[0]["id"] - 5000, "spell %d did not enter target mode (bs=%s pend=%s)" %
             (spells[0]["id"] - 5000, bs(d), P(d)["pend"]), "picking a spell shows its range")
     tiles = hl_tiles(d)
+    direct = bool(P(d)["castpop"])  # a spell around the caster / on the whole map asks at once (0x4183a0)
     s.check("CAST-range-shown", len(tiles) > 0, "no spell range tiles")
     if not tiles:
         return
     # prefer a tile with an enemy on it, else any tile
     en = {(e["x"], e["y"]) for e in s.enemies()}
     pick = [t for t in tiles if (t[0], t[1]) in en] or tiles
-    s.click(pick[0][3], pick[0][4], settle=3)
+    if not direct:
+        s.click(pick[0][3], pick[0][4], settle=3)
     p = P(s.cur)
     s.check("CAST-confirm-popup", bool(p["castpop"]) and p["pop"] is not None, "clicking a target tile did not open the cast confirm popup",
             "target click opens the 施魔法 / 不施魔法 confirm menu")
@@ -504,7 +506,8 @@ def flow_cast_spell(s):
     click_popup_item(s, [main, spell])
     tiles = hl_tiles(s.cur)
     pick = [t for t in tiles if (t[0], t[1]) in en] or tiles
-    s.click(pick[0][3], pick[0][4], settle=3)
+    if not direct:
+        s.click(pick[0][3], pick[0][4], settle=3)
     p = P(s.cur)
     if p["castpop"]:
         cast_item = [i for i in p["pop"]["lists"][0]["items"] if i["id"] == CMD["CAST"]]

@@ -406,7 +406,7 @@ Everything not listed is plain damage (7.2/7.3).
 
 | ids | effect |
 |---|---|
-| 1, 9 | thaw a frozen target (state 5 -> 0) then damage |
+| 1, 9, 71 | thaw a frozen target (state 5 -> 0) then damage (71: FS1 `0x4059ca`, FS2 `0x405faa`) |
 | 2 溶解 | thaw only (state 5), else miss |
 | 3 熱刀 / 21 急速 / 33 衛護 / 44 魔法盾 | buff STR / AGR / DEF / MGR: `bonus = min(bonus + stat/10 + 1, stat/2)` |
 | 10 淨化 | cure poison (state 2) |
@@ -425,27 +425,28 @@ Everything not listed is plain damage (7.2/7.3).
 | 24 | sleep (3), **pure status** like 23 (FS1 `0x404ff0` -> `0x40501b`, FS2 `0x405367`) |
 | 53 | sleep (3) + damage (FS1); **FS2: random state ladder** after the hit (30 - d): d100 < 50 sleep, < 40 state 6, < 30 poison, < 20 state 8, < 10 state 7, < 5 frozen, < 1 petrify (FS2 `0x406367`, `0x40652e..0x40658e`) |
 | FS2 only | 19 = freeze like 11 / 12, 26 = state 8 like 74 / 79, 82 = message only (`0x406953`) |
-| 11, 12, 72, 78, 84 | frozen (5) + damage (the status check runs first, damage after) |
+| 11, 12, 72, 78, 84 | frozen (5) + damage (the status check runs first, damage after); **FS2 78 is plain damage, no freeze** |
 | 34, 73, 85 | poison (2) |
 | 50, 75, 87 | petrify (4) |
 | 52, 88 | charm (7) |
 
-Status application (all of the above): only if `tgt.mode == 0 or tgt.id == 10` (**named enemies are immune**), tgt not in D (and not dead), then `MagicHit(att, tgt, p)` with
+**Which states let a new one through** (tgt not dead; D = the disabled states otherwise block): FS1 5/51 and 74/79/82/86/89 also work on a sleeping unit (3); 11/12/72/78/84 and 50/75/87 on a sleeping or paralysed one (3, 8). FS2 5/51 and 26/74/79: sleeping; 11/12/19/72 and 50/75: sleeping or paralysed. Enemies of one race never turn to stone (FS1 45, FS2 50). 31 號令 also works on named enemies. Port: `status_allowed`.
+
+Status application (all of the above except 31): only if `tgt.mode == 0 or tgt.id == 10` (**named enemies are immune**), tgt not in D (and not dead), then `MagicHit(att, tgt, p)` with
 `p = base + (E_att - E_def)` where `E_k = RACE.elem[k] + unit.elemBonus[k] + sum ITEM.elem[k]` for the attacker/defender:
 with `d = E_att - E_def` (MagicHit pushed as (att, def, p), `0x40780b`): `p = base + d` for paralysis 5/51 (30, E0, `0x404b85`), silence 23 (40, E1, `0x404e2c`), sleep 24 (30, E1, `0x404ff0`) and paralysis 74/79/82/86/89 (30, E1, `0x4060b2`); **`p = base - d` (reversed, like 號令) for charm 52/88 (50, E2, `0x4057e5`), freeze 11/12/72/78/84 (30, E0, `0x405b80`), poison 34/73/85 (40, E1, `0x405d32`), sleep 53 (30, E2, `0x405ee4`) and petrify 50/75/87 (20, E2, `0x406282`)** - the `mov ecx, base; sub ecx, (att - def)` tail.
 
 - (Earlier versions of this file used `+ d` everywhere, which made an ice freeze almost never land.) The element index of each case comes from the `+0x32`/`+0x34`/`+0x36` race offsets read in the case (M). 號令 (31) is `60 - (E1att - E1def)`, i.e. reversed sign.
 - On success: `state = code`, `+0x68 = 100`, message `0x15f90`.
 
-### 7.5 Element step - M (read twice, but the loop looks like a compiler/author quirk)
+### 7.5 Element step - H (compared with the original code, see 7.7)
 
 For k = 0..2: `A_k` = attacker `RACE.elem[k] + unit.elemBonus[k] + sum ITEM.elem[k]` (4 slots), `D_k` likewise for the defender.
-Element k is *active* if `A_k != 0`, `D_k != 0` and `sign(A_k)` equals the sign of the attacker's race element k **or** of the attacker's weapon element k. The engine remembers the **last** active k (the comparison against the running maximum is never updated, so it is not the largest difference).
+Element k is *active* if `A_k != 0`, `D_k != 0` and `sign(A_k)` equals the sign of the attacker's race element k **or** of a second source: the attacker's weapon element k for a weapon attack, the **spell's own element** k (`MAGIC+0x18+2k`) for a spell or skill. FS1 remembers the **last** active k (its running maximum is never updated); FS2 does update it (`0x406d7b`, `0x407576`) and takes the k with the **largest `|A - D|`**, the first of equals.
 With the chosen k:
 
 - same sign (both >= 0 or both < 0): `m = (|D| - |A| + 100) / 4`; `base = max(1, base * (100 - m) / 100)` (resist).
 - opposite sign: `m = |D - A| / 2`; `base = max(1, base * (100 + m) / 100)` (weakness).
-The spell's own element fields (`0x18..0x1c`) are **not** part of this test, only its magnitude is used.
 
 ### 7.6 Spell targets / areas - H (`0x401440` + `0x402066`)
 
@@ -453,14 +454,20 @@ Shape `MAGIC.+0x32`:
 
 | shape | meaning |
 |---|---|
-| 0 | single chosen tile; castable tiles = distance `min..max` from caster |
+| 0 | single chosen tile; castable tiles = distance `min..max` from caster, at most 10 per axis, attr0 and attr1 clear |
 | 1 | area radius `tier` (0,1,2 from level - learn level) around the chosen tile; castable tiles `min..max` from caster |
-| 2 | line straight ahead of the caster (facing = toward the cursor), `r = 1..max`, counted from `min`. Per step (`0x4371ff`) the cell must exist and `attr0 == 0`, else the line ends before it. Id 60 also ends on `attr1 != 0` or any height change to the previous tile, id 62 on a tile higher than the caster's, id 77 on `attr1 != 0` or a rise; **id 62 hits only the first valid target** (a target more than 4 below the previous tile is skipped). FS1 `0x401902..0x401b84`, FS2 `0x401a58`.. (V3, traced against the original) |
-| 3 | diamond around the **caster**, radius `max`, excluding radius < `min` |
-| 4 | the whole battlefield |
-| 5 | the row/column through the caster along its facing (both directions), `min..max` |
+| 2 | line from the caster toward the chosen tile, which may lie in **any of the four directions** (marked: r = `min..max-1`); the effect runs `r = 1..max`, counted from `min`. Per step (`0x4371ff`) the cell must exist, not be an outermost one (centre at least 16 / 8 px inside the world rect) and have `attr0 == 0`, else the line ends before it. Id 60 also ends on `attr1 != 0` or any height change to the previous tile, id 62 on a tile higher than the caster's, id 77 on `attr1 != 0` or a rise; **id 62 hits only the first valid target** (a target more than 4 below the **caster** is skipped). Every tile is an entry, with or without a unit, so the cast can be confirmed on an empty line (not 62). FS2 passes over units of state 9 (except id 8). FS1 `0x401902..0x401b84`, FS2 `0x401a58`.. (V3, traced against the original) |
+| 3 | diamond around the **caster**, radius `max`, excluding radius < `min`; no tile to choose |
+| 4 | the whole battlefield; no tile to choose |
+| 5 | the row/column through the caster along the chosen direction (both ways), `min..max`; chosen like shape 2 |
 
 Side filter `+0x30`: 0 hostile only, 1 allies (including the caster), 2 both. Targets exclude dead units, except ids 41 and 64 which want dead units (state 1) and id 35 which needs `RACE.+0x3e == 99` (ground units only, "earthquake"). Spells 55 and 81 also add the caster as a target.
+
+### 7.7 How 7.4 - 7.6 were checked (2026-12-14)
+
+The original's own functions (Targets `0x401440` / `0x401528`, Resolve `0x40448a` / `0x40496b`, BuildRange `0x402066` / `0x40211b`) were executed in a small x86
+interpreter on random maps and units and compared with `rules.c`: marked tiles, tiles of the effect, targets and their order, HP / state / buffs of every unit and the
+number of random numbers drawn, for every usable spell and skill (FS1 85, FS2 79 ids) and the plain weapon attack (76,682 cases). One difference is left on purpose: 41 revives with at least 1 HP, the original gives 0 for a caster with WIS 0 or 1.
 
 ## 8. Enemy AI - M (structure), L (exact weights)
 

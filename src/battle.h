@@ -78,7 +78,7 @@ typedef struct {
     int shift;                       /* a Shift key is down (key events; the live modifier state counts too) */
     int drag, drag_mx, drag_my;      /* map drag scrolling (FS.EXE 0x4171b6): active, last mouse position */
     int cast_pop;                    /* the cast confirmation popup (menu 103 "魔法1" / "魔法2") is up */
-    int cast_x, cast_y, cast_face, cast_n; /* chosen target tile, facing before, number of targets */
+    int cast_x, cast_y, cast_face, cast_n; /* chosen target tile, facing before, 1 = the cast can be confirmed */
     int hint_cells;                  /* fixed hint box width in cells (0 = by text length) */
 
     /* action pipeline */
