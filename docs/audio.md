@@ -207,3 +207,18 @@ self-centred spell step of both games (372 steps, layouts t1 / l1 / t2 / l2), th
 | FS2 78 | `missile` at the caster's pose patterns 4 / 7 / 11 (20 / 23 / 27): three for the robot | once |
 
 Left: differences that follow the picture (`docs/backlog.md`). The sounds for FS2 casters of race 15 / 16 (24, 40, 51) are from the code only, no recording.
+
+## 9. Whole-game audit against outside references (2026-12-15)
+
+Every music, sound and voice path checked once more, this time against independent references instead of the port's own tools. No difference
+a player can hear was found; no `src/` change. The scratch programs are not kept (`tools/` is frozen); the method is enough to repeat it.
+
+| area | reference | method | result |
+|---|---|---|---|
+| MIDI player (`smf_parse`, `song_load`) | FluidSynth 2.6.3 (MSYS2 `fluidsynth -ni -d -F out.raw -T raw`: event dump + rendered length) | a scratch C file that `#include`s `src/audio.c` dumps the port's timeline (set-up file + song) per BGM; compared with FluidSynth's events of `BGMnn_GS.MID` + `BGMnn.MID` | all 49 BGMs (FS1 1-25, FS2 1-24): the same events (count and multiset), order within 2 ms; set-up and song lengths within -14 .. +29 ms of FluidSynth's (its render adds a fixed 2.0 s tail) |
+| WAV decoding (`sample_decode`) | libsndfile (`soundfile`, int16) | same scratch include, frames / rate / FNV hash of the stereo PCM per file | 4206 files (FS 1690, FS2 2516): bit-exact |
+| script WAVE / BGM names | the data files | `tools/parse_event.py` over every `EVENT*.DAT` | every name exists except what the original lacks too: FS1 `STAGE09/0-006` (EVENT09), FS2 `whitsle` (EVENT02, typo in the script), `begin` / `cheers` / `film` (FS2 EVENT98, not reachable); all BGM numbers have both MIDI files |
+| hard-coded waves | the exes' string tables | wave names present in `FS.EXE` and as `WAVE/*.WAV` | every one is played by the port at the call site of section 3 |
+| PlayBGM call sites | `out/fs.asm`, `out/fs2.asm` | FS1 `0x41606e` (4 callers), FS2 `0x41d206` (6 callers) | script BGM, BGM_STOP, music-device switch (replay), load (replay), FS2 BGM list (play on select, Cancel restores the old track): all in the port; loop rule FS1 `n != 21`, FS2 `n` not in {0, 3, 21, 24} for both the song (FS1 `0x41b3c2`, FS2 `0x41982e`) and the CD track (`n + 2`, `0x4160a0` / `0x41d238`) |
+| runtime | `regress.py --smoke` with `FARLAND_AUDIO_TRACE=1` | 72 runs, 31773 sounds started | the only load failure is `whitsle` (silent in the original too) |
+| display lists | `dl_check.py --all --timing` (original goldens) | 13 scenes, BGM and wave events in order | PASS, no timing segment outside the band |
