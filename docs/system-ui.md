@@ -183,12 +183,13 @@ ITEMCOM for the selected row, otherwise a prompt), 持有金 label + gold 1080 (
 - **Equipment panel 119** (武器 combo 1035, 防具 1036, 裝備1 1037, 裝備2 1034 = the four unit slots `+0x14..+0x1a`, and a
   持有物 list 1032 = the four pack slots). Double-click / right-click an entry opens a popup:
   - pack item: **裝備(&E)** (cmd 40016) enabled only if `ITEM.mask(+0x36) == 0 || (mask >> (unit_id-1)) & 1`
-    (a bit per unit id 1..9; 0 = anyone, matches the descriptions 所有的人都可以裝備 / 只適於女性); disabled text
+    (a bit per unit id 1..9; 0 = anyone, matches the descriptions 所有的人都可以裝備 / 只適於女性; FS2 `0x441ebf` maps id 23 on `0x80`
+    and id 11 on `0x100`, then its own bit 10); disabled text
     此項無法裝備. Equipping swaps with the slot of the item's class (weapon -> `+0x14`, armour -> `+0x16`, accessory ->
     `+0x18` when it is free, else `+0x1a`, swapping out what is there; FS1 `0x439822`, FS2 `0x4415a3`). **用%d販賣(&S)** (40017; second entry in the original, last in the port) opens the confirmation popup (menu 103 sub-menu 2: FS1 真的要賣呢？ /
     還是不賣, FS2 確定要販賣嗎 / 還是放棄好了; FS1 `0x4398f6`, FS2 `0x441677`); only its first entry (40018) sells, for **ITEM price / 2**, and plays `register`.
     **交給%s**: one entry per other party member in the same popup (command = unit id), greyed as "%s的持有物已滿" (FS2 %s持有太多物品) without
-    a free pack slot. Only units with |dx| + |dy| <= 4 are listed: FS1 always (`0x439c40`), FS2 only when the mode word `0x47020c` is 1 (battle map, `0x441970`).
+    a free pack slot. Every party slot 0..9 with an id is a candidate (FS2 too lists hidden, state 9, members the roster leaves out). Only units with |dx| + |dy| <= 4 are listed: FS1 always (`0x439c40`), FS2 only when the mode word `0x47020c` is 1 (battle map, `0x441970`).
   - equipped slot: the same popup (sell and give work on the slot pointer `0x462c94`), only the first entry differs (FS1 `0x439a75`, FS2 `0x4417f6`):
     **解開(&R)** (40015) unequips into the pack; if the pack is full the entry is disabled with
     因持有物已滿所以解不開.

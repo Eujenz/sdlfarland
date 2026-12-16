@@ -335,10 +335,14 @@ static int free_pack(const Unit *u)
     return -1;
 }
 
+/* ITEM mask +0x36: 0 = anyone, else a bit per unit id (FS1 0x439b1a: bit id - 1). FS2 0x441ebf also maps its two late members onto
+ * spare bits: id 23 on 0x80, id 11 on 0x100 (then still its own bit 10). */
 static int can_equip(const Unit *u, int item)
 {
     int m = item_w(item, 0x36);
     if (m == 0)
+        return 1;
+    if (tables_game() == 2 && ((u->id == 23 && (m & 0x80)) || (u->id == 11 && (m & 0x100))))
         return 1;
     int bit = u->id - 1;
     return bit >= 0 && bit < 16 && ((m >> bit) & 1);
@@ -1241,8 +1245,11 @@ static void eq_activate(UiScreen *s, Game *g, int x, int y)
         int ok = item_w(item, 0x2E) < 3 && can_equip(u, item);
         w95_popup_add(p, 0, ok ? UI_TAB_EQUIP "(&E)" : fs2 ? UI_CANT_EQUIP_FS2 : UI_CANT_EQUIP, NULL, EQ_FIRST, ok ? 0 : W95_GREY, 0);
     }
-    for (int i = 0; i < s->np; i++) { /* one entry per unit in reach, greyed when its pack is full (FS1 0x439bd1, FS2 0x44192d) */
-        Unit *to = s->party[i];
+    Unit *pl[PARTY_SLOTS];
+    int np = party_list(g, pl);
+    for (int i = 0; i < np; i++) { /* one entry per unit in reach, greyed when its pack is full (FS1 0x439bd1, FS2 0x44192d); every party
+                                     * slot with an id, so FS2 also lists the hidden (state 9) members the roster leaves out */
+        Unit *to = pl[i];
         if (to == u || !give_in_reach(s, g, u, to))
             continue;
         int room = free_pack(to) >= 0;
@@ -1308,8 +1315,12 @@ static void menu_done_roster(UiScreen *s, Game *g, int tag, int arg, int id)
             w95_popup_add(p, 0, g->game == 2 ? UI_SELL_SURE_FS2 "(&S)" : UI_SELL_SURE "(&S)", NULL, EQ_SURE, 0, 0);
             w95_popup_add(p, 0, g->game == 2 ? UI_SELL_NO_FS2 "(&C)" : UI_SELL_NO "(&S)", NULL, EQ_KEEP, 0, 0);
             w95_popup_open(p, x, y);
-        } else if (id >= EQ_GIVE && id - EQ_GIVE < s->np) {
-            Unit *to = s->party[id - EQ_GIVE];
+        } else if (id >= EQ_GIVE && id - EQ_GIVE < PARTY_SLOTS) {
+            Unit *pl[PARTY_SLOTS];
+            int np = party_list(g, pl);
+            if (id - EQ_GIVE >= np)
+                return;
+            Unit *to = pl[id - EQ_GIVE];
             int f = free_pack(to);
             if (f >= 0) {
                 to->pack[f] = (int16_t)item;
