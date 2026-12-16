@@ -306,7 +306,7 @@ static void ctl_frame(Game *g, SDL_Surface *scr, Uint32 now, int *quit)
             ev_push(cmd, a1, 0, 0, quit);
             printf("@ ok\n");
             fflush(stdout);
-        } else if (!strcmp(cmd, "set")) { /* set SLOT FIELD VALUE: hp mp st x y f moved acted loot lootg p2 p3 e0..e3 (then the idle pose is refreshed) */
+        } else if (!strcmp(cmd, "set")) { /* set SLOT FIELD VALUE: hp mp st x y f moved acted loot lootg p2 p3 e0..e3 id (then the idle pose is refreshed) */
             char fld[16] = "";
             int slot = -1, v = 0;
             sscanf(rest, "%d %15s %d", &slot, fld, &v);
@@ -323,6 +323,7 @@ static void ctl_frame(Game *g, SDL_Surface *scr, Uint32 now, int *quit)
                 else if (!strcmp(fld, "charged")) u->charged = v; /* unit +0x64 (ATTACK6, afterimages) */
                 else if (!strcmp(fld, "loot")) u->loot_item = (int16_t)v; /* dropped item / gold on death (unit +0x1c / +0x1e) */
                 else if (!strcmp(fld, "lootg")) u->loot_gold = (int16_t)v;
+                else if (!strcmp(fld, "id")) u->id = (int16_t)v; /* who the record is (equip masks, names) */
                 else if (!strcmp(fld, "p2")) u->pack[2] = (int16_t)v; /* the party's pack words 3 / 4 (loot / lootg are words 1 / 2) */
                 else if (!strcmp(fld, "p3")) u->pack[3] = (int16_t)v;
                 else if (fld[0] == 'e' && fld[1] >= '0' && fld[1] <= '3' && !fld[2]) u->equip[fld[1] - '0'] = (int16_t)v; /* worn slots */
