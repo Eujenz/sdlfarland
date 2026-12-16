@@ -164,8 +164,13 @@ ITEMCOM for the selected row, otherwise a prompt), 持有金 label + gold 1080 (
 - `AddItem(unit, item, n)` (`0x436a43`): class 0-2: needs the unit, writes the item into its first free pack slot,
   returns 0 (fails, nothing charged) if all four are used. Class >= 3: finds the stack with that item (80 entries of
   `{i16 item, i16 count}` at `0x462c98`, item 0 = free) else the first free entry; fails if none or if
-  `count + n > 99`. `RemoveItem(item, n)` (`0x436b89`) subtracts and frees the entry at <= 0 (ignores equipment classes).
+  `count + n > 99` (FS2 `0x43e6a1`: 9999), adding nothing then (a chest stays, FS2's give says it does not fit). Equipment
+  takes one copy whatever `n` is. `RemoveItem(item, n)` (`0x436b89`, FS2 `0x43e7ea`) subtracts and frees the entry at <= 0
+  (ignores equipment classes), but keeps the add-side test: it does nothing when `count + n > 99` (FS2 9999).
   Script op `0x16` `item count` uses the same function (equipment goes to unit slot 1's pack).
+- **Deliberate port differences** (original bugs that cost or give gold / items): the buy dialog stops at 99 - owned (the exe charges
+  for what AddItem refuses, `0x40f9d6`); an item used in battle (`0x4170f3`) is always taken (the exe keeps a full stack of 99 /
+  9999); a sale always removes what it pays for (the exe pays at `0x43ada4` even when RemoveItem refused, owned + qty > 99).
 - Gold: `AddGold(delta)` `0x4369cd` clamps to 0..999999 and returns the total; `AddGold(0)` reads it.
 
 ### 5.3 Selling and equipping [H]
@@ -179,13 +184,15 @@ ITEMCOM for the selected row, otherwise a prompt), 持有金 label + gold 1080 (
   - pack item: **裝備(&E)** (cmd 40016) enabled only if `ITEM.mask(+0x36) == 0 || (mask >> (unit_id-1)) & 1`
     (a bit per unit id 1..9; 0 = anyone, matches the descriptions 所有的人都可以裝備 / 只適於女性); disabled text
     此項無法裝備. Equipping swaps with the slot of the item's class (weapon -> `+0x14`, armour -> `+0x16`, accessory ->
-    first free of `+0x18`/`+0x1a` else swap). **用%d販賣(&S)** (40017; second entry in the original, last in the port) opens the confirmation popup (menu 103 sub-menu 2: FS1 真的要賣呢？ /
+    `+0x18` when it is free, else `+0x1a`, swapping out what is there; FS1 `0x439822`, FS2 `0x4415a3`). **用%d販賣(&S)** (40017; second entry in the original, last in the port) opens the confirmation popup (menu 103 sub-menu 2: FS1 真的要賣呢？ /
     還是不賣, FS2 確定要販賣嗎 / 還是放棄好了; FS1 `0x4398f6`, FS2 `0x441677`); only its first entry (40018) sells, for **ITEM price / 2**, and plays `register`.
     **交給%s**: one entry per other party member in the same popup (command = unit id), greyed as "%s的持有物已滿" (FS2 %s持有太多物品) without
     a free pack slot. Only units with |dx| + |dy| <= 4 are listed: FS1 always (`0x439c40`), FS2 only when the mode word `0x47020c` is 1 (battle map, `0x441970`).
   - equipped slot: the same popup (sell and give work on the slot pointer `0x462c94`), only the first entry differs (FS1 `0x439a75`, FS2 `0x4417f6`):
     **解開(&R)** (40015) unequips into the pack; if the pack is full the entry is disabled with
     因持有物已滿所以解不開.
+  - Every refresh of the page (FS1 `0x439f27`, FS2 `0x441c99`: page opened, another unit picked, after each command) first moves the
+    shown unit's pack items up over empty words, so the 持有物 list never has a gap and the next item given lands right after the last.
 - Hover/selection descriptions come from ITEMCOM.DAT; the stat deltas appear in the bottom text 1026.
 
 ### 5.4 Inn, church, guild, saving

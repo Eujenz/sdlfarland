@@ -270,18 +270,8 @@ static void sys_give_item(Game *g, const Inst *in, Uint32 now)
     if (!u)
         return;
     int ok = 0;
-    if (item > 0 && item < item_count()) {
-        if (item_w(item, 0x2E) < 3) { /* equipment goes into the unit's pack */
-            for (int k = 0; k < 4 && !ok; k++)
-                if (u->pack[k] == 0) {
-                    u->pack[k] = (int16_t)item;
-                    ok = 1;
-                }
-        } else {
-            game_inventory_add(g, item, 1);
-            ok = 1;
-        }
-    }
+    if (item > 0 && item < item_count()) /* AddItem (0x4141fe): equipment into the unit's pack, the rest into the stock; 0 when it does not fit */
+        ok = game_inventory_add_to(g, u, item, 1);
     g->flag_eq = ok;
     const char *iname = item_name(item);
     if (ok) {

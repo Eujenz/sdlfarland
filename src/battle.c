@@ -2336,28 +2336,11 @@ static void exp_sound_update(Battle *b, Uint32 now)
     }
 }
 
-/* AddItem (FS1 0x436a43, FS2 0x43e6a1): equipment (ITEM class 0..2) goes into the first free of the unit's four pack words, everything
- * else into the shared inventory (a stack of the same item, else a free slot).  0 = no room. */
+/* AddItem (FS1 0x436a43, FS2 0x43e6a1) for the acting unit (FS1 0x418dd7, FS2 0x4200db): equipment into its pack, anything else into
+ * the shared inventory; 0 = no room (pack full, no slot, or the stack would pass its cap), and the chest stays. */
 static int pickup_add_item(Game *g, Unit *u, int item)
 {
-    if (item_w(item, 0x2E) < 3) {
-        for (int k = 0; k < 4; k++)
-            if (u->pack[k] == 0) {
-                u->pack[k] = (int16_t)item;
-                return 1;
-            }
-        return 0;
-    }
-    int room = 0;
-    for (int k = 0; k < 80; k++)
-        if ((g->inv[k].item == item && g->inv[k].count > 0) || g->inv[k].count <= 0) {
-            room = 1;
-            break;
-        }
-    if (!room)
-        return 0;
-    game_inventory_add(g, item, 1);
-    return 1;
+    return game_inventory_add_to(g, u, item, 1);
 }
 
 /* V28 (DOSBox AVI + 250 Hz poll of the original, FS1 c31 / c38 and the FS2 sweep): the end gate (0x420f97, FS2 0x4276xx) asks the sound buffer's
@@ -4466,7 +4449,7 @@ static void act_update(Game *g, Uint32 now)
                     audio_play_sfx("WAVE/FIND.WAV"); /* 0x418d84: the loot is taken */
                     int taken = 1;
                     if (o->loot_gold > 0 && o->loot_item <= 0) {
-                        g->gold += o->loot_gold;
+                        g->gold = SDL_min(999999, g->gold + o->loot_gold); /* AddGold 0x4369cd clamps at 999999 */
                         snprintf(m, sizeof(m), UI_GOLD_FMT, o->loot_gold);
                     } else {
                         snprintf(m, sizeof(m), UI_GOT_ITEM, item_name(o->loot_item));

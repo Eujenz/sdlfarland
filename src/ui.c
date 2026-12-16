@@ -1308,8 +1308,8 @@ static void menu_done_roster(UiScreen *s, Game *g, int tag, int arg, int id)
             int cls = item_w(item, 0x2E), slot;
             if (cls < 0 || cls > 2 || !can_equip(u, item))
                 return;
-            if (cls == 2)
-                slot = u->equip[2] == 0 ? 2 : u->equip[3] == 0 ? 3 : 2;
+            if (cls == 2) /* FS1 0x439822, FS2 0x4415a3: accessory 2 once accessory 1 is taken, even when both are taken (it is swapped out) */
+                slot = u->equip[2] == 0 ? 2 : 3;
             else
                 slot = cls;
             int old = u->equip[slot];
@@ -1348,6 +1348,24 @@ static void eq_pick(UiScreen *s, int row, int highlight)
     s->row[TAB_EQUIP] = row;
     s->esel = highlight;
     s->edesc = 1 + (u ? eq_item_at(u, row) : 0);
+}
+
+/* The 裝備 page refresh (FS1 0x439f27, FS2 0x441c99) first moves the shown unit's pack items up over empty words, so the pack never
+ * shows a gap: it runs when the page opens, when another unit is picked and after every command (equip, unequip, sell, give). It is
+ * idempotent, so the port runs it every frame while the page shows a unit. A highlighted pack row whose item moved loses the
+ * highlight (the exe's list box is rebuilt with no selection). */
+static void eq_compact(UiScreen *s, Unit *u)
+{
+    int moved = 0;
+    for (int i = 0; i < 3; i++)
+        for (int j = i + 1; j < 4; j++)
+            if (u->pack[i] == 0 && u->pack[j] != 0) {
+                u->pack[i] = u->pack[j];
+                u->pack[j] = 0;
+                moved = 1;
+            }
+    if (moved && s->esel && s->row[TAB_EQUIP] >= 4)
+        s->esel = 0;
 }
 
 static void roster_move_unit(UiScreen *s, int d)
@@ -2865,7 +2883,7 @@ int ui_event(UiScreen *s, Game *g, const SDL_Event *e)
                     set_gold(g, (long)g->gold - (long)q.n * q.price);
                     sfx_register();
                 }
-            } else if (inv_owned(g, q.item) >= q.n) {
+            } else if (inv_owned(g, q.item) >= q.n) { /* the exe pays even when its RemoveItem refuses (owned + qty > cap); the port removes what it pays for (docs/system-ui.md 5.2) */
                 inv_remove(g, q.item, q.n);
                 set_gold(g, (long)g->gold + (long)q.n * q.price);
                 sfx_register();
@@ -2917,6 +2935,8 @@ void ui_update(UiScreen *s, Game *g, Uint32 now)
         }
     }
     qty_repeat(s);
+    if (s->kind == K_ROSTER && s->tab == TAB_EQUIP && cur_unit(s))
+        eq_compact(s, cur_unit(s));
     if (s->saved_at && now - s->saved_at >= SAVED_MS)
         s->done = 1;
 }

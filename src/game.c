@@ -1720,37 +1720,45 @@ int game_hook(Game *g, const char *label)
     return 1;
 }
 
-void game_inventory_add(Game *g, int item, int count)
+/* AddItem (FS1 0x436a43, FS2 0x43e6a1; op 16 passes unit slot 0). Equipment (ITEM class 0..2): ONE copy into the first free word of the
+ * unit's pack, whatever the count. Anything else: the stack of the item, else a free inventory slot; when the stack would pass its cap
+ * (FS1 99, FS2 9999) nothing is added. Returns 1 when the item was stored, 0 when it did not fit (a chest stays, FS2 give says so). */
+int game_inventory_add_to(Game *g, Unit *u, int item, int count)
 {
     if (item <= 0 || count <= 0)
-        return;
+        return 0;
     if (item_w(item, 0x2E) < 3) {
-        /* equipment (class 0-2) goes into the first party unit's pack
-         * (AddItem 0x436a43 via op 16; fails silently when full) */
-        Unit *u = &g->field.stage.units[0]; /* the table outlives the map: FS2 op 16 in the town fills it too (traced) */
-        if (u && u->used)
-            for (int n = 0; n < count; n++)
-                for (int k = 0; k < 4; k++)
-                    if (u->pack[k] == 0) {
-                        u->pack[k] = (int16_t)item;
-                        break;
-                    }
-        return;
+        if (!u || !u->used)
+            return 0;
+        for (int k = 0; k < 4; k++)
+            if (u->pack[k] == 0) {
+                u->pack[k] = (int16_t)item;
+                return 1;
+            }
+        return 0;
     }
-    int free_slot = -1;
-    const int cap = g->game == 2 ? 9999 : 99; /* a stack holds 99 in FS1 (0x436b4e), 9999 in FS2 (0x43e7ac) */
-    for (int k = 0; k < 80; k++) {
-        if (g->inv[k].item == item && g->inv[k].count > 0) {
-            g->inv[k].count = (int16_t)SDL_min(cap, g->inv[k].count + count);
-            return;
-        }
-        if (free_slot < 0 && g->inv[k].count <= 0)
-            free_slot = k;
-    }
-    if (free_slot >= 0) {
-        g->inv[free_slot].item = (int16_t)item;
-        g->inv[free_slot].count = (int16_t)SDL_min(cap, count);
-    }
+    int slot = -1;
+    for (int k = 0; k < 80 && slot < 0; k++)
+        if (g->inv[k].item == item && g->inv[k].count > 0)
+            slot = k;
+    for (int k = 0; k < 80 && slot < 0; k++)
+        if (g->inv[k].count <= 0)
+            slot = k;
+    const int cap = g->game == 2 ? 9999 : 99; /* FS1 0x436b4e, FS2 0x43e7ac */
+    if (slot < 0)
+        return 0;
+    int have = g->inv[slot].count > 0 ? g->inv[slot].count : 0;
+    if (have + count > cap)
+        return 0;
+    g->inv[slot].item = (int16_t)item;
+    g->inv[slot].count = (int16_t)(have + count);
+    return 1;
+}
+
+int game_inventory_add(Game *g, int item, int count)
+{
+    /* the table outlives the map: FS2 op 16 in the town fills slot 0 too (traced) */
+    return game_inventory_add_to(g, &g->field.stage.units[0], item, count);
 }
 
 /* FS1 0x436b89 / FS2 0x43e7ea: equipment (class 0-2) is never taken; the first stack of the item loses `count`
@@ -1771,6 +1779,9 @@ void game_inventory_remove(Game *g, int item, int count)
         }
 }
 
+/* An item used in battle (FS1 0x4170f3, FS2 0x41e2f6) goes through RemoveItem(item, 1), whose cap test (see above) leaves a full stack
+ * (FS1 99, FS2 9999) untouched: the original uses the item for free. The port takes one in every case (a deliberate difference, like
+ * the shop's 99 - owned limit; docs/system-ui.md). */
 void game_inventory_take(Game *g, int item)
 {
     if (item_w(item, 0x2E) < 3) /* only consumables are used up */

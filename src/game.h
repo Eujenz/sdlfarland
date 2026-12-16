@@ -123,7 +123,8 @@ void game_fs1_title_text(Game *g);
 /* Run label of the current EVENT as a battle hook; returns 1 if it exists. */
 int game_hook(Game *g, const char *label);
 /* Inventory: add `count` of item (cap 99 each); remove one consumable. */
-void game_inventory_add(Game *g, int item, int count);
+int game_inventory_add(Game *g, int item, int count);
+int game_inventory_add_to(Game *g, Unit *u, int item, int count);
 void game_inventory_take(Game *g, int item);
 void game_inventory_remove(Game *g, int item, int count);
 
