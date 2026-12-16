@@ -1635,28 +1635,36 @@ int game_quick_key(Game *g, int key)
     return 1;
 }
 
+/* A load or a new game from inside a running battle / scene (F1, menu): start from the same clean state as at the title.
+ * Without this the Restart script's LOAD_MAP took the `have_field` branch, which only swaps the map, and the
+ * restored unit records (apd = NULL) never got their sprites: every unit was invisible until it acted (item 6). */
+static void leave_scene(Game *g)
+{
+    field_free(&g->field);
+    memset(&g->field, 0, sizeof(g->field));
+    g->have_field = 0;
+    memset(&g->battle, 0, sizeof(g->battle));
+    g->mode = 0;
+    SDL_FillRect(g->ui, NULL, 0);
+    g->titlecard = 0;
+    game_clear_faces(g);
+    g->cur_face = 0;
+    g->hook_return = 0;
+    SDL_FreeSurface(g->picture);
+    SDL_FreeSurface(g->picture_raw);
+    g->picture = g->picture_raw = NULL;
+}
+
 int game_load(Game *g, int slot)
 {
     static SaveGame s;
     if (save_read(slot, &s) != 0)
         return -1;
-    if (g->have_field) {
-        /* a load from inside a running battle / scene (F1, menu): start from the same clean state as a load at the title.
-         * Without this the Restart script's LOAD_MAP took the `have_field` branch, which only swaps the map, and the
-         * restored unit records (apd = NULL) never got their sprites: every unit was invisible until it acted (item 6). */
-        field_free(&g->field);
-        memset(&g->field, 0, sizeof(g->field));
-        g->have_field = 0;
-        memset(&g->battle, 0, sizeof(g->battle));
-        g->mode = 0;
-        SDL_FillRect(g->ui, NULL, 0);
-        g->titlecard = 0;
-        game_clear_faces(g);
-        g->cur_face = 0;
-        g->hook_return = 0;
-        SDL_FreeSurface(g->picture);
-        SDL_FreeSurface(g->picture_raw);
-        g->picture = g->picture_raw = NULL;
+    if (g->have_field)
+        leave_scene(g);
+    if (g->scene) { /* a story sequence of the game left behind (FS2's new game opens one at once) does not outlive the load */
+        scene_free(g->scene);
+        g->scene = NULL;
     }
     memset(g->vars, 0, sizeof(g->vars));
     for (int k = 0; k < SAVE_NUM_VARS && k < 26; k++)
@@ -1779,19 +1787,11 @@ void game_inventory_remove(Game *g, int item, int count)
         }
 }
 
-/* An item used in battle (FS1 0x4170f3, FS2 0x41e2f6) goes through RemoveItem(item, 1), whose cap test (see above) leaves a full stack
- * (FS1 99, FS2 9999) untouched: the original uses the item for free. The port takes one in every case (a deliberate difference, like
- * the shop's 99 - owned limit; docs/system-ui.md). */
+/* An item used in battle (FS1 0x4170f3, FS2 0x41e2f6) goes through RemoveItem(item, 1), cap test included: a full stack (FS1 99, FS2
+ * 9999) is not used up. This is the well-known FS1 cheat 道具無限 (buy an item up to 99), kept as the original. */
 void game_inventory_take(Game *g, int item)
 {
-    if (item_w(item, 0x2E) < 3) /* only consumables are used up */
-        return;
-    for (int k = 0; k < 80; k++)
-        if (g->inv[k].item == item && g->inv[k].count > 0) {
-            if (--g->inv[k].count == 0)
-                g->inv[k].item = 0;
-            return;
-        }
+    game_inventory_remove(g, item, 1);
 }
 
 void game_open_ui(Game *g, int kind, const int *items, int n)
@@ -1829,13 +1829,16 @@ void game_open_unit_info(Game *g, Unit *u)
     g->ui_kind = UIK_UNIT;
 }
 
-static int new_run(Game *g, int ev, const char *label)
+static int new_run(Game *g, int ev, const char *label, int keep_inv)
 {
     if (g->have_field)
-        field_free(&g->field);
+        leave_scene(g);
     memset(&g->field, 0, sizeof(g->field));
     g->have_field = 0;
-    memset(g->inv, 0, sizeof(g->inv));
+    g->resume_battle = 0;
+    g->resume_turn = 0;
+    if (!keep_inv)
+        memset(g->inv, 0, sizeof(g->inv));
     memset(g->vars, 0, sizeof(g->vars));
     g->gold = 200;
     g->mode = 0;
@@ -1845,14 +1848,16 @@ static int new_run(Game *g, int ev, const char *label)
     return game_run_event(g, ev, label);
 }
 
+/* New game (FS1 0x43c5d5, FS2 0x44462b: the load dialog's 重新開始): the unit table is cleared and gold := 200, but the item stock is
+ * left as it is, so the items of a game loaded before carry over (the FS1 cheat 傳送道具, kept as the original). */
 int game_new(Game *g)
 {
-    return new_run(g, g->game == 2 ? 0 : 1, "begin");
+    return new_run(g, g->game == 2 ? 0 : 1, "begin", 1);
 }
 
 int game_start_episode(Game *g, int ep)
 {
-    return new_run(g, ep, "fraud");
+    return new_run(g, ep, "fraud", 0);
 }
 
 static void ui_finished(Game *g, int r)
@@ -1870,6 +1875,8 @@ static void ui_finished(Game *g, int r)
         battle_select_unit(g, &g->field.stage.units[r - 1]);
     if (kind == UIK_LOAD && r >= 0)
         game_load(g, r);
+    else if (kind == UIK_LOAD && r == -2) /* 重新開始 starts a new game from F1 too: LoadGame runs it itself (FS1 0x43c5d5, FS2 0x44462b) */
+        game_new(g);
     if (kind == UIK_EPISODE) {
         /* 0x429920: > 0 starts that episode (no title / load dialog), 0 = Cancel falls through to the title */
         if (r > 0) {

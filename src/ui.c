@@ -377,24 +377,9 @@ static int inv_has_room(Game *g, int item)
     return 0;
 }
 
-static void inv_remove(Game *g, int item, int n)
-{
-    for (int k = 0; k < 80 && n > 0; k++)
-        if (g->inv[k].item == item && g->inv[k].count > 0) {
-            int t = g->inv[k].count < n ? g->inv[k].count : n;
-            g->inv[k].count = (int16_t)(g->inv[k].count - t);
-            n -= t;
-            if (g->inv[k].count <= 0) {
-                g->inv[k].count = 0;
-                g->inv[k].item = 0;
-            }
-        }
-}
-
 /* ---------------------------------------------------------------------- */
 /* popup menu and quantity box                                             */
 /* ---------------------------------------------------------------------- */
-
 
 static void menu_begin(UiScreen *s, int tag, const char *title, int arg)
 {
@@ -2883,8 +2868,9 @@ int ui_event(UiScreen *s, Game *g, const SDL_Event *e)
                     set_gold(g, (long)g->gold - (long)q.n * q.price);
                     sfx_register();
                 }
-            } else if (inv_owned(g, q.item) >= q.n) { /* the exe pays even when its RemoveItem refuses (owned + qty > cap); the port removes what it pays for (docs/system-ui.md 5.2) */
-                inv_remove(g, q.item, q.n);
+            } else if (inv_owned(g, q.item) >= q.n) { /* FS1 0x43ad7a: RemoveItem(item, qty), then gold += qty x price even when RemoveItem
+                                                        * refused (owned + qty > cap): the FS1 cheat 金錢無限, kept as the original */
+                game_inventory_remove(g, q.item, q.n);
                 set_gold(g, (long)g->gold + (long)q.n * q.price);
                 sfx_register();
             }

@@ -168,9 +168,10 @@ ITEMCOM for the selected row, otherwise a prompt), 持有金 label + gold 1080 (
   takes one copy whatever `n` is. `RemoveItem(item, n)` (`0x436b89`, FS2 `0x43e7ea`) subtracts and frees the entry at <= 0
   (ignores equipment classes), but keeps the add-side test: it does nothing when `count + n > 99` (FS2 9999).
   Script op `0x16` `item count` uses the same function (equipment goes to unit slot 1's pack).
-- **Deliberate port differences** (original bugs that cost or give gold / items): the buy dialog stops at 99 - owned (the exe charges
-  for what AddItem refuses, `0x40f9d6`); an item used in battle (`0x4170f3`) is always taken (the exe keeps a full stack of 99 /
-  9999); a sale always removes what it pays for (the exe pays at `0x43ada4` even when RemoveItem refused, owned + qty > 99).
+- **Deliberate port difference**: the buy dialog stops at the cap minus what is owned (the exe charges for what AddItem refuses,
+  `0x40f9d6`). The RemoveItem quirk is kept, with the FS1 cheats it makes: an item used in battle (`0x4170f3`) is not used up at a
+  full stack (道具無限), a sale pays even when RemoveItem refused (`0x43ada4`, 金錢無限); New Game (`0x43c5d5`, FS2 `0x44462b`, also
+  from F1) leaves the item stock as it is (傳送道具).
 - Gold: `AddGold(delta)` `0x4369cd` clamps to 0..999999 and returns the total; `AddGold(0)` reads it.
 
 ### 5.3 Selling and equipping [H]
