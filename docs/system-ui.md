@@ -156,6 +156,7 @@ ITEMCOM for the selected row, otherwise a prompt), 持有金 label + gold 1080 (
 
 - Item class (ITEM word `+0x2e`): 0 weapon, 1 armour, 2 accessory (the three "equipment" classes), 3 = consumable/other.
 - Class != 3 -> dialog **152 "請問是誰要買呢？"**: a list (1099) of the party members (unit slots 0..8 with id != 0);
+  the rows are unit slots 0, 1, .. up to the first slot without a unit (FS1 `0x40ef72`, FS2 `0x4164ee`; row i buys for slot i);
   a row is enabled only if the unit has a free **pack slot** (4 u16 at unit `+0x1c`, `+0x1e`, `+0x20`, `+0x22`). The right
   box (1100) shows 現在的持有品: weapon / armour / accessories / pack items joined with line breaks. **買了！**
   (OK): play `register`, `AddItem(unit, item, 1)`, gold -= price.

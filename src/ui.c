@@ -317,6 +317,20 @@ static int party_list(Game *g, Unit **out)
     return n;
 }
 
+/* The shop's 誰要買 list (FS1 0x40ef72, FS2 0x4164ee): unit slots 0, 1, .. up to the first slot without a unit (id 0), whatever their
+ * team; row i buys for slot i. A member after an empty slot is not listed. */
+static int buyer_list(Game *g, Unit **out)
+{
+    int n = 0;
+    for (int k = 0; k < PARTY_SLOTS; k++) {
+        Unit *u = &g->field.stage.units[k];
+        if (!u->used || u->id == 0)
+            break;
+        out[n++] = u;
+    }
+    return n;
+}
+
 /* the roster's unit list: FS2 also leaves out hidden (state 9) units (0x442fba); FS1 takes every party unit */
 static int roster_list(Game *g, Unit **out)
 {
@@ -845,7 +859,7 @@ static void shop_buy(UiScreen *s, Game *g)
         return;
     if (item_w(item, 0x2E) < 3) { /* equipment: who buys */
         Unit *pl[PARTY_SLOTS];
-        int np = party_list(g, pl);
+        int np = buyer_list(g, pl);
         menu_begin(s, MT_WHO, g->game == 2 ? UI_WHO_BUYS_FS2 : UI_WHO_BUYS, item); /* FS2 dialog 152 title */
         for (int i = 0; i < np; i++) /* FS2 also refuses a hidden (state 9) unit (0x416583) */
             menu_add(s, uname(pl[i]), free_pack(pl[i]) >= 0 && !(g->game == 2 && pl[i]->state == 9), i, pl[i]);
@@ -1069,7 +1083,7 @@ static void menu_done_shop(UiScreen *s, Game *g, int tag, int arg, int id)
         }
     } else if (tag == MT_WHO) {
         Unit *pl[PARTY_SLOTS];
-        int np = party_list(g, pl);
+        int np = buyer_list(g, pl);
         if (id < 0 || id >= np)
             return;
         Unit *u = pl[id];
