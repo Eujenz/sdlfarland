@@ -6505,6 +6505,9 @@ int battle_cursor(Game *g)
     Battle *b = &g->battle;
     if (b->banner) /* 0x43e5de timer 0x64: the two wait cursors alternate every 600 ms */
         return (SDL_GetTicks() / 600) & 1 ? CUR_WAIT_B : CUR_WAIT_A;
+    if (b->dlg == DLG_OBJ || b->dlg == DLG_NOUNIT) /* FS1 0x417ce6 / 0x4179f4 -> 0x43e614, FS2 0x41ed0e / 0x41ebb7 -> 0x44690e: the
+                                                   * message waits whose timer 0x64 swaps the wait cursors */
+        return (SDL_GetTicks() / 600) & 1 ? CUR_WAIT_B : CUR_WAIT_A;
     if (b->pop || b->dlg)
         return CUR_SYSTEM; /* Windows' own menus and dialogs */
     if (b->satellite) {

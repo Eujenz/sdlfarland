@@ -410,6 +410,7 @@ static Config g_cfg;
 static int g_see_flag;
 static OptionsScreen *g_opt; /* F11 options screen */
 static void update_cursor(Game *g, Uint32 now);
+static int g_qdlg, g_qfocus, g_qpressed = -1; /* the 結束遊戲 question box (quit_dlg_open) */
 
 /* The mouse cursor of the moment (FS.EXE's own: docs/system-ui.md "Mouse cursors"): battle map cursors come from
  * battle.c, the script's click-wait hourglass blinks between two arrows every 600 ms (0x41165b), Windows dialogs and
@@ -418,10 +419,18 @@ static void update_cursor(Game *g, Uint32 now);
 static void update_cursor(Game *g, Uint32 now)
 {
     Uint32 saved = ui_saved_since(g->ui_screen);
-    if (saved) /* the "saved" message is a modal wait, not a window */
+    int fs2b = 0, fs2c = g->game == 2 && fs2_town_active(g) ? fs2_modal_cursor(now, &fs2b) : -1;
+    if (g_qdlg) /* the 結束遊戲 question is a Windows message box over whatever runs: the system arrow (owner report: the script's
+                 * click-wait arrow stayed while it was up) */
+        cursor_set(CUR_SYSTEM);
+    else if (saved) /* the "saved" message is a modal wait, not a window */
         cursor_set(((now - saved) / 600) & 1 ? CUR_WAIT_B : CUR_WAIT_A);
     else if (g_opt || g->ui_screen)
         cursor_set(CUR_SYSTEM);
+    else if (fs2c == FS2_CUR_SYSTEM) /* FS2 confirm / EXP split dialogs, also over the battle map */
+        cursor_set(CUR_SYSTEM);
+    else if (fs2c == FS2_CUR_WAIT)
+        cursor_set(fs2b ? CUR_WAIT_B : CUR_WAIT_A);
     else if (g->mode == 1)
         cursor_set(battle_cursor(g));
     else if (g->game == 2 && fs2_town_active(g))
@@ -564,8 +573,6 @@ static void test_battle_driver(Game *g)
 
 /* 結束遊戲 (F12, Alt+F4, the system menu, the window's close box): the original asks first, FS1 「您確定要結束嗎？」, FS2
  * 「您確定要結束遊戲嗎？」, with 否(N) focused (captured on both originals). The game stands still while it is up. */
-static int g_qdlg, g_qfocus, g_qpressed = -1;
-
 static void quit_dlg_open(void)
 {
     g_qdlg = 1;

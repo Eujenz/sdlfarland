@@ -21,6 +21,10 @@ void fs2_sys(struct Game *g, const Inst *in, Uint32 now);
 int fs2_op(struct Game *g, const Inst *in, Uint32 now);
 /* Town-map mode (op 36): input, update, draw while active. */
 int fs2_town_active(const struct Game *g);
+/* The pointer the open FS2 screen wants: -1 = the town map's own (it sets it), FS2_CUR_SYSTEM = a Windows dialog (confirm 126 / 163,
+ * EXP split 162: the system arrow), FS2_CUR_WAIT = the message wait 0x44690e (the two wait cursors, timer 0x64 every 600 ms). */
+enum { FS2_CUR_SYSTEM = 1, FS2_CUR_WAIT = 2 };
+int fs2_modal_cursor(Uint32 now, int *frame_b);
 int fs2_test_run(struct Game *g, int ev, const char *label);
 /* State for `farland --trace` (docs/state-trace.md): mode 1 = town map, 2 message, 3 confirm, 4 episode title. */
 typedef struct {

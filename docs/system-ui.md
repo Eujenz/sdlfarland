@@ -447,7 +447,11 @@ The window class has no cursor (`hCursor = 0` in WinMain `0x421fb1`): every stat
 There is **no hand over targets**: the glove the port showed over attackable tiles was invented. Script mode, the title and
 loading use the system cursor `0x7f81` (set in the script window procedure `0x40c356` and by the load helper `0x445ed0`): under
 Win95 it is the arrow with a small hourglass (visible in the live captures of the title), SDL's `WAITARROW`. Windows' own
-dialogs and menus (roster, shops, save list, options, popups) show the plain system arrow. Port: `update_cursor()` in
+dialogs and menus (roster, shops, save list, options, popups) show the plain system arrow.
+Modal boxes over another state follow the same split (owner report 2026-12-18, the 結束遊戲 box over a script click wait kept the
+wait arrow): the Windows boxes (the 結束遊戲 question from any state, FS2 confirm 126 / 163 and EXP split 162, the end-turn question)
+show the system arrow; the game-drawn message waits (FS1 `0x43e614`, FS2 `0x44690e`: the battle objective `0x417ce6` / `0x41ed0e`,
+"no unit" `0x4179f4` / `0x41ebb7`, the loot / found messages, FS2 script messages) run timer `0x64` and swap 132 / 141. Port: `update_cursor()` in
 `main.c` picks the cursor every frame (`battle_cursor()` on the battle map); `FARLAND_CURSOR=1` logs the changes (the
 pointer is not part of the offscreen frame). The live DOSBox captures do contain the guest pointer: the arrow of the
 battle map (cursor 102) matches the exe resource pixel for pixel (`out\dosref\compare\cursors_exe_vs_original.png`).

@@ -1037,6 +1037,17 @@ int fs2_town_active(const Game *g)
     return S.mode != M_NONE;
 }
 
+int fs2_modal_cursor(Uint32 now, int *frame_b)
+{
+    if (S.mode == M_CONFIRM || S.mode == M_EXP)
+        return FS2_CUR_SYSTEM;
+    if (S.mode == M_MSG) {
+        *frame_b = ((now - S.t0) / 600) & 1;
+        return FS2_CUR_WAIT;
+    }
+    return -1;
+}
+
 int fs2_trace_town(const Game *g, Fs2TownTrace *t)
 {
     (void)g;
