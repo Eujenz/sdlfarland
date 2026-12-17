@@ -437,7 +437,8 @@ Done in the V6 pass (docs/archive/verify/v6-v11.md): op `0x26` SPR_OFFSET (`0x43
   - The END that follows (`0x40e57d`) restores the mode the script was started from ([`0x454294`] -> [`0x45de6c`]) = the field battle, so `... AUTOSAVE; END` without op 1D *is* a battle entry in FS1 as well (EVENT25 `begin`, EVENT50 `begin` = the final battle; FS2 EVENT05/11/15/17).
   - First player phase: half MP, the script's camera kept.
   - Verified against the original (EV50 final battle, V1 D6), fixed in 3c0f164. [V]
-- `1E RESET` (`0x40dc4d`): sets the "chapter finished" flag, clears variables a..z, frees all enemy-slot units, stage sub-state := 0. [H]
+- `1E RESET` (`0x40dc4d`): sets the "chapter finished" flag, clears variables a..z, frees all enemy-slot units, stage sub-state := 0, and the turn
+  counter `0x45cf90` := 0 (`0x40dcaf`), so the save made after the ending (SYS 47, the "Stage 26" save) starts the hidden chapter's first battle at turn 1. [H]
 - `30 FIELD_UI`, `restart` label: save-game resume (load -> `Restart` label of the saved event).
 
 ### 9.3 END handling (`0x40e52c`) [H]

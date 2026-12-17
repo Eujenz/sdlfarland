@@ -1477,6 +1477,10 @@ static void run(Game *g, Uint32 now)
         case OP_RESET:
             g->reset_flag = 1;
             memset(g->vars, 0, sizeof(g->vars));
+            /* FS1 0x40dcaf: the turn counter 0x45cf90 := 0 as well, so the save made after the ending (SYS 47, "Stage 26")
+             * does not carry stage 25's last turn into the hidden chapter's first battle */
+            if (g->game == 1)
+                g->battle.turn = 0;
             /* FS1 0x40dc68: every record of slots 10..49 (0x463d18..0x465078) is freed (0x437f1c) */
             for (int k = PARTY_SLOTS; g->game == 1 && g->have_field && k < BATTLE_SLOTS && k < f->stage.nunits; k++) {
                 if (g_trace && f->stage.units[k].used)
