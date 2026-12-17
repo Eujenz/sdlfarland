@@ -171,7 +171,11 @@ int save_complete_flag(int set)
         return 1;
     if (!g_root[0])
         return 0;
-    snprintf(path, sizeof path, "%sSAVE/COMPLETE.FLG", g_root);
+    const char *sd = getenv("FARLAND_SAVE_DIR"); /* test aid: the flag goes with the saves, never into the data dir */
+    if (sd && sd[0])
+        snprintf(path, sizeof path, "%s/COMPLETE.FLG", sd);
+    else
+        snprintf(path, sizeof path, "%sSAVE/COMPLETE.FLG", g_root);
     if (set) {
         FILE *f = u8_fopen(path, "wb");
         if (f) {
