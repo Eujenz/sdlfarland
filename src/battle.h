@@ -262,6 +262,8 @@ void battle_select_unit(struct Game *g, Unit *u); /* port extra: the roster's ç§
 void battle_set_exp_double(int on);  /* port option exp_double */
 /* The cursor FS.EXE shows now (CUR_* of cursors.h). */
 int battle_cursor(struct Game *g);
+/* test aid (--ctl "plan SLOT"): the harness party player's move / action / target / facing for a party slot; -1 when not in battle */
+int battle_suggest(struct Game *g, int slot, int out[6]);
 /* test aid: the F8 popup of a unit (NULL: none) built as in the game (tests/ui_atom_test.c) */
 W95Popup *battle_test_popup(struct Game *g, Unit *u, int x, int y);
 

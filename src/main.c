@@ -343,6 +343,22 @@ static void ctl_frame(Game *g, SDL_Surface *scr, Uint32 now, int *quit)
             } else
                 printf("@ err no map\n");
             fflush(stdout);
+        } else if (!strcmp(cmd, "auto")) { /* auto 0|1: the --autobattle party player takes over the party (now and in later battles) */
+            int on = 0;
+            sscanf(rest, "%d", &on);
+            g->autobattle = on;
+            if (g->mode == 1)
+                g->battle.auto_party = on;
+            printf("@ ok\n");
+            fflush(stdout);
+        } else if (!strcmp(cmd, "plan")) { /* plan SLOT: "@ P dx dy action tx ty face" of the --autobattle party player (test aid) */
+            int slot = -1, o[6] = {0};
+            sscanf(rest, "%d", &slot);
+            if (battle_suggest(g, slot, o) == 0)
+                printf("@ P %d %d %d %d %d %d\n", o[0], o[1], o[2], o[3], o[4], o[5]);
+            else
+                printf("@ err no plan\n");
+            fflush(stdout);
         } else if (!strcmp(cmd, "tile")) { /* screen centre of tile X Y: "@ T sx sy" (sy = -9999 when there is no map) */
             sscanf(rest, "%d %d", &x, &y);
             int wx = 0, wy = -9999;

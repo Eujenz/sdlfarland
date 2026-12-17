@@ -5084,6 +5084,17 @@ static void auto_party_plan(Game *g, Unit *u, AiPlan *p)
     free(dist);
 }
 
+/* test aid (--ctl "plan SLOT"): what the harness party player would do with this unit, nothing is changed */
+int battle_suggest(Game *g, int slot, int out[6])
+{
+    if (g->mode != 1 || !g->field.map || slot < 0 || slot >= PARTY_SLOTS || !g->field.stage.units[slot].used)
+        return -1;
+    AiPlan p = {0};
+    auto_party_plan(g, &g->field.stage.units[slot], &p);
+    out[0] = p.dest_x, out[1] = p.dest_y, out[2] = p.action, out[3] = p.target_x, out[4] = p.target_y, out[5] = p.face;
+    return 0;
+}
+
 static int plan_and_start(Game *g, Unit *u, int who, Uint32 now)
 {
     Battle *b = &g->battle;
@@ -6310,7 +6321,8 @@ static void next_unit(Game *g, Uint32 now)
     for (int i = 1; i <= PARTY_SLOTS; i++) {
         int k = (b->f8_next + i) % PARTY_SLOTS;
         Unit *u = &f->stage.units[k];
-        if (u->used && u->mode == 0 && !bad_state(u) && !(u->moved && u->acted)) {
+        /* FS2 0x41eb7d also skips state 9 (a member hidden from this stage); FS1 0x417954 has no such state */
+        if (u->used && u->mode == 0 && !bad_state(u) && !(tables_game() == 2 && u->state == ST_9) && !(u->moved && u->acted)) {
             b->f8_next = k;
             field_center_on(f, u->x, u->y);
             /* V25 (live): the exe leaves the cursor tile where it is; 0x417a88 puts the F8 unit's panel on the side of the pointer */
