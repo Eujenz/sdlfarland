@@ -240,7 +240,7 @@ def flow_save_load(s):
 
 
 def flow_shadow(s):
-    """Every character has a ground shadow: a 50 % checkerboard of dark pixels (48 x 32 ellipse under the feet, docs/verify/v14).
+    """Every character has a ground shadow: a 50 % checkerboard of dark pixels (48 x 32 ellipse under the feet, docs/archive/verify/v14).
     Pixel check: on some row under a party unit's feet a run of alternating dark / light pixels (the checkerboard)."""
     start_idle(s)
     im = s.image("shadow")

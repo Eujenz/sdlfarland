@@ -1,6 +1,6 @@
 """Battle-effect data report for Farland Saga (FS1). Read-only.
 
-Prints Markdown sections used by docs/battle-fx.md:
+Prints Markdown sections used by docs/engine/battle-fx.md:
   1. MAGIC.DAT records -> anim id -> SPRITE\\<id>.APD presence and anim names
   2. Damage-number / popup APDs (POP_n, miss!, well, ...)
   3. Character variant anim lists for a few representative races

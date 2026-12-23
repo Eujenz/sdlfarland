@@ -1,5 +1,5 @@
 param([string]$cmd = "start", [string]$keys = "", [int]$wait = 0)
-# Reference driver (hidden desktop DOSBox + Win95 + original FS.EXE). See docs/system-ui.md "Reference driver workflow".
+# Reference driver (hidden desktop DOSBox + Win95 + original FS.EXE). See docs/engine/system-ui.md "Reference driver workflow".
 # Usage:  powershell -File refdrive.ps1 start | keys "TOKENS" | stop | wins
 # Tokens (space separated): ENTER F10 C+F5 A+D UP ... single letters, WAIT500 (ms), and mouse tokens:
 #   MV:x,y      post WM_MOUSEMOVE to window coords (x,y) (DOSBox turns the delta into guest relative motion)

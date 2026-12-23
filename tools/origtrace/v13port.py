@@ -32,7 +32,7 @@ def main():
     ap.add_argument('--game', type=int, default=2)
     ap.add_argument('--trace', action='store_true', help='V18: also write the port state trace <out>.jsonl (step numbers renumbered to the original steps)')
     ap.add_argument('--turbo', type=int, default=1, help='0 = real-time run (frame-accurate timing for traces)')
-    ap.add_argument('--vclock', action='store_true', help='virtual-clock mode (--vclock: real-time game logic on a virtual clock, no waiting; docs/verify/vclock.md); needs --turbo 0')
+    ap.add_argument('--vclock', action='store_true', help='virtual-clock mode (--vclock: real-time game logic on a virtual clock, no waiting; docs/testing/vclock.md); needs --turbo 0')
     a = ap.parse_args()
     steps = json.load(open(a.steps))
     park = json.load(open(a.park))

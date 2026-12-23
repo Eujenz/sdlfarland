@@ -4,7 +4,7 @@
 
 Every event N is injected before the boot as `SAVE<k>.DAT` (k = 1..30, the port-written save of N's start, see mkinject.py) next to
 its patched EVENTnn.DAT; the first segment loads slot 1 from the launcher's save list, every later one presses F1 (system menu
-"load", allowed whenever the UI is idle: docs/system-ui.md 4) in the idle player phase that ended the previous segment and picks the
+"load", allowed whenever the UI is idle: docs/engine/system-ui.md 4) in the idle player phase that ended the previous segment and picks the
 next row of the same dialog.  Per segment the usual Driver / Sampler (run_orig.py) writes <out>/o<N>.jsonl; the port side
 (`--nodraw` turbo, same flags as v1run.py) writes <out>/p<N>.jsonl and diff.py <out>/d<N>.txt.
 

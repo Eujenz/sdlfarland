@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Record several ORIGINAL scenes on ONE boot of Win95 (display-list capture, docs/display-list.md).
+"""Record several ORIGINAL scenes on ONE boot of Win95 (display-list capture, docs/testing/display-list.md).
 
   python tools/dlcap/dlmulti.py --game 1 --events 4,7,12,25,28 --out out/dl/m1 [--inst 3]
 

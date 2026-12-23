@@ -1,4 +1,4 @@
-"""Flows that replace the owner's manual verification checklist (manual_verify/驗證清單_精簡.md, docs/manual-remaining.md): every
+"""Flows that replace the owner's manual verification checklist (manual_verify/驗證清單_精簡.md, docs/archive/manual-remaining.md): every
 item the port can answer by itself (pointer position, cursor id, popup geometry, scroll limits, pixel changes, shop / roster /
 town state) is a check here.  Same conventions as flows.py: flow(s) drives a Session, s.check(id, ok, msg, desc)."""
 from pathlib import Path
@@ -53,7 +53,7 @@ def clicked_enemy(s, e):
 
 # ---------------------------------------------------------------------------------------------------------------------
 def flow_identity_button(s):
-    """1-2 / 1-7: the 身份 window puts the pointer on its 關閉 button (docs/system-ui.md 10.4: SetCursorPos at WM_INITDIALOG), the
+    """1-2 / 1-7: the 身份 window puts the pointer on its 關閉 button (docs/engine/system-ui.md 10.4: SetCursorPos at WM_INITDIALOG), the
     button is drawn pressed while the left button is held on it, the window closes when the button is RELEASED over it and the
     pointer goes back to where it was; Esc closes without restoring the pointer."""
     start_idle(s)
@@ -109,7 +109,7 @@ def flow_identity_button(s):
 
 
 def flow_cursor_shapes(s):
-    """1-3 / 1-4: the cursor id the battle selects (exe resource ids, docs/system-ui.md 10.3): arrow 102 on the map, the open hand
+    """1-3 / 1-4: the cursor id the battle selects (exe resource ids, docs/engine/system-ui.md 10.3): arrow 102 on the map, the open hand
     105 with Shift held and while a drag runs, the system arrow 0 over popups / dialogs / screens, 149 inside / 148 outside the
     rectangle of the whole-map view (F3).  Also: a drag moves the view by exactly the pointer movement (no lag, no jump)."""
     start_idle(s)

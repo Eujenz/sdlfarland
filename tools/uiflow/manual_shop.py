@@ -1,6 +1,6 @@
 """Manual checklist 1-17 .. 1-19: the FS1 shop (EVENT03 start, needs the kit's own data copy manual_verify/port where the event's `restart`
 label points at its beginning) -- skipped without it.  Layout, row selection / description, buying a weapon (who dialog) and a consumable
-(quantity dialog), gold, double click, the leave confirmation.  Spec: docs/system-ui.md 5.1 / 5.2 (dialog 150 / 151 / 152)."""
+(quantity dialog), gold, double click, the leave confirmation.  Spec: docs/engine/system-ui.md 5.1 / 5.2 (dialog 150 / 151 / 152)."""
 import os
 
 from harness import Fail, big5, find_up, FRAME_MS, kit_port

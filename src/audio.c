@@ -31,7 +31,7 @@
 
 #define OUT_RATE   44100
 #define AUDIO_CB_FRAMES 1024 /* SDL device buffer (audio_init want.samples) */
-#define AUDIO_VCLOCK_PHASE 832 /* vclock: where in a device buffer the virtual mixer starts; centre of the 800 - 960 range in which all 17 steps of jobs_v28v29 fall inside 9 real runs (docs/verify/vclock.md) */
+#define AUDIO_VCLOCK_PHASE 832 /* vclock: where in a device buffer the virtual mixer starts; centre of the 800 - 960 range in which all 17 steps of jobs_v28v29 fall inside 9 real runs (docs/testing/vclock.md) */
 #define SECTOR     2352
 #define MAX_SFX    12
 #define MAX_TRACKS 99
@@ -490,7 +490,7 @@ int audio_voice_playing(void)
     return r;
 }
 
-/* FARLAND_AUDIO_TRACE=1: one stderr line per sound started ("audio: play <kind> <file>"), for the SE probe in tools/ (docs/audio.md) */
+/* FARLAND_AUDIO_TRACE=1: one stderr line per sound started ("audio: play <kind> <file>"), for the SE probe in tools/ (docs/engine/audio.md) */
 static unsigned g_play_count;
 static void play_trace(const char *kind, const char *rel)
 {
@@ -1654,7 +1654,7 @@ void audio_update(void)
         static int16_t sink[1024 * 2];
         if (farland_vclock) {
             /* verification clock: the mixer moves in device-buffer chunks (SDL callback of 1024 frames), like the real run, so "has the wave
-             * stopped" flips at a callback boundary, not at the exact sample (docs/verify/vclock.md) */
+             * stopped" flips at a callback boundary, not at the exact sample (docs/testing/vclock.md) */
             static int pend = -1;
             if (pend < 0) {
                 const char *e = getenv("FARLAND_VCLOCK_APHASE");

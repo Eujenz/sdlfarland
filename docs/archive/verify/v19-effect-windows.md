@@ -184,7 +184,7 @@ FS2, targeted spells (`-e` enemy, `-f` friend, `-l` line; V13 layout):
 - The poller records after a step get `step 0`. Every analysis of the older V18 poll files must carry the last non-zero step forward (a missing window in `v18post.py` runs came from this).
 - `sq_dim_spell` (the 80 % dim at the effect start) is FS1's list. FS2 `0x4254eb` has the same list without 81 / 62 (no visible effect, not changed).
 - The generic effect used `ripple_index` without a bound. A radius above 3 would hit the table end (the original loops forever there; no MAGIC record has radius > 3 on shape 1 / 3 with sprites).
-- `docs/battle-fx.md` section 7.3 said every spell draws sprites on the targets only. That is wrong; see its new 7.5.
+- `docs/engine/battle-fx.md` section 7.3 said every spell draws sprites on the targets only. That is wrong; see its new 7.5.
 
 ## 6. Gates
 

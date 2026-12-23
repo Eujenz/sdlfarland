@@ -177,14 +177,14 @@ if [ $built -eq 1 ]; then
 else
     summary+=("input_sweep=SKIP")
 fi
-# 2f. depth-sort key of script effect sprites: EVENT06 clones keep their PLACE_UNIT tile records (docs/verify/occlusion.md)
+# 2f. depth-sort key of script effect sprites: EVENT06 clones keep their PLACE_UNIT tile records (docs/testing/occlusion.md)
 if [ $built -eq 1 ]; then
     step depth_probe 300 "$PYTHON" tools/depth_probe.py --exe build3/farland.exe
 else
     summary+=("depth_probe=SKIP")
 fi
 
-# 2g. display-list comparison against the original (docs/display-list.md): EVENT06 `begin` drawn headless, the sprites / text / portraits / sounds / BGM / fades it
+# 2g. display-list comparison against the original (docs/testing/display-list.md): EVENT06 `begin` drawn headless, the sprites / text / portraits / sounds / BGM / fades it
 #     emits are diffed against tests/golden/fs1_event06_begin.dl.gz, recorded once from the original (tools/dlcap/dlrun.py)
 if [ $built -eq 1 ]; then
     step dl_check 120 "$PYTHON" tools/dlcap/dl_check.py --exe build3/farland.exe

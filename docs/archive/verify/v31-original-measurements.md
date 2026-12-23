@@ -1,6 +1,6 @@
 # V31：1 代法術 9 閃光與衰減、2 代 s73 分段（2026-12-04）
 
-用原版量測農場（`docs/verify/origfarm.md`，快照還原約 2 s）重量 ROADMAP 第 4 項最後兩個未關項目。全部以**客體毫秒**計時（Win95 的毫秒計數器，和遊戲記憶體在同一個行程、同一個輪詢迴圈裡讀），不再需要把 AVI 時間對到主機時間。
+用原版量測農場（`docs/testing/origfarm.md`，快照還原約 2 s）重量 ROADMAP 第 4 項最後兩個未關項目。全部以**客體毫秒**計時（Win95 的毫秒計數器，和遊戲記憶體在同一個行程、同一個輪詢迴圈裡讀），不再需要把 AVI 時間對到主機時間。
 
 | 項目 | 原版次數 | 結論 |
 |---|---|---|
@@ -99,7 +99,7 @@
 - `py -3.13 tools/uiflow/run_all.py`：478 個檢查通過、0 失敗。
 - `python tools/regress.py --full --exe build3/farland.exe`：68 次，not-ok 0；與 V30 後的 master 建置（在乾淨的 `git archive HEAD` 目錄另外建置）逐項比對**沒有差異**（狀態、勝敗、摘要、序列；渦輪模式不畫調色盤，改動只在繪圖與動畫時間）。
 
-重現（需要 `docs/verify/origfarm.md` 的快照與佈局）：
+重現（需要 `docs/testing/origfarm.md` 的快照與佈局）：
 
 ```bash
 python tools/origfarm/mklayout.py --exe build3/farland.exe

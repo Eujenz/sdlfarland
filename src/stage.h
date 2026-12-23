@@ -3,7 +3,7 @@
 /* Units: STAGE placement records (DATA/STAGEnnn.DAT, 28 bytes) and the
  * runtime unit table. Mirrors FS.EXE's 50-slot table (0x463840): slots 0-9
  * are the player team and survive between stages, 10-49 everything else;
- * slots 50+ hold script sprites (op 13/14). See docs/battle.md section 3. */
+ * slots 50+ hold script sprites (op 13/14). See docs/engine/battle.md section 3. */
 #ifndef FARLAND_STAGE_H
 #define FARLAND_STAGE_H
 

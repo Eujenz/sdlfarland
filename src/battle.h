@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Copyright (C) 2026 Eujenz <https://github.com/Eujenz/sdlfarland> */
 /* Battle mode: phases, player input, action pipeline, enemy phase.
- * Rules live in rules.c (docs/battle.md), AI in ai.c; this file is flow + UI. */
+ * Rules live in rules.c (docs/engine/battle.md), AI in ai.c; this file is flow + UI. */
 #ifndef FARLAND_BATTLE_H
 #define FARLAND_BATTLE_H
 
@@ -98,7 +98,7 @@ typedef struct {
         int hook_done; /* battleNN checked */
         int hook_idx;  /* next result for beatNN/afterNN */
         int ox, oy;    /* tile the unit started the action from (dash test) */
-        int dash;      /* straight run of >= 3 steps into the target: crit (docs/battle.md 6.2) */
+        int dash;      /* straight run of >= 3 steps into the target: crit (docs/engine/battle.md 6.2) */
         int dash_pres; /* its presentation: 0 none (plain ATTACKn), 1 ground leap, 2 flyer */
         /* dash presentation (FS1 0x426488 / FS2 0x43136c): the walk stops 2 tiles short, DASH_ATTACK1 leaps along a 32 px arc to
          * the end tile, DASH_ATTACK1C strikes there; three silent afterimages follow; the screen zooms in (0x414a62 / 0x41abaa) */

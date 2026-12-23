@@ -3,7 +3,7 @@
 /* Text rendering: game bytes (Big5 with Shift-JIS contamination) -> Unicode -> TTF glyphs
  * drawn onto a 32-bit ARGB SDL_Surface. Original: GDI TextOutA, bold Big5 face, 640x480.
  *
- * Inline codes in game text (docs/engine-exe.md section 6): "[Snn]" = font size nn px (0 -> 16),
+ * Inline codes in game text (docs/engine/engine-exe.md section 6): "[Snn]" = font size nn px (0 -> 16),
  * "[Cnn]" = colour index nn (0 -> 30). Any other "[X123]" / "[123]" group is consumed and ignored. */
 #ifndef FARLAND_TEXT_H
 #define FARLAND_TEXT_H

@@ -1,6 +1,7 @@
 # 翻譯指引（README）
 
 目前有三種語言：[README.md](../README.md)（繁體中文，**正本**）、[README.en.md](../README.en.md)（英文）、[README.ja.md](../README.ja.md)（日文）。
+已知差異清單（[known-differences.md](known-differences.md)）也有這三種語言，改正本時一起改。
 其他文件（`docs/`、`farland.cfg.example`、程式內的介面文字）目前只有中文或英文，不在翻譯範圍內。
 
 ## 1. 同步規則
@@ -13,7 +14,7 @@
 
 ## 2. 不翻譯、照原樣保留的部分
 
-- 程式碼區塊、命令列、檔名與路徑（`FS.EXE`、`farland.cfg`、`docs/verify/`）、設定項目與值（`music=cd`、`sharp`）、命令列參數（`--fs2`、`--cd`）、按鍵名稱（F1-F12、Ctrl、Shift、Alt+F4、Esc、Enter）。
+- 程式碼區塊、命令列、檔名與路徑（`FS.EXE`、`farland.cfg`、`docs/DEVELOPMENT.md`）、設定項目與值（`music=cd`、`sharp`）、命令列參數（`--fs2`、`--cd`）、按鍵名稱（F1-F12、Ctrl、Shift、Alt+F4、Esc、Enter）。
 - 連結網址與相對路徑。連到只有中文的文件時，可在連結後註明（例如英文寫 `(in Chinese)`、日文寫「（台湾華語）」，第一次出現時加讀音「台湾華語〔たいわんかご〕」）。
 - 徽章（badge）的圖片網址照抄；只有 Linux、macOS 兩個「未測試」徽章的文字要換成該語言（網址內的文字要 URL 編碼），`alt` 文字維持英文。
 - 遊戲畫面上的中文字（例如啟動選單的「取消」）：照抄原文，後面括號附上譯文，讓讀者對得上畫面。

@@ -64,7 +64,7 @@ def main():
                 okk.append(k)
         verdict = 'MATCH' if okk else 'DIFF'
         if not okk:
-            # kills: a dead looted enemy becomes a pickup object (state 0, mode 7, docs/battle.md 9 step 8 / battle.c) a few seconds after the action,
+            # kills: a dead looted enemy becomes a pickup object (state 0, mode 7, docs/engine/battle.md 9 step 8 / battle.c) a few seconds after the action,
             # so the original's snapshot shows hp 0 / state 0 where the rules-only replay shows hp 0 / state 1: a dead target counts as equal
             def dead_norm(m):
                 return {s: (h, 1 if h == 0 else st_) for s, (h, st_) in m.items()}

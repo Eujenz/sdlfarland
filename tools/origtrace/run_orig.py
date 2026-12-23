@@ -1,4 +1,4 @@
-"""Run the ORIGINAL game on a private hidden desktop and write a state trace (JSONL, schema = docs/state-trace.md).
+"""Run the ORIGINAL game on a private hidden desktop and write a state trace (JSONL, schema = docs/testing/state-trace.md).
 
   python run_orig.py --inst 0 --new --out t.jsonl --until battle              # FS1 new game, story through to the first battle
   python run_orig.py --inst 1 --save Save30.dat --after-keys "F10 WAIT700 ENTER" --until turn+1 --out t.jsonl

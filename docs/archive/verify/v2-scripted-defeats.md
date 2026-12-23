@@ -22,7 +22,7 @@ Nothing in either game continues the story after a lost battle.
   (The first battle of the autoplay run carries the stale turn counter 13 in the save: `s.turn` is written before
   `battle_start` resets it. Cosmetic, both sides show turn 13.)
 - Driving the original (hidden-desktop DOSBox, one instance, `out/origtrace/inst9`, deleted afterwards): `tools/origtrace/v2run.py`
-  ends every player turn with real key presses (`F10`, `Alt+Y`) and samples the state at 30 Hz (schema `docs/state-trace.md`);
+  ends every player turn with real key presses (`F10`, `Alt+Y`) and samples the state at 30 Hz (schema `docs/testing/state-trace.md`);
   `tools/origtrace/v2hunt.py` plays one party unit with real `ENTER` presses.
 - **The original ignores the arrow keys after the first command of a unit** (its last-tile words are cleared), so `v2hunt.py` /
   `v2dmg.py` WRITE the tile cursor words (FS2 `0x46f200` x, `0x46f204` y, i32; found by memory diff: arrows change them) = the mouse
@@ -105,7 +105,7 @@ level 32, HP 272) at (20,20).
 
 - End condition = victory test 0x403223 (section 2): no HP > 0 unit with mode not 1 / 7 and state != 9 on the enemy side. The
   state-9 units never count, so they do not block the victory (the stalemate of the first turbo soak came from SYS 46 reviving the
-  wrong unit, fixed in `9f12d48`; see `docs/battle.md` "FS2 hook target").
+  wrong unit, fixed in `9f12d48`; see `docs/engine/battle.md` "FS2 hook target").
 - The boss: `beat25: SYS 46 2` (EQ := the actor is unit 2); only unit 2 may kill it, anyone else gets
   "沒有用的。以人類的力量是打不倒我的。" and the boss is revived with HP 1 / state 0.
 - Live proof (`o_ev16_win_final.jsonl`, pokes: others dead, boss HP 1 each turn, unit 2 played with real key presses):
@@ -114,7 +114,7 @@ level 32, HP 272) at (20,20).
 - No turn limit and no scripted loss exist in EVENT16 (labels: begin, beat25, beat_by_alu, complete, restart, fraud). A lost
   battle is the plain `GAMEOVER` of section 3.1.
 - Port: autobattle wins after 48 turns (harness revives fallen party members and lets the required killer act last,
-  `docs/battle.md`); the soak below (starts 16, 17) passes the battle. No change needed.
+  `docs/engine/battle.md`); the soak below (starts 16, 17) passes the battle. No change needed.
 
 ## 5. Case 3: scan of all event scripts
 

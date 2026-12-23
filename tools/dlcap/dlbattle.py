@@ -102,7 +102,7 @@ def build_snapshot(name, inj, tag=950, game=1):
     use_patched_exe(game)
     sd = json.load(open(os.path.join(LAY, GAME[game]['lay'] + '_steps.json')))
     for attempt in range(4):
-        conf = {'__nocd': 1} if game == 2 else {}   # FS2: no music CD (a playing CD track cannot be restored, docs/verify/origfarm.md)
+        conf = {'__nocd': 1} if game == 2 else {}   # FS2: no music CD (a playing CD track cannot be restored, docs/testing/origfarm.md)
         I = dlsnap.InjInst(tag, game, inj, keep=True, conf_edits=dict(conf))
         I.prepare()
         I.boot(150)   # V37: the Win95 image now runs ScanDisk at every boot (marked dirty 2026-12-10); keys sent earlier are lost

@@ -1,6 +1,6 @@
 #!/bin/bash
 # In-process input sweep: one farland process opens every UI screen and modal box of one game and clicks every registered
-# button with real SDL mouse events (src/selftest_input.c, docs/ui-flows.md "Input sweep").
+# button with real SDL mouse events (src/selftest_input.c, docs/testing/ui-flows.md "Input sweep").
 # Usage: tools/input_sweep.sh <1|2> [farland.exe]       prints `input-sweep: N buttons, F fail` + one line per failure
 # Needs the game data root (folder holding gamedata/ and manual_verify/saves/): FS_BASE, else found above the checkout.
 # The sweep WRITES saves (overwrite box), so it works on a throw-away copy of the kit saves (out/input_sweep/saves<N>) via

@@ -86,7 +86,7 @@ def flatten_popup(pop):
 def open_popup(s, x, y):
     s.click(x, y, "R")
     if not P(s.cur).get("pop") and bs(s.cur) == BS["PLAYER"]:
-        s.run(6)  # the first click after a modal screen closed is sometimes not seen (see docs/ui-flows.md, known harness quirk)
+        s.run(6)  # the first click after a modal screen closed is sometimes not seen (see docs/testing/ui-flows.md, known harness quirk)
         s.click(x, y, "R")
     return P(s.cur).get("pop")
 
@@ -147,7 +147,7 @@ def walk_pixels(s, u, frames=36):
 
 def ready_all(s):
     """test hook: give every party unit its turn back (the kit's battle saves load with the units already moved + acted: see
-    docs/ui-flows.md "kit saves").  Returns how many units had to be reset."""
+    docs/testing/ui-flows.md "kit saves").  Returns how many units had to be reset."""
     n = 0
     for u in s.party():
         if u["moved"] or u["acted"]:

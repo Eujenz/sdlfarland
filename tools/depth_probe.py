@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regression probe for the sprite depth-sort key of script effect sprites (docs/verify/occlusion.md).
+"""Regression probe for the sprite depth-sort key of script effect sprites (docs/testing/occlusion.md).
 
 The original sorts a sprite by the tile record x + y of its instance (FS.EXE 0x433e3f / 0x4340b0 store `x + y` at +0x46, the redraw loop
 0x4356ef sorts on it).  SYS 16 / 17 (0x415528) only move the sprite's pixel position onto unit 9; the tile record stays where PLACE_UNIT

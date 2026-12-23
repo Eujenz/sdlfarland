@@ -1,5 +1,5 @@
 """Manual checklist 1-20 / 1-21 (FS1 SAVE08) and 2-4 / 2-5 / 2-6: the roster's equipment, skill and item pages, the right-click / double-click
-menus, selling.  Spec: docs/system-ui.md 5.3 -- pack item menu 裝備 (only when ITEM.mask allows the unit) / 用N販賣 (N = price / 2) / 交給 / 取消,
+menus, selling.  Spec: docs/engine/system-ui.md 5.3 -- pack item menu 裝備 (only when ITEM.mask allows the unit) / 用N販賣 (N = price / 2) / 交給 / 取消,
 equipped slot the same with 解開 as its first entry, consumables sell at the full price through the dialog 153 (賣了！ / 不賣)."""
 import os
 import re
@@ -238,7 +238,7 @@ def flow_roster_items(s):
     m = [int("".join(ch for ch in h if ch.isdigit()) or 0) for h in held_t]
     gold0 = s.cur["gold"]
     amount = [t[5] for t in texts(s) if 288 <= t[0] <= 297 and t[1] in (266, 267)]   # V29: FS2 text moved 1 px up (best-fit against the capture of the original)
-    s.check("RIT-sell-amount", price is None or (amount and amount[0].strip() == str(price)), "amount shown %s, price %s" % (amount, price), "the amount for one piece is the full price (docs/system-ui.md 5.3)")
+    s.check("RIT-sell-amount", price is None or (amount and amount[0].strip() == str(price)), "amount shown %s, price %s" % (amount, price), "the amount for one piece is the full price (docs/engine/system-ui.md 5.3)")
     ok_b = [t for t in texts(s) if t[5].strip() == ok_txt]
     s.click(*text_center(ok_b[0]), settle=4)
     s.check("RIT-sell-gold", price is None or s.cur["gold"] == gold0 + price, "gold %d -> %d, price %s" % (gold0, s.cur["gold"], price), "selling one piece adds its full price")

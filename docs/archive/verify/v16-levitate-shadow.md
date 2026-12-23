@@ -28,7 +28,7 @@ mode word 0x47020c == 1 (field / battle) && RACE+0x3e == 99 (ordinary ground rac
 | `0x4011a6` / `0x401247` | path builder `0x401000` | climb / drop limit `RACE+0x3a` / `+0x3c` replaced by 99 (unlimited) |
 | `0x4028a9` / `0x402935` | range flood (BuildRange) | the same for the flood: any height step is allowed |
 | `0x402a4b` | zone-of-control test `0x402a15` | returns 0: **no zone of control** |
-| `0x404422` | dash-attack test (docs/battle.md 6.2) | **no dash attack** (no pre-set crit) |
+| `0x404422` | dash-attack test (docs/engine/battle.md 6.2) | **no dash attack** (no pre-set crit) |
 | `0x405874` | spell 35 itself | in battle: only ground races; **fails (message `0x15f96`) when the target carries an effect-11 item** (v13 had only the race test); success: `+0x68 := level * 5 + 20`, `state := 11` |
 | `0x417939` / `0x417da6` / `0x417ea4` / `0x4194e2` | script-path sprite stepping (`0x417xxx`) | `0x43b67e(sprite, 0, cell height << 3)`: sprite offset (presentation) |
 | `0x42d3a2` / `0x42dd63` | unit move UI | flag `[0x47046c]` / choice of `0x4302e5` vs `0x42e2fc` (walk presentation) |

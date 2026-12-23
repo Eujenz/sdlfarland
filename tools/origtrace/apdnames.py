@@ -1,6 +1,6 @@
 """APD sprite files -> anim names, so the original's numeric local anim index can be shown by name.
 
-The loaded-APD rows of the original (docs/state-trace.md) only carry counts (frames, patterns, anims); the file is found
+The loaded-APD rows of the original (docs/testing/state-trace.md) only carry counts (frames, patterns, anims); the file is found
 by those three numbers among SPRITE/*.APD of the game folder (read only).  Format: docs/formats/apd.md, same parser
 as the port's apd.c: header +8 u16 nBmp, +0xa nFrames, +0xc nPatterns, +0xe nAnims, then 256 B x nBmp names, frames 20 B,
 patterns 520 B (3DPA) / 72 B (2DPA), anims 36 B (32 B name + u16 start + u16 len)."""

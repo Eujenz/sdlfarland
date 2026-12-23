@@ -3,11 +3,11 @@
 
 For each FS1 event (1..50 and 99) run the engine headless-ish in autoplay until
 it finishes, hits the battle start, or hits the time limit; classify the run and
-write docs/soak-report.md.  Then run each event for 20 s with screenshots.
+write docs/archive/soak-report.md.  Then run each event for 20 s with screenshots.
 
 Usage:
     python tools/soak.py                 full run (trace runs + shot runs + report)
-    python tools/soak.py --report-only   rebuild docs/soak-report.md from existing logs
+    python tools/soak.py --report-only   rebuild docs/archive/soak-report.md from existing logs
     python tools/soak.py --events 1,5,99 restrict the event list
 
 Paths are relative to the port root (the parent of tools/).
@@ -30,7 +30,7 @@ ROOT = Path(__file__).resolve().parent.parent
 EXE = Path(os.environ["FARLAND_EXE"]) if os.environ.get("FARLAND_EXE") else ROOT / "build_soak" / "farland.exe"
 GAME_DIR = "out/soak_fs"
 LOG_DIR = ROOT / "out" / "soak"
-REPORT = ROOT / "docs" / "soak-report.md"
+REPORT = ROOT / "docs" / "archive" / "soak-report.md"
 DATA_DIR = ROOT.parent / "gamedata" / "FS" / "DATA"
 
 EVENTS = list(range(1, 51)) + [99]
@@ -57,7 +57,7 @@ CAMP_MAX_MS = int(os.environ.get("CAMP_MAX_MS", "1400000"))
 CAMP_TAIL = 15
 CAMP_TAG = os.environ.get("CAMP_TAG", "")   # private runs: separate game dirs/logs/report
 CAMP_LOG_DIR = ROOT / "out" / ("campaign" + CAMP_TAG)
-CAMP_REPORT = ROOT / ("docs" if not CAMP_TAG else "out") / f"campaign-report{CAMP_TAG}.md"
+CAMP_REPORT = ROOT / ("docs/archive" if not CAMP_TAG else "out") / f"campaign-report{CAMP_TAG}.md"
 CAMP_NO_TRANSITION_OK = {25, 26, 50}   # these end the story arcs and may END without RESET
 
 RE_TRANSITION = re.compile(r"^event (\d+) complete -> event (\d+) begin\s*$")

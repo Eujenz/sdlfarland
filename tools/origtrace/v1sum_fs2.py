@@ -1,4 +1,4 @@
-"""Summarise diff.py outputs (one per V1 segment) for docs/verify/v1-*.md.
+"""Summarise diff.py outputs (one per V1 segment) for docs/archive/verify/v1-*.md.
 
   python v1sum_fs2.py out/v1/d_*.txt            # per file: counts + grouped page differences
 

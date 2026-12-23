@@ -1,7 +1,7 @@
 # EVENT*.DAT format (FS1 `EVENTnn.DAT`, FS2 `eventnn.dat`)
 
 Scripts are **byte-code**, not text. Corroborated from two sides: data analysis (this doc) and the FS.EXE
-disassembly (`docs/engine-exe.md` section 5; `tools/re/evdis.py`). Parser: `tools/parse_event.py`.
+disassembly (`docs/engine/engine-exe.md` section 5; `tools/re/evdis.py`). Parser: `tools/parse_event.py`.
 Confidence tags: **[C]** confirmed (exe or exact data cross-check), **[L]** likely, **[G]** guess.
 
 Files: FS1 has 51 (`EVENT01..50`, `EVENT99`), FS2 has 20 (`event00..17`, `98`, `99`). All 71 parse to the last byte with
@@ -149,8 +149,8 @@ FF 18 00                       wait for click (page end)
 ## 8. Open questions for EXE analysis
 
 Status as of 2026-12-03: 4 resolved, 1 open.
-1. RESOLVED: the SYS sub-commands are tabled in `docs/script-semantics.md` section 8 (FS1) and `docs/fs2.md` section 2 (FS2: 4 = town location enable, 15 = show/hide unit sprites, 5 = solo scene, 1 = free script sprites, 16 = party turns to face unit U).
-2. OPEN（不影響遊戲）: 0x17 meaning (never seen in the scripts, per the opcode notes above; the port ignores it). RESOLVED: 0x16 = add an item to the party (`game_inventory_add`, reached from `run` in `src/game.c`; `docs/script-semantics.md` section 1 table); 0x36 = FS2 town-map mode (`docs/fs2.md` section 3, `fs2_op` in `src/fs2.c`); 0x37 / 0x3A = set / test a `Flag[]` bit (`fs2_op`); 0x3C = RunEvent(ev, label); 0x3F = wait for the unit, then refresh it (`docs/fs2.md` section 3); 0x3B..0x3E draw as listed in `docs/fs2.md` section 3. Needed to close: a search of every `EVENT*.DAT` in both games for opcode `0x17`, or a trace of the original's handler for it in `FS.EXE` / `FS2.EXE`.
+1. RESOLVED: the SYS sub-commands are tabled in `docs/engine/script-semantics.md` section 8 (FS1) and `docs/engine/fs2.md` section 2 (FS2: 4 = town location enable, 15 = show/hide unit sprites, 5 = solo scene, 1 = free script sprites, 16 = party turns to face unit U).
+2. OPEN（不影響遊戲）: 0x17 meaning (never seen in the scripts, per the opcode notes above; the port ignores it). RESOLVED: 0x16 = add an item to the party (`game_inventory_add`, reached from `run` in `src/game.c`; `docs/engine/script-semantics.md` section 1 table); 0x36 = FS2 town-map mode (`docs/engine/fs2.md` section 3, `fs2_op` in `src/fs2.c`); 0x37 / 0x3A = set / test a `Flag[]` bit (`fs2_op`); 0x3C = RunEvent(ev, label); 0x3F = wait for the unit, then refresh it (`docs/engine/fs2.md` section 3); 0x3B..0x3E draw as listed in `docs/engine/fs2.md` section 3. Needed to close: a search of every `EVENT*.DAT` in both games for opcode `0x17`, or a trace of the original's handler for it in `FS.EXE` / `FS2.EXE`.
 3. IMPLEMENTED（未對原版確認）: the port's decoder (`decode_one` in `src/script.c`) emits a GARBAGE node and resyncs on the next `ff <valid opcode>`, so the stray bytes are skipped (`docs/formats/event.md` section 7); the original's behaviour was not traced.
-4. RESOLVED: a missing WAV is silent with no error, and a `*` prefix sets the loop flag (`docs/script-semantics.md` section 1.7; the port logs each missing file once and carries on, `warn_missing_once` in `src/audio.c`).
-5. RESOLVED: a FACE id >= 30 gets no portrait file (the bottom box tests `face < 30`, and no FACE files exist for ids >= 29), and its name is the unit's name (`docs/script-semantics.md` sections 1.2 and 1.8).
+4. RESOLVED: a missing WAV is silent with no error, and a `*` prefix sets the loop flag (`docs/engine/script-semantics.md` section 1.7; the port logs each missing file once and carries on, `warn_missing_once` in `src/audio.c`).
+5. RESOLVED: a FACE id >= 30 gets no portrait file (the bottom box tests `face < 30`, and no FACE files exist for ids >= 29), and its name is the unit's name (`docs/engine/script-semantics.md` sections 1.2 and 1.8).

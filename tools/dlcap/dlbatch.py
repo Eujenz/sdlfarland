@@ -108,7 +108,7 @@ def worker(args):
             plan = dict(r.get('plan') or {})
             plan['rng'] = cr.steps[n - 1]['rng']
             plan['id'] = cr.steps[n - 1]['id']
-            # unit outcome after the cast (docs/battle.md 3: +0x10 state, +0x26 HP, +0x2a MP, +0x2c EXP): compared with the port's SEQ lines by outcmp.py
+            # unit outcome after the cast (docs/engine/battle.md 3: +0x10 state, +0x26 HP, +0x2a MP, +0x2c EXP): compared with the port's SEQ lines by outcmp.py
             import struct
             plan['after'] = {}
             for sl in range(50):

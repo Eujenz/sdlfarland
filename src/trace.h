@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Copyright (C) 2026 Eujenz <https://github.com/Eujenz/sdlfarland> */
-/* State trace for original-vs-port comparison (docs/state-trace.md). */
+/* State trace for original-vs-port comparison (docs/testing/state-trace.md). */
 #ifndef FARLAND_TRACE_H
 #define FARLAND_TRACE_H
 
@@ -15,7 +15,7 @@ void trace_close(void);
 /* call once per main-loop iteration after game_update(); emits a line when the state changed (>= 33 ms apart) */
 void trace_frame(struct Game *g, Uint32 now);
 
-/* ---- test hooks for tools/uiflow (the --ctl harness; docs/ui-flows.md) ------------------------------------------ */
+/* ---- test hooks for tools/uiflow (the --ctl harness; docs/testing/ui-flows.md) ------------------------------------------ */
 /* the full state record of this frame plus the UI probe ("p" object: popup, dialog, overlays, floating numbers, text and
  * control rectangles ...); `extra` = JSON members (no braces) the caller adds to "p", or NULL.  Returns a malloc'd string. */
 char *trace_probe(struct Game *g, Uint32 now, const char *extra);

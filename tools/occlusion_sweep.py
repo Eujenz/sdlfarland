@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Static sweep: how often is a unit standing on a tile partly covered by map parts drawn after it (docs/verify/occlusion.md).
+"""Static sweep: how often is a unit standing on a tile partly covered by map parts drawn after it (docs/testing/occlusion.md).
 
 The map renderer (FS.EXE 0x4356ef / 0x4157db, port src/map.c) draws, for t = x + y ascending: the layer-0 parts of diagonal t, the sprites whose
 tile has x + y == t, then the layer-1 parts of diagonal t.  So a sprite at diagonal k is overpainted by every part of a cell on a diagonal > k

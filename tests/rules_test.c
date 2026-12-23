@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Copyright (C) 2026 Eujenz <https://github.com/Eujenz/sdlfarland> */
-/* Headless test of src/rules.c against docs/battle.md section 12 (STAGE001, map 01).
+/* Headless test of src/rules.c against docs/engine/battle.md section 12 (STAGE001, map 01).
  *
  * Run:
  *   build/rules_test ["../extracted/TGL/FS"]
@@ -484,7 +484,7 @@ int main(int argc, char **argv)
         CHECK(a.charged == 1 && q.value == RES_STATUS, "FS1 spell 63 charges (%d)", a.charged);
     }
 
-    /* ---- spell shapes and targets against the original's own code (docs/battle.md 7.6 / 7.7), FS1, flat ground ---- */
+    /* ---- spell shapes and targets against the original's own code (docs/engine/battle.md 7.6 / 7.7), FS1, flat ground ---- */
     {
         Map *fm = map_load(1);
         CHECK(fm != NULL, "flat map");

@@ -6,7 +6,7 @@ Frames are 640 x 480 DOSBox captures (`C+F5`). Port frames are `--shots` / uiflo
 
 ## 1. How the mouse reaches the guest (new, `tools/origtrace/v22lib.py`)
 
-Host mouse messages never reach the Win95 guest (docs/system-ui.md 11). The guest's own window procedures can, however, be handed messages from inside:
+Host mouse messages never reach the Win95 guest (docs/engine/system-ui.md 11). The guest's own window procedures can, however, be handed messages from inside:
 
 - Both window procedures read the pointer with **`GetCursorPos`**, not from `lParam` (FS2 `0x41d447` field / battle, `0x43d3df` town). A synthetic click therefore needs two things:
   - the guest cursor position (`SetCursorPos`, imported by FS.EXE: FS1 `0x44b28c`, FS2 `0x45c298`);

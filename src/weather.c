@@ -42,7 +42,7 @@ static struct {
     /* star field (0x41a054 / 0x41a111 / 0x41a308): 0x45ccf8 x, 0x45ccfa y, 0x45ccfe z (words), 0x46d274 speed (SYS 40) */
     int sx[NPART + 20], sy[NPART + 20], sz[NPART + 20];
     int star_speed;
-    /* FS2 0x420aea cases 0 / 2 / 7 / 8 (docs/battle.md "Map background animations") */
+    /* FS2 0x420aea cases 0 / 2 / 7 / 8 (docs/engine/battle.md "Map background animations") */
     WImg big;                 /* case 7: St54d, the 1024 x 1408 ground */
     int bgx, bgy;             /* last parallax background origin (weather_draw_back), used by the over-background passes */
     int candle;               /* case 0: [0x46f13c] 0..4 */
@@ -56,7 +56,7 @@ static struct {
     int rail_x, rail_y;       /* case 7: 0x46ed50 / 0x46ed54 */
     int cart_f;               /* case 7: [0x46f13c] & 3 */
     int sky_off[3];           /* case 8: 0x46f13c.. */
-    /* FS1 0x419766 cases 3 / 6 / 1 (docs/battle.md "Map background animations") */
+    /* FS1 0x419766 cases 3 / 6 / 1 (docs/engine/battle.md "Map background animations") */
     const Map *m;             /* the loaded map (weather_update_map) */
     int scx, scy;             /* camera (weather_set_scroll) */
     int spx[80], spy[80], spc[80], spf[80]; /* case 3: 0x45ccf8 x, 0x45ccfa y, 0x45ccfc column, 0x45ccfe frame (80 sparkles of st23b) */
@@ -195,7 +195,7 @@ void weather_set_map(int map_no)
     W.t_step = SDL_GetTicks();
     if (SDL_getenv("FARLAND_TRACE_WX")) /* test aid */
         fprintf(stderr, "weather: map %d game %d t=%u\n", map_no, W.game, (unsigned)W.t_step);
-    if (W.game == 1) { /* FS1 0x419766 cases that act on the palette / the bg picture (docs/battle.md "Map background animations") */
+    if (W.game == 1) { /* FS1 0x419766 cases that act on the palette / the bg picture (docs/engine/battle.md "Map background animations") */
         if (map_no == 16 || map_no == 22 || map_no == 64) { /* case 1: the bg picture (clouds) rotates one column per 50 ms */
             W.rot_ms = 50;
             W.rot_t = W.t_step;

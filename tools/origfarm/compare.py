@@ -3,7 +3,7 @@
   python tools/origfarm/compare.py jobs.json [--exe build3/farland.exe] [--tol 0.05] [--port-log 1=path.log 2=path.log] [--only id,id] [--real]
 
 For every step of the job that has a DB entry (run.py wrote it from the original): the step plan the original really used (actor, tile,
-dummy placements, hp / state sets, RNG) is replayed in the port (`v13port.py`, `--turbo 0 --vclock` run with FARLAND_FXTRACE: real-time game logic on the virtual clock, docs/verify/vclock.md; `--real` = the old real-time run) and the
+dummy placements, hp / state sets, RNG) is replayed in the port (`v13port.py`, `--turbo 0 --vclock` run with FARLAND_FXTRACE: real-time game logic on the virtual clock, docs/testing/vclock.md; `--real` = the old real-time run) and the
 port's effect window (STAGE 2 -> STAGE 4) is printed next to the original's window (guest ms: min / median / max over the DB runs).
 Verdict: `within` = port inside [min - tol, max + tol]; `LONG` / `SHORT` otherwise.  `--port-log` reuses an existing v13port log instead
 of running the port (a log of the same steps).

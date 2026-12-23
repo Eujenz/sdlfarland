@@ -2,7 +2,7 @@
 /* Copyright (C) 2026 Eujenz <https://github.com/Eujenz/sdlfarland> */
 /* Map draw order / occlusion invariant (coverage audit G1, O12).
  *
- * The original's rule (docs/engine-exe.md redraw loop 0x4357ef / 0x4157db, docs/verify/occlusion.md): every drawable has a sort key, the tile record x + y;
+ * The original's rule (docs/engine/engine-exe.md redraw loop 0x4357ef / 0x4157db, docs/testing/occlusion.md): every drawable has a sort key, the tile record x + y;
  * the frame is painted diagonal by diagonal: first the layer-0 parts of the tiles on diagonal t, then the sprites whose key is t, then the layer-1 (front)
  * parts of diagonal t.  map_draw() paints that sequentially.  This test states the rule once more in a different shape: it collects every part of every
  * cell (from the tile record x, y of m->cells, not from the per-diagonal lists map_draw walks) and every probe sprite as (rank, x, id) items with

@@ -1,6 +1,6 @@
 # V1 (FS2, events 0-17): original vs port by state trace
 
-Date 2026-12-01. Method: `docs/state-trace.md` (original in DOSBox on a hidden desktop, guest memory read at 30 Hz; port
+Date 2026-12-01. Method: `docs/testing/state-trace.md` (original in DOSBox on a hidden desktop, guest memory read at 30 Hz; port
 `--trace`), compared with `tools/origtrace/diff.py`. Port = master `eb9cae2` + the test-only hooks listed in section 6.
 Nothing in `src/` that changes gameplay was touched.
 
@@ -188,7 +188,7 @@ agent's attention (V4).
   occasionally start in one side only (e.g. a02 ev2 port `bgm 8` at 9.2 s). Times are not comparable (fast segments).
 - Battle palette: the original raises the unit class (0xd0-0xef) to **119 %** during the player phase (pulse every ~1 s, from the first
   player phase on: a01 / s03 / 22 segments) - the port stays at 100 %. Cosmetic, probably the unit-highlight cycling; not investigated.
-- The port's fades are applied to all classes at once (known, `docs/state-trace.md`).
+- The port's fades are applied to all classes at once (known, `docs/testing/state-trace.md`).
 
 ## 4a. Event 0 / known differences
 
@@ -264,12 +264,12 @@ Segments run: a01 (V1_01, events 1), a02 (V1_04: ev1 -> 2), a05 (ev5), a09 (ev9)
 | C1 party sprite variant | **fixed already in `e2b2066`** (`3c0f164` / `396dd66` / `cac83ec`); one residual, open | a01: 55 differing pages -> 6 (timing only); a09: no variant differences left (old build too); a05 / a15 / a17 clean. Residual: ev11 `outfield` after a hub visit (a11, pc 9026..11130, 5 pages): the original shows the party as `..A` (`[25,30]` ...) after `LOAD_MAP 74; LOAD_UNITS 74`, the port `..V`. The exe frees the rows on leaving the town (0x43feb6) and LOAD_UNITS keeps the party races, so the first load picks the letter; why it is `a` there (a mode word other than 4 at that moment) was not isolated. Not changed. |
 | C2 camera | **fixed** (`LOAD_MAP` resets the scroll to 0,0, exe 0x41bbee; the port kept the previous scene's scroll) | a05 `macdogal` pc 5950..7239 `cam [0,0]!=[512,480]` (old) gone; a17 `macdogal` `cam [0,0]!=[516,238]` gone; the captures of the original show cam 0,0 with the party near the screen centre. Not visible in a09 on the old build because that save's previous scene had scroll 0. Remaining: enemy-phase camera follow in the battle (a05 enemy-end `[224,432]` vs `[0,448]`, a15 `[512,208]` vs `[352,256]`, a11 start `[0,208]` vs `[176,200]`) - battle code, not touched. |
 | C3 stale turn | **fixed** (`game_load`: hub save -> `resume_turn` 0) | a11: enemy phase of the first turn "identical (8 actions)" (before: original 3 moves, port 0); the other segments' first player phase is turn 0. The event 11 enemy-AI difference (C11) was this. |
-| C4 reward EXP | **fixed**: SYS 9 opens the EXP split dialog (docs/fs2.md section 7); default = balanced split, autoplay takes it | exe disassembly 0x414e4a (init presses 均衡分配 itself; sort-and-level rule, 公平, bar drag, 決定 adds, level-up loop 0x4136b8). Verified in the port: pool 200 over exp 135 / 160 -> +113 / +87, both level 3. Not compared against the original's dialog (modal Win32 box, blind answers only). |
+| C4 reward EXP | **fixed**: SYS 9 opens the EXP split dialog (docs/engine/fs2.md section 7); default = balanced split, autoplay takes it | exe disassembly 0x414e4a (init presses 均衡分配 itself; sort-and-level rule, 公平, bar drag, 決定 adds, level-up loop 0x4136b8). Verified in the port: pool 200 over exp 135 / 160 -> +113 / +87, both level 3. Not compared against the original's dialog (modal Win32 box, blind answers only). |
 | C5 guest unit 11 | **fixed** (SYS 1 frees every slot >= 10 record with mode word 1, exe 0x41329b; the port freed only script sprites) | a02: `unit 11 extra in port` 109 pages -> 9 (those are pages before the first SYS 1 of a save written by the pre-fix build). SYS 12 (0x4137e6) was a no-op in the port and is now implemented (frees the story enemies, also removes the `unit 8 extra in port` forced-victory artifact). |
 | C6 party 3-7 / state-9 records visible | **fixed** (state 9 records load no sprite in the exe: `sprite none`, `vis 0`; the port keeps them hidden until SYS 15 / 18 / 46 / 48 reveal them) | a15 `rush` units 3-7 and battle-start units 4-7 gone; a17 `guild / weapon / church / macdogal / departure` units 8#7..9 (state-9 reinforcements) gone: 46 differing pages -> 5. |
 | C7 / C8 / C9 / C10 | unchanged (tool limits, RNG noise, known small items) | |
 | C11 event 11 enemy AI | **fixed by C3** | see C3 |
-| C12 palette 119 % | **not a grade**: the unit class (0xd0..0xef) reads 119 % in 44 of 141 battle samples of the original (a01 `palg`), 100 % in the port. It is the highlight palette cycle (0x41b873, docs/battle.md "Battle overlays and battle palette": 0xd0..0xdf are rotated every >= 60 ms in the phases 1-4 and 7); the port draws the same rotation inside the APD sheets (`apd_hl_cycle`), so its palfx class grade stays 100 %. No palfx change needed. |
+| C12 palette 119 % | **not a grade**: the unit class (0xd0..0xef) reads 119 % in 44 of 141 battle samples of the original (a01 `palg`), 100 % in the port. It is the highlight palette cycle (0x41b873, docs/engine/battle.md "Battle overlays and battle palette": 0xd0..0xdf are rotated every >= 60 ms in the phases 1-4 and 7); the port draws the same rotation inside the APD sheets (`apd_hl_cycle`), so its palfx class grade stays 100 %. No palfx change needed. |
 
 Remaining diffs of the re-run segments are the known tool limits (stop asymmetry, enemy HP rolls, timing, first-poll map -1 glitch).
 
@@ -281,7 +281,7 @@ Remaining diffs of the re-run segments are the known tool limits (stop asymmetry
 | this branch | 3/1 | 3/1 | 2/1 | 1/1 | 8/0 | 1/1 | 6/0 | 7/0 | 11/0 | 10/0 | 12/0 | 13/0 | 12/0 | 11/0 | 9/0 | 0/1 | 2/0 | 1/0 | 112 / 6 |
 
 No crashes (rc 0 everywhere), no new losses or stalemates; the six losses are the same in both (event 3 solo duel on starts 0-3, and the event 5 / 15 ones already on master). Starts 8 / 12 differ by one won battle (virtual time budget).
-`--autobattle` gives every record the whole SYS 9 pool (see docs/fs2.md section 7); with the balanced split alone the event 11 chain stalemated in the event 12 boss fight (weaker party), so the soak harness keeps the old economy. rules_test: 3555 checks passed.
+`--autobattle` gives every record the whole SYS 9 pool (see docs/engine/fs2.md section 7); with the balanced split alone the event 11 chain stalemated in the event 12 boss fight (weaker party), so the soak harness keeps the old economy. rules_test: 3555 checks passed.
 
 ## 8. Remaining-differences pass (2026-12-02)
 

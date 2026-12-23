@@ -40,7 +40,7 @@ typedef struct {
 typedef struct {
     uint16_t pattern;
     uint16_t delay;
-    uint8_t snd; /* "(n)" in the script: when this entry is shown the exe plays WAVE\BATTLEnn.WAV (0 = none), see docs/audio.md */
+    uint8_t snd; /* "(n)" in the script: when this entry is shown the exe plays WAVE\BATTLEnn.WAV (0 = none), see docs/engine/audio.md */
     uint8_t flip; /* "HP0-2", "PH18": the entry is mirrored (bit 0 = H, bit 1 = V; FS2 0x4361f2 entry byte +0x504) */
 } ApdEntry;
 

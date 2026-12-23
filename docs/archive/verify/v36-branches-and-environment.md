@@ -102,7 +102,7 @@
 - 原本 `SDL_Init` 一起開音效子系統，沒有音效驅動時遊戲**無法啟動**。現在音效另外初始化，失敗時改用靜音混音器（照真實時鐘推進），所有等待語音／音效的長度不變。
 - 沒有 MIDI 輸出裝置時 BGM 靜音但照樣計曲長（讀 `BGMnn.MID` 算長度），依曲長結束的流程不受影響。
 - `SDL_AUDIODRIVER=none`：靜音執行、BGM 計時正常；`dummy`：仍會開 GS Wavetable 合成器。
-- CD-DA 的偵測與退回（找不到可讀的 `.cue` → MIDI → 關閉，`docs/system-ui.md` 2.3）未變。
+- CD-DA 的偵測與退回（找不到可讀的 `.cue` → MIDI → 關閉，`docs/engine/system-ui.md` 2.3）未變。
 
 ### B5. 其他資料版本
 
@@ -114,4 +114,4 @@
 
 ## C. 其他修正
 
-- 二代結局（event17 `comp_sornvice`）之後原本回到第 17 話城鎮，可以重打最後一戰。原版 `SYS 20` 把章節設成 0，每幀檢查 `0x422926` 看到 0 就開讀檔框（取消即離開），也就是回到標題。port 的 `SYS 20` 現在設 `game_over`，下一個 END 回標題（`docs/fs2.md` SYS 20 列）。
+- 二代結局（event17 `comp_sornvice`）之後原本回到第 17 話城鎮，可以重打最後一戰。原版 `SYS 20` 把章節設成 0，每幀檢查 `0x422926` 看到 0 就開讀檔框（取消即離開），也就是回到標題。port 的 `SYS 20` 現在設 `game_over`，下一個 END 回標題（`docs/engine/fs2.md` SYS 20 列）。

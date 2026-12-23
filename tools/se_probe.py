@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Log-based probe of the battle sound effects (docs/audio.md).
+"""Log-based probe of the battle sound effects (docs/engine/audio.md).
 
 Runs the first battle of FS1 event 1 and of FS2 event 2 headless (--turbo --nodraw, FARLAND_AUDIO_TRACE=1: one "audio: play" line per
 sound started) and checks that the sounds the original plays are there:

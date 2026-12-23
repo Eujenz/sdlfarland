@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Copyright (C) 2026 Eujenz <https://github.com/Eujenz/sdlfarland> */
-/* Battle rules (FS1), recovered from FS.EXE: docs/battle.md.
+/* Battle rules (FS1), recovered from FS.EXE: docs/engine/battle.md.
  * Pure game logic, no drawing: tables, RNG, unit stats, movement reach,
  * targets, hit rolls, damage/spell resolution, status ticks, EXP. */
 #ifndef FARLAND_RULES_H
@@ -14,7 +14,7 @@
 /* ---- data tables (DATA/RACE.DAT, ITEM.DAT, MAGIC.DAT) ---------------- */
 int tables_load(int game);  /* 0 on success */
 /* Game number given to tables_load (1 or 2) and the per-game "generic enemy" unit id: FS1 10, FS2 8
- * (FS.EXE compares id==10 / id==8, docs/defeat-occupancy.md). */
+ * (FS.EXE compares id==10 / id==8, docs/engine/defeat-occupancy.md). */
 int tables_game(void);
 int generic_id(void);
 /* races that keep their normal sprite in script mode (no V variant): FS1 66/71/72 (0x4366a8),

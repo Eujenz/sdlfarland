@@ -1,0 +1,6 @@
+* text=auto eol=lf
+*.ico binary
+*.png binary
+*.gz binary
+# recorded goldens: compared byte for byte
+tests/golden/*.layout binary

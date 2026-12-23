@@ -9,7 +9,7 @@ difference has no shift that fixes it.  Prints the tiles that differ, their best
 
 PANEL: the capture is [original | port | diff] strips (v7v8 files, 640 px each): `--panel 0` takes the left one.  Ink = a pixel whose grey level is
 below --ink (dark text) or, with --light, above 200 (white text on navy / dark).  Used for the 2026-12-10 audit of the roster / shop captions
-(docs/verify/coverage-gaps-2026-12-10.md).
+(docs/archive/verify/coverage-gaps-2026-12-10.md).
 """
 import argparse
 import sys

@@ -50,11 +50,11 @@ So the hook is not an HP threshold. It fires on the first attack (any action who
 
 Port: `battle12` is run for every such pair in stage 2 (log of a `--autobattle` run: first at a party spell with 4 targets in turn 0, again later; later runs end at once). `beat12` runs after the kill, then `complete`. Same page counts and order.
 
-Not driven in the original: the boss attacking first (enemy phase). The rule (hostile pair, neither id 10, one side mode 0) is identical in both by `docs/battle.md` 4.2 and the port code.
+Not driven in the original: the boss attacking first (enemy phase). The rule (hostile pair, neither id 10, one side mode 0) is identical in both by `docs/engine/battle.md` 4.2 and the port code.
 
 ## 3. Defeat (FS1 `GAMEOVER`)
 
-- Leader alone dead (slot 0 at HP 1 next to an enemy, F10): the enemy phase kills it, **no game over**, the battle goes on (8 units alive). The defeat test counts all party units (`docs/battle.md` 4.2); the port tests the same.
+- Leader alone dead (slot 0 at HP 1 next to an enemy, F10): the enemy phase kills it, **no game over**, the battle goes on (8 units alive). The defeat test counts all party units (`docs/engine/battle.md` 4.2); the port tests the same.
 - Last party unit dead (others poked dead, the last one at HP 1, F10, enemy kills it): `GAMEOVER` of EVENT99: BGM fade 1 s, fade out, BGM 14, picture `gameover` (click wait), fade, BGM -1, picture `title`, `SYS 30`, `END`.
   - Port trace of the same script (`--force-lose`): BGM 23 -> fade -> 14 at pc 274 -> click -> -1 at pc 296, same ops, same order.
 - After `END` the **original FS1 leaves the program** (the capture shows the Windows desktop, guest mode word 0). FS2 returns to the title's load dialog (V2).

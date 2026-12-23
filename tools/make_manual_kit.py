@@ -12,7 +12,7 @@ Layout produced under --kit (never committed, it holds game data copies):
 Sources (read only): <base>/Win95 on DOSBox/DOSBox, <base>/extracted/TGL/FS|FS2, private/verify/saves (FS1 battle
 saves written by the port), FS2 battle / hub saves generated here by running the port headless
 (FARLAND_STOP_AT_BATTLE, FS2_TEST_SAVE).  Scenario edits only touch save bytes (positions, flags, MP, spells, items);
-no gameplay code is involved.  See docs/manual-kit.md.
+no gameplay code is involved.  See docs/testing/manual-kit.md.
 """
 import argparse
 import glob

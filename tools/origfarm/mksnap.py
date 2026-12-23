@@ -86,7 +86,7 @@ def make(game, layout, steps, name, tag, tries, title=False, boot_wait=45, settl
         clk = guest.find_clock(I.mem)
         meta.update(conf=conf or {}, park=park, clock=clk, pt=I.pt_cache(), layout=os.path.basename(layout), steps=os.path.basename(steps), boot_failures=attempts - 1,
                     build_seconds=round(time.time() - t_all, 1))
-        time.sleep(1.0 + settle)       # idle guest time before the freeze (FS2: see docs/verify/origfarm.md, restore crash at guest 89.6 s)
+        time.sleep(1.0 + settle)       # idle guest time before the freeze (FS2: see docs/testing/origfarm.md, restore crash at guest 89.6 s)
         d = I.snapshot(name)
         m = json.load(open(os.path.join(d, 'snap.json')))
         m.update(meta)

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""M1 debug renderer: FM2 map in ENGINE geometry + STAGE units with idle sprites (see docs/engine-exe.md "M1 answers").
+"""M1 debug renderer: FM2 map in ENGINE geometry + STAGE units with idle sprites (see docs/engine/engine-exe.md "M1 answers").
 
 usage: m1_debug_units.py MAP_NO STAGE_NO [-o out.png] [--root ../gamedata/FS]
 

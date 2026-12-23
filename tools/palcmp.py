@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Per-class palette grade timelines of two state traces (original vs port), schema docs/state-trace.md.
+"""Per-class palette grade timelines of two state traces (original vs port), schema docs/testing/state-trace.md.
 
   python tools/palcmp.py orig.jsonl port.jsonl [--ev N] [--min-ms 150]
 

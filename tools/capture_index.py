@@ -6,7 +6,7 @@
     python tools/capture_index.py --grep roster   also print the rows whose path / scene contains the text (case-insensitive)
     python tools/capture_index.py --origin orig --game 2 --scene shop      filter the printed rows (the TSV is always complete)
 
-Run this before capturing anything from the original again: a capture of the screen you need may already exist (docs/verify/captures.md).
+Run this before capturing anything from the original again: a capture of the screen you need may already exist (docs/testing/captures.md).
 Scanned: out/, docs/, tests/data/, private/ (image / video / trace / golden-data files; never the DOSBox disk images or snapshots).
 TSV columns: path, game, scene, size, mtime, origin, flag.
   game    1 / 2 / ? from `fs1` / `fs2` in the path

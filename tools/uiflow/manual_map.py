@@ -31,7 +31,7 @@ def sat_rect(game, W, H):
 
 def flow_f3_map(s):
     """1-4 / 1-22: F3 whole-map view: one blue dot per own unit, one red dot per enemy, all on one uniform projection of the unit
-    tiles; a click on a unit's dot centres the view on that unit (docs/system-ui.md 10: F3; exe camera clamp 0x415395).
+    tiles; a click on a unit's dot centres the view on that unit (docs/engine/system-ui.md 10: F3; exe camera clamp 0x415395).
     As the originals' paints (FS1 0x413afa measured on map 2, FS2 0x41a37a on map 49): the map's aspect, 4 x 4 dots (party slots
     blue, chests yellow, the rest red (252, 0, 68)), no drawn cross (the cross is the pointer). Records shown: FS1 all but state 10,
     FS2 all but state 9 and mode 7 (except id 8)."""
@@ -101,7 +101,7 @@ def flow_f3_map(s):
         s.check("F3-click-centres", True, "(no unit far enough from the edges)")
         s.key("Escape")
     # leaving: live capture of the original (tools/origtrace/uicap.py, 2026-12-02): F3 toggles the whole-map view off again and the letter A
-    # does NOT leave it (docs/system-ui.md used to say "any key"); Esc / Enter / a click leave it in the port (exe proc 0x43e820: clicks only)
+    # does NOT leave it (docs/engine/system-ui.md used to say "any key"); Esc / Enter / a click leave it in the port (exe proc 0x43e820: clicks only)
     s.key("F3")
     s.run(2)
     s.key("a")

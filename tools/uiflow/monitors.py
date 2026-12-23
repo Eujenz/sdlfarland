@@ -14,7 +14,7 @@ DESC = {
     "INV-overlay-idle": "red / blue tile overlays only while the unit is idle (not walking / acting)",
     "INV-dlg-button": "a Win95 dialog's default button is raised (pressed only while the mouse button is held)",
     "INV-walk-smooth": "walk animation moves every frame in small even steps (no stutter / jumps)",
-    "INV-walk-step-ms": "a walk step (one tile) takes exactly the APD step time (160 / 300 ms run anims; original: docs/script-semantics.md)",
+    "INV-walk-step-ms": "a walk step (one tile) takes exactly the APD step time (160 / 300 ms run anims; original: docs/engine/script-semantics.md)",
     "INV-text-box": "every UI text lies inside the window / control that holds it",
     "INV-turn-banner": "a turn banner / message is shown at the start of a phase",
     "INV-hint-text": "the hint box text fits its frame",

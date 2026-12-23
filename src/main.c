@@ -49,7 +49,7 @@
 
 static int g_quit;
 static const char *g_shot, *g_pshot; /* --shot: the 640x480 back buffer; --present-shot: the composed window */
-/* test aid: --input FILE, a timed script of injected events (docs/system-ui.md "Reference driver workflow"):
+/* test aid: --input FILE, a timed script of injected events (docs/engine/system-ui.md "Reference driver workflow"):
  *   <ms> move X Y | down L|R X Y | up L|R X Y | click L|R X Y | key NAME | keydown NAME | keyup NAME (NAME = SDL key name, "_" for a space) | shot NAME | quit
  * ms counts from the start of the run loop; `shot NAME` writes <shots dir or .>/NAME.bmp */
 typedef struct {
@@ -199,7 +199,7 @@ static void input_shots(Uint32 t, SDL_Surface *scr)
     }
 }
 
-/* test aid: --ctl, a synchronous driver on stdin / stdout for tools/uiflow (docs/ui-flows.md).  Needs --turbo (virtual
+/* test aid: --ctl, a synchronous driver on stdin / stdout for tools/uiflow (docs/testing/ui-flows.md).  Needs --turbo (virtual
  * clock: one frame = FARLAND_TURBO_STEP_MS, fully deterministic).  Commands, one per line, every reply line starts with "@ ":
  *   run N [emit]      run N frames (with emit: one state record per frame, then "@ done")
  *   state             one state record now (JSON, trace schema + the "p" probe object)
@@ -404,7 +404,7 @@ static void ctl_frame(Game *g, SDL_Surface *scr, Uint32 now, int *quit)
 
 static int g_play, g_autobattle, g_load = -1, g_save_at_start = -1, g_endturn;
 static const char *g_hook_label; /* --hook LABEL: run that script label (a battle hook) once in the first stable player phase */
-static int g_force_win, g_force_lose, g_end_turn_once; /* test aids for tools/origtrace cross-verification (docs/verify) */
+static int g_force_win, g_force_lose, g_end_turn_once; /* test aids for tools/origtrace cross-verification (docs/archive/verify) */
 static int g_ffwd; /* test aid: --ffwd N fast-forwards (like Ctrl) while the script pc < N */
 static Config g_cfg;
 static int g_see_flag;
@@ -412,7 +412,7 @@ static OptionsScreen *g_opt; /* F11 options screen */
 static void update_cursor(Game *g, Uint32 now);
 static int g_qdlg, g_qfocus, g_qpressed = -1; /* the 結束遊戲 question box (quit_dlg_open) */
 
-/* The mouse cursor of the moment (FS.EXE's own: docs/system-ui.md "Mouse cursors"): battle map cursors come from
+/* The mouse cursor of the moment (FS.EXE's own: docs/engine/system-ui.md "Mouse cursors"): battle map cursors come from
  * battle.c, the script's click-wait hourglass blinks between two arrows every 600 ms (0x41165b), Windows dialogs and
  * menus (options, roster, shops, save list) keep the system arrow, script mode shows the system "busy" arrow
  * (0x7f81, as captured from the original); the FS2 town map sets its own. */
@@ -1242,11 +1242,11 @@ int main(int argc, char **argv)
         if (a == 1 && SDL_getenv("FARLAND_DL") && !g_dl_on)
             dl_open(SDL_getenv("FARLAND_DL")); /* the same log without a command line flag (scripts that cannot add one) */
         if (strcmp(argv[a], "--dl") == 0 && a + 1 < argc) {
-            dl_open(argv[++a]); /* display-list log (docs/display-list.md) */
+            dl_open(argv[++a]); /* display-list log (docs/testing/display-list.md) */
             continue;
         }
         if (strcmp(argv[a], "--trace") == 0 && a + 1 < argc) {
-            trace_open(argv[++a]); /* state trace JSONL (docs/state-trace.md) */
+            trace_open(argv[++a]); /* state trace JSONL (docs/testing/state-trace.md) */
             continue;
         }
         if (strcmp(argv[a], "--hook") == 0 && a + 1 < argc) {
@@ -1282,7 +1282,7 @@ int main(int argc, char **argv)
             g_prof = 1;
             continue;
         }
-        if (strcmp(argv[a], "--vclock") == 0) { /* verification: real-time game logic on a virtual clock (docs/verify/vclock.md) */
+        if (strcmp(argv[a], "--vclock") == 0) { /* verification: real-time game logic on a virtual clock (docs/testing/vclock.md) */
             farland_vclock = 1;
             continue;
         }

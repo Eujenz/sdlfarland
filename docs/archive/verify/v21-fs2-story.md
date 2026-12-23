@@ -2,7 +2,7 @@
 
 Date 2026-12-03, base master 93cfa47 + this branch.
 
-Method and tools: `docs/state-trace.md`, `docs/archive/verify/v1-fs1-01-25.md` (categories), `docs/archive/verify/v1-fs2.md` (FS2 hub / battle segments, earlier partial pass: enemy-phase camera, ending, a11 open item).
+Method and tools: `docs/testing/state-trace.md`, `docs/archive/verify/v1-fs1-01-25.md` (categories), `docs/archive/verify/v1-fs2.md` (FS2 hub / battle segments, earlier partial pass: enemy-phase camera, ending, a11 open item).
 
 "orig" = original FS.EXE under DOSBox on a hidden desktop, "port" = `farland`. Every episode of FS2 (EVENT00..EVENT17; EVENT98 / 99 are the title / sign-board helpers) was compared scene by scene: who appears, tiles, facing, animation, sprite file, BGM, dialogue order, event flow (town picks, enabled locations), branches and battle set-up (first player phase, one enemy phase).
 
@@ -80,11 +80,11 @@ The same refill runs at `AUTOSAVE; END` battle entries.
 
 Now implemented for FS2 (a state-9 record with hp > 0 keeps its state, as before). Side effect that follows from the same code: a unit in state 1 (dead) starts the next battle with hp 1 (the old port gave full hp).
 
-Verified with saves written by the fixed build: `b30n` (stub visibility differences gone), `b31n`, `b32n`, `b33n` clean; a06b `hp 1` lines gone. `docs/battle.md` (op 1D) corrected.
+Verified with saves written by the fixed build: `b30n` (stub visibility differences gone), `b31n`, `b32n`, `b33n` clean; a06b `hp 1` lines gone. `docs/engine/battle.md` (op 1D) corrected.
 
 ### F3. FS2 has a genuine race 68 (CHAR_68A, the EVENT17 boss, unit id 11, mode 4); the port treated every race 68 as the invisible script-sprite placeholder - fixed, `src/stage.h` / `field.c` / `game.c`
 
-`field_spawn` records a script sprite as race 68 / mode 1 (the exe uses race 7 for it, `docs/script-semantics.md`). FS2's EVENT17 stage records include `id 11, race 68, lv 33, hp 257, mode 4` (flag2 = 1 battle).
+`field_spawn` records a script sprite as race 68 / mode 1 (the exe uses race 7 for it, `docs/engine/script-semantics.md`). FS2's EVENT17 stage records include `id 11, race 68, lv 33, hp 257, mode 4` (flag2 = 1 battle).
 
 The original loads its row (apd 12 anims / 14 patterns = `CHAR_68A`, `F.STAND`) and the boss acts (12 enemy actions, `move 11 27,27 -> 33,28`). The port left it invisible with no sprite. In the chained run the boss never drew (`vis 0`), and from `VB_31` the enemy phase never ended: the unit with no APD waited forever for its walk, and the b31 port run stopped at the 6,000,000 ms limit in the enemy phase.
 

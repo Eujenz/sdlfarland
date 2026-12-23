@@ -505,7 +505,7 @@ void game_fs1_title_text(Game *g)
     st.effect_color = COL_SHADOW;
     st.size = 48;
     st.ui = 1;     /* PMingLiU (新細明體, owner 2026-12-04); the name below keeps it */
-    st.italic = 1; /* "Stage N" italic (docs/script-semantics.md SYS 42), the stage name upright */
+    st.italic = 1; /* "Stage N" italic (docs/engine/script-semantics.md SYS 42), the stage name upright */
     if (g->event_no == 0x32)
         snprintf(buf, sizeof buf, "Final Stage");
     else
@@ -1443,7 +1443,7 @@ static void run(Game *g, Uint32 now)
             SDL_FreeSurface(g->picture_raw);
             g->picture = g->picture_raw = NULL;
             break;
-        case OP_PARTY_SELECT: { /* 31: really the SHOP (docs/system-ui.md 5.1) */
+        case OP_PARTY_SELECT: { /* 31: really the SHOP (docs/engine/system-ui.md 5.1) */
             int items[SCRIPT_MAX_ARGS], n = 0;
             for (int k = 0; k < in->nargs && in->args[k] > 0; k++)
                 items[n++] = in->args[k];
@@ -1455,7 +1455,7 @@ static void run(Game *g, Uint32 now)
             g->wait = WAIT_UI;
             return;
         }
-        case OP_STAFF_ROLL: /* 34 n: hard-coded picture sequences (docs/scenes.md) */
+        case OP_STAFF_ROLL: /* 34 n: hard-coded picture sequences (docs/engine/scenes.md) */
             /* 0x40e4cf / FS2 0x43ff90(0): body and shadow sprites of every unit are hidden (V1 T4) */
             if (g->have_field)
                 for (int k = 0; k < f->stage.nunits; k++)
@@ -1566,7 +1566,7 @@ static void run(Game *g, Uint32 now)
             }
             if (g->chain && g->game == 2 && !g->reset_flag && g->event_no != 99) {
                 /* FS2 location scenes end with a bare END: back to the town hub
-                 * of the current episode (docs/fs2.md) */
+                 * of the current episode (docs/engine/fs2.md) */
                 if (game_run_event(g, g->event_no, "town") == 0 || game_run_event(g, 0, "town") == 0)
                     return;
             }

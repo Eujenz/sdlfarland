@@ -35,7 +35,7 @@ No field holds a description string or checksum.
 ## Unit records (50 x 0x7c at file offset 0x194)
 
 Raw dump of the runtime table 0x463840 (slots 0-9 party, 10-49 others), layout identical to
-`docs/battle.md` section 3. Slot with id 0 = empty. Fields 0x6c..0x7b (sprite cache and handles) are
+`docs/engine/battle.md` section 3. Slot with id 0 = empty. Fields 0x6c..0x7b (sprite cache and handles) are
 pointers/handles meaningful only at run time; the original writes whatever is in memory, the port writes
 zeros and ignores them on load. Bytes 0x20..0x23 are unused. For id >= 10 the first 8 bytes of the magic
 area (+0x38) are the unit's short name (Big5).

@@ -66,7 +66,7 @@ def flow_popup_geometry(s):
 def flow_f8_order(s):
     """1-24 / 2-8: F8 pressed ten times visits the party in slot order starting after the last used slot (wrapping), skipping units
     that are disabled or have moved and acted; each time the view is on the unit and the popup corner is at the pointer
-    (docs/system-ui.md 10: 0x417954)."""
+    (docs/engine/system-ui.md 10: 0x417954)."""
     start_idle(s)
     ready_all(s)
     s.move(300, 200)
@@ -107,7 +107,7 @@ def flow_f8_order(s):
 
 def flow_click_moved_acted(s):
     """1-6: left click on an own unit: moved but able to attack -> attack mode; moved with nothing in reach, or acted -> its popup
-    (docs/system-ui.md 10: left click in state 0)"""
+    (docs/engine/system-ui.md 10: left click in state 0)"""
     start_idle(s)
     u1 = s.unit(1)
     u2 = s.unit(2)

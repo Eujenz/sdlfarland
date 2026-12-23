@@ -2574,7 +2574,7 @@ void battle_set_exp_double(int on) { g_exp_double = on != 0; }
 
 /* Execute 0x403f3a, evaluated on the planned path before the walk (the walk then stops 2 tiles short, 0x427f51): a party unit
  * that runs >= 3 steps in a straight line, starting in the direction it will face at the end, height steps <= 2, with targets
- * from the end tile (bows: the target adjacent to the end tile).  Same rule as before (docs/battle.md 6.2). */
+ * from the end tile (bows: the target adjacent to the end tile).  Same rule as before (docs/engine/battle.md 6.2). */
 static int dash_test(Game *g, Unit *u)
 {
     Battle *b = &g->battle;
@@ -3570,7 +3570,7 @@ static void act_update(Game *g, Uint32 now)
         }
         if (b->act.action >= 1000)
             game_inventory_take(g, b->act.action - 1000);
-        /* dash attack (docs/battle.md 6.2): decided in stage 0 on the planned path (dash_test, Execute 0x403f3a); it crits every target */
+        /* dash attack (docs/engine/battle.md 6.2): decided in stage 0 on the planned path (dash_test, Execute 0x403f3a); it crits every target */
         if (b->act.dash && b->act.ntargets <= 0)
             b->act.dash = 0;
         int chk_hp[MAX_TARGETS], chk_st[MAX_TARGETS];
@@ -3704,7 +3704,7 @@ static void act_update(Game *g, Uint32 now)
                     b->act.hit_t[k] += BOW_STEP_X10 * count / 10;
             }
             /* no wave here: the exe has none for a plain attack.  The swing / hit / step sounds are the "(n)" events of the ATTACKn and RUNn anims
-             * (WAVE/BATTLEnn.WAV, played by apd.c), see docs/audio.md.  Cast pose of spell 65 plays swing.wav (cast_b_sound). */
+             * (WAVE/BATTLEnn.WAV, played by apd.c), see docs/engine/audio.md.  Cast pose of spell 65 plays swing.wav (cast_b_sound). */
             if (SDL_getenv("FARLAND_DEBUG")) {
                 int sx, sy;
                 field_unit_screen(f, u, &sx, &sy);

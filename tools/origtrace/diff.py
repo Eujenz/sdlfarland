@@ -1,4 +1,4 @@
-"""Compare an original trace with a port trace (JSONL, schema = docs/state-trace.md) by SCENE, not by time.
+"""Compare an original trace with a port trace (JSONL, schema = docs/testing/state-trace.md) by SCENE, not by time.
 
   python diff.py orig.jsonl port.jsonl [--pat] [--all] [--max-scenes N]
 

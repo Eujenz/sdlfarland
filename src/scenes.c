@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Copyright (C) 2026 Eujenz <https://github.com/Eujenz/sdlfarland> */
-/* Story picture sequences of FS.EXE (script op 0x34 STAFF_ROLL n). See docs/scenes.md.
+/* Story picture sequences of FS.EXE (script op 0x34 STAFF_ROLL n). See docs/engine/scenes.md.
  *
  * The original is a tiny palettised "layer engine" (4 layers of 640x480x8, 8 flip-book sprites, a 256-entry
  * hardware palette with fades, one scrolling text layer) driven by hard-coded per-group state machines
@@ -2137,7 +2137,7 @@ enum {
 };
 
 /* The picture loading of each init (0x45007f, before 0x4502c0 restarts the sub timer): measured in the original's own clock
- * (sub starts 0x47712c - 0x476034, docs/scenes.md section 8); the screen stays faded meanwhile. */
+ * (sub starts 0x47712c - 0x476034, docs/engine/scenes.md section 8); the screen stays faded meanwhile. */
 static const short f2o_load[18] = {0, 1, 1, 2, 257, 451, 55, 72, 56, 73, 275, 53, 74, 56, 99, 100, 222, 16};
 
 /* start of sub k (k = 0..17); returns the opening's end time */

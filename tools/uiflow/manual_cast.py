@@ -1,5 +1,5 @@
 """Manual checklist 1-8 .. 1-10 (spell confirmation without a target, cast animation, EXP dialog) and 1-11 / 1-12 (item use): the parts the
-port can answer by itself.  The animation specs come from docs/battle-fx.md 7.4 (read from FS.EXE): MEICIA (29) fades the field to black, shows
+port can answer by itself.  The animation specs come from docs/engine/battle-fx.md 7.4 (read from FS.EXE): MEICIA (29) fades the field to black, shows
 BMPSHINE with a rotating colour cycle and ends 4000 ms after the landing; QUAKE (35) fades, draws the orange ripple, then shakes until a
 4000 ms deadline, and both restore the palette."""
 import os
@@ -190,7 +190,7 @@ def flow_cast_confirm(s):
             break
     s.check("CASTC-ran", act_start is not None, "the cast never started the action state")
     dur_ms = ((act_end or frames) - (act_start or 0)) * FRAME_MS
-    s.check("CASTC-duration", dur_ms >= 4000, "spell %d action lasted %d ms; the spec (docs/battle-fx.md 7.4): 4000 ms after the effect start plus the fade" % (spell - 5000, dur_ms),
+    s.check("CASTC-duration", dur_ms >= 4000, "spell %d action lasted %d ms; the spec (docs/engine/battle-fx.md 7.4): 4000 ms after the effect start plus the fade" % (spell - 5000, dur_ms),
             "the cast animation lasts at least the 4000 ms of the exe's deadline")
     dark = min(lums) if lums else 999
     s.check("CASTC-fade", dark < lum0 * 0.5, "mean luminance before %.1f, darkest during the cast %.1f (the field fades to black)" % (lum0, dark), "the field fades to black during the cast")
@@ -357,7 +357,7 @@ def lane_attack(s, uid, steps, enemy_tile_at):
 def flow_dash_attack(s):
     """1-13 .. 1-16: the three kit lanes (SAVE06): each unit starts facing the lane (the enemy 4 tiles away in the facing direction); a unit that
     walks 3 tiles straight ahead in its facing direction attacks with the dash (the engine's crit: damage about 180 % of the plain attack
-    of the same unit on the same enemy, docs/battle.md 6.2); 2 steps, or a turn on the way, is a plain attack; the walk is smooth
+    of the same unit on the same enemy, docs/engine/battle.md 6.2); 2 steps, or a turn on the way, is a plain attack; the walk is smooth
     (INV-walk-* monitors) and the unit keeps its facing."""
     start_idle(s)
     ready_all(s)

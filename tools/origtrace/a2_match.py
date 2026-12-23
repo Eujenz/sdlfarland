@@ -6,7 +6,7 @@ origstate.py was derived).  Needs two disassemblies from tools/re/dumpasm.py (FS
     python tools/origtrace/a2_match.py out/fs1.asm out/fs2.asm 3 45de6c 45cf8c ...      (window radius, FS1 addresses in hex)
 
 Prints the FS2 candidates with their vote counts (the number of matching reference windows); the best one is almost always
-right, verify with the code (docs/fs2.md) or live."""
+right, verify with the code (docs/engine/fs2.md) or live."""
 import re,sys,collections
 def load(p):
     L=[]

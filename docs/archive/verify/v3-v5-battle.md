@@ -2,7 +2,7 @@
 
 Status (third session): **V5 weapon numbers verified for all 9 FS1 members; V3 spells / items / anim holds verified against the original for FS1 (11 spells, item,
 kill, level-up) and a smaller FS2 set; V4 enemy phases compared over several turns in 4 battles per game** (sections 7 and 8). The spell / item driving
-problem of section 6 is solved by injecting the popup's `WM_COMMAND` (docs/state-trace.md 11). Open items at the end of section 8.
+problem of section 6 is solved by injecting the popup's `WM_COMMAND` (docs/testing/state-trace.md 11). Open items at the end of section 8.
 
 ## 1. Method and tools
 
@@ -52,7 +52,7 @@ failed at the spell menu). Port-side only: `lvup-id2` / `kill-id1` steps run and
 | D3 | freeze (11 / 12 / 72 / 78 / 84) almost never landed | freeze success chance is `30 - (E0att - E0def)` (0x405b80: `mov ecx,0x1e; sub ecx,edx`), the sign was `+` in the port. Same reversed sign: charm `50 -` (0x4057e5), poison `40 -` (0x405d32), sleep 53 `30 -` (0x405ee4), petrify `20 -` (0x406282); paralysis, silence, sleep 24 keep `+` (0x404b85, 0x404e2c, 0x404ff0, 0x4060b2) | `neg` flag per status in `resolve_magic_one` |
 
 Port replay after the fix (FS1 event 15 layout, 81 RNG offsets, 1 caster): freeze 11 lands on 177 / 243 target rolls (73 %, before: 0), MARE 53 damage 33 +
-sleep 61 / 81, poison 34 damage 57 + poison 81 / 81, sleep 24 damage 49 + sleep 81 / 81. `docs/battle.md` 7.4 updated. rules_test: 3555 checks, 0 failed.
+sleep 61 / 81, poison 34 damage 57 + poison 81 / 81, sleep 24 damage 49 + sleep 81 / 81. `docs/engine/battle.md` 7.4 updated. rules_test: 3555 checks, 0 failed.
 
 Uncertain: (a) spells 23 / 24 / 5 / 51 / 74.. (status power field 1) now deal `wis + 1 - mgr`; that follows the common tail but no original
 sample exists for them (only 53, 73, 11 were observed). (b) `estimate_damage()` (autobattle harness only) still treats status spells as
@@ -115,7 +115,7 @@ attacker's own sprite really is on the idle anim.
 
 ## 7. V3 spells / items against the original (third session, 2026-12-01)
 
-**Driving works now** (docs/state-trace.md 11): the popup's `WM_COMMAND` (5000 + spell, 6000 + item) is posted by a stub injected into the guest
+**Driving works now** (docs/testing/state-trace.md 11): the popup's `WM_COMMAND` (5000 + spell, 6000 + item) is posted by a stub injected into the guest
 (key `END` -> jump-table case 6 of the window proc -> `PostMessage`), so the original's own code runs the whole action. FS1 and FS2.
 
 Layout and steps as in section 1 (FS1 event 15 save, FS2 event 14 save: 7 members at level 2-12; both sides restore HP / MP / state / buffs / flags /
@@ -151,7 +151,7 @@ chain); weapons of the caster units 3-7 are refused by the port (range > 1, the 
   The frozen / petrified state poses (state 5 `A/DAMAGE`, 4 via 0x4366a8) are kept for the state refresh.
 - Facing: the caster keeps its facing (cast toward the cursor like the weapon case, 0x401440 sets it), no difference seen.
 - Not compared: sprite offsets and the palette grade of 29 / 35 (shine / ripple) beyond the anim names, the FS1 leap-anim attacks (CHAR APD `JUMP`
-  weapon animations): the layout has no unit with such a weapon in range; `docs/battle-fx.md` and the existing sweeps stay the reference.
+  weapon animations): the layout has no unit with such a weapon in range; `docs/engine/battle-fx.md` and the existing sweeps stay the reference.
 
 ### Port fixes from this session (exe addresses)
 

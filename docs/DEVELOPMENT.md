@@ -2,7 +2,7 @@
 
 給開發者與測試者的資料。玩家請看根目錄的 [README.md](../README.md)。
 
-## 目前可玩內容（1、2 代，v1.0.6）
+## 目前可玩內容
 
 - 1 代：標題 → 讀取／重新開始；第 1～50 話劇情（含隱藏篇）、片頭片尾與工作人員名單
 - 2 代：片頭、城鎮畫面（右鍵選單與快捷鍵）、第 0～17 話劇情與戰鬥、商店、結局與工作人員名單
@@ -42,8 +42,6 @@ cmake -S . -B build -G Ninja && cmake --build build
 
 CD 音軌（`--cd *.CUE`）由內建混音器直接讀 BIN，與後端無關。缺少音訊檔或音訊裝置時只記錄訊息，不會中斷遊戲。
 
-發佈版：`powershell -File win32/package.ps1`（輸出到 `dist/farland/`，含所需 DLL）。
-
 版本與作者標記：
 - 版本號取自 `git describe`（`cmake/version.cmake`，每次建置更新；不在 git 裡建置時用 `CMakeLists.txt` 的 `project(VERSION)`）。發佈新版時，打標籤前把 `project(VERSION)` 改成新版號。
 - `farland.exe --version` 印出版本、版權、授權與原始碼網址；同一行也寫在每次執行的記錄開頭。
@@ -63,7 +61,7 @@ farland.exe <原版安裝資料夾，例如 TGL/FS> [--cd FS_Music.CUE] [--fs2]
 | 場合 | 按鍵 |
 |---|---|
 | 劇情 | 任意鍵/滑鼠：下一頁；按住 Ctrl：快轉 |
-| 戰鬥 | 左鍵點我方角色＝移動/攻擊模式，再點格子移動、點敵人攻擊、點自己腳下＝指定方向；右鍵＝選單（行動/魔法/道具/角色一覽…），模式中右鍵＝取消；方向鍵移動游標、Enter 決定、Esc＝右鍵；F8/Tab 下一個角色、F10 回合結束、F3 整體地圖、F2 角色一覽（細節見 docs/system-ui.md 第 10 節） |
+| 戰鬥 | 左鍵點我方角色＝移動/攻擊模式，再點格子移動、點敵人攻擊、點自己腳下＝指定方向；右鍵＝選單（行動/魔法/道具/角色一覽…），模式中右鍵＝取消；方向鍵移動游標、Enter 決定、Esc＝右鍵；F8/Tab 下一個角色、F10 回合結束、F3 整體地圖、F2 角色一覽（細節見 docs/engine/system-ui.md 第 10 節） |
 | 系統 | F1 讀取、F5 儲存、F2 角色一覽、F11 選項、F4 全螢幕、F12 結束 |
 
 ### 測試用參數
@@ -76,7 +74,7 @@ farland.exe <原版安裝資料夾，例如 TGL/FS> [--cd FS_Music.CUE] [--fs2]
 --stage N                   地圖瀏覽器
 --shots DIR MS --max-ms MS  定時截圖、時間上限
 --decode-all 1|2            解碼全部劇情檔（驗證）
---trace FILE                狀態追蹤（JSONL，與 tools/origtrace 讀原版記憶體的格式相同，見 docs/state-trace.md）
+--trace FILE                狀態追蹤（JSONL，與 tools/origtrace 讀原版記憶體的格式相同，見 docs/testing/state-trace.md）
 --turbo (或 FARLAND_TURBO=1) 加速測試：固定步進虛擬時鐘
 --nodraw (別名 --headless-fast)  soak 專用：不建視窗/渲染器、不繪圖、不 present（遊戲狀態與 trace 完全相同）
 --ro-data                   資料目錄唯讀：SAVE 內容複製到每次執行專屬的暫存目錄（FARLAND_SAVE_DIR），所有存/讀檔都在那裡
@@ -122,8 +120,28 @@ python tools/regress.py --verify-nodraw [--vfull] --events fs1:1,fs2:0   # 同�
 
 `--nodraw` 的等價性：繪圖階段只留下會改變狀態的部分——`palfx_tick`、`field_draw` 裡的天氣/高亮相位更新（雷閃會設調色盤）、劇情動畫由 `game_update` 推進；其餘（`map_draw`、sprite、UI、`present`）全部略過。`--verify-nodraw` 比對的是每一幀的 trace（單位、座標、調色盤序號/雜湊、血量、對話…），不是只比勝敗。
 
-## 結構
+## 提交前檢查
 
-- `src/` 引擎（`res` 資源/SZDD、`video`、`map` FM2、`apd` 動畫、`field` 場景與單位、`script`/`game` 劇情直譯、`battle`/`rules`/`ai` 戰鬥、`ui`/`options` 系統畫面、`scenes`/`credits` 劇情動畫、`save`、`audio`、`text`、`fs2`）
-- `docs/` 原版格式與執行檔逆向文件（`formats/`、`engine-exe.md`、`script-semantics.md`、`battle.md`、`system-ui.md`、`scenes.md`、`fs2.md`）
-- `tools/` 分析與測試工具（Python）、`tests/` 各模組獨立測試
+```bash
+bash tools/check_all.sh      # 建置、lint、單元測試、短回歸；需要原版遊戲資料
+python tools/lint_repo.py    # 只檢查 repo 本身，不需要遊戲資料
+```
+
+GitHub Actions 只在發行標籤、PR 與手動觸發時執行：Linux、macOS 編譯並跑不需遊戲資料的測試，另跑 lint。
+
+## 發佈新版
+
+1. 跑完 `tools/check_all.sh`、`tools/regress.py --full`、`tools/uiflow/run_all.py`、`tools/origfarm/compare.py`、`tools/dlcap/dlregress.py`。
+2. 更新 `CHANGELOG.md` 與 `CMakeLists.txt` 的 `project(VERSION)`，提交後打標籤 `vX.Y.Z`。
+3. `powershell -File win32/package.ps1`：輸出 `dist/farland/` 與 `dist/farland-win64-<日期>.zip`（只含引擎與所需 DLL，不含遊戲資料）。
+4. 壓縮檔改名為 `farland-win64-vX.Y.Z.zip`，附到 GitHub Release。
+
+## 目錄結構
+
+| 目錄 | 內容 |
+|---|---|
+| `src/` | 引擎：`res` 資源與 SZDD、`video`、`map` FM2 地圖、`apd` 動畫、`field` 場景與單位、`script`／`game` 劇情、`battle`／`rules`／`ai` 戰鬥、`ui`／`options` 系統畫面、`scenes`／`credits` 劇情動畫、`save`、`audio`、`text`、`fs2` 2 代專用 |
+| `tests/` | 單元測試；`golden/` 是從原版錄下的比對基準（不含遊戲文字） |
+| `tools/` | 測試與分析工具，見 [../tools/README.md](../tools/README.md) |
+| `win32/`、`cmake/` | Windows 資源與打包腳本、版本號產生 |
+| `docs/` | 文件，索引見 [README.md](README.md) |

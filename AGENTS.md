@@ -23,13 +23,13 @@ The hook script is `tools/hooks/guard_farland.py`; it is registered in the local
 
 ## Current state and stop rule
 
-- 1.0 is code-complete: every automated check passes. What is left is the owner's own work (a full FS1 + FS2 playthrough and `docs/manual-checklist-next.md` H1-H7). No new features since v1.0.5; only fix what players report.
+- 1.0 is code-complete: every automated check passes. What is left is the owner's own work (a full FS1 + FS2 playthrough and `docs/testing/manual-checklist-next.md` H1-H7). No new features since v1.0.5; only fix what players report.
 - Fix only differences a player can see or feel: wrong numbers (damage, EXP, hit / miss), wrong or missing animations, poses and effects, things left on screen, crashes, hangs, timing off by roughly 100 ms or more.
-- Anything below that line (1 px rounding, sub-frame or sub-entry timing, DOSBox frame-rate or load stalls, harness artefacts) goes into `docs/backlog.md` as one line. No `src/` change and no new V round for it.
+- Anything below that line (1 px rounding, sub-frame or sub-entry timing, DOSBox frame-rate or load stalls, harness artefacts) goes into `docs/known-differences.md` as one line. No `src/` change and no new V round for it.
 
 ## Reading budget
 
-- `docs/archive/verify/` holds the V1-V37 reports. Do not read them unless the task names one.
+- `docs/archive/` holds the development history (roadmap, soak reports, V1-V37 reports). Do not read it unless the task names a report. New documents go into `docs/engine/`, `docs/formats/` or `docs/testing/`, and into the index `docs/README.md`.
 - Screenshots: never read a whole PNG / BMP. Print numbers first (`tools/pixdiff.py`, or a short PIL / numpy script that prints the differing region and pixel counts). If you must look, crop the region and read only the crop: `python -c "from PIL import Image; Image.open('A.png').crop((x0,y0,x1,y1)).resize((w*2,h*2)).save('out/crop.png')"`.
 - Source and logs: `grep -n` first, then read at most about 80 lines around the hit. Scripts print summaries (counts, first few failures), never whole dumps.
 
@@ -39,7 +39,7 @@ The hook script is `tools/hooks/guard_farland.py`; it is registered in the local
 - Brief template (every field filled, so the agent does not explore):
   - Goal: one sentence, plus the player-visible symptom.
   - Files: paths, functions, line ranges to change.
-  - Reference: the doc section or capture to compare with (`docs/agent-map.md` row, `docs/verify/captures.md` entry).
+  - Reference: the doc section or capture to compare with (`docs/agent-map.md` row, `docs/testing/captures.md` entry).
   - Check: the exact command that must pass (usually `bash tools/check_all.sh` plus one targeted check).
   - Report: pass / fail counts and one line per failure; no logs, no screenshots.
   - Limits: the stop rule and reading budget above.
@@ -47,6 +47,6 @@ The hook script is `tools/hooks/guard_farland.py`; it is registered in the local
 
 ## Finishing a session
 
-- Before ending, every branch you made is merged or deleted, and its worktree removed (`git worktree remove`, then delete any leftover folder under `.claude/worktrees/`). Nothing is left half-done without a line in `docs/backlog.md`.
+- Before ending, every branch you made is merged or deleted, and its worktree removed (`git worktree remove`, then delete any leftover folder under `.claude/worktrees/`). Nothing is left half-done without a line in `docs/known-differences.md`.
 - Commit messages: Conventional Commits in English, `type(scope): subject` (feat, fix, docs, test, refactor, perf, chore, build, ci); a milestone tag goes in the body.
 - `tools/` is frozen after 1.0: change it only when the gate itself is broken or reports false failures.

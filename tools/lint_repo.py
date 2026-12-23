@@ -6,7 +6,7 @@
 Checks (each was a written rule before):
   hygiene      no game data, saves, binaries, secrets or personal absolute paths in tracked files
   links        every relative link in a tracked Markdown file points at an existing file
-  doc-index    every docs/*.md and docs/formats/*.md is listed in docs/README.md, every docs/verify/*.md in verify/README.md
+  doc-index    every docs/**/*.md is listed in docs/README.md, every docs/archive/**/*.md in docs/archive/README.md
   readme-sync  README.md / README.en.md / README.ja.md keep the same structure (docs/TRANSLATING.md)
   dev-flags    every --flag named in docs/DEVELOPMENT.md is parsed somewhere in src/
   u8-paths     src/ opens, stats, lists and creates files only through src/u8file.h (UTF-8 names on Windows)
@@ -115,15 +115,13 @@ def check_doc_index(files):
     def linked(index):
         d = os.path.dirname(index)
         return {os.path.normpath(os.path.join(d, t)).replace("\\", "/") for t in md_links(index)}
-    top = linked("docs/README.md")
+    top, arch = linked("docs/README.md"), linked("docs/archive/README.md")
     for p in files:
-        if re.match(r"^docs/(formats/)?[^/]+\.md$", p) and p != "docs/README.md" and p not in top:
-            bad("doc-index", p + " is not listed in docs/README.md")
-    if "docs/verify/README.md" in files:
-        ver = linked("docs/verify/README.md") | top
-        for p in files:
-            if re.match(r"^docs/verify/[^/]+\.md$", p) and p != "docs/verify/README.md" and p not in ver:
-                bad("doc-index", p + " is not listed in docs/verify/README.md")
+        if not re.match(r"^docs/.+\.md$", p) or p in ("docs/README.md", "docs/archive/README.md"):
+            continue
+        index, have = ("docs/archive/README.md", arch) if p.startswith("docs/archive/") else ("docs/README.md", top)
+        if p not in have:
+            bad("doc-index", "%s is not listed in %s" % (p, index))
 
 
 # ---- README translations -------------------------------------------------------------------------------------

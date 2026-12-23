@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Copyright (C) 2026 Eujenz <https://github.com/Eujenz/sdlfarland> */
-/* Display-list log (docs/display-list.md): opt-in text log of WHAT was drawn / played, one record per primitive, grouped by frame.
+/* Display-list log (docs/testing/display-list.md): opt-in text log of WHAT was drawn / played, one record per primitive, grouped by frame.
  * `--dl FILE` turns it on; every hook is `if (g_dl_on) dl_xxx(...)`, one predictable branch when it is off. */
 #ifndef FARLAND_DLOG_H
 #define FARLAND_DLOG_H

@@ -55,7 +55,7 @@ and FS1's 29 / 35 / 12 earlier), FS1-only ids (47, 60-65), items.
 Columns: `original` = the changed units after the action (`#slot`), the caster's EXP gain; `port` = the commonest outcome of the 81 replay offsets (status
 spells: the share of offsets in which the state lands); `offsets` = how many of the 81 offsets reproduce **every** number of the original (HP, state,
 buffs, EXP, level); verdict `match` = at least one does. Kills: the original shows HP 0 / state 0 because a dead looted enemy becomes a pickup object
-(mode 7, docs/battle.md 9 step 8; the rules-only replay shows state 1), compared as dead.
+(mode 7, docs/engine/battle.md 9 step 8; the rules-only replay shows state 1), compared as dead.
 
 | step | spell | shape / side | caster -> target | original | port (commonest replay outcome) | offsets | verdict |
 |---|---|---|---|---|---|---|---|

@@ -1,4 +1,4 @@
-"""State reader for the ORIGINAL game: turns guest memory of a running FS.EXE into one trace record (docs/state-trace.md).
+"""State reader for the ORIGINAL game: turns guest memory of a running FS.EXE into one trace record (docs/testing/state-trace.md).
 
 All addresses are FS1 virtual addresses (FS.EXE image base 0x400000); FS2 has its own table (A2) where known.
 `Reader.sample()` returns a dict with exactly the schema the port emits with `farland --trace`."""
@@ -11,7 +11,7 @@ import zlib
 
 from apdnames import ApdIndex
 
-# ---- FS1 globals (docs/state-trace.md lists the source of each) --------------------------------------------------
+# ---- FS1 globals (docs/testing/state-trace.md lists the source of each) --------------------------------------------------
 A1 = dict(
     mode=0x45de6c,        # u16 game mode: 1 field/battle UI, 2 battle, 3 battle anim, 4 script, 8 credits
     ev=0x45cf8c,          # u16 current EVENT number
@@ -35,7 +35,7 @@ A1 = dict(
     hourglass=0x453e68,
     tick_base=0,
 )
-# Additions to the FS1 table (found live / from code: docs/state-trace.md section 3)
+# Additions to the FS1 table (found live / from code: docs/testing/state-trace.md section 3)
 A1.update(
     sel=0x45cca8,         # u32 pointer to the selected unit (battle UI), 0 none
     actor=0x4509a4,       # u32 pointer to the acting unit while an action runs (set 0x4020b7, cleared 0x407cfc)
@@ -48,7 +48,7 @@ A1.update(
     pal_lvl=0x44d300,     # u16 fade level 0..128 (fader 0x408bc1)
 )
 
-# FS2 (found by matching code windows against FS1: tools/origtrace/a2_match.py; the rest from docs/fs2.md).
+# FS2 (found by matching code windows against FS1: tools/origtrace/a2_match.py; the rest from docs/engine/fs2.md).
 A2 = dict(
     mode=0x47020c,        # u16: 1 field/battle UI, 2/3 battle, 4 script, 8 scene, 9 TOWN MAP
     ev=0x46f184,          # u16 EPISODE number (Flag[0]); the EVENT file number is derived from the buffer

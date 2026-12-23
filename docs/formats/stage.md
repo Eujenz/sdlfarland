@@ -1,7 +1,7 @@
 # STAGEnnn.DAT format (unit placement)
 
 No header. File = array of **28-byte (0x1c) little-endian records**, count = size / 28. Loader: FS.EXE 0x437f3d
-`LoadStageUnits(n)` (see `docs/engine-exe.md`): each record is memcpy'd into the first 0x1c bytes of a zeroed 0x7c-byte
+`LoadStageUnits(n)` (see `docs/engine/engine-exe.md`): each record is memcpy'd into the first 0x1c bytes of a zeroed 0x7c-byte
 runtime unit. Same size in FS2 (`STAGE001.DAT` = 2 records). Parser: `tools/parse_stage.py`; all 185 files (FS 126, FS2 59,
 2516 records) parse; every size is a multiple of 28.
 

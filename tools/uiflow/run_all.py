@@ -3,7 +3,7 @@
     python tools/uiflow/run_all.py [--flow NAME ...] [--game 1|2] [--build] [--keep] [--out DIR]
 
 Needs build3/farland.exe (--build runs cmake + ninja first).  Failure screenshots: <out>/fail/*.png; per-session logs in
-<out>/<session>/ ; machine-readable result: <out>/results.json.  See docs/ui-flows.md."""
+<out>/<session>/ ; machine-readable result: <out>/results.json.  See docs/testing/ui-flows.md."""
 import argparse
 import json
 import os

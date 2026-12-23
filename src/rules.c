@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Copyright (C) 2026 Eujenz <https://github.com/Eujenz/sdlfarland> */
-/* Battle rules core (FS1), implemented from docs/battle.md (recovered from FS.EXE).
+/* Battle rules core (FS1), implemented from docs/engine/battle.md (recovered from FS.EXE).
  * Pure logic, no drawing.  Section numbers in comments refer to battle.md.
  * Confidence markers: M = medium / ambiguous in the spec, the most literal reading was taken. */
 #include <stdlib.h>
@@ -970,7 +970,7 @@ static void resolve_magic_one(Unit *att, Unit *t, Result *r, int id, int *draine
     }
     if (scode != 0) {
         /* FS1 0x4044xx..0x406282: every status case computes its MagicHit (0x40780b) and then jumps to the common tail
-         * 0x4062a1 - hit or miss - which deals the damage wis + |v| - mgr (docs/battle.md 7.4). The hit chance is
+         * 0x4062a1 - hit or miss - which deals the damage wis + |v| - mgr (docs/engine/battle.md 7.4). The hit chance is
          * base + (E_att - E_def) for paralysis 5/51 / 74.. and silence / sleep 24, but base - (E_att - E_def) for
          * freeze, poison, sleep 53, petrify and charm (0x405b80, 0x405d32, 0x405ee4, 0x406282, 0x4057e5). */
         int pure = id == 23 || id == 24; /* FS1 0x404e2c / 0x404ff0, FS2 0x405188 / 0x405367: hit -> status, miss -> "miss", NO damage */

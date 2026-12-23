@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Copyright (C) 2026 Eujenz <https://github.com/Eujenz/sdlfarland> */
-/* Display-list log: see dlog.h and docs/display-list.md.  Buffered in memory, written at close (a scene is a few hundred KB). */
+/* Display-list log: see dlog.h and docs/testing/display-list.md.  Buffered in memory, written at close (a scene is a few hundred KB). */
 #include "dlog.h"
 #include "u8file.h"
 

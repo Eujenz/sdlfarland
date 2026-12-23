@@ -1,6 +1,6 @@
-"""Reference tables for Farland Saga 1 and 2, as Markdown (docs/data-tables.md). Read-only.
+"""Reference tables for Farland Saga 1 and 2, as Markdown (docs/engine/data-tables.md). Read-only.
 
-Prints every record of the data tables with the fields the engine reads (docs/formats/tables.md, docs/battle.md):
+Prints every record of the data tables with the fields the engine reads (docs/formats/tables.md, docs/engine/battle.md):
 character ids (the exe's name table), unit states, MAGIC.DAT (skills), ITEM.DAT (items and equipment) and
 RACE.DAT (classes, monsters and NPC races).
 
@@ -200,19 +200,19 @@ def sec_races(g, mnames):
 
 HEADER = """# 資料對照表（1 代、2 代）
 
-由 `python tools/data_tables.py docs/data-tables.md` 從原版的 `DATA/*.DAT` 與 `FS.EXE` 產生，請勿手改；欄位解讀更新時改工具再重新產生。
+由 `python tools/data_tables.py docs/engine/data-tables.md` 從原版的 `DATA/*.DAT` 與 `FS.EXE` 產生，請勿手改；欄位解讀更新時改工具再重新產生。
 
 ## 1. 說明
 
 - **編號 / 十六進位**：記錄編號，也就是存檔、劇情腳本裡存的值；改存檔時填十六進位這一欄。
 - **名稱**：記錄開頭的 Big5 字串。後面接的日文位元組以 `«»` 標示；遊戲與重製版都照原樣畫出，可能出現亂碼字。`«欠»«番»`、`預備` 是空號。
-- 欄位的出處與驗證程度：docs/formats/tables.md 第 3 節、docs/battle.md 第 2 節；存檔格式：docs/formats/save.md。屬性：火 / 冰、風雷 / 地、光 / 闇三組，正值是前者，負值是後者（docs/battle.md 7.5）。
+- 欄位的出處與驗證程度：docs/formats/tables.md 第 3 節、docs/engine/battle.md 第 2 節；存檔格式：docs/formats/save.md。屬性：火 / 冰、風雷 / 地、光 / 闇三組，正值是前者，負值是後者（docs/engine/battle.md 7.5）。
 - 「可裝備」（ITEM `0x36`）照重製版的解讀（我方角色編號的遮罩，0 = 全員），**尚未對原版確認**（docs/formats/tables.md 第 4 節第 1 項）。
 - 未收：道具、技能、種族的說明文字（`*COM.DAT`），以及地形種類（`MAP\\LAY.LST` 的 9 個名稱與種族移動消耗的 8 種地形，對應關係未驗證）。
 
 ### 1.1 改存檔加技能要注意的原版行為
 
-- 單位記錄 `+0x38` 是 10 格技能清單（docs/battle.md 第 3 節）。**我方角色每次升級，清單會依技能表的「習得角色、習得等級」重建**（LevelUp 0x4376de，src/rules.c `unit_level_up`），改存檔加進去、本來學不到的技能會在下次升級時消失。
+- 單位記錄 `+0x38` 是 10 格技能清單（docs/engine/battle.md 第 3 節）。**我方角色每次升級，清單會依技能表的「習得角色、習得等級」重建**（LevelUp 0x4376de，src/rules.c `unit_level_up`），改存檔加進去、本來學不到的技能會在下次升級時消失。
 - 怪物技能給我方使用時效果與原版相同（docs/archive/verify/v13-fs2-targeted-spells.md、v15-self-spells-items.md 都是由我方角色施放比對）。
 - 2 代 82（天使的召喚）在一般地圖上只扣 MP、顯示訊息；只有在藏有天使記錄的關卡才會召喚，召喚出來的是**敵方**單位（V15 F3、src/battle.c `summon_spell82`）。
 - 對象為「敵我」的技能（例如 2 代 77 小雞）會打到自己人。

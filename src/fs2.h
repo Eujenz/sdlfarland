@@ -26,7 +26,7 @@ int fs2_town_active(const struct Game *g);
 enum { FS2_CUR_SYSTEM = 1, FS2_CUR_WAIT = 2 };
 int fs2_modal_cursor(Uint32 now, int *frame_b);
 int fs2_test_run(struct Game *g, int ev, const char *label);
-/* State for `farland --trace` (docs/state-trace.md): mode 1 = town map, 2 message, 3 confirm, 4 episode title. */
+/* State for `farland --trace` (docs/testing/state-trace.md): mode 1 = town map, 2 message, 3 confirm, 4 episode title. */
 typedef struct {
     int mode, enabled, show_all, phase, lamp, hover;
 } Fs2TownTrace;
@@ -43,7 +43,7 @@ void fs2_town_update(struct Game *g, Uint32 now);
 void fs2_town_draw(struct Game *g, SDL_Surface *dst, Uint32 now);
 
 /* Exact FS2 SYS argument shape for sub 1..57 (I int, U unit id int, S string), NULL if unknown.
- * script.c can use it instead of its boundary heuristic (docs/fs2.md section 2). */
+ * script.c can use it instead of its boundary heuristic (docs/engine/fs2.md section 2). */
 const char *fs2_sys_shape(int sub);
 
 /* Save/load: town block, title, hub-vs-battle stage (FS2 header layout in save.c). */

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""check_all step: display lists of the port against the goldens recorded from the original (docs/display-list.md).
+"""check_all step: display lists of the port against the goldens recorded from the original (docs/testing/display-list.md).
 
   python tools/dlcap/dl_check.py [--exe build3/farland.exe] [--all] [--only ID,ID] [--timing] [--calibrate] [--keep DIR]
 

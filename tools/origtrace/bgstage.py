@@ -27,7 +27,7 @@ BASE = instmod.BASE
 MAPVAR = {1: 0x45cfb8, 2: 0x46f188}
 MODEVAR = {1: 0x45de6c, 2: 0x47020c}
 
-# per game / stage: name=addr:size words worth logging (docs/battle.md "Map background animations")
+# per game / stage: name=addr:size words worth logging (docs/engine/battle.md "Map background animations")
 PROBES = {
     (2, 54): 'gx=0x46ed40:4,gy=0x46ed44:4,rx=0x46ed50:4,ry=0x46ed54:4,f=0x46f13c:4',
     (2, 69): 'o0=0x46f13c:4,o1=0x46f140:4,o2=0x46f144:4',

@@ -67,7 +67,7 @@ Steps c29-a / c35-a of the V15 layout, clean run (no capture thread: a capture e
 - The picture with the angel appears at the landing, which is **1.47 s after TOUCH_DOWN started** (the port's entry-10 rule gave 0.95 s).
 - From the landing, the 64 palette entries `0x20..0x5f` rotate by one every **~10 ms (median 9.95 ms)** until **landing + 4.005 s** (MAGIC13, end). The angel stays on screen (captures at landing + 1.7 s and + 4.2 s).
 - Port before: the picture was visible from the start of TOUCH_DOWN, the rotation ran once per 16 ms frame (60 / s instead of 100 / s), and it **stopped when the TOUCH_DOWN anim finished, 0.7 s after the landing** (the 4 s cycle lasted 0.7 s).
-- Fixed (`battle.c` case 29): black until the landing (at least 1470 ms after TOUCH_DOWN started), the picture and the cycle from the landing, the cycle time-based (`k = elapsed / 10 ms`), kept up to 4000 ms. `docs/battle-fx.md` rows 29 / 35 corrected.
+- Fixed (`battle.c` case 29): black until the landing (at least 1470 ms after TOUCH_DOWN started), the picture and the cycle from the landing, the cycle time-based (`k = elapsed / 10 ms`), kept up to 4000 ms. `docs/engine/battle-fx.md` rows 29 / 35 corrected.
 
 Descent (V18b): the angel's APD delays reach the landing frame (entry 10) after **0.95 s** (port FXT `29 anim idx 10`). The original needs 1.47 s. TOUCH_DOWN is now played at 646 / 1000 of real speed (`SpSprite.kmil`, `sp_vt()`), so the whole descent is stretched evenly and the landing frame appears at 1.48 s (FXT: idx 10 after 1483 ms, landing at 1.47 s as before).
 
@@ -115,7 +115,7 @@ FS1's battle item list has no `ITEM+0x30` filter, so swords / armour in the pack
 
 ## 5. Other bugs found
 
-- `docs/battle-fx.md` said the 29 picture is shown "only until the anim has finished": wrong (captured), fixed with the port.
+- `docs/engine/battle-fx.md` said the 29 picture is shown "only until the anim has finished": wrong (captured), fixed with the port.
 - The effect timing of 29 in the port started the picture and the sound 0.5 s early (landing at entry 10 = 0.95 s). The sound still plays at the landing, now at 1.47 s.
 - `tools/check_all.sh`: under this agent's shell its two gcc steps return rc 127 (pkg-config not found through `timeout`). Built and run by hand: rules_test 3602 checks, ai_test OK.
 
