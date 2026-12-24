@@ -11,6 +11,9 @@
 #include <stdio.h>
 
 FILE *u8_fopen(const char *path, const char *mode);
+/* Writes the whole file through "<path>.tmp" and then replaces `path`, so an interrupted write keeps the old file.
+ * 0 = written; -1 = failed, `path` is unchanged. */
+int u8_write_file(const char *path, const void *data, size_t n);
 /* 0 = missing, 1 = file, 2 = folder */
 int u8_kind(const char *path);
 /* 0 when the folder exists afterwards */

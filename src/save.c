@@ -272,12 +272,9 @@ write_file:;
         snprintf(dir, sizeof dir, "%sSAVE", g_root);
     u8_mkdir(dir);
     slot_path(slot, path, sizeof path);
-    FILE *f = u8_fopen(path, "wb");
-    int ok = f && fwrite(buf, 1, fsize, f) == fsize;
-    if (f && fclose(f) != 0)
-        ok = 0;
+    int r = u8_write_file(path, buf, fsize);
     free(buf);
-    return ok ? 0 : -1;
+    return r;
 }
 
 static uint8_t *load_slot(int slot, size_t *n, uint32_t *hdr)

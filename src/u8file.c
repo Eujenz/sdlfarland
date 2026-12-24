@@ -8,6 +8,7 @@
 
 #ifdef _WIN32
 #include <windows.h>
+#include <io.h>
 #include <shellapi.h>
 #include <sys/stat.h>
 #include <wchar.h>
@@ -15,6 +16,7 @@
 #include <dirent.h>
 #include <sys/stat.h>
 #include <sys/types.h>
+#include <unistd.h>
 #endif
 
 #ifdef _WIN32
@@ -63,6 +65,63 @@ FILE *u8_fopen(const char *path, const char *mode)
 #else
     return fopen(path, mode);
 #endif
+}
+
+/* Data on the disk before the rename: otherwise a power cut could leave the new name on an empty file. */
+static int flush_disk(FILE *f)
+{
+    if (fflush(f) != 0)
+        return -1;
+#ifdef _WIN32
+    return _commit(_fileno(f));
+#else
+    return fsync(fileno(f));
+#endif
+}
+
+static int replace_file(const char *from, const char *to)
+{
+#ifdef _WIN32
+    wchar_t *wf = wpath(from), *wt = wpath(to);
+    int ok = wf && wt && MoveFileExW(wf, wt, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH);
+    free(wf);
+    free(wt);
+    return ok ? 0 : -1;
+#else
+    return rename(from, to);
+#endif
+}
+
+static void remove_file(const char *path)
+{
+#ifdef _WIN32
+    wchar_t *wp = wpath(path);
+    if (wp)
+        DeleteFileW(wp);
+    free(wp);
+#else
+    remove(path);
+#endif
+}
+
+int u8_write_file(const char *path, const void *data, size_t n)
+{
+    size_t l = strlen(path);
+    char *tmp = (char *)malloc(l + 5);
+    if (!tmp)
+        return -1;
+    memcpy(tmp, path, l);
+    memcpy(tmp + l, ".tmp", 5);
+    FILE *f = u8_fopen(tmp, "wb");
+    int ok = f && fwrite(data, 1, n, f) == n && flush_disk(f) == 0;
+    if (f && fclose(f) != 0)
+        ok = 0;
+    if (ok && replace_file(tmp, path) != 0)
+        ok = 0;
+    if (f && !ok)
+        remove_file(tmp);
+    free(tmp);
+    return ok ? 0 : -1;
 }
 
 int u8_kind(const char *path)
