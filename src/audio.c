@@ -211,8 +211,8 @@ static Sample *sample_decode(const char *relpath)
         int l, r;
         const uint8_t *q = data + i * bps;
         if (bits == 8) {
-            l = (q[0] - 128) << 8;
-            r = ch == 2 ? (q[1] - 128) << 8 : l;
+            l = (q[0] - 128) * 256;
+            r = ch == 2 ? (q[1] - 128) * 256 : l;
         } else {
             l = (int16_t)rd16(q);
             r = ch == 2 ? (int16_t)rd16(q + 2) : l;
@@ -261,8 +261,8 @@ static void chan_mix(Chan *c, int32_t *acc, int frames, float gain)
         int fr = (int)((c->pos >> 16) & 0xFFFF);
         int l0 = s->pcm[2 * idx], l1 = s->pcm[2 * nx];
         int r0 = s->pcm[2 * idx + 1], r1 = s->pcm[2 * nx + 1];
-        int l = l0 + (((l1 - l0) * fr) >> 16);
-        int r = r0 + (((r1 - r0) * fr) >> 16);
+        int l = l0 + (int)(((int64_t)(l1 - l0) * fr) >> 16);
+        int r = r0 + (int)(((int64_t)(r1 - r0) * fr) >> 16);
         acc[2 * i] += (l * g) >> 8;
         acc[2 * i + 1] += (r * g) >> 8;
         c->pos += step;
