@@ -24,6 +24,7 @@ This engine aims for no difference a player can notice. The remaining ones are l
 - The staff list at the end of part 1's hidden chapters (chapter 50) is shown. The original shows only a black screen with music because of a bug (an incomplete layer order puts the black layer over the text); deliberately not copied.
 - The save and load lists show the whole date and time (for example "12/ 2  1:08") in the date column. The original draws the date at x 470 of the row, where the scroll bar clips the time, so only "12/ 2" is visible; deliberately not copied, so the full save time can be read.
 - When buying items in a shop, the amount stops at the stock limit minus what you already own (99 in part 1, 9999 in part 2). The original accepts more and still charges for what does not fit, which is then lost. Deliberately not copied, so no gold is wasted.
+- In part 2, when the story gives an item to a character whose pack is full, the message names the item that does not fit (for example John's gift on day 10: 「無法再持有疾風戒指」, "cannot carry any more 疾風戒指"). The original fills in the character's name by mistake (「無法再持有卡羚」). Deliberately not copied, so the sentence makes sense.
 
 ## Cheats that work as in the original
 

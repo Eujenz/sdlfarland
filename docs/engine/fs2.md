@@ -69,7 +69,7 @@ byte except event98** with 0 boundary mismatches (`tools/re` style check; 1535 S
 | 34 | I | 414022 | **night lamp overlay enable `[0x45fd94] := I`** (Town14) | 3 |
 | 35 | - | 41403d | long scripted effect (`0x43f208` loops) | 1 |
 | 36 | U | 414194 | unit refresh | 3 |
-| 37 | U I | 4141c9 | **give item I to unit U** (`0x43e6a1`(u, item, 1)); EQ := success; wave `find`, "%s獲得%s" (`0x45e59c`) else "無法再持有%s" | 2 |
+| 37 | U I | 4141c9 | **give item I to unit U** (`0x43e6a1`(u, item, 1)); EQ := success; wave `find`, "%s獲得%s" (`0x45e59c`) else "無法再持有%s" (the original passes the unit name by mistake; the port shows the item name) | 2 |
 | 38 | I | 41427e | **`0x44602e`(`0x20`, `0x70`, 0, speed I)**: the map palette `0x20..0x90` fades to black (characters / UI stay) | 1 |
 | 39 | - | | unit/effect helper (one of those listed at 41-43) | |
 | 40 | - | 4142f6 | every record of the whole unit table (map or not): HP := max, MP := max / 2, state := 0 unless 9, charge (+0x64) := 0. Traced in the original: event11 `outfield`@8953 run from the town (before LOAD_MAP) turns HP 5 / poisoned / charged into full HP, MP 27 -> 13 and 12 -> 6, state 0, charge 0; the port the same | 2 |
