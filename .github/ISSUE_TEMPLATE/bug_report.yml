@@ -19,7 +19,7 @@ body:
     attributes:
       label: 版本 / Version
       description: "`farland.exe --version`"
-      placeholder: "1.1.1"
+      placeholder: "1.1.2"
     validations:
       required: true
   - type: input
