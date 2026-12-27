@@ -86,6 +86,8 @@ void apd_draw_pattern(const Apd *a, int p, SDL_Surface *dst, int x, int y, int f
 
 /* FS2: grade the sheets for the shared-palette range `sp` (the sprite class) at the current palette state. */
 void apd_regrade(Apd *a, const PalSpec *sp);
+/* The sheets' own colours again, whatever a story scene graded them to last. */
+void apd_ungrade(Apd *a);
 /* Objects (sprite id 1000..3999) are relocated to 0x20.. without writing the palette, so they show the map's shared
  * palette (docs/formats/map-palette.md): rewrite entries 0x0a..0x8f of every sheet with it (cheap when unchanged). */
 void apd_use_map_palette(Apd *a);

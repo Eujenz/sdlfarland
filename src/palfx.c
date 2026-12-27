@@ -251,3 +251,12 @@ int palsurf_apply(PalSurf *ps, SDL_Surface *s8, const PalSpec *sp)
     SDL_SetPaletteColors(s8->format->palette, out, 0, ps->n);
     return 1;
 }
+
+void palsurf_ungrade(PalSurf *ps, SDL_Surface *s8)
+{
+    if (!ps->spec || !s8 || !s8->format->palette) /* never graded */
+        return;
+    ps->spec = NULL; /* the next palsurf_apply grades again */
+    ps->hash = palfx_hash(ps->orig, ps->n);
+    SDL_SetPaletteColors(s8->format->palette, ps->orig, 0, ps->n);
+}

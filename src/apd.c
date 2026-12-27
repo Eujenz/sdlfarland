@@ -496,6 +496,13 @@ void apd_regrade(Apd *a, const PalSpec *sp)
         }
 }
 
+void apd_ungrade(Apd *a)
+{
+    for (int k = 0; a && k < a->nsheets; k++)
+        if (a->sheets[k])
+            palsurf_ungrade(&a->ps[k], a->sheets[k]);
+}
+
 void apd_hl_cycle(Apd *a, int phase)
 {
     enum { FIRST = 0x5a, N = 16 };

@@ -85,5 +85,7 @@ typedef struct {
 void palsurf_init(PalSurf *ps, const SDL_Surface *s8);
 /* Returns 1 when the palette of s8 changed (the caller re-bakes an ARGB copy if it has one). */
 int palsurf_apply(PalSurf *ps, SDL_Surface *s8, const PalSpec *sp);
+/* Undo palsurf_apply: the image's own (master) palette again. */
+void palsurf_ungrade(PalSurf *ps, SDL_Surface *s8);
 
 #endif

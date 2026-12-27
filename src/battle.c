@@ -7389,6 +7389,14 @@ static void draw_satellite(Game *g, SDL_Surface *dst)
     }
 }
 
+/* Battle effects show their own colours. The sheets are cached and shared with the story scenes, which grade them: BURST, spawned in the FS2 EVENT09
+ * contest and last drawn in its fade-out, stayed black for the spell in the battle that follows (owner report, v1.1.1). */
+static void fx_draw(const ApdPlayer *pl, Uint32 now, SDL_Surface *dst, int x, int y, int lvl)
+{
+    apd_ungrade((Apd *)pl->apd); /* every Apd is a mutable cache entry (apd_get) */
+    apd_player_draw_lvl(pl, now, dst, x, y, lvl);
+}
+
 /* Tile effects (B.EFFECT / F.EFFECT) are drawn inside the map's diagonal sweep (field_draw -> this hook), like the original's sprite list: the
  * entry's sprite has key x + y and priority 3 / 5 (FS.EXE 0x41cf80 / 0x41cfee, 0x433dba), so it sorts with the units and the map's front parts
  * of later diagonals (a tree crown) cover it.  Before 2026-12-10 the port drew them over the finished frame and redrew the unit over them,
@@ -7403,7 +7411,7 @@ void battle_fx_hook(void *ud, int diagonal, int layer, SDL_Surface *dst, int sx,
             continue;
         int wx, wy;
         map_tile_world(f->map, b->fx[k].x, b->fx[k].y, &wx, &wy);
-        apd_player_draw(&b->fx[k].pl, FX_VT(b, k, now), dst, wx - sx, wy - sy);
+        fx_draw(&b->fx[k].pl, FX_VT(b, k, now), dst, wx - sx, wy - sy, 0);
     }
 }
 
@@ -7438,7 +7446,7 @@ void battle_draw(Game *g, SDL_Surface *dst, Uint32 now)
             if (b->fx[k].layer != layer || !b->fx[k].started)
                 continue;
             if (b->fx[k].screen) /* scattered full-screen effects; the tile ones are drawn by battle_fx_hook inside the map sweep */
-                apd_player_draw(&b->fx[k].pl, FX_VT(b, k, now), dst, b->fx[k].x, b->fx[k].y);
+                fx_draw(&b->fx[k].pl, FX_VT(b, k, now), dst, b->fx[k].x, b->fx[k].y, 0);
         }
     for (int layer = 0; layer < 2; layer++)
         for (int k = 0; k < b->sq.ns; k++) {
@@ -7452,10 +7460,7 @@ void battle_draw(Game *g, SDL_Surface *dst, Uint32 now)
                 x = wx - f->scroll_x + sp->dx;
                 y = wy - f->scroll_y + sp->dy;
             }
-            if (sp->lvl)
-                apd_player_draw_lvl(&sp->pl, sp_vt(sp, now), dst, x, y, sp->lvl);
-            else
-                apd_player_draw(&sp->pl, sp_vt(sp, now), dst, x, y);
+            fx_draw(&sp->pl, sp_vt(sp, now), dst, x, y, sp->lvl);
         }
     if (b->sq.kind == 61 && b->sq.snap && !b->sq.done)
         split_draw(b, dst, (int)(now - b->sq.t0), b->act.u ? b->act.u->facing : 0);
