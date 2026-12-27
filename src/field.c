@@ -706,12 +706,16 @@ static const PalSpec *unit_spec(const Unit *u)
     return &PALSPEC_CHAR;
 }
 
-/* grade the unit's sprite for its palette class; objects first take the map's shared palette */
-static void unit_regrade(Unit *u)
+/* Sheets are cached and shared, so every draw grades the one it shows. After a row change (cast pose -> stand) u->anim still plays the previous
+ * row, which kept the shade of its last grading, down to the black of a fade-out. */
+void unit_grade_sheet(const Unit *u, const Apd *sheet)
 {
+    Apd *a = (Apd *)sheet; /* every Apd is a mutable cache entry (apd_get) */
     if (!u->is_char && u->id >= 1000 && u->id < 4000)
-        apd_use_map_palette(u->apd);
-    apd_regrade(u->apd, unit_spec(u));
+        apd_use_map_palette(a); /* objects first take the map's shared palette */
+    else
+        apd_use_own_palette(a);
+    apd_regrade(a, unit_spec(u));
 }
 
 Apd *field_unit_sheet(const Field *f, const Unit *u)
@@ -731,9 +735,7 @@ Apd *field_unit_sheet(const Field *f, const Unit *u)
         return NULL;
     /* a sprite last graded while hidden behind a fade keeps those colours until it is graded again: the party members who
      * left the FS2 map during a fade-out showed as black silhouettes in the shop roster (owner report, v1.0.8) */
-    if (!u->is_char && u->id >= 1000 && u->id < 4000)
-        apd_use_map_palette(a);
-    apd_regrade(a, unit_spec(u));
+    unit_grade_sheet(u, a);
     return a;
 }
 
@@ -743,7 +745,7 @@ static Uint32 shadow_colour(Unit *u)
     Uint32 col = 0xFF111111u;
     if (u && u->apd && u->apd->nsheets > 0 && u->apd->sheets[0] && u->apd->sheets[0]->format->palette &&
         u->apd->sheets[0]->format->palette->ncolors > 10) {
-        unit_regrade(u);
+        unit_grade_sheet(u, u->apd);
         const SDL_Color *c = &u->apd->sheets[0]->format->palette->colors[10];
         col = 0xFF000000u | ((Uint32)c->r << 16) | ((Uint32)c->g << 8) | c->b;
     }
@@ -922,7 +924,7 @@ static void draw_sprites(void *ud, int diagonal, SDL_Surface *dst, int sx, int s
                 int lvl = unit_fx_level(u, c->now);
                 if (lvl >= 8)
                     continue;
-                unit_regrade(u);
+                unit_grade_sheet(u, u->anim.apd);
                 apd_player_draw_lvl(&u->anim, c->now, dst, wx - sx + (u->jstage ? u->joff_x : 0), wy - sy - u->dy + (u->jstage ? u->joff_y : 0), lvl);
                 status_overlay_draw(f, u, dst, wx - sx, wy - sy - 0x38, c->now);
                 if (u->fx_sweat && f->system) {

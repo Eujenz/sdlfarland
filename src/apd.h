@@ -91,6 +91,8 @@ void apd_ungrade(Apd *a);
 /* Objects (sprite id 1000..3999) are relocated to 0x20.. without writing the palette, so they show the map's shared
  * palette (docs/formats/map-palette.md): rewrite entries 0x0a..0x8f of every sheet with it (cheap when unchanged). */
 void apd_use_map_palette(Apd *a);
+/* The sheets' own master colours again: a character sheet that a script also spawned as an object keeps no map colours. */
+void apd_use_own_palette(Apd *a);
 /* SYSTEM.APD tile highlights: the original rotates the 16 palette entries 0x5a..0x69 of the sheet (two groups of 8:
  * the "move" blues and the "attack" reds) one step every >= 60 ms while a battle phase 1/2/3/4/7 is shown
  * (FS.EXE 0x41b873 / FS1 0x414986). Sets the rotation to `phase` steps (entry i shows the colour of entry i-phase

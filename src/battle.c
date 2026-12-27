@@ -3385,12 +3385,14 @@ static void dash_draw(Game *g, SDL_Surface *dst, Uint32 now)
             ox -= b->act.dash_dx;
             oy -= b->act.dash_dy;
         }
+        unit_grade_sheet(u, b->act.ghost[i].pl.apd);
         apd_player_draw_lvl(&b->act.ghost[i].pl, now, dst, ex - f->scroll_x + ox, ey - f->scroll_y + oy - u->dy, LVL[i]);
         any = 1;
     }
     if (any) {
         /* the body on top of its afterimages, at the field pass's own spot (field.c): field_unit_screen already holds the anim's M offset
          * and the draw adds it again (V37 w1c step 2: a second body 7 - 10 px off during CHAR_02B's ATTACK3 leap; the original draws one) */
+        unit_grade_sheet(u, u->anim.apd);
         apd_player_draw(&u->anim, now, dst, ex - f->scroll_x + (u->jstage ? u->joff_x : 0), ey - f->scroll_y - u->dy + (u->jstage ? u->joff_y : 0));
     }
 }
@@ -7469,6 +7471,7 @@ void battle_draw(Game *g, SDL_Surface *dst, Uint32 now)
         a = a > 6 ? 6 : a < 0 ? 0 : a;
         shake_draw(dst, (int)fx_rand(a + 1) - 3, (int)fx_rand(a + 1) - 3); /* 0x4205ec: rand(a + 1) - 3 */
     }
+                unit_grade_sheet(tu, tu->anim.apd);
     pal_apply(b, dst, now);
     /* floating numbers */
     for (int k = 0; k < b->npops; k++) {

@@ -85,6 +85,8 @@ void unit_set_variant(Field *f, Unit *u, char letter, Uint32 now);
 /* The sprite a roster / status page draws for the unit: its own, else its race's cached row (a unit restored from a save
  * has none until the map loads it), graded for its palette class at the current palette state. NULL when it has none. */
 Apd *field_unit_sheet(const Field *f, const Unit *u);
+/* Grade the sheet that is about to be drawn for the unit (its own row or the one its animation still plays). */
+void unit_grade_sheet(const Unit *u, const Apd *sheet);
 void unit_start_path(Unit *u, const char *action, const char *path, Uint32 now);
 int unit_busy(const Unit *u);
 

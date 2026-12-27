@@ -438,12 +438,10 @@ int apd_find_anim(const Apd *a, const char *anim_name)
     return -1;
 }
 
-void apd_use_map_palette(Apd *a)
+/* master colours of the sheets: the map's shared palette of generation `gen`, 0 = the sheets' own */
+static void apd_base_palette(Apd *a, unsigned gen)
 {
-    if (!a)
-        return;
-    unsigned gen = map_shared_palette_gen();
-    if (a->map_gen == gen)
+    if (!a || a->map_gen == gen)
         return;
     a->map_gen = gen;
     for (int k = 0; k < a->nsheets; k++) {
@@ -482,6 +480,16 @@ void apd_use_map_palette(Apd *a)
     }
 }
 
+void apd_use_map_palette(Apd *a)
+{
+    apd_base_palette(a, map_shared_palette_gen());
+}
+
+void apd_use_own_palette(Apd *a)
+{
+    apd_base_palette(a, 0);
+}
+
 void apd_regrade(Apd *a, const PalSpec *sp)
 {
     if (!palfx_on || !a)
@@ -498,6 +506,7 @@ void apd_regrade(Apd *a, const PalSpec *sp)
 
 void apd_ungrade(Apd *a)
 {
+    apd_use_own_palette(a);
     for (int k = 0; a && k < a->nsheets; k++)
         if (a->sheets[k])
             palsurf_ungrade(&a->ps[k], a->sheets[k]);

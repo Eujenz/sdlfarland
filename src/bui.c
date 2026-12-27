@@ -238,6 +238,7 @@ void bui_unit_panel(SDL_Surface *dst, const Unit *u, Uint32 now, int tile_screen
             ai = apd_find_anim(u->apd, "STAND");
         if (ai >= 0) {
             apd_play(&pl, u->apd, ai, APD_MUTE, 0);
+            unit_grade_sheet(u, u->apd);
             apd_player_draw(&pl, 0, dst, px + 47, py + 73); /* V25: stand sprite 3 px left / 3 px lower than before (matched against the original) */
         }
     }
