@@ -3421,6 +3421,26 @@ static void zoom_draw(Battle *b, SDL_Surface *dst, Uint32 now)
     SDL_BlitScaled(tmp, &s, dst, NULL);
 }
 
+/* FS2 0x403e7c..0x403f31: a target without its own beat / after label that a party unit killed runs `WIN<actor id>` (EVENT10 win23 counts John's
+ * kills: his gift after the battle depends on it).  The generic bodies have dissolved by then (0x403cc7: ids 8 and > 30, 100 ms per level). */
+static int win_hook(Game *g, const Unit *u, Unit *t, Uint32 now)
+{
+    char label[16];
+    if (tables_game() != 2 || t->hp > 0 || u->mode != 0)
+        return 0;
+    snprintf(label, sizeof(label), "WIN%02d", u->id);
+    if (!game_hook(g, label))
+        return 0;
+    if (t->mode != 0 && (t->id == generic_id() || t->id > 30)) {
+        t->fx_set = 1;
+        t->fx_from = t->fx_alpha = 0;
+        t->fx_to = 8;
+        t->fx_t0 = now;
+        t->fx_ms = 100;
+    }
+    return 1;
+}
+
 static void act_update(Game *g, Uint32 now)
 {
     exp_sound_update(&g->battle, now);
@@ -4268,8 +4288,14 @@ static void act_update(Game *g, Uint32 now)
                  * units 1 and 2 fell): every result target except the generic id 8 gets a hook, party members included
                  * (FS1 0x403b9a skips mode 0 / mode 7 targets). A party actor acting on another party member runs
                  * `ASSIST<actor id>` instead (0x403daa..0x403de7). */
-                if (!t || t->id == generic_id())
+                if (!t)
                     continue;
+                if (t->id == generic_id()) { /* 0x403d8a: no beat / after, straight to WIN */
+                    g->hook_target = t;
+                    if (win_hook(g, u, t, now))
+                        return;
+                    continue;
+                }
                 if (t != u && u->mode == 0 && t->mode == 0)
                     snprintf(label, sizeof(label), "ASSIST%02d", u->id);
                 else
@@ -4280,7 +4306,7 @@ static void act_update(Game *g, Uint32 now)
                 snprintf(label, sizeof(label), "%s%02d", t->hp <= 0 ? "beat" : "after", t->id);
             }
             g->hook_target = t;
-            if (game_hook(g, label))
+            if (game_hook(g, label) || win_hook(g, u, t, now))
                 return;
         }
         /* V37: the EXP pool is taken before a killed enemy turns into a pickup (race 8 / 69 = the loot race, kill bonus 0): the original's
@@ -4298,6 +4324,7 @@ static void act_update(Game *g, Uint32 now)
                     /* becomes a pickup object */
                     t->mode = 7;
                     t->state = 0;
+                    t->fx_set = t->fx_alpha = t->fx_from = t->fx_to = 0; /* a WIN hook dissolved the body */
                     t->race = t->loot_item > 0 ? (tables_game() == 2 ? 8 : 69) : (tables_game() == 2 ? 9 : 70);
                     t->is_char = 1;
                     unit_set_variant(f, t, 'A', now);
@@ -4325,6 +4352,7 @@ static void act_update(Game *g, Uint32 now)
                 b->exp.ms = exp_meter_ms(e);
                 b->exp.rem = e;
                 b->exp.tick = b->exp.cum = b->exp.lvl_snd = 0;
+                b->act.lvl_hook = gained_lv > 0 && tables_game() == 2;
                 if (gained_lv > 0) {
                     if (SDL_getenv("FARLAND_DEBUG"))
                         fprintf(stderr, "level up: unit %d now level %d (act #%d)\n", u->id, u->level, g_act_seq);
@@ -4417,6 +4445,13 @@ static void act_update(Game *g, Uint32 now)
         break;
     case 6: { /* pickups next to the acting party unit */
         b->exp.on = 0;
+        if (b->act.lvl_hook) { /* FS2 0x403451: after the EXP box a unit that gained a level runs `levelup<id>` of EVENT00 (its CHAR_xxL poses) */
+            char label[16];
+            b->act.lvl_hook = 0;
+            snprintf(label, sizeof(label), "levelup%02d", u->id);
+            if (game_hook_event(g, 0, label))
+                return;
+        }
         if (u->mode == 0) {
             for (int k = PARTY_SLOTS; k < BATTLE_SLOTS; k++) {
                 Unit *o = &f->stage.units[k];
@@ -7436,6 +7471,7 @@ void battle_draw(Game *g, SDL_Surface *dst, Uint32 now)
                     continue;
                 int sx, sy;
                 field_unit_screen(f, tu, &sx, &sy);
+                unit_grade_sheet(tu, tu->anim.apd);
                 apd_player_draw(&tu->anim, now, dst, sx, sy);
             }
         }
@@ -7471,7 +7507,6 @@ void battle_draw(Game *g, SDL_Surface *dst, Uint32 now)
         a = a > 6 ? 6 : a < 0 ? 0 : a;
         shake_draw(dst, (int)fx_rand(a + 1) - 3, (int)fx_rand(a + 1) - 3); /* 0x4205ec: rand(a + 1) - 3 */
     }
-                unit_grade_sheet(tu, tu->anim.apd);
     pal_apply(b, dst, now);
     /* floating numbers */
     for (int k = 0; k < b->npops; k++) {

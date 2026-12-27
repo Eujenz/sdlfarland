@@ -238,6 +238,9 @@ There is **no team field**.
   - **FS2 (`0x403d3c..0x403e3b`, V2: `docs/archive/verify/v2-scripted-defeats.md`)**: the loop has no `mode` test.
     - Every result target except the generic id 8 (`0x403d8a`) gets a hook, party members included; an actor with `mode 0` acting on another `mode 0` unit runs `ASSIST<actor id>` (`0x403daa..0x403de7`) instead; otherwise `BEAT%02d` when the target's state is 1 else `AFTER%02d` (`0x403df7` / `0x403e03`), `RunEvent([0x46f184], label)` (`0x403e3b`).
     - Live proof: EVENT02 `beat01 -> beat02` (SYS 35 = no unit 1/2 left) ran `gameover` when the party units 1 and 2 fell.
+    - `WIN<actor id>` (`0x403e7c..0x403f31`): for a target in state 1 whose own hook label does not exist (id 8 always gets here), when the actor has `mode 0`.
+      EVENT10 `win23` counts John's kills in Flag[3]; `complete` gives item 75 for 1..3 and item 122 for 4 or more. Port: `win_hook` (battle.c).
+    - `levelup<unit id>` of **EVENT00** (`0x403451..0x403477`): after the EXP box, when the unit gained a level (the `CHAR_xxL` poses). Port: `game_hook_event`.
   - Both are looked up in `0x402f51` state 3, one second after the effect animation ends.
 
 ## 5. Movement - H

@@ -291,6 +291,7 @@ void game_shutdown(Game *g)
     if (g->have_field)
         field_free(&g->field);
     script_free(g->script);
+    script_free(g->hook_script);
 }
 
 /* PlayBGM's loop flag (CD track and MIDI song alike): FS1 loops all but BGM 21 (0x4160a0, 0x41b3c2); FS2 also plays BGM 0, 3 and 24
@@ -316,6 +317,8 @@ int game_run_event(Game *g, int no, const char *label)
         return -1;
     }
     script_free(g->script);
+    script_free(g->hook_script);
+    g->hook_script = NULL;
     g->script = s;
     g->event_no = no;
     weather_set_event(no);
@@ -1558,6 +1561,12 @@ static void run(Game *g, Uint32 now)
                 /* battle hook finished: back to the battle (24 resumes the
                  * postponed attack; our pipeline does that in any case) */
                 g->hook_return = 0;
+                if (g->hook_script) { /* `in` points into the hook's script: return without using it */
+                    script_free(g->script);
+                    g->script = g->hook_script;
+                    g->pc = g->hook_pc;
+                    g->hook_script = NULL;
+                }
                 g->mode = 1;
                 SDL_FillRect(g->ui, NULL, 0);
                 game_clear_faces(g);
@@ -1729,6 +1738,26 @@ int game_hook(Game *g, const char *label)
     g->finished = 0;
     g->hook_return = 1;
     g->mode = 0;
+    return 1;
+}
+
+/* the same with a label of EVENT`no`; the END of the hook puts the battle's script back */
+int game_hook_event(Game *g, int no, const char *label)
+{
+    if (no == g->event_no)
+        return game_hook(g, label);
+    Script *own = g->script, *s = own && !g->hook_script ? script_load(no, g->game) : NULL;
+    int pc = g->pc;
+    if (!s)
+        return 0;
+    g->script = s;
+    if (!game_hook(g, label)) {
+        g->script = own;
+        script_free(s);
+        return 0;
+    }
+    g->hook_script = own;
+    g->hook_pc = pc;
     return 1;
 }
 

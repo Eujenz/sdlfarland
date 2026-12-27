@@ -89,6 +89,8 @@ typedef struct Game {
     int ui_kind;
     int quit_request; /* title: 取消 */
     int hook_return; /* script was started from battle (battleNN/beatNN): END returns there */
+    Script *hook_script; /* the battle's own script while a hook of another EVENT file runs (FS2 levelupNN of EVENT00) */
+    int hook_pc;
     int game_over; /* episode 0 (FS2 SYS 20: defeat script, ending): the next END returns to the title (V2) */
     Unit *req_tgt[8], *req_killer[8]; /* test harness only: SYS 46 revived req_tgt[i] because the killer was not req_killer[i] */
     int req_n;
@@ -122,6 +124,7 @@ void game_fs1_title_text(Game *g);
 
 /* Run label of the current EVENT as a battle hook; returns 1 if it exists. */
 int game_hook(Game *g, const char *label);
+int game_hook_event(Game *g, int no, const char *label);
 /* Inventory: add `count` of item (cap 99 each); remove one consumable. */
 int game_inventory_add(Game *g, int item, int count);
 int game_inventory_add_to(Game *g, Unit *u, int item, int count);

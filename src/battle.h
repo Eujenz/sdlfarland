@@ -151,6 +151,7 @@ typedef struct {
         int set_logged;     /* V34: the FXT line for the original's buffer-set equivalent was printed */
         int levelup;        /* LEVEL_UP anim playing */
         int lvl_ms;         /* LEVEL_UP hold time = FS.EXE EXP meter duration (0x403226) */
+        int lvl_hook;       /* FS2: `levelupNN` is still to run */
         int lvl_over;       /* the pose is over, only the hold time remains */
         int modal;          /* EXP was paid out: the 4 s modal wait (FS.EXE 0x43e614) follows the meter */
         int skip;           /* click / key during that wait */

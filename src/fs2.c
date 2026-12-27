@@ -263,6 +263,7 @@ static void face_toward(Unit *a, Unit *b, Uint32 now)
 /* SYS                                                                      */
 /* ------------------------------------------------------------------------ */
 
+static const char *exp_name(const Unit *u); /* the name by unit id (0x43e957) */
 static void sys_give_item(Game *g, const Inst *in, Uint32 now)
 {
     Unit *u = unit_of(g, in->args[0]);
@@ -276,9 +277,9 @@ static void sys_give_item(Game *g, const Inst *in, Uint32 now)
     const char *iname = item_name(item);
     if (ok) {
         play_sfx("find");
-        snprintf(S.msg, sizeof(S.msg), exe_fmt(0x45e59c, "ss", "%s\xc0\xf2\xb1o%s"), u->name[0] ? u->name : race_name(u->race), iname);
+        snprintf(S.msg, sizeof(S.msg), exe_fmt(0x45e59c, "ss", "%s\xc0\xf2\xb1o%s"), exp_name(u), iname);
     } else { /* 0x41425d: 無法再持有%s gets the unit's name (0x43e957), not the item's (event10 no_thank_you, V36) */
-        snprintf(S.msg, sizeof(S.msg), exe_fmt(0x45e5a8, "s", "\xb5L\xaak\xa6" "A\xab\xf9\xa6\xb3%s"), u->name[0] ? u->name : race_name(u->race));
+        snprintf(S.msg, sizeof(S.msg), exe_fmt(0x45e5a8, "s", "\xb5L\xaak\xa6" "A\xab\xf9\xa6\xb3%s"), exp_name(u));
     }
     modal(g, M_MSG, now);
 }
