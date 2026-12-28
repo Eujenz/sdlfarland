@@ -153,6 +153,7 @@ static void do_com(int game, const char *root)
         snprintf(path, sizeof path, "%s/%s/DATA/%s", root, game == 2 ? "FS2" : "FS", files[f]);
         uint8_t *p = slurp(path, &n);
         if (!p || n < 0x400) { printf("  (%s of FS%d missing)\n", files[f], game); free(p); continue; }
+        text_cp950_blank_com(p, n); /* as com_text (ui.c) */
         snprintf(cat, sizeof cat, "%s-FS%d", f == 2 ? "racecom" : "desc", game);
         for (int idx = 0; idx < 255; idx++) {
             uint32_t off = (uint32_t)(p[idx * 4] | (p[idx * 4 + 1] << 8) | (p[idx * 4 + 2] << 16) | ((uint32_t)p[idx * 4 + 3] << 24));

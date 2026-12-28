@@ -284,6 +284,7 @@ static const char *com_text(int kind, int idx)
     if (!g_comtried[kind]) {
         g_comtried[kind] = 1;
         g_comdata[kind] = res_load(names[kind], &g_comsize[kind]);
+        text_cp950_blank_com(g_comdata[kind], g_comsize[kind]);
     }
     const uint8_t *p = g_comdata[kind];
     size_t n = g_comsize[kind];

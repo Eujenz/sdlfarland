@@ -46,6 +46,9 @@ int  text_line_height_ui(int size, int ui);
  * becomes the Big5 ideographic space A1 40 (same byte length); a lead byte cut off by the string end draws nothing and
  * is dropped.  In place; NUL-terminated. */
 void text_cp950_blank(char *s);
+/* The same for every string of a loaded ITEMCOM / MAGICCOM / RACECOM file (u32 offset table padded to 0x400, NUL-terminated strings):
+ * FS2 items 75 (魔杖) and 163 (長壽藥) end in Shift-JIS leftovers. */
+void text_cp950_blank_com(uint8_t *p, size_t n);
 
 /* Colour index of "[Cnn]" -> 0xRRGGBB. The palette mapping is UNKNOWN (the engine uses a
  * 256-colour DirectDraw palette index); the table is a GUESS: 30 = white, 205 = gold, rest white.

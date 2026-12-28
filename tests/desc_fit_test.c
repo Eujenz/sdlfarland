@@ -62,6 +62,7 @@ static void check_box(const Box *b, const char *root, const char *file, int *ent
     size_t n = 0;
     uint8_t *p = slurp(root, b->game, file, &n);
     if (!p || n < 0x400) { printf("  (%s of FS%d missing)\n", file, b->game); free(p); return; }
+    text_cp950_blank_com(p, n); /* as com_text (ui.c) */
     SDL_Surface *s = SDL_CreateRGBSurfaceWithFormat(0, b->fw, b->fh, 32, SDL_PIXELFORMAT_ARGB8888);
     for (int idx = 0; idx < 255; idx++) {
         uint32_t off = (uint32_t)(p[idx * 4] | (p[idx * 4 + 1] << 8) | (p[idx * 4 + 2] << 16) | ((uint32_t)p[idx * 4 + 3] << 24));
@@ -73,6 +74,11 @@ static void check_box(const Box *b, const char *root, const char *file, int *ent
         if (getenv("DESC_DUMP")) printf("@%s FS%d %s %d %s\n", b->name, b->game, file, idx, buf);
         if (!len) continue;
         (*entries)++;
+        for (int i = 0; i < len;) { /* no kana: they are Shift-JIS leftovers of the Japanese text */
+            uint32_t cp = 0;
+            i += text_decode_char((const uint8_t *)buf, i, len, &cp);
+            CHECK(!(cp >= 0x3040 && cp <= 0x30FF) && !(cp >= 0xFF61 && cp <= 0xFF9F), "kana U+%04X in FS%d %s #%d", (unsigned)cp, b->game, file, idx);
+        }
         int bad = raw - (int)(sizeof buf - 1) > 0 && len >= (int)sizeof buf - 1; /* cut by ui.c's buffer */
         TextStyle st = text_style_default();
         st.size = b->size; st.ui = b->ui; st.effect = TEXT_PLAIN; st.color = 0xFFFFFF;

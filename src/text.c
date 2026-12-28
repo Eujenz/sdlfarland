@@ -69,6 +69,16 @@ void text_cp950_blank(char *s)
     }
 }
 
+void text_cp950_blank_com(uint8_t *p, size_t n)
+{
+    if (!p || n < 0x400) return;
+    for (int i = 0; i < 256; i++) {
+        uint32_t off = (uint32_t)(p[i * 4] | (p[i * 4 + 1] << 8) | (p[i * 4 + 2] << 16) | ((uint32_t)p[i * 4 + 3] << 24));
+        if (off >= 0x400 && off < n && memchr(p + off, 0, n - off))
+            text_cp950_blank((char *)p + off);
+    }
+}
+
 /* ---------- palette ---------- */
 
 uint32_t text_palette_color(int idx)
